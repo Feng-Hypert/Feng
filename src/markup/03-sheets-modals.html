@@ -1,0 +1,1334 @@
+  <div id="modal-backdrop" class="fixed inset-0 z-50 bg-black/38 backdrop-blur-[2px] opacity-0 pointer-events-none transition-opacity duration-250"></div>
+
+  <!-- 1. Now Playing Top-Right Settings Drawer -->
+  <div id="sheet-np-settings" class="fixed left-3 right-3 bottom-3 z-50 liquid-sheet rounded-[34px] translate-y-[115%] transition-transform duration-300 max-w-xl mx-auto p-5 space-y-4 max-h-[85vh] overflow-y-auto no-scrollbar" style="padding-bottom: calc(var(--safe-bottom) + 22px);">
+    <div class="w-10 h-1 rounded-full bg-white/25 mx-auto"></div>
+    <div class="flex items-center justify-between">
+      <h3 class="text-base font-bold text-white">播放设置与工具</h3>
+      <button class="btn-close-sheets text-xs text-white/65 hover:text-white px-2.5 py-1 rounded-full bg-white/10">关闭</button>
+    </div>
+
+    <!-- 1. Stepless Sleep Timer (关闭 - 0~120min - 播完本首) -->
+    <div class="space-y-2">
+      <div class="flex items-center justify-between text-xs text-white/70">
+        <span>定时关闭</span>
+        <span id="sleep-timer-status" class="text-sky-300 font-medium tabular-nums">未开启</span>
+      </div>
+      <div class="flex items-center gap-2.5">
+        <button data-sleep="0" class="sleep-opt-btn px-2.5 py-1.5 rounded-xl text-[11px] font-medium bg-white/20 text-white shrink-0 transition">关闭</button>
+        <div class="fluid-slider-box flex-1">
+          <div class="fluid-slider-rail">
+            <div id="sleep-slider-fill" class="fluid-slider-fill"></div>
+            <div id="sleep-slider-thumb" class="fluid-slider-thumb"></div>
+          </div>
+          <input id="sleep-timer-slider" type="range" min="0" max="120" step="1" value="0" class="fluid-slider-input" aria-label="定时关闭分钟数" />
+        </div>
+        <button data-sleep="track" class="sleep-opt-btn px-2.5 py-1.5 rounded-xl text-[11px] font-medium bg-white/8 text-white/75 shrink-0 transition">播完本首</button>
+      </div>
+      <div class="flex justify-between text-[10px] text-white/40 tabular-nums px-11">
+        <span>0 min</span>
+        <span>60 min</span>
+        <span>120 min</span>
+      </div>
+    </div>
+
+    <!-- 2. Stepless Playback Speed (0.0x - 2.0x, default 1.0x) -->
+    <div class="space-y-2">
+      <div class="flex items-center justify-between text-xs text-white/70">
+        <span>播放倍速</span>
+        <div class="flex items-center gap-2">
+          <span id="playback-rate-status" class="text-sky-300 font-medium tabular-nums">1.00x</span>
+          <button id="btn-rate-reset" class="px-2 py-0.5 rounded-full bg-white/10 hover:bg-white/20 text-[10px] text-white/75 transition">1.0x</button>
+        </div>
+      </div>
+      <div class="fluid-slider-box">
+        <div class="fluid-slider-rail">
+          <div class="fluid-slider-notch"></div>
+          <div id="rate-slider-fill" class="fluid-slider-fill" style="width: 50%;"></div>
+          <div id="rate-slider-thumb" class="fluid-slider-thumb" style="left: 50%;"></div>
+        </div>
+        <input id="playback-rate-slider" type="range" min="0" max="2" step="0.05" value="1" class="fluid-slider-input" aria-label="播放倍速" />
+      </div>
+      <div class="flex justify-between text-[10px] text-white/40 tabular-nums">
+        <span>0.0x</span>
+        <span>1.0x</span>
+        <span>2.0x</span>
+      </div>
+    </div>
+
+    <!-- 3. Stepless Lyric Timeline Offset (-10.0s ~ +10.0s) -->
+    <div class="space-y-2">
+      <div class="flex items-center justify-between text-xs text-white/70">
+        <span>歌词时间轴校正</span>
+        <div class="flex items-center gap-2">
+          <span id="lyric-offset-badge" class="text-sky-300 font-medium tabular-nums">0.0s</span>
+          <button id="btn-lyric-offset-reset" class="px-2 py-0.5 rounded-full bg-white/10 hover:bg-white/20 text-[10px] text-white/75 transition">重置</button>
+        </div>
+      </div>
+      <div class="fluid-slider-box">
+        <div class="fluid-slider-rail">
+          <div class="fluid-slider-notch"></div>
+          <div id="lyric-offset-fill" class="fluid-slider-fill" style="left: 50%; width: 0%;"></div>
+          <div id="lyric-offset-thumb" class="fluid-slider-thumb" style="left: 50%;"></div>
+        </div>
+        <input id="lyric-offset-slider" type="range" min="-10" max="10" step="0.1" value="0" class="fluid-slider-input" aria-label="歌词时间轴校正" />
+      </div>
+      <div class="flex justify-between text-[10px] text-white/40 tabular-nums">
+        <span>延后 -10s</span>
+        <span>0.0s</span>
+        <span>提前 +10s</span>
+      </div>
+    </div>
+
+    <!-- 3.5 Synced Lyric Font Size (Moved from DIY Settings for WYSIWYG editing) -->
+    <div class="space-y-2">
+      <div class="flex items-center justify-between text-xs text-white/70">
+        <span>同步歌词字号大小</span>
+        <span id="diy-lyric-size-val" class="text-sky-300 font-medium tabular-nums">21px</span>
+      </div>
+      <div class="fluid-slider-box">
+        <div class="fluid-slider-rail">
+          <div id="lyric-size-fill" class="fluid-slider-fill" style="left: 0%; width: 50%;"></div>
+          <div id="lyric-size-thumb" class="fluid-slider-thumb" style="left: 50%;"></div>
+        </div>
+        <input id="diy-lyric-size" type="range" min="14" max="28" step="1" value="21" class="fluid-slider-input" aria-label="同步歌词字号大小" />
+      </div>
+      <div class="flex justify-between text-[10px] text-white/40 tabular-nums">
+        <span>14px</span>
+        <span>21px</span>
+        <span>28px</span>
+      </div>
+      <div class="grid grid-cols-2 gap-2 pt-1.5">
+        <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-2xl bg-white/8 border border-white/10">
+          <span class="text-xs text-white/85">交错滚动</span>
+          <button id="btn-np-lyric-stagger" class="w-10 h-5 rounded-full bg-white/15 p-0.5 transition-colors flex items-center justify-start shrink-0" aria-label="开关歌词交错滚动">
+            <span class="w-4 h-4 rounded-full bg-white shadow"></span>
+          </button>
+        </div>
+        <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-2xl bg-white/8 border border-white/10">
+          <span class="text-xs text-white/85">立体歌词</span>
+          <button id="btn-np-lyric-3d" class="w-10 h-5 rounded-full bg-white/15 p-0.5 transition-colors flex items-center justify-start shrink-0" aria-label="开关立体歌词效果">
+            <span class="w-4 h-4 rounded-full bg-white shadow"></span>
+          </button>
+        </div>
+      </div>
+      <div class="space-y-1.5 pt-2">
+        <div class="flex items-center justify-between text-xs text-white/70">
+          <span>歌词呈现特效</span>
+          <span id="np-lyric-style-status" class="text-[11px] text-sky-300 font-medium">流光渐变</span>
+        </div>
+        <div class="grid grid-cols-4 gap-1.5">
+          <button type="button" data-lyric-style="focus" class="lyric-style-opt-btn py-2 px-1 rounded-xl text-[11px] font-medium bg-white/8 text-white/75 truncate">景深聚焦</button>
+          <button type="button" data-lyric-style="karaoke" class="lyric-style-opt-btn py-2 px-1 rounded-xl text-[11px] font-medium bg-white/20 text-white truncate">流光渐变</button>
+          <button type="button" data-lyric-style="neon" class="lyric-style-opt-btn py-2 px-1 rounded-xl text-[11px] font-medium bg-white/8 text-white/75 truncate">霓虹脉冲</button>
+          <button type="button" data-lyric-style="bounce" class="lyric-style-opt-btn py-2 px-1 rounded-xl text-[11px] font-medium bg-white/8 text-white/75 truncate">逐字弹跳</button>
+        </div>
+      </div>
+      <div id="row-np-stage-lyrics" class="flex items-center justify-between gap-2 px-3 py-2.5 mt-1.5 rounded-2xl bg-white/8 border border-white/10">
+        <div class="min-w-0">
+          <div class="text-xs text-white/90 font-medium">横屏巨幕单句歌词</div>
+          <div class="text-[10px] text-white/50 truncate">横屏歌词页自动切换大字舞台与封面动态流光</div>
+        </div>
+        <button id="btn-np-stage-lyrics" class="w-10 h-5 rounded-full bg-sky-500 p-0.5 transition-colors flex items-center justify-end shrink-0" aria-label="开关横屏巨幕单句歌词">
+          <span class="w-4 h-4 rounded-full bg-white shadow"></span>
+        </button>
+      </div>
+      <div id="row-np-island-lyrics" class="flex items-center justify-between gap-2 px-3 py-2.5 mt-1.5 rounded-2xl bg-white/8 border border-white/10">
+        <div class="min-w-0">
+          <div class="text-xs text-white/90 font-medium">灵动岛 / 锁屏实时歌词</div>
+          <div class="text-[10px] text-white/50 truncate">iOS 灵动岛与锁屏媒体卡片实时同步当前歌词</div>
+        </div>
+        <button id="btn-np-island-lyrics" class="w-10 h-5 rounded-full bg-sky-500 p-0.5 transition-colors flex items-center justify-end shrink-0" aria-label="开关灵动岛实时歌词">
+          <span class="w-4 h-4 rounded-full bg-white shadow"></span>
+        </button>
+      </div>
+      <div id="row-np-pip-lyrics" class="flex items-center justify-between gap-2 px-3 py-2.5 mt-1.5 rounded-2xl bg-white/8 border border-white/10">
+        <div class="min-w-0">
+          <div class="text-xs text-white/90 font-medium">桌面悬浮歌词（画中画）</div>
+          <div class="text-[10px] text-white/50 truncate">iOS 后台丝滑滚动，不卡顿不抢灵动岛</div>
+        </div>
+        <button id="btn-np-pip-lyrics" class="w-10 h-5 rounded-full bg-white/15 p-0.5 transition-colors flex items-center justify-start shrink-0" aria-label="开关桌面悬浮歌词">
+          <span class="w-4 h-4 rounded-full bg-white shadow"></span>
+        </button>
+      </div>
+      <div id="row-np-android-overlay-lyrics" class="hidden flex items-center justify-between gap-2 px-3 py-2.5 mt-1.5 rounded-2xl bg-white/8 border border-white/10">
+        <div class="min-w-0">
+          <div class="text-xs text-white/90 font-medium">Android 桌面悬浮歌词</div>
+          <div class="text-[10px] text-white/50 truncate">后台悬浮双行歌词（可拖动位置，双击关闭）</div>
+        </div>
+        <button id="btn-np-android-overlay-lyrics" class="w-10 h-5 rounded-full bg-white/15 p-0.5 transition-colors flex items-center justify-start shrink-0" aria-label="开关 Android 桌面悬浮歌词">
+          <span class="w-4 h-4 rounded-full bg-white shadow"></span>
+        </button>
+      </div>
+    </div>
+
+    <!-- 4. Cover Visual Style (Moved from DIY Settings) -->
+    <div class="space-y-2">
+      <div class="flex justify-between text-xs text-white/70">
+        <span>播放页封面形态</span>
+      </div>
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+        <button data-cover-style="rounded" class="diy-cover-style-btn py-2 px-2 rounded-xl text-xs font-medium bg-white/20 text-white border border-white/25">经典圆角封面</button>
+        <button data-cover-style="disc" class="diy-cover-style-btn py-2 px-2 rounded-xl text-xs font-medium bg-white/8 text-white/70 border border-transparent">经典圆形封面</button>
+        <button data-cover-style="vinyl" class="diy-cover-style-btn py-2 px-2 rounded-xl text-xs font-medium bg-white/8 text-white/70 border border-transparent">拟真黑胶唱片</button>
+        <button data-cover-style="motion" class="diy-cover-style-btn py-2 px-2 rounded-xl text-xs font-medium bg-white/8 text-white/70 border border-transparent">动态海报</button>
+      </div>
+      <div id="np-motion-bind-row" class="hidden pt-1.5 space-y-2">
+        <div class="flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl bg-white/[0.06] border border-white/10">
+          <div class="min-w-0">
+            <div class="text-[11px] font-medium text-white/90">多平台自动动态封面</div>
+            <div class="text-[10px] text-white/45 truncate">默认优先 Apple Music，自动匹配官方动态封面</div>
+          </div>
+          <button id="btn-np-auto-apple-motion" type="button" class="w-10 h-5 rounded-full bg-sky-400/80 p-0.5 transition-colors flex items-center justify-end shrink-0" aria-label="开关自动匹配多平台动态封面">
+            <span class="w-4 h-4 rounded-full bg-white shadow"></span>
+          </button>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <input id="input-spotify-canvas-api" type="url" placeholder="可选：自建 Spotify Canvas 接口（支持 {artist} {title}）" class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-white/[0.06] border border-white/10 text-[10px] text-white/85 placeholder-white/35 focus:outline-none focus:border-sky-400/50" />
+          <button id="btn-save-spotify-canvas-api" type="button" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-[10px] font-medium text-white/85 shrink-0 transition active:scale-95">保存</button>
+        </div>
+        <div class="flex items-center justify-between gap-2">
+          <span id="np-motion-bind-status" class="text-[11px] text-white/55 truncate">当前使用流体主色封面渲染</span>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button id="btn-np-bind-motion-track" type="button" class="px-2.5 py-1 rounded-full bg-sky-400/20 hover:bg-sky-400/30 border border-sky-300/30 text-[11px] font-medium text-sky-200 transition active:scale-95">绑定视频</button>
+            <button id="btn-np-bind-motion-album" type="button" class="px-2.5 py-1 rounded-full bg-white/10 hover:bg-white/18 text-[11px] font-medium text-white/80 transition active:scale-95">整张专辑</button>
+            <button id="btn-np-clear-motion" type="button" class="hidden px-2.5 py-1 rounded-full bg-rose-500/20 hover:bg-rose-500/30 text-[11px] font-medium text-rose-200 transition active:scale-95">清除</button>
+          </div>
+        </div>
+      </div>
+      <input id="input-motion-cover-file" type="file" accept="video/*,image/gif,image/webp" class="hidden" />
+    </div>
+
+    <!-- 5. Playback Dynamic Particle Effects -->
+    <div class="space-y-2">
+      <div class="flex justify-between text-xs text-white/70">
+        <span>播放动态特效</span>
+        <span id="player-effect-status" class="text-sky-300 font-medium">关闭</span>
+      </div>
+      <div class="grid grid-cols-5 gap-1.5">
+        <button data-effect="off" class="effect-opt-btn py-2 rounded-xl text-[11px] font-medium bg-white/20 text-white">关闭</button>
+        <button data-effect="sparks" class="effect-opt-btn py-2 rounded-xl text-[11px] font-medium bg-white/8 text-white/75">星星之火</button>
+        <button data-effect="snow" class="effect-opt-btn py-2 rounded-xl text-[11px] font-medium bg-white/8 text-white/75">冬日飘雪</button>
+        <button data-effect="fireflies" class="effect-opt-btn py-2 rounded-xl text-[11px] font-medium bg-white/8 text-white/75">流光萤火</button>
+        <button data-effect="petals" class="effect-opt-btn py-2 rounded-xl text-[11px] font-medium bg-white/8 text-white/75">夜樱花瓣</button>
+      </div>
+    </div>
+
+    <!-- 5.5 Web Audio FX (Cross-track Fade, 5-Band EQ, Loudness Normalization) -->
+    <div id="np-audiofx-section" class="space-y-3.5 pt-2 border-t border-white/10">
+      <div class="flex items-center justify-between gap-2">
+        <span class="text-xs font-semibold text-white/85">音频效果与过渡</span>
+        <span id="np-audiofx-ios-notice" class="hidden text-[10px] text-amber-300/90">原生播放模式下暂不生效</span>
+      </div>
+
+      <div id="np-audiofx-controls" class="space-y-3.5">
+        <!-- Overlapping Crossfade (0-8s) -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between text-xs text-white/75">
+            <span>切歌淡入淡出（Crossfade）</span>
+            <button id="btn-fx-fade-toggle" class="w-10 h-5 rounded-full bg-white/15 p-0.5 transition-colors flex items-center justify-start" aria-label="开关切歌淡入淡出">
+              <span class="w-4 h-4 rounded-full bg-white shadow"></span>
+            </button>
+          </div>
+          <div class="grid grid-cols-5 gap-1.5">
+            <button data-fade-sec="0" class="fx-fade-btn py-1.5 rounded-xl text-[11px] font-medium bg-white/8 text-white/75">0秒</button>
+            <button data-fade-sec="2" class="fx-fade-btn py-1.5 rounded-xl text-[11px] font-medium bg-white/20 text-white">2秒</button>
+            <button data-fade-sec="4" class="fx-fade-btn py-1.5 rounded-xl text-[11px] font-medium bg-white/8 text-white/75">4秒</button>
+            <button data-fade-sec="6" class="fx-fade-btn py-1.5 rounded-xl text-[11px] font-medium bg-white/8 text-white/75">6秒</button>
+            <button data-fade-sec="8" class="fx-fade-btn py-1.5 rounded-xl text-[11px] font-medium bg-white/8 text-white/75">8秒</button>
+          </div>
+          <p class="text-[10px] text-white/45 leading-relaxed">原生本地曲目采用 0–8 秒双轨等功率交叠混音，流媒体自动平滑淡入淡出</p>
+        </div>
+
+        <!-- Audio Effects Studio Entry Row (5-Band EQ & Spatial Reverb) -->
+        <button id="btn-open-eq-view" class="w-full py-2.5 px-3.5 rounded-2xl bg-white/8 hover:bg-white/14 border border-white/12 flex items-center justify-between gap-2 transition active:scale-[0.99]">
+          <span class="text-xs font-medium text-white/90">音效设置</span>
+          <div class="flex items-center gap-1.5 min-w-0">
+            <span id="np-eq-entry-badge" class="text-[11px] text-sky-300 font-medium truncate">已关闭</span>
+            <svg class="w-4 h-4 text-white/45 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+          </div>
+        </button>
+
+        <!-- Loudness Normalization -->
+        <div class="space-y-1">
+          <div class="flex items-center justify-between text-xs text-white/75">
+            <span>响度均衡</span>
+            <button id="btn-fx-loudness-toggle" class="w-10 h-5 rounded-full bg-sky-500 p-0.5 transition-colors flex items-center justify-end" aria-label="开关响度均衡">
+              <span class="w-4 h-4 rounded-full bg-white shadow"></span>
+            </button>
+          </div>
+          <p class="text-[10px] text-white/45 leading-relaxed">首次播放某曲自动测算平均电平，从第二次播放起自动均衡音量（±6dB）</p>
+        </div>
+
+        <!-- Gapless Playback (无缝播放) -->
+        <div class="space-y-1">
+          <div class="flex items-center justify-between text-xs text-white/75">
+            <span>无缝播放（Gapless）</span>
+            <button id="btn-fx-gapless-toggle" class="w-10 h-5 rounded-full bg-sky-500 p-0.5 transition-colors flex items-center justify-end" aria-label="开关无缝播放">
+              <span class="w-4 h-4 rounded-full bg-white shadow"></span>
+            </button>
+          </div>
+          <p class="text-[10px] text-white/45 leading-relaxed">本地曲目提前预装下一首尾帧，专辑/Live 连播 0 间隔衔接</p>
+        </div>
+
+</div>
+    </div>
+
+    <!-- 6. Compact Edit Tools -->
+    <div class="grid grid-cols-2 gap-2.5 pt-2 border-t border-white/10">
+      <button id="btn-settings-edit-meta" class="liquid-pill py-3 px-3 rounded-2xl text-xs font-medium text-white flex items-center justify-center gap-2">
+        <span>编辑歌曲 / 封面</span>
+      </button>
+      <button id="btn-settings-edit-lrc" class="liquid-pill py-3 px-3 rounded-2xl text-xs font-medium text-white flex items-center justify-center gap-2">
+        <span>编辑 LRC 歌词</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- 2. Track Action Sheet (··· Menu on any song) -->
+  <div id="sheet-track-actions" class="fixed left-3 right-3 bottom-3 z-50 liquid-sheet rounded-[34px] translate-y-[115%] transition-transform duration-300 max-w-xl mx-auto p-5 space-y-3" style="padding-bottom: calc(var(--safe-bottom) + 22px);">
+    <div class="w-10 h-1 rounded-full bg-white/25 mx-auto"></div>
+    <div class="flex items-center gap-3 pb-2 border-b border-white/10">
+      <img id="sheet-track-cover" src="" alt="" class="w-12 h-12 rounded-xl object-cover bg-white/10" />
+      <div class="min-w-0 flex-1">
+        <div id="sheet-track-title" class="text-sm font-bold text-white truncate">歌曲名称</div>
+        <div id="sheet-track-artist" class="text-xs text-white/55 truncate">歌手</div>
+      </div>
+    </div>
+    <button id="btn-sheet-play-next" class="w-full py-3 px-4 rounded-2xl bg-white/8 hover:bg-white/14 text-left text-sm font-medium text-white flex items-center gap-3">
+      <span>下一首播放</span>
+    </button>
+    <button id="btn-sheet-toggle-fav" class="w-full py-3 px-4 rounded-2xl bg-white/8 hover:bg-white/14 text-left text-sm font-medium text-white flex items-center gap-3">
+      <span id="btn-sheet-toggle-fav-label">收藏歌曲</span>
+    </button>
+    <button id="btn-sheet-add-playlist" class="w-full py-3 px-4 rounded-2xl bg-white/8 hover:bg-white/14 text-left text-sm font-medium text-white flex items-center gap-3">
+      <span>添加到歌单</span>
+    </button>
+    <button id="btn-sheet-edit-meta" class="w-full py-3 px-4 rounded-2xl bg-white/8 hover:bg-white/14 text-left text-sm font-medium text-white flex items-center gap-3">
+      <span>编辑信息与封面</span>
+    </button>
+    <button id="btn-sheet-bind-motion" class="w-full py-3 px-4 rounded-2xl bg-sky-500/15 hover:bg-sky-500/25 text-left text-sm font-medium text-sky-200 flex items-center justify-between gap-3">
+      <span>设置动态视频封面</span>
+      <span class="text-[11px] text-sky-300/75">MP4 / GIF</span>
+    </button>
+    <button id="btn-sheet-edit-lrc" class="w-full py-3 px-4 rounded-2xl bg-white/8 hover:bg-white/14 text-left text-sm font-medium text-white flex items-center gap-3">
+      <span>编辑 LRC 歌词</span>
+    </button>
+    <button id="btn-sheet-rescan" class="w-full py-3 px-4 rounded-2xl bg-emerald-500/15 hover:bg-emerald-500/25 text-left text-sm font-medium text-emerald-200 flex items-center gap-3">
+      <span>重新识别内嵌封面与歌词</span>
+    </button>
+    <button id="btn-sheet-delete-track" class="w-full py-3 px-4 rounded-2xl bg-rose-500/15 hover:bg-rose-500/25 text-left text-sm font-medium text-rose-300 flex items-center gap-3">
+      <span id="btn-sheet-delete-label">从曲库删除歌曲</span>
+    </button>
+  </div>
+
+  <!-- 3. Current Playback Queue Drawer -->
+  <div id="sheet-queue" class="fixed left-3 right-3 bottom-3 z-50 liquid-sheet rounded-[34px] translate-y-[115%] transition-transform duration-300 max-w-xl mx-auto p-5 flex flex-col max-h-[75vh]" style="padding-bottom: calc(var(--safe-bottom) + 18px);">
+    <div class="w-10 h-1 rounded-full bg-white/25 mx-auto mb-3 shrink-0"></div>
+    <div class="flex items-center justify-between pb-3 border-b border-white/10 shrink-0">
+      <div>
+        <h3 class="text-base font-bold text-white">当前播放列表</h3>
+        <p id="queue-count-label" class="text-xs text-white/50">共 0 首</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="btn-queue-clear" class="px-3 py-1.5 rounded-full bg-rose-500/15 text-xs font-medium text-rose-300">清空列表</button>
+        <button class="btn-close-sheets px-3 py-1.5 rounded-full bg-white/10 text-xs text-white/80">关闭</button>
+      </div>
+    </div>
+    <div class="relative flex-1 min-h-0 flex items-stretch gap-1">
+      <div id="queue-list-container" class="flex-1 overflow-y-auto no-scrollbar py-2 space-y-1.5 pr-1"></div>
+      <div id="queue-zipper-rail" class="w-9 shrink-0 relative touch-none select-none cursor-ns-resize flex items-center justify-center my-2" aria-label="快速滑动播放列表">
+        <canvas id="queue-zipper-canvas" class="w-full h-full block pointer-events-none" aria-hidden="true"></canvas>
+        <span id="queue-zipper-knob" class="zipper-star-knob" aria-hidden="true">
+          <svg viewBox="0 0 24 24" class="w-full h-full">
+            <path d="M12 1.5C12 8.2 15.8 12 22.5 12C15.8 12 12 15.8 12 22.5C12 15.8 8.2 12 1.5 12C8.2 12 12 8.2 12 1.5Z" fill="#e0f2fe" />
+          </svg>
+        </span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. Add Track to Playlist Sheet -->
+  <div id="sheet-pick-playlist" class="fixed left-3 right-3 bottom-3 z-50 liquid-sheet rounded-[34px] translate-y-[115%] transition-transform duration-300 max-w-xl mx-auto p-5 flex flex-col max-h-[70vh]" style="padding-bottom: calc(var(--safe-bottom) + 18px);">
+    <div class="w-10 h-1 rounded-full bg-white/25 mx-auto mb-3 shrink-0"></div>
+    <div class="flex items-center justify-between pb-3 border-b border-white/10 shrink-0">
+      <h3 class="text-base font-bold text-white">添加到歌单</h3>
+      <div class="flex items-center gap-2">
+        <button id="btn-pick-playlist-new" class="px-3 py-1.5 rounded-full bg-sky-500/25 text-xs font-semibold text-sky-200">+ 新建歌单</button>
+        <button class="btn-close-sheets px-3 py-1.5 rounded-full bg-white/10 text-xs text-white/80">关闭</button>
+      </div>
+    </div>
+    <div id="pick-playlist-list" class="flex-1 overflow-y-auto no-scrollbar py-2 space-y-2"></div>
+  </div>
+
+  <!-- 5. Batch Select Songs into Playlist Modal -->
+  <div id="modal-select-songs" class="hidden fixed inset-0 z-[60] flex items-center justify-center p-4" style="padding-top: calc(var(--safe-top) + 16px); padding-bottom: calc(var(--safe-bottom) + 16px);">
+    <div class="liquid-sheet rounded-3xl w-full max-w-md max-h-[80vh] flex flex-col p-5 border border-white/20">
+      <div class="flex items-center justify-between pb-3 border-b border-white/10 shrink-0">
+        <h3 class="text-base font-bold text-white">选择曲库歌曲加入歌单</h3>
+        <button id="btn-select-songs-cancel" class="text-xs text-white/65 hover:text-white px-2.5 py-1 rounded-full bg-white/10">取消</button>
+      </div>
+      <div id="select-songs-list" class="flex-1 overflow-y-auto no-scrollbar py-3 space-y-1.5"></div>
+      <button id="btn-select-songs-confirm" class="mt-3 w-full py-3 rounded-full sheet-primary-cta text-sm font-semibold active:scale-[0.98] transition shrink-0">确认添加</button>
+    </div>
+  </div>
+
+  <!-- 6. Create / Rename Playlist Modal -->
+  <div id="modal-playlist-name" class="hidden fixed inset-0 z-[60] flex items-center justify-center p-4">
+    <div class="liquid-sheet rounded-3xl w-full max-w-sm p-5 space-y-4 border border-white/20">
+      <div class="flex items-center justify-between">
+        <h3 id="modal-playlist-name-title" class="text-base font-bold text-white">新建歌单</h3>
+        <button id="btn-playlist-name-close" class="w-7 h-7 rounded-full bg-white/10 flex items-center justify-center text-xs text-white/75">✕</button>
+      </div>
+      <input id="input-playlist-name" type="text" placeholder="输入歌单名称，例如：深夜循环" class="w-full px-4 py-3 rounded-2xl bg-white/10 border border-white/15 text-sm text-white placeholder-white/40 outline-none focus:border-sky-400" />
+      <div class="flex gap-2.5">
+        <button id="btn-playlist-name-cancel" class="flex-1 py-2.5 rounded-2xl bg-white/10 text-sm font-medium text-white/80">取消</button>
+        <button id="btn-playlist-name-submit" class="flex-1 py-2.5 rounded-full sheet-primary-cta text-sm font-semibold active:scale-[0.98] transition">确定</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 7. Edit Track Metadata & Cover Modal -->
+  <div id="modal-edit-meta" class="hidden fixed inset-0 z-[60] flex items-center justify-center p-4">
+    <div class="liquid-sheet rounded-3xl w-full max-w-sm p-5 space-y-4 border border-white/20">
+      <h3 class="text-base font-bold text-white">编辑歌曲信息</h3>
+      <div class="flex items-center gap-3">
+        <img id="edit-meta-cover-preview" src="" alt="" class="w-16 h-16 rounded-2xl object-cover bg-white/10" />
+        <button id="btn-edit-meta-cover" class="liquid-pill px-3.5 py-2 rounded-xl text-xs font-medium text-white">更换封面图片</button>
+      </div>
+      <div class="space-y-2.5">
+        <input id="input-meta-title" type="text" placeholder="歌曲标题" class="w-full px-3.5 py-2.5 rounded-xl bg-white/10 border border-white/15 text-sm text-white outline-none" />
+        <input id="input-meta-artist" type="text" placeholder="歌手名称" class="w-full px-3.5 py-2.5 rounded-xl bg-white/10 border border-white/15 text-sm text-white outline-none" />
+        <input id="input-meta-album" type="text" placeholder="专辑名称" class="w-full px-3.5 py-2.5 rounded-xl bg-white/10 border border-white/15 text-sm text-white outline-none" />
+      </div>
+      <div class="flex gap-2.5">
+        <button id="btn-edit-meta-cancel" class="flex-1 py-2.5 rounded-2xl bg-white/10 text-sm font-medium text-white/80">取消</button>
+        <button id="btn-edit-meta-save" class="flex-1 py-2.5 rounded-2xl bg-sky-500 text-sm font-semibold text-zinc-950">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 8. Edit LRC Lyrics Modal -->
+  <div id="modal-edit-lrc" class="hidden fixed inset-0 z-[60] flex items-center justify-center p-4" style="padding-top: calc(var(--safe-top) + 16px); padding-bottom: calc(var(--safe-bottom) + 16px);">
+    <div class="liquid-sheet rounded-3xl w-full max-w-md p-5 flex flex-col gap-3 max-h-[82vh] border border-white/20">
+      <div class="flex items-center justify-between">
+        <div class="min-w-0">
+          <h3 class="text-base font-bold text-white">编辑 LRC 歌词</h3>
+          <p id="edit-lrc-track-label" class="text-[11px] text-white/50 truncate"></p>
+        </div>
+        <button id="btn-edit-lrc-cancel" class="text-xs text-white/65 hover:text-white px-2.5 py-1 rounded-full bg-white/10 shrink-0">关闭</button>
+      </div>
+      <textarea id="textarea-edit-lrc" rows="12" placeholder="[00:12.34] 在此粘贴或修改 LRC 歌词..." class="w-full flex-1 min-h-[220px] p-3.5 rounded-2xl bg-white/10 border border-white/20 text-xs leading-relaxed text-white placeholder-white/40 outline-none resize-none font-mono"></textarea>
+      <button id="btn-edit-lrc-save" class="w-full py-3 rounded-2xl bg-sky-500 text-sm font-semibold text-zinc-950">保存歌词</button>
+    </div>
+  </div>
+
+  <!-- 9. Lyric Share Poster Generator Modal -->
+  <div id="modal-poster" class="hidden fixed inset-0 z-[60] flex items-center justify-center p-4" style="padding-top: calc(var(--safe-top) + 16px); padding-bottom: calc(var(--safe-bottom) + 16px);">
+    <div class="liquid-sheet rounded-3xl w-full max-w-sm p-5 flex flex-col items-center gap-3.5 max-h-[88vh] overflow-y-auto no-scrollbar border border-white/20">
+      <div class="w-full flex items-center justify-between">
+        <h3 class="text-base font-bold text-white">歌词分享海报</h3>
+        <button id="btn-poster-close" class="px-3 py-1 rounded-full bg-white/10 text-xs text-white/80">关闭</button>
+      </div>
+      <div class="grid grid-cols-3 gap-2 w-full">
+        <button data-poster-theme="aurora" class="poster-theme-btn py-1.5 rounded-xl text-xs font-medium bg-white/20 text-white">流光溢彩</button>
+        <button data-poster-theme="dark" class="poster-theme-btn py-1.5 rounded-xl text-xs font-medium bg-white/8 text-white/70">极夜黑胶</button>
+        <button data-poster-theme="light" class="poster-theme-btn py-1.5 rounded-xl text-xs font-medium bg-white/8 text-white/70">晨曦磨砂</button>
+      </div>
+      <img id="poster-preview-img" src="" alt="歌词海报" class="w-full rounded-2xl shadow-2xl border border-white/15" />
+      <div class="w-full flex items-center gap-2">
+        <a id="btn-poster-download" download="FENG-MUSIC-poster.png" href="" class="flex-1 py-2.5 rounded-2xl bg-white text-zinc-950 text-xs font-semibold text-center">保存海报图片</a>
+      </div>
+      <p class="text-[11px] text-white/55 text-center">iPhone 也可长按上方海报图片直接「存储到“照片”」</p>
+    </div>
+  </div>
+
+  <!-- 10. Backup & Deployment Modal -->
+
+
+  <!-- 11. Daily Musical Fortune Modal -->
+  <div id="modal-fortune" class="hidden fixed inset-0 z-[60] flex items-center justify-center p-4">
+    <div class="fortune-card-stage w-full max-w-sm">
+      <div id="fortune-card-inner" class="fortune-card-inner liquid-sheet rounded-3xl w-full p-5 space-y-3.5 text-center border border-white/25 relative overflow-hidden">
+        <!-- #12 Live Motion Cover Background Layer (hidden when static) -->
+        <video id="fortune-motion-video" class="hidden absolute inset-0 w-full h-full object-cover opacity-50 pointer-events-none" playsinline muted loop preload="metadata"></video>
+        <div id="fortune-motion-scrim" class="hidden absolute inset-0 bg-gradient-to-b from-black/55 via-black/38 to-black/78 pointer-events-none"></div>
+
+        <!-- Header & Date Seal -->
+        <div class="relative z-10 flex items-center justify-between gap-2">
+          <div class="flex items-center gap-1.5 min-w-0">
+            <span id="fortune-kind-badge" class="px-2.5 py-1 rounded-full bg-amber-400/20 border border-amber-300/30 text-[11px] font-semibold text-amber-200 shrink-0">今日音乐签</span>
+            <span id="fortune-date-tag" class="text-[11px] text-white/55 tabular-nums shrink-0"></span>
+            <span id="fortune-motion-badge" class="hidden px-2 py-0.5 rounded-full bg-sky-400/25 border border-sky-300/40 text-[9.5px] font-bold text-sky-200 shrink-0">动态</span>
+          </div>
+          <button id="btn-fortune-close" class="w-7 h-7 rounded-full bg-white/10 flex items-center justify-center text-xs text-white/75 shrink-0">✕</button>
+        </div>
+
+        <div id="fortune-body-layout" class="relative z-10 space-y-3.5">
+          <div id="fortune-visual-col" class="space-y-2.5">
+            <!-- Cover & Track / Album / Artist Visual -->
+            <div id="fortune-cover-stage" class="fortune-cover-stage relative w-44 h-32 mx-auto flex items-center justify-center">
+              <div id="fortune-album-disc" class="hidden fortune-vinyl-disc pointer-events-none" aria-hidden="true">
+                <div class="fortune-vinyl-rotor spin-disc">
+                  <div class="fortune-vinyl-grooves"></div>
+                  <div class="fortune-vinyl-deadwax"></div>
+                  <img id="fortune-disc-label" src="" alt="" class="fortune-vinyl-label" />
+                  <div class="fortune-vinyl-spindle"></div>
+                </div>
+                <div class="fortune-vinyl-sheen"></div>
+              </div>
+              <div id="fortune-sleeve-wrap" class="fortune-sleeve-wrap relative z-10 flex items-center justify-center">
+                <img id="fortune-cover" src="" alt="" class="w-32 h-32 rounded-3xl object-cover shadow-2xl border border-white/20 transition-all duration-300" />
+                <div id="fortune-sleeve-fx" class="hidden fortune-sleeve-fx pointer-events-none" aria-hidden="true"></div>
+              </div>
+            </div>
+            <div class="space-y-0.5">
+              <h3 id="fortune-title" class="text-base font-bold text-white truncate px-2">歌曲名</h3>
+              <p id="fortune-artist" class="text-xs text-white/55 truncate px-4">歌手</p>
+            </div>
+          </div>
+
+          <div id="fortune-detail-col" class="space-y-3">
+            <!-- Song Lyric Excerpt Quote -->
+            <div class="bg-white/7 rounded-2xl p-3.5 border border-white/12 space-y-1.5">
+              <p id="fortune-lyric-quote" class="text-xs sm:text-[13px] text-white/95 font-medium leading-relaxed whitespace-pre-line">
+                “旋律响起的那一刻，所有未说出口的心事都有了回音。”
+              </p>
+            </div>
+
+            <!-- Lucky Color -->
+            <div class="text-left">
+              <div class="rounded-2xl bg-white/6 border border-white/10 px-3.5 py-2.5 flex items-center gap-2.5">
+                <span id="fortune-color-dot" class="w-5 h-5 rounded-full shrink-0 border border-white/30 shadow-inner" style="background:#38bdf8;"></span>
+                <div class="min-w-0 flex items-center justify-between flex-1 gap-2">
+                  <span class="text-[11px] text-white/50">今日灵感色</span>
+                  <span id="fortune-color-name" class="text-xs font-semibold text-white truncate">晴空冰蓝</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="flex gap-2 pt-0.5">
+              <button id="btn-fortune-redraw" class="px-3.5 py-2.5 rounded-2xl bg-white/10 hover:bg-white/15 text-xs font-medium text-white/85 shrink-0">重抽</button>
+              <button id="btn-fortune-add-pl" class="px-3.5 py-2.5 rounded-2xl bg-white/10 hover:bg-white/15 text-xs font-medium text-sky-200 shrink-0">+ 歌单</button>
+              <button id="btn-fortune-play" class="flex-1 py-2.5 rounded-2xl bg-white text-zinc-950 text-xs font-semibold shadow-lg active:scale-95 transition">立即聆听</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 12. Playlist Card Layout/Size/Shape Sheet -->
+  <div id="sheet-playlist-layout" class="fixed left-3 right-3 bottom-3 z-50 liquid-sheet rounded-[34px] translate-y-[115%] transition-transform duration-300 max-w-xl mx-auto p-5 space-y-4" style="padding-bottom: calc(var(--safe-bottom) + 22px);">
+    <div class="w-10 h-1 rounded-full bg-white/25 mx-auto"></div>
+    <div class="flex items-center justify-between">
+      <h3 class="text-base font-bold text-white">歌单卡片设置</h3>
+      <button class="btn-close-sheets text-xs text-white/65 hover:text-white px-2.5 py-1 rounded-full bg-white/10">关闭</button>
+    </div>
+
+    <div class="space-y-2">
+      <div class="text-xs text-white/70">摆放方式</div>
+      <div class="grid grid-cols-2 gap-2">
+        <button data-pl-layout="grid" class="pl-layout-btn py-2.5 rounded-xl text-xs font-medium bg-white/20 text-white">网格排列</button>
+        <button data-pl-layout="list" class="pl-layout-btn py-2.5 rounded-xl text-xs font-medium bg-white/8 text-white/75">列表排列</button>
+      </div>
+    </div>
+
+    <div class="space-y-2">
+      <div class="text-xs text-white/70">卡片大小</div>
+      <div class="grid grid-cols-3 gap-2">
+        <button data-pl-size="sm" class="pl-size-btn py-2.5 rounded-xl text-xs font-medium bg-white/8 text-white/75">小巧</button>
+        <button data-pl-size="md" class="pl-size-btn py-2.5 rounded-xl text-xs font-medium bg-white/20 text-white">适中</button>
+        <button data-pl-size="lg" class="pl-size-btn py-2.5 rounded-xl text-xs font-medium bg-white/8 text-white/75">大卡片</button>
+      </div>
+    </div>
+
+    <div class="space-y-2">
+      <div class="text-xs text-white/70">卡片形状</div>
+      <div class="grid grid-cols-3 gap-2">
+        <button data-pl-shape="rounded" class="pl-shape-btn py-2.5 rounded-xl text-xs font-medium bg-white/20 text-white">圆角矩形</button>
+        <button data-pl-shape="square" class="pl-shape-btn py-2.5 rounded-xl text-xs font-medium bg-white/8 text-white/75">直角方形</button>
+        <button data-pl-shape="circle" class="pl-shape-btn py-2.5 rounded-xl text-xs font-medium bg-white/8 text-white/75">圆形封面</button>
+      </div>
+    </div>
+    <p class="text-[11px] text-white/45 text-center pt-1">提示：长按任意歌单卡片可修改名称与自定义封面</p>
+  </div>
+
+  <!-- 13. Edit Playlist Name & Custom Cover Modal (Long-Press) -->
+  <div id="modal-edit-playlist" class="hidden fixed inset-0 z-[60] flex items-center justify-center p-4">
+    <div class="liquid-sheet rounded-3xl w-full max-w-sm p-5 space-y-4 border border-white/20">
+      <div class="flex items-center justify-between gap-2">
+        <h3 class="text-base font-bold text-white">编辑歌单信息</h3>
+        <button id="btn-edit-pl-delete" class="px-3 py-1.5 rounded-full bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/30 text-xs font-medium text-rose-300 flex items-center gap-1 transition">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+          <span id="btn-edit-pl-delete-label">删除歌单</span>
+        </button>
+      </div>
+      <div class="flex items-center gap-3">
+        <img id="edit-pl-cover-preview" src="" alt="" class="w-16 h-16 rounded-2xl object-cover bg-white/10 shrink-0" />
+        <div class="flex flex-col gap-2">
+          <button id="btn-edit-pl-cover" class="liquid-pill px-3.5 py-1.5 rounded-xl text-xs font-medium text-white">更换封面图片</button>
+          <button id="btn-edit-pl-cover-reset" class="px-3.5 py-1.5 rounded-xl bg-white/8 hover:bg-white/15 text-[11px] text-white/70">恢复默认封面</button>
+        </div>
+      </div>
+      <input id="input-edit-pl-name" type="text" placeholder="歌单名称" class="w-full px-3.5 py-2.5 rounded-xl bg-white/10 border border-white/15 text-sm text-white outline-none focus:border-sky-400" />
+      <div class="flex gap-2.5">
+        <button id="btn-edit-pl-cancel" class="flex-1 py-2.5 rounded-2xl bg-white/10 text-sm font-medium text-white/80">取消</button>
+        <button id="btn-edit-pl-save" class="flex-1 py-2.5 rounded-2xl bg-sky-500 text-sm font-semibold text-zinc-950">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 14A. iPhone Add Music Sheet (单曲/歌词 + FENG MUSIC) -->
+  <div id="sheet-add-music-ios" class="fixed left-3 right-3 bottom-3 z-50 liquid-sheet rounded-[34px] translate-y-[115%] transition-transform duration-300 max-w-xl mx-auto p-5 space-y-4" style="padding-bottom: calc(var(--safe-bottom) + 22px);">
+    <div class="w-10 h-1 rounded-full bg-white/25 mx-auto"></div>
+    <div class="flex items-center justify-between">
+      <div>
+        <h3 class="text-lg font-bold text-white">iPhone 添加音乐</h3>
+        <p class="text-xs text-white/55 mt-0.5">批量永久入库或扫描应用专属目录</p>
+      </div>
+      <button class="btn-close-sheets w-8 h-8 rounded-full bg-white/12 flex items-center justify-center text-white/80 text-xs">✕</button>
+    </div>
+
+    <div class="grid grid-cols-2 gap-3 pt-1">
+      <button id="btn-ios-add-files" class="liquid-panel rounded-3xl p-4 text-left space-y-3 hover:bg-white/15 active:scale-[0.98] transition border border-sky-400/25">
+        <div class="w-11 h-11 rounded-2xl bg-sky-500/25 border border-sky-400/35 flex items-center justify-center text-sky-300">
+          <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2z"/></svg>
+        </div>
+        <div class="space-y-1">
+          <div class="text-sm font-bold text-white">单曲 / 歌词</div>
+          <p class="text-[11px] text-white/55 leading-relaxed">批量选取 MP3 / FLAC / M4A 与 .lrc 永久入库，重启不丢失</p>
+        </div>
+      </button>
+
+      <button id="btn-ios-scan-docs" class="liquid-panel rounded-3xl p-4 text-left space-y-3 hover:bg-white/15 active:scale-[0.98] transition border border-teal-400/25">
+        <div class="w-11 h-11 rounded-2xl bg-teal-500/25 border border-teal-400/35 flex items-center justify-center text-teal-300">
+          <svg class="w-6 h-6" viewBox="0 0 24 24" fill="currentColor"><path d="M10 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/></svg>
+        </div>
+        <div class="space-y-1">
+          <div class="text-sm font-bold text-white">FENG MUSIC</div>
+          <p class="text-[11px] text-white/55 leading-relaxed">扫描「我的 iPhone → FENG MUSIC」文件夹内的歌曲与歌词</p>
+        </div>
+      </button>
+    </div>
+  </div>
+
+  <!-- 14B. Android Add Music Sheet (扫描音乐 + 关联文件夹) -->
+  <div id="sheet-add-music-android" class="fixed left-3 right-3 bottom-3 z-50 liquid-sheet rounded-[34px] translate-y-[115%] transition-transform duration-300 max-w-xl mx-auto p-5 space-y-4 max-h-[82vh] overflow-y-auto no-scrollbar" style="padding-bottom: calc(var(--safe-bottom) + 22px);">
+    <div class="w-10 h-1 rounded-full bg-white/25 mx-auto"></div>
+    <div class="flex items-center justify-between">
+      <div>
+        <h3 class="text-lg font-bold text-white">Android 添加音乐</h3>
+        <p class="text-xs text-white/55 mt-0.5">扫描本机曲库或持久化关联音乐文件夹</p>
+      </div>
+      <button class="btn-close-sheets w-8 h-8 rounded-full bg-white/12 flex items-center justify-center text-white/80 text-xs">✕</button>
+    </div>
+
+    <div class="grid grid-cols-2 gap-3 pt-1">
+      <button id="btn-scan-music-android" class="liquid-panel rounded-3xl p-4 text-left space-y-3 hover:bg-white/15 active:scale-[0.98] transition border border-emerald-400/25 disabled:opacity-50 disabled:pointer-events-none">
+        <div class="w-11 h-11 rounded-2xl bg-emerald-500/25 border border-emerald-400/35 flex items-center justify-center text-emerald-300">
+          <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M11 19a8 8 0 100-16 8 8 0 000 16z"/></svg>
+        </div>
+        <div class="space-y-1">
+          <div class="text-sm font-bold text-white"><span class="scan-btn-label">扫描音乐</span></div>
+          <p class="text-[11px] text-white/55 leading-relaxed">扫描本机音频并自动补齐封面与内嵌 LRC 歌词</p>
+        </div>
+      </button>
+
+      <button id="btn-android-bind-folder" class="liquid-panel rounded-3xl p-4 text-left space-y-3 hover:bg-white/15 active:scale-[0.98] transition border border-sky-400/25">
+        <div class="w-11 h-11 rounded-2xl bg-sky-500/25 border border-sky-400/35 flex items-center justify-center text-sky-300">
+          <svg class="w-6 h-6" viewBox="0 0 24 24" fill="currentColor"><path d="M10 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/></svg>
+        </div>
+        <div class="space-y-1">
+          <div class="text-sm font-bold text-white">关联文件夹</div>
+          <p class="text-[11px] text-white/55 leading-relaxed">持久化授权音乐目录，自动配对外置 .lrc 歌词</p>
+        </div>
+      </button>
+    </div>
+
+    <p class="text-[11px] leading-relaxed text-white/45 px-1">扫描本机音乐并补齐封面与内嵌歌词；外置 .lrc 歌词会从已关联的文件夹自动配对。</p>
+    <div id="bound-folders-container" class="hidden space-y-2 pt-2 border-t border-white/10"></div>
+  </div>
+
+  <!-- 15. Shared Sort Mode Sheet (Library & Playlist) -->
+  <div id="sheet-sort-menu" class="fixed left-3 right-3 bottom-3 z-50 liquid-sheet rounded-[34px] translate-y-[115%] transition-transform duration-300 max-w-xl mx-auto p-5 space-y-3" style="padding-bottom: calc(var(--safe-bottom) + 22px);">
+    <div class="w-10 h-1 rounded-full bg-white/25 mx-auto"></div>
+    <div class="flex items-center justify-between pb-1">
+      <h3 id="sort-sheet-title" class="text-base font-bold text-white">排序方式</h3>
+      <button class="btn-close-sheets text-xs text-white/65 hover:text-white px-2.5 py-1 rounded-full bg-white/10">关闭</button>
+    </div>
+    <div id="sort-sheet-view-group" class="space-y-2 pb-2 border-b border-white/10">
+      <div class="text-[11px] font-medium text-white/50 px-1">视图模式</div>
+      <div class="grid grid-cols-3 gap-2">
+        <button data-lib-view="list" class="lib-view-opt-btn w-full py-2.5 px-3 rounded-2xl bg-white/8 hover:bg-white/14 flex flex-col items-start justify-center gap-0.5 text-left transition">
+          <span class="text-[13px] font-medium text-white">列表</span>
+          <span class="lib-view-opt-check text-[10px] font-semibold fg-accent-text hidden">✓ 当前</span>
+        </button>
+        <button data-lib-view="canvas" class="lib-view-opt-btn w-full py-2.5 px-3 rounded-2xl bg-white/8 hover:bg-white/14 flex flex-col items-start justify-center gap-0.5 text-left transition">
+          <span class="text-[13px] font-medium text-white">海报画布</span>
+          <span class="lib-view-opt-check text-[10px] font-semibold fg-accent-text hidden">✓ 当前</span>
+        </button>
+        <button data-lib-view="coverflow" class="lib-view-opt-btn w-full py-2.5 px-3 rounded-2xl bg-white/8 hover:bg-white/14 flex flex-col items-start justify-center gap-0.5 text-left transition">
+          <span class="text-[13px] font-medium text-white">iPod 音乐流</span>
+          <span class="lib-view-opt-check text-[10px] font-semibold fg-accent-text hidden">✓ 当前</span>
+        </button>
+      </div>
+    </div>
+    <div class="space-y-2">
+      <button data-sort-opt="default" class="sort-opt-btn w-full py-3 px-4 rounded-2xl bg-white/8 hover:bg-white/14 flex items-center justify-between text-left transition">
+        <span class="text-sm font-medium text-white">默认添加</span>
+        <span class="sort-opt-check text-xs font-semibold fg-accent-text hidden">✓ 当前</span>
+      </button>
+      <button data-sort-opt="title" class="sort-opt-btn w-full py-3 px-4 rounded-2xl bg-white/8 hover:bg-white/14 flex items-center justify-between text-left transition">
+        <span class="text-sm font-medium text-white">歌曲名称 (A-Z)</span>
+        <span class="sort-opt-check text-xs font-semibold fg-accent-text hidden">✓ 当前</span>
+      </button>
+      <button data-sort-opt="artist" class="sort-opt-btn w-full py-3 px-4 rounded-2xl bg-white/8 hover:bg-white/14 flex items-center justify-between text-left transition">
+        <span class="text-sm font-medium text-white">歌手名称 (A-Z)</span>
+        <span class="sort-opt-check text-xs font-semibold fg-accent-text hidden">✓ 当前</span>
+      </button>
+      <button data-sort-opt="album" class="sort-opt-btn w-full py-3 px-4 rounded-2xl bg-white/8 hover:bg-white/14 flex items-center justify-between text-left transition">
+        <span class="text-sm font-medium text-white">专辑名称 (A-Z)</span>
+        <span class="sort-opt-check text-xs font-semibold fg-accent-text hidden">✓ 当前</span>
+      </button>
+      <button data-sort-opt="custom" class="sort-opt-btn w-full py-3 px-4 rounded-2xl bg-white/8 hover:bg-white/14 flex items-center justify-between text-left transition">
+        <div>
+          <div class="text-sm font-medium text-white">自定义排列</div>
+          <div class="text-[11px] text-white/50 mt-0.5">手动上移 / 下移歌曲并持久化保存顺序</div>
+        </div>
+        <span class="sort-opt-check text-xs font-semibold fg-accent-text hidden">✓ 当前</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- 16. Canvas Mode Unified Floating Subview Sheet (Albums / Artists / Playlists / Stats / Settings) -->
+  <div id="sheet-canvas-subview" class="fixed left-3 right-3 bottom-3 z-50 liquid-sheet rounded-[34px] translate-y-[115%] transition-transform duration-300 max-w-xl mx-auto p-5 flex flex-col max-h-[80vh]" style="padding-bottom: calc(var(--safe-bottom) + 20px);">
+    <div class="w-10 h-1 rounded-full bg-white/25 mx-auto mb-3 shrink-0"></div>
+    <div id="canvas-subview-header" class="flex items-center justify-between gap-2 pb-3 border-b border-white/10 shrink-0"></div>
+    <div id="canvas-subview-body" class="flex-1 overflow-y-auto no-scrollbar pt-3 space-y-2"></div>
+  </div>
+
+  <!-- 17. iPod Music Flow DIY Sheet (Wheel FX / Top Lyric Exit FX / Landscape Cover Style) -->
+  <div id="sheet-cf-diy" class="fixed left-3 right-3 bottom-3 z-50 liquid-sheet rounded-[34px] translate-y-[115%] transition-transform duration-300 max-w-xl mx-auto p-5 flex flex-col max-h-[82vh]" style="padding-bottom: calc(var(--safe-bottom) + 20px);" aria-label="iPod 音乐流 DIY 设置">
+    <div class="w-10 h-1 rounded-full bg-white/25 mx-auto mb-3 shrink-0"></div>
+    <div class="flex items-center justify-between gap-2 pb-3 border-b border-white/10 shrink-0">
+      <div class="flex items-center gap-2 min-w-0">
+        <span class="w-7 h-7 rounded-full bg-sky-400/20 border border-sky-300/35 flex items-center justify-center text-sky-200 shrink-0">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z"/></svg>
+        </span>
+        <div class="min-w-0">
+          <h3 class="text-sm font-bold text-white truncate">iPod 音乐流 DIY</h3>
+          <p class="text-[10.5px] text-white/50 truncate">竖屏滚轮动效 · 顶栏歌词特效 · 横屏封面样式</p>
+        </div>
+      </div>
+      <button id="btn-cf-diy-close" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white/80 text-xs transition active:scale-90 shrink-0" aria-label="关闭">✕</button>
+    </div>
+    <div class="flex-1 overflow-y-auto no-scrollbar pt-3.5 space-y-4">
+      <!-- Section 1: Portrait Click Wheel DIY Styles -->
+      <div class="space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold text-white/85">竖屏圆形播放器样式</span>
+          <span class="text-[10px] text-white/45">高清动态视觉</span>
+        </div>
+        <div class="grid grid-cols-5 gap-1.5">
+          <button type="button" data-cf-wheel-style="classic" class="cf-diy-opt flex flex-col items-center gap-1.5 text-center px-1">
+            <span class="w-9 h-9 rounded-full border border-white/25 bg-gradient-to-br from-white/20 to-slate-900/80 flex items-center justify-center">
+              <span class="w-3 h-3 rounded-full border border-white/40 bg-white/15"></span>
+            </span>
+            <span class="text-[10.5px] font-semibold text-white leading-tight">经典玻璃</span>
+          </button>
+          <button type="button" data-cf-wheel-style="soundwave" class="cf-diy-opt flex flex-col items-center gap-1.5 text-center px-1">
+            <span class="w-9 h-9 rounded-full border border-pink-300/45 flex items-center justify-center relative overflow-hidden" style="background: radial-gradient(circle at 25% 50%, rgba(244,114,182,0.58), transparent 58%), radial-gradient(circle at 75% 50%, rgba(56,189,248,0.62), transparent 58%), #090d16;">
+              <span class="w-4 h-4 rounded-full border border-white/50 bg-black/55"></span>
+            </span>
+            <span class="text-[10.5px] font-semibold text-white leading-tight">声波霓虹</span>
+          </button>
+          <button type="button" data-cf-wheel-style="blackhole" class="cf-diy-opt flex flex-col items-center gap-1.5 text-center px-1">
+            <span class="w-9 h-9 rounded-full border border-amber-300/60 flex items-center justify-center relative overflow-hidden" style="background: radial-gradient(circle, #020204 38%, rgba(254,215,170,0.9) 52%, rgba(234,88,12,0.5) 70%, #050508 100%);">
+              <span class="w-8 h-[3px] -rotate-12 rounded-full bg-gradient-to-r from-orange-500/30 via-amber-100 to-orange-500/30 blur-[0.4px]"></span>
+            </span>
+            <span class="text-[10.5px] font-semibold text-white leading-tight">星际黑洞</span>
+          </button>
+          <button type="button" data-cf-wheel-style="stardust" class="cf-diy-opt flex flex-col items-center gap-1.5 text-center px-1">
+            <span class="w-9 h-9 rounded-full border border-violet-300/55 flex items-center justify-center relative overflow-hidden" style="background: conic-gradient(from 40deg, rgba(56,189,248,0.6), rgba(168,85,247,0.6), rgba(244,114,182,0.55), rgba(52,211,153,0.5), rgba(56,189,248,0.6));">
+              <span class="w-4 h-4 rounded-full bg-slate-950/85 border border-white/40"></span>
+            </span>
+            <span class="text-[10.5px] font-semibold text-white leading-tight">星轨流光</span>
+          </button>
+          <button type="button" data-cf-wheel-style="custom" class="cf-diy-opt flex flex-col items-center gap-1.5 text-center px-1">
+            <span class="w-9 h-9 rounded-full border border-dashed border-sky-300/60 bg-sky-400/12 flex items-center justify-center text-sky-200 text-sm font-bold">＋</span>
+            <span class="text-[10.5px] font-semibold text-white leading-tight">自定义图</span>
+          </button>
+        </div>
+        <div id="cf-custom-wheel-panel" class="hidden rounded-2xl bg-white/6 border border-white/10 p-2.5 flex items-center justify-between gap-2 flex-wrap">
+          <div class="min-w-0 flex-1">
+            <div class="text-[11px] font-semibold text-white">自定义滚轮贴图</div>
+            <div id="cf-wheel-custom-status" class="text-[10px] text-white/50 truncate">支持透明 PNG / WebP（自动缩放优化）</div>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <input id="cf-wheel-upload-input" type="file" accept="image/png,image/webp,image/gif,image/*" class="hidden" />
+            <button id="btn-cf-wheel-upload" type="button" class="px-2.5 py-1 rounded-full bg-sky-400/25 border border-sky-300/45 text-[10.5px] font-semibold text-sky-100 active:scale-95 transition">上传图片</button>
+            <button id="btn-cf-wheel-tint-toggle" type="button" class="px-2.5 py-1 rounded-full bg-white/10 border border-white/15 text-[10.5px] font-semibold text-white/75 active:scale-95 transition">专辑色光晕</button>
+            <button id="btn-cf-wheel-clear" type="button" class="hidden px-2 py-1 rounded-full bg-rose-500/20 border border-rose-300/35 text-[10.5px] font-semibold text-rose-200 active:scale-95 transition">清除</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Section 2: Top Live Lyric Exit DIY Effects -->
+      <div class="space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold text-white/85">顶栏歌词退场特效</span>
+          <button id="btn-cf-lyric-fx-preview" type="button" class="px-2.5 py-0.5 rounded-full bg-sky-400/20 border border-sky-300/35 text-[10.5px] font-semibold text-sky-200 active:scale-95 transition">立即预览</button>
+        </div>
+        <div class="grid grid-cols-4 gap-2">
+          <button type="button" data-cf-lyric-fx="none" class="cf-diy-opt flex flex-col items-center gap-1 text-center">
+            <span class="text-base leading-none text-white/60">○</span>
+            <span class="text-[11px] font-semibold text-white">关闭</span>
+            <span class="text-[9.5px] text-white/45">纯净切句</span>
+          </button>
+          <button type="button" data-cf-lyric-fx="falling_star" class="cf-diy-opt flex flex-col items-center gap-1 text-center">
+            <span class="text-base leading-none text-sky-300">✦</span>
+            <span class="text-[11px] font-semibold text-white">坠星</span>
+            <span class="text-[9.5px] text-white/45">随机坠落 · 接续线闪光</span>
+          </button>
+          <button type="button" data-cf-lyric-fx="sakura" class="cf-diy-opt flex flex-col items-center gap-1 text-center">
+            <span class="text-base leading-none text-pink-300">✿</span>
+            <span class="text-[11px] font-semibold text-white">散华</span>
+            <span class="text-[9.5px] text-white/45">重瓣樱花 · 吹雪飘散</span>
+          </button>
+          <button type="button" data-cf-lyric-fx="frost" class="cf-diy-opt flex flex-col items-center gap-1 text-center">
+            <span class="text-base leading-none text-cyan-200">❄</span>
+            <span class="text-[11px] font-semibold text-white">冰霜</span>
+            <span class="text-[9.5px] text-white/45">寒雾凝晶 · 棱镜碎冰</span>
+          </button>
+          <button type="button" data-cf-lyric-fx="ember" class="cf-diy-opt flex flex-col items-center gap-1 text-center">
+            <span class="text-base leading-none text-amber-300">✺</span>
+            <span class="text-[11px] font-semibold text-white">萤火</span>
+            <span class="text-[9.5px] text-white/45">夏夜流萤 · 暖金光尾</span>
+          </button>
+          <button type="button" data-cf-lyric-fx="ink" class="cf-diy-opt flex flex-col items-center gap-1 text-center">
+            <span class="text-base leading-none text-teal-200">◎</span>
+            <span class="text-[11px] font-semibold text-white">水墨</span>
+            <span class="text-[9.5px] text-white/45">宣纸青黛 · 笔意云烟</span>
+          </button>
+          <button type="button" data-cf-lyric-fx="prism" class="cf-diy-opt flex flex-col items-center gap-1 text-center">
+            <span class="text-base leading-none text-fuchsia-200">◈</span>
+            <span class="text-[11px] font-semibold text-white">棱镜色散</span>
+            <span class="text-[9.5px] text-white/45">三原色束 · 虹彩焦散</span>
+          </button>
+          <button type="button" data-cf-lyric-fx="butterfly" class="cf-diy-opt flex flex-col items-center gap-1 text-center">
+            <span class="text-base leading-none text-indigo-200">✧</span>
+            <span class="text-[11px] font-semibold text-white">琉璃光蝶</span>
+            <span class="text-[9.5px] text-white/45">光翼翩飞 · 磷粉星尘</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Section 3: Landscape Cover Flow Alternate Style -->
+      <div class="space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold text-white/85">横屏音乐封面样式</span>
+          <span class="text-[10px] text-white/45">横屏模式下生效</span>
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <button type="button" data-cf-land-style="coverflow" class="cf-diy-opt flex items-center gap-2.5 text-left px-3 py-2.5">
+            <span class="w-9 h-9 rounded-xl bg-white/10 border border-white/20 flex items-center justify-center shrink-0">
+              <svg class="w-4 h-4 text-white/85" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="7" y="5" width="10" height="10" rx="1.5"/><path stroke-linecap="round" d="M3 7v6M21 7v6M7 19h10"/></svg>
+            </span>
+            <div class="min-w-0">
+              <div class="text-xs font-semibold text-white">经典音乐流</div>
+              <div class="text-[10px] text-white/50 truncate">居中焦点 · 纯净镜面倒影</div>
+            </div>
+          </button>
+          <button type="button" data-cf-land-style="ribbon" class="cf-diy-opt flex items-center gap-2.5 text-left px-3 py-2.5">
+            <span class="w-9 h-9 rounded-xl bg-gradient-to-br from-sky-400/25 via-indigo-400/20 to-emerald-400/25 border border-sky-300/35 flex items-center justify-center shrink-0">
+              <svg class="w-4 h-4 text-sky-200" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6l4-1v14l-4-1V6zm6 0l4-1v14l-4-1V6zm6 0l4-1v14l-4-1V6z"/></svg>
+            </span>
+            <div class="min-w-0">
+              <div class="text-xs font-semibold text-white">棱镜卡廊</div>
+              <div class="text-[10px] text-white/50 truncate">3D 螺旋双面卡廊 · 抽卡翻转</div>
+            </div>
+          </button>
+        </div>
+      </div>
+
+      <!-- Section 3.5: Single-Video Live Motion Cover + Wheel Boost + Ribbon Pixel Shimmer Toggles -->
+      <div class="pt-1 border-t border-white/10 space-y-2">
+        <button id="btn-cf-live-motion-toggle" type="button" class="w-full py-2.5 px-3.5 rounded-2xl bg-white/7 hover:bg-white/12 active:scale-[0.98] flex items-center justify-between text-left transition">
+          <div class="min-w-0 pr-2">
+            <div class="text-xs font-semibold text-white">正在播放封面动态化</div>
+            <div class="text-[10.5px] text-white/50 truncate">居中播放卡自动启用动态封面，滑动时切回静态图</div>
+          </div>
+          <span id="cf-live-motion-pill" class="px-2.5 py-0.5 rounded-full text-[10.5px] font-bold bg-sky-400/25 text-sky-200 border border-sky-300/45 shrink-0">已开启</span>
+        </button>
+        <button id="btn-cf-wheel-boost-toggle" type="button" class="w-full py-2.5 px-3.5 rounded-2xl bg-white/7 hover:bg-white/12 active:scale-[0.98] flex items-center justify-between text-left transition">
+          <div class="min-w-0 pr-2">
+            <div class="text-xs font-semibold text-white">滚轮转动联动加速</div>
+            <div class="text-[10.5px] text-white/50 truncate">开启后旋转玻璃滚轮时，动态声波 / 黑洞 / 星轨顺手势短暂加速</div>
+          </div>
+          <span id="cf-wheel-boost-pill" class="px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold bg-white/10 text-white/50 border border-white/15 shrink-0">已关闭</span>
+        </button>
+        <button id="btn-cf-ribbon-shimmer-toggle" type="button" class="w-full py-2.5 px-3.5 rounded-2xl bg-white/7 hover:bg-white/12 active:scale-[0.98] flex items-center justify-between text-left transition">
+          <div class="min-w-0 pr-2">
+            <div class="text-xs font-semibold text-white">棱镜卡廊像素流光</div>
+            <div class="text-[10.5px] text-white/50 truncate">横屏卡廊重叠像素方块叠加缓速极光流光渐变</div>
+          </div>
+          <span id="cf-ribbon-shimmer-pill" class="px-2.5 py-0.5 rounded-full text-[10.5px] font-bold bg-sky-400/25 text-sky-200 border border-sky-300/45 shrink-0">已开启</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 18. iPod Music Flow Quick Jump Index Sheet (A-Z Pinyin / Decade / Source) -->
+  <div id="sheet-cf-index" class="fixed left-3 right-3 bottom-3 z-50 liquid-sheet rounded-[34px] translate-y-[115%] transition-transform duration-300 max-w-xl mx-auto p-5 flex flex-col max-h-[76vh]" style="padding-bottom: calc(var(--safe-bottom) + 18px);" aria-label="大曲库快速跳转索引">
+    <div class="w-10 h-1 rounded-full bg-white/25 mx-auto mb-3 shrink-0"></div>
+    <div class="flex items-center justify-between gap-2 pb-3 border-b border-white/10 shrink-0">
+      <div class="min-w-0">
+        <h3 class="text-sm font-bold text-white truncate">快速跳转索引</h3>
+        <p id="cf-index-sub" class="text-[10.5px] text-white/50 truncate">点选分组瞬间飞至目标位置</p>
+      </div>
+      <button id="btn-cf-index-close" type="button" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white/80 text-xs transition active:scale-90 shrink-0" aria-label="关闭">✕</button>
+    </div>
+    <div id="cf-index-tabs" class="flex items-center gap-2 pt-3 pb-2.5 shrink-0">
+      <button type="button" data-cf-idx-mode="alpha" class="cf-idx-tab is-active">A–Z 拼音</button>
+      <button type="button" data-cf-idx-mode="year" class="cf-idx-tab">年代</button>
+    </div>
+    <div id="cf-index-body" class="flex-1 overflow-y-auto no-scrollbar pb-1"></div>
+  </div>
+
+  <!-- 19. Library Health Check & Batch Metadata / Source Repair Sheet (#9) -->
+  <div id="sheet-library-health" class="fixed left-3 right-3 bottom-3 z-50 liquid-sheet rounded-[34px] translate-y-[115%] transition-transform duration-300 max-w-xl mx-auto p-5 flex flex-col max-h-[84vh]" style="padding-bottom: calc(var(--safe-bottom) + 20px);" aria-label="曲库健康体检与元数据补全">
+    <div class="w-10 h-1 rounded-full bg-white/25 mx-auto mb-3 shrink-0"></div>
+    <div class="flex items-center justify-between gap-2 pb-3 border-b border-white/10 shrink-0">
+      <div class="min-w-0">
+        <h3 class="text-base font-bold text-white truncate">曲库健康体检</h3>
+        <p class="text-[11px] text-white/50 truncate">曲库完整度诊断 · 缺封面/缺歌词统计 · 同名多版本优选</p>
+      </div>
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button id="btn-health-rescan" type="button" class="px-2.5 py-1 rounded-full bg-white/10 hover:bg-white/18 text-[11px] font-medium text-sky-200 transition">重新体检</button>
+        <button class="btn-close-sheets px-2.5 py-1 rounded-full bg-white/10 text-[11px] text-white/80">关闭</button>
+      </div>
+    </div>
+
+    <div class="flex-1 overflow-y-auto no-scrollbar pt-3.5 space-y-3.5">
+      <!-- Score & Diagnostics Grid -->
+      <div class="rounded-2xl bg-white/[0.06] border border-white/10 p-3.5 space-y-2.5">
+        <div class="flex items-baseline justify-between">
+          <div class="flex items-baseline gap-1.5">
+            <span id="health-score-num" class="text-3xl font-extrabold tabular-nums text-emerald-300">100</span>
+            <span class="text-xs text-white/55">健康分</span>
+          </div>
+          <span id="health-stat-total" class="text-xs text-white/60 tabular-nums">共 0 首曲目</span>
+        </div>
+        <div class="w-full h-1.5 rounded-full bg-white/10 overflow-hidden">
+          <div id="health-score-bar" class="h-full rounded-full bg-gradient-to-r from-emerald-400 via-sky-400 to-indigo-400 transition-all duration-500" style="width:100%;"></div>
+        </div>
+        <div class="grid grid-cols-3 gap-2 pt-1 text-center">
+          <div class="rounded-xl bg-black/25 py-2 px-1.5">
+            <div id="health-stat-missing-cover" class="text-sm font-bold text-amber-200 tabular-nums">0</div>
+            <div class="text-[10px] text-white/45">缺封面</div>
+          </div>
+          <div class="rounded-xl bg-black/25 py-2 px-1.5">
+            <div id="health-stat-missing-lrc" class="text-sm font-bold text-sky-200 tabular-nums">0</div>
+            <div class="text-[10px] text-white/45">缺歌词</div>
+          </div>
+          <div class="rounded-xl bg-black/25 py-2 px-1.5">
+            <div id="health-stat-dupes" class="text-sm font-bold text-violet-200 tabular-nums">0</div>
+            <div class="text-[10px] text-white/45">同名多版本</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Smart Duplicate Folding Toggle -->
+      <div class="rounded-2xl bg-white/[0.06] border border-white/10 px-3.5 py-2.5 flex items-center justify-between gap-3">
+        <div class="min-w-0">
+          <div class="text-xs font-semibold text-white">同名多版本智能折叠</div>
+          <div class="text-[10.5px] text-white/50 truncate">同名歌曲（FLAC / MP3 等多版本）自动折叠并优先播最高音质</div>
+        </div>
+        <button id="btn-health-collapse-toggle" type="button" class="w-10 h-5 rounded-full bg-white/15 p-0.5 transition-colors flex items-center justify-start shrink-0" aria-label="开关同名多版本智能折叠">
+          <span class="w-4 h-4 rounded-full bg-white shadow"></span>
+        </button>
+      </div>
+
+
+      <!-- Live Background Queue Progress -->
+      <div id="health-progress-wrap" class="hidden rounded-2xl bg-black/35 border border-white/12 p-3 space-y-2">
+        <div class="flex items-center justify-between gap-2 text-[11px]">
+          <span id="health-progress-label" class="text-white/85 truncate">正在准备队列...</span>
+          <div class="flex items-center gap-2 shrink-0">
+            <span id="health-progress-pct" class="font-mono text-sky-300 tabular-nums">0%</span>
+            <button id="btn-health-stop" type="button" class="px-2 py-0.5 rounded-full bg-rose-500/25 text-rose-200 text-[10px] font-semibold">停止</button>
+          </div>
+        </div>
+        <div class="w-full h-1.5 rounded-full bg-white/10 overflow-hidden">
+          <div id="health-progress-bar" class="h-full rounded-full bg-sky-400 transition-all duration-200" style="width:0%;"></div>
+        </div>
+        <div id="health-log-box" class="max-h-24 overflow-y-auto no-scrollbar text-[10.5px] font-mono text-white/55 space-y-0.5"></div>
+      </div>
+
+      <!-- Duplicate Version Groups Preview -->
+      <div class="space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold text-white/80">同名多版本分组</span>
+          <span class="text-[10px] text-white/45">自动标出最高音质主版本</span>
+        </div>
+        <div id="health-dupes-list" class="space-y-1.5"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 20. Lyric Annotation / Single-Track Listening Diary Sheet (#11) -->
+  <div id="sheet-lyric-note" class="fixed left-3 right-3 bottom-3 z-50 liquid-sheet rounded-[34px] translate-y-[115%] transition-transform duration-300 max-w-xl mx-auto p-5 flex flex-col max-h-[82vh]" style="padding-bottom: calc(var(--safe-bottom) + 20px);" aria-label="歌词批注与听歌日记">
+    <div class="w-10 h-1 rounded-full bg-white/25 mx-auto mb-3 shrink-0"></div>
+    <div class="flex items-center justify-between gap-2 pb-3 border-b border-white/10 shrink-0">
+      <div class="min-w-0">
+        <h3 class="text-base font-bold text-white truncate">歌词批注 · 听歌日记</h3>
+        <p class="text-[11px] text-white/50 truncate">下次听到这句歌词时将以玻璃气泡轻柔浮现，也可印入歌词海报</p>
+      </div>
+      <button class="btn-close-sheets px-2.5 py-1 rounded-full bg-white/10 text-[11px] text-white/80 shrink-0">关闭</button>
+    </div>
+
+    <div class="flex-1 overflow-y-auto no-scrollbar pt-3.5 space-y-3.5">
+      <div class="rounded-2xl bg-white/[0.06] border border-white/10 px-3.5 py-2.5">
+        <div class="text-[10px] text-sky-200/75 font-semibold">批注原句</div>
+        <div id="lyric-note-quote" class="text-sm font-bold text-white mt-1 leading-snug">请选择一句歌词</div>
+      </div>
+
+      <div class="space-y-1.5">
+        <div class="text-[11px] text-white/60">此刻心情 / 场景标签</div>
+        <div class="flex flex-wrap gap-1.5">
+          <button type="button" data-note-mood="深夜" class="lyric-note-mood-btn px-2.5 py-1 rounded-full text-[11px] font-medium bg-white/10 text-white/75 border border-white/10 transition">🌙 深夜</button>
+          <button type="button" data-note-mood="通勤" class="lyric-note-mood-btn px-2.5 py-1 rounded-full text-[11px] font-medium bg-white/10 text-white/75 border border-white/10 transition">🚇 通勤</button>
+          <button type="button" data-note-mood="雨天" class="lyric-note-mood-btn px-2.5 py-1 rounded-full text-[11px] font-medium bg-white/10 text-white/75 border border-white/10 transition">🌧️ 雨天</button>
+          <button type="button" data-note-mood="心动" class="lyric-note-mood-btn px-2.5 py-1 rounded-full text-[11px] font-medium bg-white/10 text-white/75 border border-white/10 transition">✨ 心动</button>
+          <button type="button" data-note-mood="治愈" class="lyric-note-mood-btn px-2.5 py-1 rounded-full text-[11px] font-medium bg-white/10 text-white/75 border border-white/10 transition">🌿 治愈</button>
+          <button type="button" data-note-mood="循环" class="lyric-note-mood-btn px-2.5 py-1 rounded-full text-[11px] font-medium bg-white/10 text-white/75 border border-white/10 transition">🔁 循环</button>
+        </div>
+      </div>
+
+      <div class="space-y-1.5">
+        <textarea id="lyric-note-input" rows="3" maxlength="160" placeholder="写下听到这句歌词时的心情、画面或故事（最多 160 字）..." class="w-full p-3 rounded-2xl bg-black/40 border border-white/15 text-xs text-white placeholder-white/35 outline-none focus:border-sky-300/60 resize-none"></textarea>
+        <div class="flex items-center justify-between gap-2">
+          <button id="btn-lyric-note-delete" type="button" class="hidden px-3 py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/30 text-xs font-medium text-rose-200 transition">删除批注</button>
+          <button id="btn-lyric-note-save" type="button" class="ml-auto px-5 py-2 rounded-xl bg-white text-zinc-950 text-xs font-bold active:scale-95 transition">保存批注</button>
+        </div>
+      </div>
+
+      <div class="pt-2 border-t border-white/10 space-y-2">
+        <div class="text-xs font-semibold text-white/75">本曲全部日记批注</div>
+        <div id="lyric-note-track-list" class="space-y-1.5"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 21. Home Background Wallpaper Sub-Sheet -->
+  <div id="sheet-home-bg-settings" class="fixed left-3 right-3 bottom-3 z-50 liquid-sheet rounded-[34px] translate-y-[115%] transition-transform duration-300 max-w-xl mx-auto p-5 space-y-4 max-h-[82vh] overflow-y-auto no-scrollbar" style="padding-bottom: calc(var(--safe-bottom) + 22px);" aria-label="主页背景设置">
+    <div class="w-10 h-1 rounded-full bg-white/25 mx-auto"></div>
+    <div class="flex items-center justify-between gap-2 pb-2 border-b border-white/10">
+      <div class="min-w-0">
+        <h3 class="text-base font-bold text-white truncate">主页背景设置</h3>
+        <p class="text-[11px] text-white/50 truncate">默认随当前封面生成动态流光，也可上传相册图片离线保存</p>
+      </div>
+      <button class="btn-close-sheets px-2.5 py-1 rounded-full bg-white/10 text-xs text-white/75 shrink-0">完成</button>
+    </div>
+    <div class="space-y-3.5">
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="btn-diy-home-upload" class="liquid-pill px-3.5 py-2 rounded-xl text-xs font-medium text-white">上传竖屏图片</button>
+        <button id="btn-diy-home-reset" class="px-3 py-2 rounded-xl bg-white/8 hover:bg-white/15 text-xs text-white/75">恢复默认流光</button>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="btn-diy-home-land-upload" class="liquid-pill px-3.5 py-2 rounded-xl text-xs font-medium text-sky-200">上传横屏壁纸</button>
+        <button id="btn-diy-home-land-reset" class="px-3 py-2 rounded-xl bg-white/8 hover:bg-white/15 text-xs text-white/75">清除横屏</button>
+        <span id="diy-home-land-status" class="text-[11px] text-white/45">未设置（默认沿用竖屏）</span>
+      </div>
+      <div class="space-y-1.5 pt-1">
+        <div class="flex justify-between text-xs text-white/70">
+          <span>主页背景暗化遮罩</span>
+          <span id="diy-home-dim-val" class="tabular-nums">45%</span>
+        </div>
+        <input id="diy-home-dim" type="range" min="0" max="85" value="45" class="feng-slider w-full" />
+      </div>
+      <div class="space-y-1.5">
+        <div class="flex justify-between text-xs text-white/70">
+          <span>主页背景高斯模糊</span>
+          <span id="diy-home-blur-val" class="tabular-nums">0px</span>
+        </div>
+        <input id="diy-home-blur" type="range" min="0" max="30" value="0" class="feng-slider w-full" />
+      </div>
+    </div>
+  </div>
+
+  <!-- 22. Now Playing Background Mode Sub-Sheet -->
+  <div id="sheet-player-bg-settings" class="fixed left-3 right-3 bottom-3 z-50 liquid-sheet rounded-[34px] translate-y-[115%] transition-transform duration-300 max-w-xl mx-auto p-5 space-y-4 max-h-[82vh] overflow-y-auto no-scrollbar" style="padding-bottom: calc(var(--safe-bottom) + 22px);" aria-label="播放页背景设置">
+    <div class="w-10 h-1 rounded-full bg-white/25 mx-auto"></div>
+    <div class="flex items-center justify-between gap-2 pb-2 border-b border-white/10">
+      <div class="min-w-0">
+        <h3 class="text-base font-bold text-white truncate">播放页背景设置</h3>
+        <p class="text-[11px] text-white/50 truncate">独立定制全屏播放界面的背景氛围</p>
+      </div>
+      <button class="btn-close-sheets px-2.5 py-1 rounded-full bg-white/10 text-xs text-white/75 shrink-0">完成</button>
+    </div>
+    <div class="space-y-3.5">
+      <div class="grid grid-cols-3 gap-2">
+        <button data-player-bg="aurora" class="diy-player-bg-btn py-2.5 px-2 rounded-xl text-xs font-medium bg-white/20 text-white border border-white/25">封面流光溢彩</button>
+        <button data-player-bg="custom" class="diy-player-bg-btn py-2.5 px-2 rounded-xl text-xs font-medium bg-white/8 text-white/70 border border-transparent">自定义壁纸</button>
+        <button data-player-bg="oled" class="diy-player-bg-btn py-2.5 px-2 rounded-xl text-xs font-medium bg-white/8 text-white/70 border border-transparent">纯净深邃黑</button>
+      </div>
+      <div class="space-y-3 pt-1">
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="btn-diy-player-upload" class="liquid-pill px-3.5 py-2 rounded-xl text-xs font-medium text-white">上传竖屏图片</button>
+          <button id="btn-diy-player-reset" class="px-3 py-2 rounded-xl bg-white/8 hover:bg-white/15 text-xs text-white/75">清除图片</button>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="btn-diy-player-land-upload" class="liquid-pill px-3.5 py-2 rounded-xl text-xs font-medium text-sky-200">上传横屏壁纸</button>
+          <button id="btn-diy-player-land-reset" class="px-3 py-2 rounded-xl bg-white/8 hover:bg-white/15 text-xs text-white/75">清除横屏</button>
+          <span id="diy-player-land-status" class="text-[11px] text-white/45">未设置（默认沿用竖屏）</span>
+        </div>
+        <div class="space-y-1.5">
+          <div class="flex justify-between text-xs text-white/70">
+            <span>播放页暗化遮罩</span>
+            <span id="diy-player-dim-val" class="tabular-nums">45%</span>
+          </div>
+          <input id="diy-player-dim" type="range" min="0" max="85" value="45" class="feng-slider w-full" />
+        </div>
+        <div class="space-y-1.5">
+          <div class="flex justify-between text-xs text-white/70">
+            <span>播放页高斯模糊</span>
+            <span id="diy-player-blur-val" class="tabular-nums">8px</span>
+          </div>
+          <input id="diy-player-blur" type="range" min="0" max="30" value="8" class="feng-slider w-full" />
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Banner -->
+  <!-- ==================== STANDALONE FULLSCREEN EQ VIEW (Apple Cash Obsidian Pro Studio) ==================== -->
+  <div id="eq-fullscreen-modal" class="app-screen-shell fixed inset-0 z-[60] translate-y-full transition-transform duration-300 ease-out flex flex-col overflow-hidden bg-[#06070a]">
+    <header class="relative z-10 px-4 sm:px-6 pb-3 flex items-center justify-between gap-3 shrink-0" style="padding-top: calc(var(--safe-top) + 12px);">
+      <div class="flex items-center gap-3 min-w-0">
+        <button id="btn-eq-close" class="w-10 h-10 rounded-full bg-white/8 hover:bg-white/15 border border-white/12 flex items-center justify-center text-white shrink-0 transition" aria-label="返回">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" /></svg>
+        </button>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <h1 class="text-lg font-bold tracking-tight text-white truncate">音效设置</h1>
+            <span class="px-1.5 py-0.5 rounded-md bg-white/8 border border-white/12 text-[9px] font-semibold tracking-widest text-emerald-200/90 uppercase">STUDIO</span>
+          </div>
+          <p id="eq-view-ios-notice" class="hidden text-[10px] text-amber-300/90 truncate">原生播放模式下暂不生效（仍可调音与存预设）</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="btn-eq-ab-compare" class="px-2.5 py-1 rounded-full bg-white/8 hover:bg-white/15 border border-white/12 text-[11px] font-semibold text-white/80 transition active:scale-95" title="直通对比原声与均衡效果">A/B 对比</button>
+        <button id="btn-fx-eq-toggle" class="w-11 h-6 rounded-full bg-white/15 p-0.5 transition-colors flex items-center justify-start" aria-label="开关均衡器">
+          <span class="w-5 h-5 rounded-full bg-white shadow"></span>
+        </button>
+      </div>
+    </header>
+
+    <div id="eq-scroll-viewport" class="relative z-10 flex-1 overflow-y-auto no-scrollbar w-full px-4 sm:px-6 pb-16" style="-webkit-overflow-scrolling: touch;">
+      <div class="max-w-xl w-full mx-auto space-y-4">
+      <!-- Apple Cash–Inspired Obsidian Holographic Dot-Matrix Analyzer Card -->
+      <div class="eq-obsidian-card rounded-[28px] p-4 space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="w-2 h-2 rounded-full bg-emerald-300 shadow-[0_0_8px_rgba(110,231,183,0.8)] shrink-0"></span>
+            <span id="eq-current-preset-label" class="text-xs font-semibold text-white tracking-tight truncate">平坦</span>
+          </div>
+          <div class="flex items-center gap-2 text-[10px] font-mono text-white/50 shrink-0 tabular-nums">
+            <span id="eq-headroom-val">PEAK 0.0 dB</span>
+            <span class="text-white/25">|</span>
+            <span id="eq-master-status-lbl" class="text-emerald-200/80">BYPASS</span>
+          </div>
+        </div>
+
+        <div class="relative w-full h-52 rounded-2xl bg-[#07080a] overflow-hidden touch-none select-none">
+          <canvas id="eq-curve-canvas" class="w-full h-full block"></canvas>
+        </div>
+
+        <div class="flex items-center justify-between text-[10px] font-mono text-white/45 px-2 tabular-nums">
+          <span>60Hz</span><span>230Hz</span><span>910Hz</span><span>3.6kHz</span><span>14kHz</span>
+        </div>
+      </div>
+
+      <!-- 5-Band Pro Vertical Studio Console Faders -->
+      <div class="eq-obsidian-card rounded-[28px] p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] font-semibold tracking-wider text-white/75 uppercase">5-Band Parametric Console</span>
+          <div class="flex items-center gap-2">
+            <span class="text-[10px] text-white/40">双击归零</span>
+            <button id="btn-eq-reset-all" class="px-2.5 py-1 rounded-full bg-white/8 hover:bg-white/15 border border-white/10 text-[10px] font-medium text-white/85 transition active:scale-95">全部归零</button>
+          </div>
+        </div>
+
+        <div id="fx-eq-sliders" class="grid grid-cols-5 gap-2 pt-1 pb-1">
+          <div class="eq-band-row flex flex-col items-center gap-2" data-eq-band="0">
+            <span id="eq-val-0" class="text-[11px] font-mono font-semibold text-emerald-200 tabular-nums">0.0</span>
+            <div class="relative flex items-center justify-center w-11 py-1">
+              <div class="eq-vfader-track">
+                <div class="eq-vfader-zero"></div>
+                <div id="eq-fill-0" class="eq-vfader-fill" style="bottom:50%;height:0%;"></div>
+                <div id="eq-thumb-0" class="eq-vfader-thumb" style="bottom:50%;"></div>
+              </div>
+              <input id="eq-slider-0" data-eq-band="0" type="range" min="-12" max="12" step="0.5" value="0" class="eq-vfader-input eq-band-slider" aria-label="60Hz" />
+            </div>
+            <div class="text-center leading-tight">
+              <div class="text-[11px] font-mono font-semibold text-white/85">60</div>
+              <div class="text-[9px] font-mono text-white/35">LS · Hz</div>
+            </div>
+          </div>
+
+          <div class="eq-band-row flex flex-col items-center gap-2" data-eq-band="1">
+            <span id="eq-val-1" class="text-[11px] font-mono font-semibold text-emerald-200 tabular-nums">0.0</span>
+            <div class="relative flex items-center justify-center w-11 py-1">
+              <div class="eq-vfader-track">
+                <div class="eq-vfader-zero"></div>
+                <div id="eq-fill-1" class="eq-vfader-fill" style="bottom:50%;height:0%;"></div>
+                <div id="eq-thumb-1" class="eq-vfader-thumb" style="bottom:50%;"></div>
+              </div>
+              <input id="eq-slider-1" data-eq-band="1" type="range" min="-12" max="12" step="0.5" value="0" class="eq-vfader-input eq-band-slider" aria-label="230Hz" />
+            </div>
+            <div class="text-center leading-tight">
+              <div class="text-[11px] font-mono font-semibold text-white/85">230</div>
+              <div class="text-[9px] font-mono text-white/35">PK · Hz</div>
+            </div>
+          </div>
+
+          <div class="eq-band-row flex flex-col items-center gap-2" data-eq-band="2">
+            <span id="eq-val-2" class="text-[11px] font-mono font-semibold text-amber-200 tabular-nums">0.0</span>
+            <div class="relative flex items-center justify-center w-11 py-1">
+              <div class="eq-vfader-track">
+                <div class="eq-vfader-zero"></div>
+                <div id="eq-fill-2" class="eq-vfader-fill" style="bottom:50%;height:0%;"></div>
+                <div id="eq-thumb-2" class="eq-vfader-thumb" style="bottom:50%;"></div>
+              </div>
+              <input id="eq-slider-2" data-eq-band="2" type="range" min="-12" max="12" step="0.5" value="0" class="eq-vfader-input eq-band-slider" aria-label="910Hz" />
+            </div>
+            <div class="text-center leading-tight">
+              <div class="text-[11px] font-mono font-semibold text-white/85">910</div>
+              <div class="text-[9px] font-mono text-white/35">PK · Hz</div>
+            </div>
+          </div>
+
+          <div class="eq-band-row flex flex-col items-center gap-2" data-eq-band="3">
+            <span id="eq-val-3" class="text-[11px] font-mono font-semibold text-amber-200 tabular-nums">0.0</span>
+            <div class="relative flex items-center justify-center w-11 py-1">
+              <div class="eq-vfader-track">
+                <div class="eq-vfader-zero"></div>
+                <div id="eq-fill-3" class="eq-vfader-fill" style="bottom:50%;height:0%;"></div>
+                <div id="eq-thumb-3" class="eq-vfader-thumb" style="bottom:50%;"></div>
+              </div>
+              <input id="eq-slider-3" data-eq-band="3" type="range" min="-12" max="12" step="0.5" value="0" class="eq-vfader-input eq-band-slider" aria-label="3.6kHz" />
+            </div>
+            <div class="text-center leading-tight">
+              <div class="text-[11px] font-mono font-semibold text-white/85">3.6k</div>
+              <div class="text-[9px] font-mono text-white/35">PK · Hz</div>
+            </div>
+          </div>
+
+          <div class="eq-band-row flex flex-col items-center gap-2" data-eq-band="4">
+            <span id="eq-val-4" class="text-[11px] font-mono font-semibold text-rose-200 tabular-nums">0.0</span>
+            <div class="relative flex items-center justify-center w-11 py-1">
+              <div class="eq-vfader-track">
+                <div class="eq-vfader-zero"></div>
+                <div id="eq-fill-4" class="eq-vfader-fill" style="bottom:50%;height:0%;"></div>
+                <div id="eq-thumb-4" class="eq-vfader-thumb" style="bottom:50%;"></div>
+              </div>
+              <input id="eq-slider-4" data-eq-band="4" type="range" min="-12" max="12" step="0.5" value="0" class="eq-vfader-input eq-band-slider" aria-label="14kHz" />
+            </div>
+            <div class="text-center leading-tight">
+              <div class="text-[11px] font-mono font-semibold text-white/85">14k</div>
+              <div class="text-[9px] font-mono text-white/35">HS · Hz</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Official Built-in Presets (Grouped: 4 Default + 4 Brand Signature) -->
+      <div class="eq-obsidian-card rounded-[28px] p-4 space-y-3.5">
+        <div class="space-y-2">
+          <div class="text-[11px] font-semibold tracking-wider text-white/55 uppercase">基础预设</div>
+          <div class="grid grid-cols-2 gap-2">
+            <button data-eq-preset="flat" class="fx-eq-preset-btn py-2.5 px-3 rounded-2xl text-xs font-medium bg-white/20 text-white text-left border border-white/10">平坦参考</button>
+            <button data-eq-preset="bass" class="fx-eq-preset-btn py-2.5 px-3 rounded-2xl text-xs font-medium bg-white/6 text-white/75 text-left border border-white/8">低音增强</button>
+            <button data-eq-preset="vocal" class="fx-eq-preset-btn py-2.5 px-3 rounded-2xl text-xs font-medium bg-white/6 text-white/75 text-left border border-white/8">人声清透</button>
+            <button data-eq-preset="electronic" class="fx-eq-preset-btn py-2.5 px-3 rounded-2xl text-xs font-medium bg-white/6 text-white/75 text-left border border-white/8">电子律动</button>
+          </div>
+        </div>
+        <div class="pt-2.5 border-t border-white/8 space-y-2">
+          <div class="text-[11px] font-semibold tracking-wider text-emerald-200/75 uppercase">特调大厂曲线</div>
+          <div class="grid grid-cols-2 gap-2">
+            <button data-eq-preset="harman" class="fx-eq-preset-btn py-2.5 px-3 rounded-2xl text-xs font-medium bg-white/6 text-white/75 text-left border border-white/8">哈曼目标曲线</button>
+            <button data-eq-preset="jbl" class="fx-eq-preset-btn py-2.5 px-3 rounded-2xl text-xs font-medium bg-white/6 text-white/75 text-left border border-white/8">JBL 风格</button>
+            <button data-eq-preset="sennheiser" class="fx-eq-preset-btn py-2.5 px-3 rounded-2xl text-xs font-medium bg-white/6 text-white/75 text-left border border-white/8">森海塞尔风格</button>
+            <button data-eq-preset="bose" class="fx-eq-preset-btn py-2.5 px-3 rounded-2xl text-xs font-medium bg-white/6 text-white/75 text-left border border-white/8">Bose 风格</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Spatial Reverb Ambiance Presets -->
+      <div class="eq-obsidian-card rounded-[28px] p-4 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="text-[11px] font-semibold tracking-wider text-sky-200/85 uppercase">空间氛围混响 · Spatial Reverb</span>
+          </div>
+          <span id="eq-reverb-status-lbl" class="px-2 py-0.5 rounded-full bg-white/8 border border-white/12 text-[10px] font-semibold text-white/70 shrink-0">关闭</span>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+          <button data-reverb-preset="off" class="fx-reverb-preset-btn py-2.5 px-3 rounded-2xl text-left border border-white/10 bg-white/20 text-white transition active:scale-[0.98]">
+            <div class="text-xs font-semibold">关闭</div>
+            <div class="text-[10px] text-white/50">纯净干声直出</div>
+          </button>
+          <button data-reverb-preset="hall" class="fx-reverb-preset-btn py-2.5 px-3 rounded-2xl text-left border border-white/8 bg-white/6 text-white/75 transition active:scale-[0.98]">
+            <div class="text-xs font-semibold">音乐大厅</div>
+            <div class="text-[10px] text-white/45">宏阔声场 · 交响厅堂</div>
+          </button>
+          <button data-reverb-preset="livehouse" class="fx-reverb-preset-btn py-2.5 px-3 rounded-2xl text-left border border-white/8 bg-white/6 text-white/75 transition active:scale-[0.98]">
+            <div class="text-xs font-semibold">Livehouse</div>
+            <div class="text-[10px] text-white/45">近场混响 · 温暖现场</div>
+          </button>
+          <button data-reverb-preset="vinyl_room" class="fx-reverb-preset-btn py-2.5 px-3 rounded-2xl text-left border border-white/8 bg-white/6 text-white/75 transition active:scale-[0.98]">
+            <div class="text-xs font-semibold">黑胶暖房</div>
+            <div class="text-[10px] text-white/45">木质小厅 · 复古润泽</div>
+          </button>
+          <button data-reverb-preset="midnight" class="fx-reverb-preset-btn py-2.5 px-3 rounded-2xl text-left border border-white/8 bg-white/6 text-white/75 transition active:scale-[0.98] col-span-2 sm:col-span-1">
+            <div class="text-xs font-semibold">深夜小窝</div>
+            <div class="text-[10px] text-white/45">幽远空灵 · 氛围包裹</div>
+          </button>
+        </div>
+      </div>
+
+      <!-- User Custom Presets + Import/Export -->
+      <div class="eq-obsidian-card rounded-[28px] p-4 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-semibold text-white/90">我的自定义预设</span>
+          <div class="flex items-center gap-1.5">
+            <button id="btn-eq-save-custom" class="px-3 py-1 rounded-full bg-emerald-300/20 hover:bg-emerald-300/30 border border-emerald-200/35 text-[11px] font-semibold text-emerald-100 transition active:scale-95">存为预设</button>
+            <button id="btn-eq-toggle-io" class="px-3 py-1 rounded-full bg-white/8 hover:bg-white/15 border border-white/10 text-[11px] font-medium text-white/80 transition active:scale-95">导入 / 导出</button>
+          </div>
+        </div>
+        <div id="eq-save-row" class="hidden flex items-center gap-2">
+          <input id="eq-custom-name-input" type="text" maxlength="24" placeholder="输入预设名称（如：深夜监听）" class="flex-1 px-3 py-2 rounded-xl bg-black/50 border border-white/15 text-xs text-white placeholder-white/35 outline-none focus:border-emerald-300/60" />
+          <button id="btn-eq-save-confirm" class="px-3.5 py-2 rounded-xl bg-emerald-300 text-zinc-950 text-xs font-bold shrink-0">保存</button>
+        </div>
+        <div id="eq-custom-presets-list" class="space-y-1.5"></div>
+        <div id="eq-io-panel" class="hidden pt-2 border-t border-white/10 space-y-2">
+          <textarea id="eq-io-textarea" rows="3" placeholder='粘贴预设 JSON，例如：{"name":"我的调音","gains":[2,1,0,1.5,2]}' class="w-full p-2.5 rounded-xl bg-black/55 border border-white/15 text-[11px] font-mono text-white/90 placeholder-white/35 outline-none focus:border-emerald-300/60"></textarea>
+          <div class="flex items-center justify-end gap-2">
+            <button id="btn-eq-export-json" class="px-3 py-1.5 rounded-xl bg-white/8 hover:bg-white/15 border border-white/10 text-[11px] font-medium text-white/85">导出当前并复制</button>
+            <button id="btn-eq-import-json" class="px-3 py-1.5 rounded-xl bg-emerald-300/20 hover:bg-emerald-300/30 border border-emerald-200/35 text-[11px] font-semibold text-emerald-100">校验并导入</button>
+          </div>
+        </div>
+      </div>
+          </div>
+    </div>
+  </div>
+
+  <div id="toast-banner" class="fixed left-1/2 -translate-x-1/2 z-[70] px-4 py-2.5 rounded-full liquid-dock text-xs font-medium text-white opacity-0 pointer-events-none transition-all duration-300 whitespace-nowrap" style="top: calc(var(--safe-top) + 14px);">
+    提示信息
+  </div>
+
+  <!-- =========================================================================
+       COMPLETE SELF-CONTAINED JAVASCRIPT ENGINE
+       ========================================================================= -->

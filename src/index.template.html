@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="FENG MUSIC" />
+  <meta name="theme-color" content="#090b10" />
+  <title>FENG MUSIC</title>
+
+  <link rel="apple-touch-icon" href="/icon-512.png" />
+  <link rel="icon" type="image/png" sizes="512x512" href="/icon-512.png" />
+  <link rel="manifest" href="/manifest.json" />
+
+  <!-- TAILWIND_CDN_TAG -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- /TAILWIND_CDN_TAG -->
+
+  <style>
+<!-- @include styles/01-base-theme.css --><!-- @include styles/02-coverflow-ipod.css --><!-- @include styles/03-responsive-stage-hud.css -->  </style>
+</head>
+<body>
+  <!-- Hidden Audio Engine & File Inputs -->
+  <audio id="audio-engine" preload="metadata" playsinline></audio>
+  <audio id="audio-stream-engine" preload="metadata" playsinline></audio>
+  <input id="file-import-input" type="file" accept=".mp3,.flac,.m4a,.wav,.ogg,.aac,.lrc,audio/*" multiple class="hidden" />
+  <input id="relink-file-input" type="file" accept=".mp3,.flac,.m4a,.wav,.ogg,.aac,audio/*" multiple class="hidden" />
+  <input id="bg-home-input" type="file" accept="image/*" class="hidden" />
+  <input id="bg-home-landscape-input" type="file" accept="image/*" class="hidden" />
+  <input id="bg-player-input" type="file" accept="image/*" class="hidden" />
+  <input id="bg-player-landscape-input" type="file" accept="image/*" class="hidden" />
+  <input id="track-cover-input" type="file" accept="image/*" class="hidden" />
+  <input id="playlist-cover-input" type="file" accept="image/*" class="hidden" />
+  <input id="backup-import-input" type="file" accept=".json,application/json" class="hidden" />
+
+  <!-- =========================================================================
+       FULL-BLEED BACKGROUND SHELL (Extends below iOS Home Indicator)
+       ========================================================================= -->
+  <div class="full-bleed-bg z-0 bg-[#090b10]" aria-hidden="true">
+    <!-- Dynamic 3-Color Mesh Aurora (pure radial gradient, zero offscreen blur-3xl GPU overhead) -->
+    <div id="home-aurora-layer" class="absolute inset-0 transition-opacity duration-500">
+      <div class="aurora-orb-1 absolute -top-32 -left-32 w-[110vw] h-[110vw] max-w-[680px] max-h-[680px] rounded-full opacity-40"></div>
+      <div class="aurora-orb-2 absolute top-1/4 -right-32 w-[105vw] h-[105vw] max-w-[640px] max-h-[640px] rounded-full opacity-35"></div>
+      <div class="aurora-orb-3 absolute -bottom-32 left-1/6 w-[115vw] h-[115vw] max-w-[700px] max-h-[700px] rounded-full opacity-30"></div>
+    </div>
+    <!-- Custom Home Wallpaper -->
+    <div id="home-custom-bg-layer" class="absolute inset-0 hidden">
+      <img id="home-custom-bg-img" src="" alt="" class="w-full h-full object-cover scale-125 transition-all duration-300" />
+      <div id="home-custom-bg-dim" class="absolute inset-0 bg-black/45"></div>
+    </div>
+    <!-- Subtle Depth Vignette -->
+    <div class="absolute inset-0 bg-gradient-to-b from-black/25 via-transparent to-black/45"></div>
+  </div>
+
+  <!-- =========================================================================
+       MAIN WORKSPACE CONTAINER
+       ========================================================================= -->
+  <main id="main-workspace" class="app-screen-shell relative z-10 w-full flex flex-col overflow-hidden">
+
+<!-- @include markup/01-views.html --><!-- @include markup/02-now-playing.html --><!-- @include markup/03-sheets-modals.html -->  <script<!-- @include scripts/01-core-bridge-state.js --><!-- @include scripts/02-metadata-lyrics-playback.js --><!-- @include scripts/03-views-canvas-coverflow.js --><!-- @include scripts/04-audiofx-motion-modals.js --><!-- @include scripts/05-events-backup-bootstrap.js --><!-- @include scripts/06-bootstrap-entry.js -->  </script>
+</body>
+</html>

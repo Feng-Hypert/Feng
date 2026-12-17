@@ -1,0 +1,1295 @@
+    <!-- ==================== VIEW 1: LIBRARY (曲库 + 专辑/歌手筛选) ==================== -->
+    <section id="view-library" class="app-view relative flex-1 flex flex-col overflow-hidden">
+      <!-- Borderless Compact Collapsed Header (left ↑ Back-to-Top + centered 曲库/专辑/歌手 + right Search icon) -->
+      <div class="collapsible-compact-bar px-4 sm:px-6 items-center justify-between shrink-0" style="padding-top: calc(var(--safe-top) + 10px);">
+        <button id="btn-lib-scroll-top" class="fg-adaptive-orb w-10 h-10 rounded-full flex items-center justify-center shrink-0" title="返回顶部" aria-label="返回顶部">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 19V5m0 0l-6 6m6-6l6 6" />
+          </svg>
+        </button>
+        <span id="lib-compact-title" class="text-base font-bold tracking-tight text-white">曲库</span>
+        <button id="btn-open-search-compact" class="fg-adaptive-orb w-10 h-10 rounded-full flex items-center justify-center shrink-0" title="搜索" aria-label="搜索">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <circle cx="11" cy="11" r="7" />
+            <path stroke-linecap="round" d="M20 20l-3.5-3.5" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="collapsible-expanded-area shrink-0">
+      <!-- Option A Unified Minimal Top Bar: Top-Left 4-Action Radial Fan | Centered Title | Top-Right Search Orb -->
+      <header class="px-4 sm:px-6 pb-2 flex items-center justify-between gap-2 shrink-0" style="padding-top: calc(var(--safe-top) + 10px);">
+        <div id="lib-tl-fan" class="lib-radial-fan shrink-0" aria-label="曲库快捷多功能扇形菜单">
+          <div class="lib-fan-arc">
+            <button id="btn-lib-locate" type="button" class="lib-fan-item" style="--fan-x:68px;--fan-y:-4px;--fan-delay:0ms;--fan-close-delay:90ms;" title="定位当前正在播放" aria-label="定位当前正在播放">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="3"/><path stroke-linecap="round" d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg>
+            </button>
+            <button id="btn-lib-sort" type="button" class="lib-fan-item" style="--fan-x:59px;--fan-y:33px;--fan-delay:36ms;--fan-close-delay:60ms;" title="视图模式与排序" aria-label="视图模式与排序">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.6"/><rect x="14" y="3" width="7" height="7" rx="1.6"/><rect x="3" y="14" width="7" height="7" rx="1.6"/><path d="M14 15.5h7M14 19.5h4.5"/></svg>
+            </button>
+            <button id="btn-lib-multiselect" type="button" class="lib-fan-item" style="--fan-x:31px;--fan-y:60px;--fan-delay:72ms;--fan-close-delay:30ms;" title="多选歌曲" aria-label="多选">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path stroke-linecap="round" stroke-linejoin="round" d="M9 11l3 3L22 4"/><path stroke-linecap="round" stroke-linejoin="round" d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>
+            </button>
+            <button id="btn-daily-fortune" type="button" class="lib-fan-item lib-fan-item-fortune" style="--fan-x:-6px;--fan-y:67px;--fan-delay:108ms;--fan-close-delay:0ms;" title="今日音乐签" aria-label="今日音乐签">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"/></svg>
+            </button>
+          </div>
+          <button id="btn-lib-tl-menu" type="button" class="lib-fan-trigger fg-adaptive-orb w-10 h-10 rounded-full flex items-center justify-center" title="展开曲库工具菜单" aria-label="展开曲库工具菜单" aria-expanded="false">
+            <svg class="lib-fan-icon-open w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="4" y="4" width="6.5" height="6.5" rx="1.8"/>
+              <rect x="13.5" y="4" width="6.5" height="6.5" rx="1.8"/>
+              <rect x="4" y="13.5" width="6.5" height="6.5" rx="1.8"/>
+              <rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.8"/>
+            </svg>
+            <svg class="lib-fan-icon-close w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></svg>
+          </button>
+        </div>
+
+        <div class="min-w-0 flex-1 text-center px-1">
+          <h1 id="library-main-title" class="text-lg sm:text-xl font-bold tracking-tight text-white truncate leading-tight">FENG MUSIC</h1>
+          <p id="library-subtitle" class="text-[11px] text-white/55 truncate mt-0.5">本地 · 共 0 首歌曲</p>
+        </div>
+
+        <button id="btn-open-search" class="fg-adaptive-orb w-10 h-10 rounded-full flex items-center justify-center shrink-0" title="搜索歌曲、专辑或歌手" aria-label="搜索">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <circle cx="11" cy="11" r="7" />
+            <path stroke-linecap="round" d="M20 20l-3.5-3.5" />
+          </svg>
+        </button>
+      </header>
+
+      <!-- Centered Filter Capsule: [全部 | 专辑 | 歌手] -->
+      <div class="px-4 sm:px-6 pb-2 flex items-center justify-center shrink-0">
+        <div class="liquid-pill p-1 rounded-full flex items-center gap-1">
+          <button data-lib-tab="songs" class="lib-tab-btn px-4 py-1 rounded-full text-xs font-semibold bg-white text-zinc-950 transition">全部</button>
+          <button data-lib-tab="albums" class="lib-tab-btn px-4 py-1 rounded-full text-xs font-semibold text-white/75 hover:text-white transition">专辑</button>
+          <button data-lib-tab="artists" class="lib-tab-btn px-4 py-1 rounded-full text-xs font-semibold text-white/75 hover:text-white transition">歌手</button>
+        </div>
+      </div>
+</div>
+
+
+      <!-- Dedicated Floating Multi-Select Batch Action Bar (Library) -->
+      <div id="library-multiselect-bar" class="hidden editing-floating-bar px-4 sm:px-6">
+        <div class="liquid-panel rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <button id="btn-ms-select-all" class="px-2.5 py-1 rounded-lg bg-white/12 hover:bg-white/20 text-xs font-medium text-white shrink-0">全选</button>
+            <span id="ms-selected-count" class="text-xs font-medium text-sky-300 tabular-nums truncate">已选 0 首</span>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button id="btn-ms-add-playlist" class="px-2.5 py-1 rounded-lg bg-sky-500/25 hover:bg-sky-500/35 text-xs font-medium text-sky-200">加歌单</button>
+            <button id="btn-ms-delete" class="px-2.5 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 text-xs font-medium text-rose-300">删除</button>
+            <button id="btn-ms-cancel" class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/18 text-xs font-medium text-white/80">完成</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Dedicated Floating Custom Order Bar (Library) -->
+      <div id="library-custom-order-bar" class="hidden editing-floating-bar px-4 sm:px-6">
+        <div class="liquid-panel rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2 border border-sky-400/30">
+          <span class="text-xs font-medium text-sky-200 truncate">自定义排列 · 按住 ≡ 拖动调整顺序</span>
+          <button id="btn-lib-order-done" class="px-3 py-1 rounded-lg bg-sky-400 text-xs font-semibold text-zinc-950 shrink-0">完成</button>
+        </div>
+      </div>
+
+      <!-- Sub-panel 1: Song List -->
+      <div id="library-list-container" class="lib-scroll-pad flex-1 overflow-y-auto no-scrollbar px-4 sm:px-6 pb-48 space-y-2"></div>
+      <!-- Sub-panel 2: Albums Grid -->
+      <div id="albums-grid" class="lib-scroll-pad hidden flex-1 overflow-y-auto no-scrollbar px-4 sm:px-6 pb-48 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3.5 content-start"></div>
+      <!-- Sub-panel 3: Artists Grid -->
+      <div id="artists-grid" class="lib-scroll-pad hidden flex-1 overflow-y-auto no-scrollbar px-4 sm:px-6 pb-48 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3.5 content-start"></div>
+      <!-- Sub-panel 4: Infinite 2D Omnidirectional Poster Canvas (无界海报画布 2.0) -->
+      <div id="lib-canvas" class="hidden flex-1 overflow-hidden relative">
+        <div id="canvas-field-left" class="canvas-2d-field">
+          <div id="canvas-world-left" class="canvas-2d-world"></div>
+        </div>
+        <div id="canvas-field-right" class="canvas-2d-field">
+          <div id="canvas-world-right" class="canvas-2d-world"></div>
+        </div>
+        <div id="canvas-spine" aria-label="画布控制中脊">
+          <canvas id="canvas-spine-dots" aria-hidden="true"></canvas>
+          <button id="btn-canvas-fortune" class="canvas-spine-icon-btn text-rose-300" title="今日音乐签" aria-label="今日音乐签">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"/></svg>
+          </button>
+
+          <button data-canvas-tab="songs" class="canvas-spine-tab" title="歌曲" aria-label="歌曲">
+            <span>歌</span><span>曲</span>
+          </button>
+          <button data-canvas-tab="albums" class="canvas-spine-tab" title="专辑" aria-label="专辑">
+            <span>专</span><span>辑</span>
+          </button>
+          <button data-canvas-tab="artists" class="canvas-spine-tab" title="歌手" aria-label="歌手">
+            <span>歌</span><span>手</span>
+          </button>
+
+          <div class="flex-1 min-h-[4px]"></div>
+
+          <!-- Fold Spine Button (Pure Gemini-style 4-point star centered in the middle of the spine, no circle) -->
+          <button id="btn-canvas-fold-spine" class="w-8 h-8 bg-transparent border-0 flex items-center justify-center shrink-0 overflow-visible cursor-pointer" title="折叠竖脊进入纯海报墙" aria-label="折叠竖脊">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" aria-hidden="true">
+              <defs>
+                <linearGradient id="canvasStarFoldGrad" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" style="stop-color: var(--fg-accent-ink, #e0f2fe);" />
+                  <stop offset="50%" style="stop-color: var(--fg-accent-solid, #38bdf8);" />
+                  <stop offset="100%" style="stop-color: rgb(var(--fg-accent-pri-rgb, 45, 212, 191));" />
+                </linearGradient>
+              </defs>
+              <path d="M12 2C12 8.2 15.8 12 22 12C15.8 12 12 15.8 12 22C12 15.8 8.2 12 2 12C8.2 12 12 8.2 12 2Z" fill="url(#canvasStarFoldGrad)" />
+            </svg>
+          </button>
+
+          <div class="flex-1 min-h-[4px]"></div>
+
+          <div id="canvas-spine-transport" class="relative w-[36px] h-[96px] rounded-full bg-white/[0.08] py-1 flex flex-col items-center justify-between shrink-0" aria-label="快捷播放控制">
+            <svg id="canvas-transport-progress-svg" class="pointer-events-none absolute inset-0 w-full h-full overflow-visible" viewBox="0 0 36 96" aria-hidden="true">
+              <defs>
+                <linearGradient id="canvasTransportProgGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" style="stop-color: var(--aurora-1, #38bdf8);" />
+                  <stop offset="45%" style="stop-color: var(--aurora-2, #818cf8);" />
+                  <stop offset="82%" style="stop-color: var(--aurora-3, #2dd4bf);" />
+                  <stop offset="100%" stop-color="#ffffff" />
+                </linearGradient>
+              </defs>
+              <path d="M 18 1.2 A 16.8 16.8 0 0 1 34.8 18 L 34.8 78 A 16.8 16.8 0 0 1 1.2 78 L 1.2 18 A 16.8 16.8 0 0 1 18 1.2 Z" fill="none" stroke="rgba(255,255,255,0.14)" stroke-width="1.4" />
+              <path id="canvas-transport-progress-ring" pathLength="100" d="M 18 1.2 A 16.8 16.8 0 0 1 34.8 18 L 34.8 78 A 16.8 16.8 0 0 1 1.2 78 L 1.2 18 A 16.8 16.8 0 0 1 18 1.2 Z" fill="none" stroke="url(#canvasTransportProgGrad)" stroke-width="2" stroke-linecap="round" stroke-dasharray="100" stroke-dashoffset="100" style="filter: drop-shadow(0 0 3px var(--aurora-1, rgba(56,189,248,0.65))); transition: stroke-dashoffset 0.22s linear;" />
+            </svg>
+            <button id="btn-canvas-prev" class="relative z-[1] w-7 h-7 rounded-full flex items-center justify-center text-white/80 hover:text-white hover:bg-white/12 transition active:scale-90" title="上一首" aria-label="上一首">
+              <svg class="w-3.5 h-3.5 rotate-90" viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg>
+            </button>
+            <button id="btn-canvas-playpause" class="relative z-[1] w-7 h-7 rounded-full bg-white/18 hover:bg-white/28 flex items-center justify-center text-white transition active:scale-90" title="播放 / 暂停" aria-label="播放或暂停">
+              <svg id="canvas-play-icon" class="w-3.5 h-3.5 translate-x-[0.5px]" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+              <svg id="canvas-pause-icon" class="w-3.5 h-3.5 hidden" viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>
+            </button>
+            <button id="btn-canvas-next" class="relative z-[1] w-7 h-7 rounded-full flex items-center justify-center text-white/80 hover:text-white hover:bg-white/12 transition active:scale-90" title="下一首" aria-label="下一首">
+              <svg class="w-3.5 h-3.5 rotate-90" viewBox="0 0 24 24" fill="currentColor"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/></svg>
+            </button>
+          </div>
+
+          <button id="btn-canvas-np" title="打开正在播放" aria-label="打开正在播放">
+            <img id="canvas-np-cover" src="/icon-512.png" alt="" class="w-full h-full object-cover opacity-45" />
+          </button>
+          <button id="btn-canvas-search" class="canvas-spine-icon-btn canvas-spine-glow-ring" style="--rim-delay: 0s;" title="搜索" aria-label="搜索">
+            <svg class="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="M20 20l-3.5-3.5"/></svg>
+          </button>
+          <button id="btn-canvas-playlists" class="canvas-spine-icon-btn canvas-spine-glow-ring" style="--rim-delay: -1.2s;" title="歌单" aria-label="歌单">
+            <svg class="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h10M4 18h7m9-4v6m0 0l-2-2m2 2l2-2"/></svg>
+          </button>
+          <button id="btn-canvas-diy" class="canvas-spine-icon-btn canvas-spine-glow-ring" style="--rim-delay: -2.4s;" title="外观与设置" aria-label="外观与设置">
+            <svg class="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><circle cx="12" cy="12" r="3"/></svg>
+          </button>
+          <button id="btn-canvas-view-sort" class="canvas-spine-icon-btn canvas-spine-glow-ring fg-accent-text" style="--rim-delay: -3.6s;" title="视图模式与排序" aria-label="视图模式与排序">
+            <svg class="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.6"/><rect x="14" y="3" width="7" height="7" rx="1.6"/><rect x="3" y="14" width="7" height="7" rx="1.6"/><path d="M14 15.5h7M14 19.5h4.5"/></svg>
+          </button>
+        </div>
+        <button id="btn-canvas-unfold-spine" title="展开控制竖脊" aria-label="展开控制竖脊">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" aria-hidden="true">
+            <defs>
+              <linearGradient id="canvasStarUnfoldGrad" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" style="stop-color: var(--fg-accent-ink, #ffffff);" />
+                <stop offset="48%" style="stop-color: var(--fg-accent-solid, #38bdf8);" />
+                <stop offset="100%" style="stop-color: rgb(var(--fg-accent-pri-rgb, 45, 212, 191));" />
+              </linearGradient>
+            </defs>
+            <path d="M12 2C12 8.2 15.8 12 22 12C15.8 12 12 15.8 12 22C12 15.8 8.2 12 2 12C8.2 12 12 8.2 12 2Z" fill="url(#canvasStarUnfoldGrad)" />
+          </svg>
+        </button>
+        <div id="canvas-edge-tech-flash" aria-hidden="true"></div>
+        <div id="canvas-playlist-banner" class="hidden" aria-label="当前歌单画布">
+          <span id="canvas-playlist-banner-title" class="text-xs font-semibold text-white truncate"></span>
+          <button id="btn-canvas-playlist-clear" class="w-5 h-5 rounded-full bg-white/12 hover:bg-white/24 flex items-center justify-center text-white/80 text-[11px] shrink-0 transition" title="返回全部曲库" aria-label="返回全部曲库">✕</button>
+        </div>
+        <div id="canvas-search-capsule" role="search" aria-label="画布定位搜索">
+          <svg class="w-4 h-4 fg-accent-text shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="M20 20l-3.5-3.5"/></svg>
+          <input id="canvas-search-input" type="search" autocomplete="off" spellcheck="false" placeholder="在歌曲画布中定位歌曲..." class="flex-1 min-w-0 bg-transparent text-[13px] text-white placeholder-white/40 focus:outline-none" />
+          <span id="canvas-search-status" class="text-[11px] fg-accent-text tabular-nums shrink-0 hidden"></span>
+          <button id="btn-canvas-search-next" class="hidden w-7 h-7 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white text-xs shrink-0 transition active:scale-90" title="下一个匹配" aria-label="下一个匹配">›</button>
+          <button id="btn-canvas-jump-index" type="button" class="px-2 h-7 rounded-full fg-accent-pill text-[10.5px] font-bold tracking-tight shrink-0 transition active:scale-90" title="按首字母 / 年代 / 音源快速跳转" aria-label="画布快速跳转索引">A-Z</button>
+          <button id="btn-canvas-search-close" class="w-7 h-7 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white/75 hover:text-white shrink-0 transition active:scale-90" title="关闭搜索" aria-label="关闭搜索">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></svg>
+          </button>
+        </div>
+        <div id="canvas-empty-overlay" class="hidden absolute inset-0 z-10 pointer-events-none flex items-center justify-center p-6">
+          <div class="liquid-panel rounded-3xl px-5 py-6 text-center space-y-2 max-w-[240px] border border-white/15">
+            <div class="text-sm font-bold text-white">曲库空空如也</div>
+            <div class="text-[11px] text-white/55">导入本地音乐后，即可在无界海报画布中全方位漫游专辑与歌单</div>
+          </div>
+        </div>
+      </div>
+      <!-- Sub-panel 5: Full-Screen Liquid Glass iPod Music Flow (iPod 音乐流 · 完整模式) -->
+      <div id="lib-coverflow" class="hidden flex-1 overflow-hidden relative" aria-label="iPod 音乐流">
+        <div id="cf-backdrop" aria-hidden="true">
+          <div id="cf-floor-horizon"></div>
+          <div id="cf-floor-sheen"></div>
+        </div>
+        <canvas id="cf-lyric-fx-canvas" aria-hidden="true"></canvas>
+
+        <div id="cf-top-bar">
+          <button id="btn-cf-search" class="cf-glass-icon-btn relative" title="搜索定位" aria-label="搜索定位">
+            <svg id="cf-search-icon-open" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="M20 20l-3.5-3.5"/></svg>
+            <svg id="cf-search-icon-close" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></svg>
+          </button>
+        </div>
+
+        <div id="cf-live-lyric-bar" class="is-empty" role="button" tabindex="0" aria-live="polite" title="轻点查看歌词">
+          <div id="cf-live-lyric-line"></div>
+        </div>
+
+        <div id="cf-search-capsule" role="search" aria-label="iPod 音乐流四分之一环绕搜索框">
+          <!-- Concentric Quarter-Circle Luminous Arc Wrapping Top-Right Search Orb (mirrors bottom progress arcs) -->
+          <svg id="cf-search-arc-svg" viewBox="0 0 108 108" aria-hidden="true">
+            <defs>
+              <linearGradient id="cf-search-arc-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" style="stop-color: var(--fg-accent-ink, #e0f2fe);" />
+                <stop offset="48%" style="stop-color: var(--fg-accent-solid, #38bdf8);" />
+                <stop offset="100%" style="stop-color: rgb(var(--fg-accent-pri-rgb, 45, 212, 191));" />
+              </linearGradient>
+            </defs>
+            <!-- Translucent quarter-arc band wrapping from 180° left to 90° bottom around (108, 0) -->
+            <path d="M 52 0 A 56 56 0 0 0 108 56" fill="none" stroke="rgba(16, 26, 46, 0.72)" stroke-width="22" stroke-linecap="round" />
+            <path d="M 41 0 A 67 67 0 0 0 108 67" fill="none" stroke="url(#cf-search-arc-grad)" stroke-width="1.8" stroke-linecap="round" style="filter: drop-shadow(0 0 5px rgba(var(--fg-accent-glow-rgb, 56, 189, 248), 0.75));" />
+            <path d="M 63 0 A 45 45 0 0 0 108 45" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="1.1" stroke-linecap="round" />
+          </svg>
+          <!-- Seamless Glass Input Arm Extending Along 180° Tangent -->
+          <div id="cf-search-input-arm">
+            <input id="cf-search-input" type="search" autocomplete="off" spellcheck="false" placeholder="在音乐流中快速定位..." class="flex-1 min-w-0 bg-transparent text-[13px] text-white placeholder-white/45 focus:outline-none" />
+            <button id="btn-cf-jump-index" type="button" class="px-2 h-6 rounded-full fg-accent-pill text-[10px] font-bold tracking-tight shrink-0 transition active:scale-90" title="按首字母 / 年代 / 音源快速跳转" aria-label="快速跳转索引">A-Z</button>
+          </div>
+          <!-- Quarter-Arc Floating Action Pills Along the Curve -->
+          <div id="cf-search-arc-nodes">
+            <span id="cf-search-status" class="cf-search-arc-pill tabular-nums hidden" style="--sx:-58px;--sy:38px;--s-delay:35ms;"></span>
+            <button id="btn-cf-search-next" class="cf-search-arc-pill hidden" style="--sx:-40px;--sy:54px;--s-delay:65ms;" title="下一个匹配" aria-label="下一个匹配">下一个 ›</button>
+</div>
+        </div>
+
+        <div id="cf-stage-wrap">
+          <div id="cf-ribbon-spotlight" aria-hidden="true"></div>
+          <!-- Under-layer monumental clean sans-serif FENG MUSIC (sits BEHIND 3D cards) -->
+          <div id="cf-ribbon-base-title" aria-hidden="true">
+            <span id="cf-rbt-feng" class="cf-rbt-word">FENG</span>
+            <span id="cf-rbt-music" class="cf-rbt-word">MUSIC</span>
+          </div>
+          <div id="cf-stage"></div>
+          <!-- Real-time card-overlap prism canvas: turns ONLY the exact overlapped slices of FENG MUSIC into glowing pixelated blocks -->
+          <canvas id="cf-ribbon-text-fx" aria-hidden="true"></canvas>
+          <div id="cf-scrub-hud" aria-hidden="true"></div>
+          <div id="cf-empty-overlay" class="hidden absolute inset-0 z-10 flex items-center justify-center p-6">
+            <div class="liquid-panel rounded-3xl px-5 py-6 text-center space-y-3 max-w-[250px] border border-white/15">
+              <div id="cf-empty-title" class="text-sm font-bold text-white">曲库空空如也</div>
+              <div id="cf-empty-desc" class="text-[11px] text-white/55">导入音乐或登录云曲库，即可在 iPod 音乐流中沉浸漫游</div>
+              <button id="btn-cf-empty-import" class="px-4 py-1.5 rounded-full bg-white text-zinc-950 text-xs font-semibold active:scale-95 transition">添加音乐</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="cf-meta-bar">
+          <div id="cf-meta-head">
+            <div id="cf-meta-text">
+              <div id="cf-ribbon-brand" aria-hidden="true">FENG MUSIC</div>
+              <div id="cf-title">—</div>
+              <div id="cf-sub-row">
+                <span id="cf-sub">滑动封面或旋转玻璃滚轮</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Landscape Ribbon Mode State B: Fixed Motion-Poster Front + Giant Postage-Stamp Stage Lyrics Back -->
+        <div id="cf-ribbon-inspect" aria-hidden="true" role="dialog" aria-label="唱片收藏卡检视">
+          <div id="cf-ri-backdrop-hit"></div>
+          <div id="cf-ri-stage-body">
+            <div id="cf-ri-scene">
+              <div id="cf-ri-tilt">
+                <div id="cf-ri-card">
+                  <!-- Front Face: Fixed Landscape Dynamic Motion-Poster Now Playing Style -->
+                  <div class="cf-ri-face cf-ri-front">
+                    <div class="cf-ri-motion-fluid-bg" aria-hidden="true">
+                      <span class="cf-ri-orb cf-ri-orb-1"></span>
+                      <span class="cf-ri-orb cf-ri-orb-2"></span>
+                      <span class="cf-ri-orb cf-ri-orb-3"></span>
+                      <span class="cf-ri-motion-scrim"></span>
+                    </div>
+                    <!-- Left Full-Bleed Masked Motion Cover Stage (Tap to open full Now Playing) -->
+                    <div id="cf-ri-art-col" class="cf-ri-motion-art-stage" role="button" tabindex="0" title="轻点进入播放页" aria-label="进入播放页">
+                      <img id="cf-ri-cover" src="./icon-512.png" alt="" decoding="async" />
+                      <video id="cf-ri-motion-video" class="cf-ri-motion-video" muted loop playsinline webkit-playsinline preload="metadata"></video>
+                    </div>
+                    <button id="btn-cf-ri-flip" type="button" class="cf-ri-flip-icon-btn cf-ri-front-flip-btn" title="翻转至巨幕歌词舞台" aria-label="翻转至巨幕歌词舞台">
+                      <span>歌词</span>
+                      <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 12a8 8 0 0114.93-4M20 4v5h-5M20 12a8 8 0 01-14.93 4M4 20v-5h5"/></svg>
+                    </button>
+                    <!-- Right Control Column matching Landscape Motion-Poster Now Playing -->
+                    <div class="cf-ri-info-col">
+                      <div class="cf-ri-pass-mid">
+                        <div id="cf-ri-card-title" class="cf-ri-card-title">—</div>
+                        <div id="cf-ri-card-artist" class="cf-ri-card-artist mt-0.5">—</div>
+                      </div>
+                      <!-- Interactive Draggable Progress Scrubber -->
+                      <div id="cf-ri-progress-wrap" class="cf-ri-progress-wrap" role="slider" aria-label="播放进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                        <div id="cf-ri-progress-track" class="cf-ri-progress-track">
+                          <div id="cf-ri-progress-fill" class="cf-ri-progress-fill"></div>
+                          <div id="cf-ri-progress-thumb" class="cf-ri-progress-thumb"></div>
+                        </div>
+                        <div class="cf-ri-progress-times">
+                          <span id="cf-ri-time-cur" class="tabular-nums">00:00</span>
+                          <span id="cf-ri-time-dur" class="tabular-nums">00:00</span>
+                        </div>
+                      </div>
+                      <!-- Front Transport Controls: Prev / White Play-Pause / Next -->
+                      <div class="cf-ri-transport">
+                        <button id="btn-cf-ri-prev" type="button" class="cf-ri-ctrl-btn" title="上一首" aria-label="上一首">
+                          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg>
+                        </button>
+                        <button id="btn-cf-ri-play" type="button" class="cf-ri-ctrl-btn cf-ri-ctrl-play" title="播放 / 暂停" aria-label="播放或暂停">
+                          <svg id="cf-ri-play-icon" class="w-5 h-5 translate-x-[0.8px]" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+                          <svg id="cf-ri-pause-icon" class="w-5 h-5 hidden" viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>
+                        </button>
+                        <button id="btn-cf-ri-next" type="button" class="cf-ri-ctrl-btn" title="下一首" aria-label="下一首">
+                          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/></svg>
+                        </button>
+                      </div>
+                      <!-- Bottom 2-Line Glass Mini Lyric Pill (Tap to flip to Giant Stage Lyrics) -->
+                      <button id="cf-ri-mini-lyric-box" type="button" class="cf-ri-mini-lyric-box" title="轻点翻转至巨幕舞台歌词" aria-label="翻转查看巨幕歌词">
+                        <div id="cf-ri-mini-lrc-1" class="cf-ri-mini-lrc-1">暂无同步歌词</div>
+                        <div id="cf-ri-mini-lrc-2" class="cf-ri-mini-lrc-2">轻触翻转进入巨幕舞台</div>
+                      </button>
+                    </div>
+                    <div class="cf-ri-glare" aria-hidden="true"></div>
+                  </div>
+                  <!-- Back Face: Fixed Silk Postage-Stamp Giant Kinetic Lyrics Stage -->
+                  <div class="cf-ri-face cf-ri-back">
+                    <div class="cf-ri-stage-aurora" aria-hidden="true">
+                      <span class="cf-ri-orb cf-ri-orb-1"></span>
+                      <span class="cf-ri-orb cf-ri-orb-2"></span>
+                      <span class="cf-ri-orb cf-ri-orb-3"></span>
+                      <span class="cf-ri-stage-scrim"></span>
+                    </div>
+                    <canvas id="cf-ri-stage-canvas" class="cf-ri-stage-canvas" aria-hidden="true"></canvas>
+                    <div class="cf-ri-stage-top">
+                      <div class="min-w-0 flex-1 pr-3">
+                        <div id="cf-ri-back-title" class="cf-ri-back-title">—</div>
+                        <div id="cf-ri-back-artist" class="cf-ri-back-artist">—</div>
+                      </div>
+                      <button id="btn-cf-ri-unflip" type="button" class="cf-ri-stamp-wrap shrink-0" title="点击邮票封面翻转回正面" aria-label="翻转回封面">
+                        <img id="cf-ri-stamp-cover" src="./icon-512.png" alt="" decoding="async" />
+                        <svg class="cf-ri-stamp-postmark" viewBox="0 0 60 60" fill="none" aria-hidden="true">
+                          <circle cx="30" cy="30" r="24" stroke="rgba(255,255,255,0.72)" stroke-width="1.3" stroke-dasharray="3 2.5"/>
+                          <circle cx="30" cy="30" r="17" stroke="rgba(255,255,255,0.45)" stroke-width="0.9"/>
+                          <line x1="8" y1="27" x2="52" y2="27" stroke="rgba(255,255,255,0.42)" stroke-width="0.9"/>
+                          <line x1="8" y1="33" x2="52" y2="33" stroke="rgba(255,255,255,0.42)" stroke-width="0.9"/>
+                        </svg>
+                      </button>
+                    </div>
+                    <div id="cf-ri-stage-lyric-wrap" class="cf-ri-stage-lyric-wrap">
+                      <div id="cf-ri-stage-lyric" class="cf-ri-stage-lyric">FENG MUSIC</div>
+                    </div>
+                    <div class="cf-ri-glare" aria-hidden="true"></div>
+                  </div>
+                  <div id="cf-ri-flip-flash" class="cf-ri-flip-flash" aria-hidden="true"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Authentic iPod Cover Flow 3D Album / Artist Flip Card (Back Face = Scrollable Mini Tracklist) -->
+        <div id="cf-group-flip-overlay" aria-hidden="true" role="dialog" aria-label="专辑与歌手曲目背面列表">
+          <div id="cf-gf-backdrop"></div>
+          <div id="cf-gf-scene">
+            <div id="cf-gf-card">
+              <!-- Front Face: Exact 1:1 Mirror of the Tapped Album / Artist Cover -->
+              <div class="cf-gf-face cf-gf-front">
+                <img id="cf-gf-front-cover" src="./icon-512.png" alt="" decoding="async" />
+                <div class="cf-gf-front-gloss" aria-hidden="true"></div>
+              </div>
+              <!-- Back Face: Authentic iPod Smoked Liquid Glass Album/Artist Liner-Note Tracklist -->
+              <div class="cf-gf-face cf-gf-back">
+                <div class="cf-gf-back-aura" aria-hidden="true">
+                  <img id="cf-gf-back-blur" src="./icon-512.png" alt="" />
+                  <div class="cf-gf-back-scrim"></div>
+                </div>
+                <div class="cf-gf-back-header">
+                  <img id="cf-gf-thumb" src="./icon-512.png" alt="" decoding="async" />
+                  <div class="min-w-0 flex-1">
+                    <div id="cf-gf-title" class="text-[13.5px] font-bold text-white truncate leading-tight">—</div>
+                    <div id="cf-gf-sub" class="text-[10.5px] text-white/60 truncate mt-0.5">—</div>
+                  </div>
+                  <button id="btn-cf-gf-playall" type="button" class="cf-gf-hdr-btn cf-gf-hdr-play" title="播放全部" aria-label="播放全部">
+                    <svg class="w-3.5 h-3.5 translate-x-[0.5px]" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+                  </button>
+                  <button id="btn-cf-gf-close" type="button" class="cf-gf-hdr-btn" title="翻转回封面" aria-label="翻转回封面">
+                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 12a8 8 0 0114.93-4M20 4v5h-5M20 12a8 8 0 01-14.93 4M4 20v-5h5"/></svg>
+                  </button>
+                </div>
+                <div id="cf-gf-track-list" class="cf-gf-track-list no-scrollbar" role="list" aria-label="歌曲列表"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="cf-wheel-wrap">
+          <div id="cf-wheel-ring-shell">
+            <div id="cf-wheel-custom-tint-aura" aria-hidden="true"></div>
+            <img id="cf-wheel-fx-plate-bg" alt="" aria-hidden="true" decoding="async" />
+            <canvas id="cf-wheel-fx-canvas-bg" aria-hidden="true"></canvas>
+            <svg id="cf-wheel-progress-svg" viewBox="0 0 240 240" aria-hidden="true">
+              <defs>
+                <linearGradient id="cf-wheel-ring-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" style="stop-color: var(--fg-accent-solid, #38bdf8);" />
+                  <stop offset="55%" style="stop-color: var(--fg-accent-ink, #e0f2fe);" />
+                  <stop offset="100%" style="stop-color: rgb(var(--fg-accent-pri-rgb, 45, 212, 191));" />
+                </linearGradient>
+              </defs>
+              <circle cx="120" cy="120" r="113" fill="none" stroke="rgba(255,255,255,0.14)" stroke-width="2.6" />
+              <circle id="cf-wheel-progress-arc" cx="120" cy="120" r="113" pathLength="100" transform="rotate(-90 120 120)" fill="none" stroke="url(#cf-wheel-ring-grad)" stroke-width="3.2" stroke-linecap="round" stroke-dasharray="100" stroke-dashoffset="100" style="filter: drop-shadow(0 0 5px rgba(var(--fg-accent-glow-rgb, 56, 189, 248), 0.65));" />
+            </svg>
+            <button id="cf-wheel-star-handle" type="button" title="拖拽四角星快速调节曲库位置" aria-label="拖拽调节曲库进度">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <defs>
+                  <linearGradient id="cfStarHandleGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" style="stop-color: var(--fg-accent-ink, #e0f2fe);" />
+                    <stop offset="48%" style="stop-color: var(--fg-accent-solid, #38bdf8);" />
+                    <stop offset="100%" style="stop-color: rgb(var(--fg-accent-pri-rgb, 2, 132, 199));" />
+                  </linearGradient>
+                </defs>
+                <path d="M12 1.5C12 8.2 15.8 12 22.5 12C15.8 12 12 15.8 12 22.5C12 15.8 8.2 12 1.5 12C8.2 12 12 8.2 12 1.5Z" fill="url(#cfStarHandleGrad)" />
+              </svg>
+            </button>
+            <div id="cf-wheel" aria-label="液态玻璃 iPod 触控滚轮">
+              <button id="btn-cf-wheel-menu" class="cf-wheel-btn" title="进入正在播放页" aria-label="进入正在播放页">MENU</button>
+              <button id="btn-cf-wheel-prev" class="cf-wheel-btn" title="上一首" aria-label="上一首">
+                <svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg>
+              </button>
+              <button id="btn-cf-wheel-next" class="cf-wheel-btn" title="下一首" aria-label="下一首">
+                <svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/></svg>
+              </button>
+              <button id="btn-cf-wheel-tab" class="cf-wheel-btn" title="切换 歌曲 / 专辑 / 歌手" aria-label="切换歌曲、专辑或歌手">
+                <svg id="cf-tab-icon-songs" class="w-[19px] h-[19px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path stroke-linecap="round" stroke-linejoin="round" d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg>
+                <svg id="cf-tab-icon-albums" class="w-[19px] h-[19px] hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.8"/></svg>
+                <svg id="cf-tab-icon-artists" class="w-[19px] h-[19px] hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path stroke-linecap="round" d="M5 20a7 7 0 0114 0"/></svg>
+              </button>
+              <button id="cf-wheel-center" title="播放 / 暂停" aria-label="播放或暂停">
+                <svg id="cf-center-play-icon" class="w-7 h-7 translate-x-[1.5px]" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+                <svg id="cf-center-pause-icon" class="w-7 h-7 hidden" viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>
+              </button>
+            </div>
+            <img id="cf-wheel-fx-plate-fg" alt="" aria-hidden="true" decoding="async" />
+            <canvas id="cf-wheel-fx-canvas-fg" aria-hidden="true"></canvas>
+          </div>
+        </div>
+
+        <!-- Portrait Persistent Bottom Dock (Mini-Player Rim Progress + Playlists / Stats / Settings Popups) -->
+        <div id="cf-bottom-dock" aria-label="音乐流底部控制栏">
+          <div id="cf-bottom-dock-inner" class="liquid-dock">
+            <svg id="cf-dock-progress-svg" class="absolute inset-0 w-full h-full pointer-events-none z-20 overflow-visible" aria-hidden="true">
+              <defs>
+                <linearGradient id="cf-dock-glass-grad" x1="0%" y1="0%" x2="100%" y2="0%">
+                  <stop offset="0%" stop-color="rgba(255,255,255,0.75)" />
+                  <stop offset="35%" stop-color="var(--aurora-1, #38bdf8)" />
+                  <stop offset="70%" stop-color="#ffffff" />
+                  <stop offset="100%" stop-color="var(--aurora-3, #2dd4bf)" />
+                </linearGradient>
+                <filter id="cf-dock-glass-glow" x="-20%" y="-80%" width="140%" height="260%">
+                  <feGaussianBlur stdDeviation="2.8" result="blur" />
+                  <feMerge>
+                    <feMergeNode in="blur" />
+                    <feMergeNode in="SourceGraphic" />
+                  </feMerge>
+                </filter>
+              </defs>
+              <path id="cf-dock-progress-track" fill="none" stroke="rgba(255,255,255,0.16)" stroke-width="1.8" stroke-linecap="round" />
+              <path id="cf-dock-progress-glow" fill="none" stroke="url(#cf-dock-glass-grad)" stroke-width="5.2" stroke-linecap="round" filter="url(#cf-dock-glass-glow)" style="opacity:0; transition: opacity 0.25s ease;" />
+              <path id="cf-dock-progress-fill" fill="none" stroke="url(#cf-dock-glass-grad)" stroke-width="2.4" stroke-linecap="round" style="opacity:0; transition: opacity 0.25s ease;" />
+              <circle id="cf-dock-progress-tip" r="3" fill="#ffffff" filter="url(#cf-dock-glass-glow)" style="opacity:0; transition: opacity 0.25s ease;" />
+            </svg>
+            <div id="cf-now-pill" title="打开正在播放" aria-label="打开正在播放">
+              <img id="cf-np-cover" src="./icon-512.png" alt="" />
+              <div class="min-w-0 flex-1">
+                <div id="cf-np-title" class="text-xs font-semibold text-white truncate">未在播放</div>
+                <div id="cf-np-artist" class="text-[10.5px] text-white/55 truncate">点此打开播放页</div>
+              </div>
+            </div>
+            <button id="btn-cf-dock-view-sort" class="cf-dock-btn" title="视图模式与排序" aria-label="视图模式与排序">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.6"/><rect x="14" y="3" width="7" height="7" rx="1.6"/><rect x="3" y="14" width="7" height="7" rx="1.6"/><path d="M14 15.5h7M14 19.5h4.5"/></svg>
+            </button>
+            <button id="btn-cf-dock-playlists" class="cf-dock-btn" title="歌单" aria-label="歌单">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h10M4 18h7m9-4v6m0 0l-2-2m2 2l2-2"/></svg>
+            </button>
+            <button id="btn-cf-dock-diy" class="cf-dock-btn" title="设置" aria-label="设置">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><circle cx="12" cy="12" r="3"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- Top-Left Quarter-Circle Liquid Glass Radial Fan (Unified Portrait + Landscape, Dynamic-Island Safe) -->
+        <div id="cf-fan-topleft" class="cf-radial-fan" aria-label="左上角快捷扇形菜单">
+          <div class="cf-fan-arc">
+            <button id="btn-cf-tl-locate" class="cf-fan-item" style="--fan-x:76px;--fan-y:-5px;--fan-delay:0ms;--fan-close-delay:90ms;" title="定位当前正在播放" aria-label="定位当前正在播放">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="3"/><path stroke-linecap="round" d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg>
+            </button>
+            <button id="btn-cf-tl-add" class="cf-fan-item" style="--fan-x:68px;--fan-y:35px;--fan-delay:36ms;--fan-close-delay:60ms;" title="添加到歌单" aria-label="添加到歌单">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path stroke-linecap="round" d="M12 5v14M5 12h14"/></svg>
+            </button>
+            <button id="btn-cf-tl-diy" class="cf-fan-item text-sky-200" style="--fan-x:40px;--fan-y:64px;--fan-delay:72ms;--fan-close-delay:30ms;" title="iPod 音乐流 DIY" aria-label="iPod 音乐流 DIY">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z"/><path stroke-linecap="round" d="M19 16v4m-2-2h4M5 4v3M3.5 5.5h3"/></svg>
+            </button>
+            <button id="btn-cf-tl-fortune" class="cf-fan-item text-rose-300" style="--fan-x:1px;--fan-y:76px;--fan-delay:108ms;--fan-close-delay:0ms;" title="今日音乐签" aria-label="今日音乐签">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"/></svg>
+            </button>
+          </div>
+          <button id="btn-cf-fan-tl-trigger" class="cf-fan-trigger" type="button" title="展开快捷工具菜单" aria-label="展开快捷工具菜单" aria-expanded="false">
+            <svg class="cf-fan-icon-open w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h8m4 0h4M4 17h4m4 0h8"/><circle cx="14" cy="7" r="2.2"/><circle cx="10" cy="17" r="2.2"/></svg>
+            <svg class="cf-fan-icon-close w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></svg>
+          </button>
+        </div>
+
+        <!-- Landscape Dual Quarter-Circle Liquid Glass Radial Fan Menus (Compact R=80px / Inner Arc R=47px, Dynamic-Island Safe) -->
+        <div id="cf-fan-left" class="cf-radial-fan" aria-label="横屏播放状态扇形菜单">
+          <svg id="cf-fan-audio-arc-svg" class="cf-fan-inner-arc" viewBox="0 0 72 72" aria-label="调节音乐播放进度">
+            <defs>
+              <linearGradient id="cf-fan-audio-arc-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" style="stop-color: var(--aurora-1, #38bdf8);" />
+                <stop offset="55%" style="stop-color: #e0f2fe;" />
+                <stop offset="100%" style="stop-color: var(--aurora-3, #2dd4bf);" />
+              </linearGradient>
+            </defs>
+            <path d="M 6.54 25.46 A 47 47 0 0 1 46.54 65.46" fill="none" stroke="rgba(255,255,255,0.20)" stroke-width="4" stroke-linecap="round" />
+            <path id="cf-fan-audio-arc-fill" d="M 6.54 25.46 A 47 47 0 0 1 46.54 65.46" pathLength="100" fill="none" stroke="url(#cf-fan-audio-arc-grad)" stroke-width="4" stroke-linecap="round" stroke-dasharray="100" stroke-dashoffset="100" style="filter: drop-shadow(0 0 5px var(--aurora-1, rgba(56,189,248,0.75)));" />
+            <circle id="cf-fan-audio-arc-thumb" cx="6.54" cy="25.46" r="4.8" fill="#ffffff" style="stroke: var(--fg-accent-solid, rgba(56,189,248,0.92)); filter: drop-shadow(0 0 6px rgba(var(--fg-accent-glow-rgb, 56, 189, 248), 0.9)); pointer-events: none;" stroke-width="1.6" />
+            <path id="cf-fan-audio-arc-hit" class="cf-fan-arc-hit" d="M 6.54 25.46 A 47 47 0 0 1 46.54 65.46" />
+          </svg>
+          <div class="cf-fan-arc">
+            <button id="btn-cf-fan-np" class="cf-fan-item" style="--fan-x:11px;--fan-y:-79px;--fan-delay:0ms;--fan-close-delay:90ms;" title="打开正在播放详情" aria-label="打开正在播放详情">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path stroke-linecap="round" stroke-linejoin="round" d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
+            </button>
+            <button id="btn-cf-fan-prev" class="cf-fan-item" style="--fan-x:46px;--fan-y:-66px;--fan-delay:36ms;--fan-close-delay:60ms;" title="上一首" aria-label="上一首">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg>
+            </button>
+            <button id="btn-cf-fan-play" class="cf-fan-item cf-fan-item-primary" style="--fan-x:71px;--fan-y:-36px;--fan-delay:72ms;--fan-close-delay:30ms;" title="播放 / 暂停" aria-label="播放或暂停">
+              <svg id="cf-fan-play-icon" class="w-3.5 h-3.5 translate-x-[0.5px]" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+              <svg id="cf-fan-pause-icon" class="w-3.5 h-3.5 hidden" viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>
+            </button>
+            <button id="btn-cf-fan-next" class="cf-fan-item" style="--fan-x:80px;--fan-y:0px;--fan-delay:108ms;--fan-close-delay:0ms;" title="下一首" aria-label="下一首">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/></svg>
+            </button>
+          </div>
+          <button id="btn-cf-fan-play-trigger" class="cf-fan-trigger" type="button" title="展开播放状态与控制" aria-label="展开播放状态与控制" aria-expanded="false">
+            <svg id="cf-fan-progress-svg" viewBox="0 0 50 50" aria-hidden="true">
+              <defs>
+                <linearGradient id="cf-fan-ring-grad" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" style="stop-color: var(--aurora-1, #38bdf8);" />
+                  <stop offset="55%" style="stop-color: var(--aurora-2, #818cf8);" />
+                  <stop offset="100%" style="stop-color: var(--aurora-3, #2dd4bf);" />
+                </linearGradient>
+              </defs>
+              <circle cx="25" cy="25" r="22" fill="none" stroke="rgba(255,255,255,0.16)" stroke-width="2" />
+              <circle id="cf-fan-progress-arc" cx="25" cy="25" r="22" pathLength="100" fill="none" stroke="url(#cf-fan-ring-grad)" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="100" stroke-dashoffset="100" style="filter: drop-shadow(0 0 4px var(--aurora-1, rgba(56,189,248,0.75))); transition: stroke-dashoffset 0.22s linear;" />
+            </svg>
+            <img id="cf-fan-np-cover" src="./icon-512.png" alt="" />
+          </button>
+        </div>
+
+        <div id="cf-fan-right" class="cf-radial-fan" aria-label="横屏功能扇形菜单">
+          <svg id="cf-fan-lib-arc-svg" class="cf-fan-inner-arc" viewBox="0 0 72 72" aria-label="调节歌曲列表进度">
+            <defs>
+              <linearGradient id="cf-fan-lib-arc-grad" x1="100%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" style="stop-color: var(--aurora-1, #38bdf8);" />
+                <stop offset="55%" style="stop-color: #e0f2fe;" />
+                <stop offset="100%" style="stop-color: var(--aurora-3, #2dd4bf);" />
+              </linearGradient>
+            </defs>
+            <path d="M 65.46 25.46 A 47 47 0 0 0 25.46 65.46" fill="none" stroke="rgba(255,255,255,0.20)" stroke-width="4" stroke-linecap="round" />
+            <path id="cf-fan-lib-arc-fill" d="M 65.46 25.46 A 47 47 0 0 0 25.46 65.46" pathLength="100" fill="none" stroke="url(#cf-fan-lib-arc-grad)" stroke-width="4" stroke-linecap="round" stroke-dasharray="100" stroke-dashoffset="100" style="filter: drop-shadow(0 0 5px var(--aurora-1, rgba(56,189,248,0.75)));" />
+            <g id="cf-fan-lib-arc-thumb" transform="translate(65.46, 25.46)" style="pointer-events: none; filter: drop-shadow(0 0 6px rgba(var(--fg-accent-glow-rgb, 56, 189, 248), 0.95));">
+              <path d="M0 -6.8C0 -2.3 2.3 0 6.8 0C2.3 0 0 2.3 0 6.8C0 2.3 -2.3 0 -6.8 0C-2.3 0 0 -2.3 0 -6.8Z" style="fill: var(--fg-accent-solid, #7dd3fc);" stroke="#ffffff" stroke-width="0.9" />
+            </g>
+            <path id="cf-fan-lib-arc-hit" class="cf-fan-arc-hit" d="M 65.46 25.46 A 47 47 0 0 0 25.46 65.46" />
+          </svg>
+          <div class="cf-fan-arc">
+            <button id="btn-cf-fan-tab" class="cf-fan-item" style="--fan-x:-80px;--fan-y:0px;--fan-delay:0ms;--fan-close-delay:90ms;" title="切换 歌曲 / 专辑 / 歌手" aria-label="切换歌曲、专辑或歌手">
+              <svg id="cf-fan-tab-icon-songs" class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path stroke-linecap="round" stroke-linejoin="round" d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg>
+              <svg id="cf-fan-tab-icon-albums" class="w-3.5 h-3.5 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.8"/></svg>
+              <svg id="cf-fan-tab-icon-artists" class="w-3.5 h-3.5 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path stroke-linecap="round" d="M5 20a7 7 0 0114 0"/></svg>
+            </button>
+            <button id="btn-cf-fan-playlists" class="cf-fan-item" style="--fan-x:-71px;--fan-y:-36px;--fan-delay:36ms;--fan-close-delay:60ms;" title="歌单" aria-label="歌单">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h10M4 18h7m9-4v6m0 0l-2-2m2 2l2-2"/></svg>
+            </button>
+            <button id="btn-cf-fan-stats" class="cf-fan-item" style="--fan-x:-46px;--fan-y:-66px;--fan-delay:72ms;--fan-close-delay:30ms;" title="听歌足迹" aria-label="听歌足迹">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M5 19V11m7 8V5m7 14v-6"/></svg>
+            </button>
+            <button id="btn-cf-fan-diy" class="cf-fan-item" style="--fan-x:-11px;--fan-y:-79px;--fan-delay:108ms;--fan-close-delay:0ms;" title="设置" aria-label="设置">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><circle cx="12" cy="12" r="3"/></svg>
+            </button>
+          </div>
+          <button id="btn-cf-fan-func-trigger" class="cf-fan-trigger" type="button" title="展开功能菜单" aria-label="展开功能菜单" aria-expanded="false">
+            <svg id="cf-fan-func-icon-open" class="cf-fan-icon-open w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="2"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="2"/></svg>
+            <svg id="cf-fan-func-icon-close" class="cf-fan-icon-close w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></svg>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 4: GROUP DETAIL (专辑 CD 盒 / 歌手详情) ==================== -->
+    <section id="view-group-detail" class="app-view relative hidden flex-1 flex flex-col overflow-hidden">
+      <div class="collapsible-compact-bar px-4 sm:px-6 items-center justify-between shrink-0" style="padding-top: calc(var(--safe-top) + 10px);">
+        <button id="btn-group-back-compact" class="liquid-pill w-9 h-9 rounded-full text-white flex items-center justify-center shrink-0" title="返回" aria-label="返回">
+          <svg class="w-4 h-4 text-white/90" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" /></svg>
+        </button>
+        <span id="group-detail-title-compact" class="text-sm font-bold tracking-tight text-white truncate max-w-[58vw]">详情</span>
+        <button id="btn-group-scroll-top" class="liquid-pill w-9 h-9 rounded-full text-white flex items-center justify-center shrink-0" title="返回顶部" aria-label="返回顶部">
+          <svg class="w-4 h-4 text-white/90" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path stroke-linecap="round" stroke-linejoin="round" d="M12 19V5m0 0l-6 6m6-6l6 6" /></svg>
+        </button>
+      </div>
+      <div class="collapsible-expanded-area shrink-0">
+      <header class="px-4 sm:px-6 pb-2.5 flex items-center justify-between gap-3 shrink-0" style="padding-top: calc(var(--safe-top) + 12px);">
+        <div class="flex items-center gap-3 min-w-0">
+          <button id="btn-group-back" class="w-10 h-10 rounded-full liquid-pill flex items-center justify-center text-white shrink-0" aria-label="返回">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" /></svg>
+          </button>
+          <div id="group-header-text" class="min-w-0">
+            <h1 id="group-detail-title" class="text-lg sm:text-xl font-bold text-white truncate">详情</h1>
+            <p id="group-detail-subtitle" class="text-xs text-white/55 truncate">0 首歌曲</p>
+          </div>
+        </div>
+        <button id="btn-group-play-all" class="liquid-pill px-3.5 py-2 rounded-full text-xs font-medium text-white flex items-center gap-1.5 shrink-0">
+          <svg class="w-3.5 h-3.5 text-sky-300" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+          播放全部
+        </button>
+      </header>
+      </div>
+      <div id="group-detail-scroll" class="detail-scroll-pad flex-1 overflow-y-auto no-scrollbar px-4 sm:px-6 pb-48 space-y-4">
+        <div id="album-jewel-hero" class="hidden pt-2 pb-1 space-y-5"></div>
+        <div id="group-detail-list" class="space-y-2"></div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 5: PLAYLISTS (歌单) ==================== -->
+    <section id="view-playlists" class="app-view relative hidden flex-1 flex flex-col overflow-hidden">
+      <!-- Borderless Compact Collapsed Header (left ↑ + centered 歌单 + right Search icon) -->
+      <div class="collapsible-compact-bar px-4 sm:px-6 items-center justify-between shrink-0" style="padding-top: calc(var(--safe-top) + 10px);">
+        <button id="btn-pl-scroll-top" class="liquid-pill w-9 h-9 rounded-full text-white flex items-center justify-center shrink-0" title="返回顶部" aria-label="返回顶部">
+          <svg class="w-4 h-4 text-white/90" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 19V5m0 0l-6 6m6-6l6 6" />
+          </svg>
+        </button>
+        <span class="text-base font-bold tracking-tight text-white">歌单</span>
+        <button id="btn-pl-search-compact" class="liquid-pill w-9 h-9 rounded-full text-white flex items-center justify-center shrink-0" title="搜索" aria-label="搜索">
+          <svg class="w-4 h-4 text-white/90" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <circle cx="11" cy="11" r="7" />
+            <path stroke-linecap="round" d="M20 20l-3.5-3.5" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="collapsible-expanded-area shrink-0">
+      <header class="px-4 sm:px-6 pb-3 flex items-center justify-between gap-3 shrink-0" style="padding-top: calc(var(--safe-top) + 12px);">
+        <div class="flex items-center gap-3">
+          <div>
+            <h1 id="playlists-main-title" class="text-xl sm:text-2xl font-bold tracking-tight text-white">我的歌单</h1>
+            <p id="playlists-subtitle" class="text-xs text-white/55">创建你的专属心情合集</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button id="btn-playlist-layout-settings" class="liquid-pill w-9 h-9 rounded-full flex items-center justify-center text-white/90" title="歌单卡片外观设置" aria-label="歌单卡片设置">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/></svg>
+          </button>
+          <button id="btn-new-playlist" class="liquid-pill px-3.5 py-2 rounded-full text-xs sm:text-sm font-medium text-white flex items-center gap-1.5 shrink-0">
+            <svg class="w-4 h-4 text-sky-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+            新建歌单
+          </button>
+        </div>
+      </header>
+      </div>
+      <div id="playlists-grid" class="flex-1 overflow-y-auto no-scrollbar px-4 sm:px-6 pb-48 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3.5 content-start"></div>
+    </section>
+
+    <!-- ==================== VIEW 6: PLAYLIST DETAIL (歌单详情) ==================== -->
+    <section id="view-playlist-detail" class="app-view relative hidden flex-1 flex flex-col overflow-hidden">
+      <!-- Borderless Compact Collapsed Header (left Back + centered Playlist Name + right Search) -->
+      <div class="collapsible-compact-bar px-4 sm:px-6 items-center justify-between gap-2 shrink-0" style="padding-top: calc(var(--safe-top) + 10px);">
+        <button id="btn-playlist-back-compact" class="w-9 h-9 rounded-full liquid-pill flex items-center justify-center text-white shrink-0" aria-label="返回">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" /></svg>
+        </button>
+        <span id="detail-playlist-title-compact" class="text-base font-bold tracking-tight text-white truncate">歌单</span>
+        <button id="btn-pl-detail-search-compact" class="liquid-pill w-9 h-9 rounded-full text-white flex items-center justify-center shrink-0" title="搜索" aria-label="搜索">
+          <svg class="w-4 h-4 text-white/90" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <circle cx="11" cy="11" r="7" />
+            <path stroke-linecap="round" d="M20 20l-3.5-3.5" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="collapsible-expanded-area shrink-0">
+      <header class="px-4 sm:px-6 pb-2 flex items-center justify-between gap-2 shrink-0" style="padding-top: calc(var(--safe-top) + 12px);">
+        <div class="flex items-center gap-3 min-w-0">
+          <button id="btn-playlist-back" class="w-10 h-10 rounded-full liquid-pill flex items-center justify-center text-white shrink-0">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" /></svg>
+          </button>
+          <div class="min-w-0">
+            <h1 id="detail-playlist-title" class="text-lg sm:text-xl font-bold text-white truncate">歌单详情</h1>
+            <p id="detail-playlist-count" class="text-xs text-white/55 truncate">0 首歌曲</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button id="btn-pl-daily-fortune" class="w-9 h-9 rounded-full liquid-pill flex items-center justify-center text-rose-300 shrink-0" title="今日音乐签" aria-label="今日音乐签">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"/></svg>
+          </button>
+          <button id="btn-pl-detail-search" class="w-9 h-9 rounded-full liquid-pill flex items-center justify-center text-white shrink-0" title="搜索" aria-label="搜索">
+            <svg class="w-4 h-4 text-white/90" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <circle cx="11" cy="11" r="7" />
+              <path stroke-linecap="round" d="M20 20l-3.5-3.5" />
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <div id="playlist-quick-actions" class="px-4 sm:px-6 pb-2 flex items-center justify-between gap-2 shrink-0">
+        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar min-w-0">
+          <button id="btn-playlist-play-all" class="liquid-pill px-3 py-1.5 rounded-full text-[11px] font-medium text-white flex items-center gap-1 shrink-0">
+            <svg class="w-3.5 h-3.5 text-sky-300" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+            播放全部
+          </button>
+          <button id="btn-playlist-shuffle-all" class="liquid-pill px-3 py-1.5 rounded-full text-[11px] font-medium text-white flex items-center gap-1 shrink-0">
+            <svg class="w-3.5 h-3.5 text-amber-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"/></svg>
+            随心漫步
+          </button>
+          <button id="btn-playlist-add-songs" class="liquid-pill px-3 py-1.5 rounded-full text-[11px] font-medium text-white flex items-center gap-1 shrink-0">
+            <svg class="w-3.5 h-3.5 text-emerald-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+            添加歌曲
+          </button>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button id="btn-playlist-multiselect" class="w-9 h-9 rounded-full liquid-pill flex items-center justify-center text-sky-200 shrink-0" title="多选歌曲" aria-label="多选">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path stroke-linecap="round" stroke-linejoin="round" d="M9 11l3 3L22 4"/><path stroke-linecap="round" stroke-linejoin="round" d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>
+          </button>
+          <button id="btn-pl-sort" class="w-9 h-9 rounded-full liquid-pill flex items-center justify-center text-white/90 shrink-0" title="歌单排序" aria-label="歌单排序">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path stroke-linecap="round" stroke-linejoin="round" d="M7 16V4m0 0L3 8m4-4l4 4m6 0v12m0 0l4-4m-4 4l-4-4"/></svg>
+          </button>
+        </div>
+      </div>
+      </div>
+
+      <!-- Playlist Multi-Select Batch Action Bar -->
+      <div id="playlist-multiselect-bar" class="hidden editing-floating-bar px-4 sm:px-6">
+        <div class="liquid-panel rounded-2xl px-3.5 py-2 flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <button id="btn-pl-ms-select-all" class="px-2.5 py-1 rounded-lg bg-white/12 hover:bg-white/20 text-xs font-medium text-white shrink-0">全选</button>
+            <span id="pl-ms-selected-count" class="text-xs font-medium text-sky-300 tabular-nums truncate">已选 0 首</span>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button id="btn-pl-ms-add-playlist" class="px-2.5 py-1 rounded-lg bg-sky-500/25 hover:bg-sky-500/35 text-xs font-medium text-sky-200">加歌单</button>
+            <button id="btn-pl-ms-remove" class="px-2.5 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 text-xs font-medium text-rose-300">移出</button>
+            <button id="btn-pl-ms-cancel" class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/18 text-xs font-medium text-white/80">完成</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Custom Order Editing Banner (Playlist) -->
+      <div id="playlist-custom-order-bar" class="hidden editing-floating-bar px-4 sm:px-6">
+        <div class="liquid-panel rounded-2xl px-3.5 py-2 flex items-center justify-between gap-2 border border-sky-400/30">
+          <span class="text-xs font-medium text-sky-200 truncate">自定义排列 · 轻触右侧 ↑ ↓ 调整歌单顺序</span>
+          <button id="btn-pl-order-done" class="px-3 py-1 rounded-lg bg-sky-400 text-xs font-semibold text-zinc-950 shrink-0">完成</button>
+        </div>
+      </div>
+
+      <div id="playlist-detail-tracks" class="pl-detail-scroll-pad flex-1 overflow-y-auto no-scrollbar px-4 sm:px-6 pb-48 space-y-2"></div>
+    </section>
+
+    <!-- ==================== VIEW 7: DEDICATED FULL-SCREEN SEARCH ==================== -->
+    <section id="view-search" class="app-view relative hidden flex-1 flex flex-col overflow-hidden">
+      <div class="collapsible-compact-bar px-4 sm:px-6 items-center justify-between shrink-0" style="padding-top: calc(var(--safe-top) + 10px);">
+        <button id="btn-search-back-compact" class="liquid-pill w-9 h-9 rounded-full text-white flex items-center justify-center shrink-0" title="返回" aria-label="返回">
+          <svg class="w-4 h-4 text-white/90" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" /></svg>
+        </button>
+        <span id="search-compact-title" class="text-sm font-bold tracking-tight text-white truncate max-w-[56vw]">搜索</span>
+        <button id="btn-search-scroll-top" class="liquid-pill w-9 h-9 rounded-full text-white flex items-center justify-center shrink-0" title="返回顶部" aria-label="返回顶部">
+          <svg class="w-4 h-4 text-white/90" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path stroke-linecap="round" stroke-linejoin="round" d="M12 19V5m0 0l-6 6m6-6l6 6" /></svg>
+        </button>
+      </div>
+      <div class="collapsible-expanded-area shrink-0">
+      <header class="px-4 sm:px-6 pb-3 flex items-center gap-2.5 shrink-0" style="padding-top: calc(var(--safe-top) + 12px);">
+        <button id="btn-search-back" class="w-10 h-10 rounded-full liquid-pill flex items-center justify-center text-white shrink-0">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" /></svg>
+        </button>
+        <div class="flex-1 liquid-panel rounded-2xl px-3.5 py-2.5 flex items-center gap-2">
+          <svg class="w-4 h-4 text-white/55 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="M20 20l-3.5-3.5"/></svg>
+          <input id="search-input" type="text" placeholder="同时搜索歌曲、专辑或歌手..." class="w-full bg-transparent text-sm text-white placeholder-white/40 outline-none" />
+          <button id="btn-search-clear" class="hidden text-xs text-white/65 hover:text-white px-1.5 whitespace-nowrap shrink-0">清除</button>
+        </div>
+      </header>
+      </div>
+      <div id="search-results-container" class="detail-scroll-pad flex-1 overflow-y-auto no-scrollbar px-4 sm:px-6 pb-48 space-y-5"></div>
+    </section>
+
+    <!-- ==================== VIEW 8: LISTENING STATS (听歌足迹 + 周报/月报) ==================== -->
+    <section id="view-stats" class="app-view relative hidden flex-1 flex flex-col overflow-hidden">
+      <div class="collapsible-compact-bar px-4 sm:px-6 items-center justify-between shrink-0" style="padding-top: calc(var(--safe-top) + 10px);">
+        <button id="btn-stats-scroll-top" class="liquid-pill w-9 h-9 rounded-full text-white flex items-center justify-center shrink-0" title="返回顶部" aria-label="返回顶部">
+          <svg class="w-4 h-4 text-white/90" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 19V5m0 0l-6 6m6-6l6 6" />
+          </svg>
+        </button>
+        <span class="text-base font-bold tracking-tight text-white">听歌足迹</span>
+        <span class="w-9 h-9 shrink-0"></span>
+      </div>
+      <div class="collapsible-expanded-area shrink-0">
+      <header class="px-4 sm:px-6 pb-2.5 flex items-center justify-between gap-3 shrink-0" style="padding-top: calc(var(--safe-top) + 12px);">
+        <div>
+          <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-white">听歌足迹</h1>
+          <p id="stats-subtitle" class="text-xs text-white/55">记录每一次律动</p>
+        </div>
+        <div class="liquid-pill p-1 rounded-full flex items-center gap-1 shrink-0">
+          <button data-stats-tab="overview" class="stats-tab-btn px-3 py-1 rounded-full text-xs font-semibold bg-white text-zinc-950 transition">总览</button>
+          <button data-stats-tab="weekly" class="stats-tab-btn px-3 py-1 rounded-full text-xs font-semibold text-white/75 hover:text-white transition">周报</button>
+          <button data-stats-tab="monthly" class="stats-tab-btn px-3 py-1 rounded-full text-xs font-semibold text-white/75 hover:text-white transition">月报</button>
+        </div>
+      </header>
+      </div>
+      <div id="stats-scroll-container" class="pl-scroll-pad flex-1 overflow-y-auto no-scrollbar px-4 sm:px-6 pb-48 space-y-4">
+        <!-- Overview Panel -->
+        <div id="stats-panel-overview" class="space-y-4">
+          <div class="grid grid-cols-12 gap-2.5 items-stretch">
+            <!-- B2 Hero Left: Cumulative Listening Time -->
+            <div class="col-span-7 liquid-panel rounded-3xl p-4 flex flex-col justify-between min-h-[146px]">
+              <div class="text-[11px] font-medium text-white/55">累计聆听时长</div>
+              <div class="my-1">
+                <div class="flex items-baseline gap-1.5 flex-wrap">
+                  <span id="stat-total-minutes" class="stat-aurora-num font-extrabold tracking-tight tabular-nums leading-none" style="font-size:46px;">0</span>
+                  <span id="stat-total-minutes-unit" class="text-xs font-semibold text-white/65">分钟</span>
+                </div>
+              </div>
+              <div id="stat-total-minutes-sub" class="text-[11px] text-white/50 tabular-nums truncate">约 0 小时 0 分</div>
+            </div>
+            <!-- B2 Right Stacked: Plays + Explored Tracks -->
+            <div class="col-span-5 flex flex-col gap-2.5">
+              <div class="liquid-panel rounded-3xl p-3.5 flex-1 flex flex-col justify-between">
+                <div class="text-[11px] text-white/55">累计听歌次数</div>
+                <div class="flex items-baseline gap-1 mt-1">
+                  <span id="stat-total-plays" class="stat-aurora-num font-extrabold tabular-nums leading-tight" style="font-size:22px;">0</span>
+                  <span id="stat-total-plays-unit" class="text-[11px] text-white/55">次</span>
+                </div>
+              </div>
+              <div class="liquid-panel rounded-3xl p-3.5 flex-1 flex flex-col justify-between">
+                <div class="flex items-center justify-between gap-1">
+                  <span class="text-[11px] text-white/55">已听曲目</span>
+                  <span id="stat-unique-pct" class="text-[10px] text-white/45 tabular-nums">0%</span>
+                </div>
+                <div id="stat-unique-tracks" class="stat-aurora-num text-base font-extrabold tabular-nums leading-tight mt-0.5 truncate">0/0</div>
+                <div class="w-full h-1.5 rounded-full bg-white/10 overflow-hidden mt-1.5">
+                  <div id="stat-unique-bar" class="h-full rounded-full bg-gradient-to-r from-sky-300 via-indigo-300 to-pink-300 transition-all duration-500" style="width:0%;"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="liquid-panel rounded-3xl p-4">
+            <div class="flex items-center justify-between mb-3">
+              <h2 class="text-sm font-semibold text-white">单曲循环榜 TOP 20</h2>
+              <span class="text-[11px] text-white/45">点击立即播放</span>
+            </div>
+            <div id="stat-top-tracks" class="space-y-2"></div>
+          </div>
+          <div class="liquid-panel rounded-3xl p-4">
+            <div class="flex items-center justify-between mb-3">
+              <h2 class="text-sm font-semibold text-white">最近听歌记录</h2>
+              <span id="stat-recent-count" class="text-[11px] text-white/45">最近 15 条</span>
+            </div>
+            <div id="stat-recent-tracks" class="space-y-1.5"></div>
+          </div>
+        </div>
+
+        <!-- Weekly / Monthly Report Panel -->
+        <div id="stats-panel-report" class="hidden space-y-4"></div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 9: UI DIY SETTINGS (界面 DIY 设置) ==================== -->
+    <section id="view-diy" class="app-view relative hidden flex-1 flex flex-col overflow-hidden">
+      <div class="collapsible-compact-bar px-4 sm:px-6 items-center justify-between shrink-0" style="padding-top: calc(var(--safe-top) + 10px);">
+        <button id="btn-diy-scroll-top" class="liquid-pill w-9 h-9 rounded-full text-white flex items-center justify-center shrink-0" title="返回顶部" aria-label="返回顶部">
+          <svg class="w-4 h-4 text-white/90" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 19V5m0 0l-6 6m6-6l6 6" />
+          </svg>
+        </button>
+        <span class="text-base font-bold tracking-tight text-white">设置</span>
+        <span class="w-9 h-9 shrink-0"></span>
+      </div>
+      <div class="collapsible-expanded-area shrink-0">
+      <header class="px-4 sm:px-6 pb-3 flex items-center justify-between gap-3 shrink-0" style="padding-top: calc(var(--safe-top) + 12px);">
+        <div class="flex items-center gap-3">
+          <div>
+            <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-white">界面 DIY 设置</h1>
+            <p id="diy-app-version" class="text-xs text-white/55 select-none">FENG MUSIC v1.2.0</p>
+          </div>
+        </div>
+      </header>
+      </div>
+
+      <div id="diy-scroll-container" class="pl-scroll-pad flex-1 overflow-y-auto no-scrollbar px-4 sm:px-6 pb-48 space-y-4">
+        <!-- 0. App Screen Orientation Mode (Auto / Portrait Lock / Landscape Lock) -->
+        <div class="liquid-panel rounded-3xl p-4 space-y-3">
+          <div>
+            <h2 class="text-sm font-semibold text-white">屏幕显示方向</h2>
+            <p class="text-xs text-white/50">手动锁定竖屏或横屏后，不受手机系统自动旋转影响</p>
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <button data-orient-mode="auto" class="diy-orient-btn py-2 px-2 rounded-xl text-xs font-medium bg-white/20 text-white border border-white/25 transition">自动识别</button>
+            <button data-orient-mode="portrait" class="diy-orient-btn py-2 px-2 rounded-xl text-xs font-medium bg-white/8 text-white/70 border border-transparent transition">锁定竖屏</button>
+            <button data-orient-mode="landscape" class="diy-orient-btn py-2 px-2 rounded-xl text-xs font-medium bg-white/8 text-white/70 border border-transparent transition">锁定横屏</button>
+          </div>
+        </div>
+
+        <!-- 1 & 2. Minimal Background Settings Entries (Open Dedicated Secondary Sub-Sheets) -->
+        <div class="liquid-panel rounded-3xl p-2 space-y-1">
+          <button id="btn-open-home-bg-settings" type="button" class="w-full px-3.5 py-3 rounded-2xl hover:bg-white/8 active:scale-[0.985] flex items-center justify-between gap-3 text-left transition">
+            <span class="text-sm font-semibold text-white truncate">主页背景设置</span>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <span id="diy-home-bg-summary" class="px-2 py-0.5 rounded-full bg-white/10 text-[10.5px] font-medium fg-accent-text max-w-[104px] truncate">默认流光</span>
+              <svg class="w-4 h-4 text-white/40 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+            </div>
+          </button>
+
+          <div class="mx-3.5 border-t border-white/8"></div>
+
+          <button id="btn-open-player-bg-settings" type="button" class="w-full px-3.5 py-3 rounded-2xl hover:bg-white/8 active:scale-[0.985] flex items-center justify-between gap-3 text-left transition">
+            <span class="text-sm font-semibold text-white truncate">播放页背景设置</span>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <span id="diy-player-bg-summary" class="px-2 py-0.5 rounded-full bg-white/10 text-[10.5px] font-medium fg-accent-text max-w-[104px] truncate">封面流光溢彩</span>
+              <svg class="w-4 h-4 text-white/40 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+            </div>
+          </button>
+
+          <div class="mx-3.5 border-t border-white/8"></div>
+
+          <button id="btn-diy-dynamic-accent" type="button" class="w-full px-3.5 py-3 rounded-2xl hover:bg-white/8 active:scale-[0.985] flex items-center justify-between gap-3 text-left transition">
+            <div class="min-w-0">
+              <div class="text-sm font-semibold text-white truncate">全局封面动态染色</div>
+              <div class="text-[11px] text-white/50 truncate mt-0.5">按键、扇形菜单、四角星与高亮态随封面色彩联动</div>
+            </div>
+            <span id="diy-dynamic-accent-pill" class="px-2.5 py-1 rounded-full text-[10.5px] font-semibold fg-accent-pill shrink-0">跟随封面</span>
+          </button>
+        </div>
+
+        <!-- 5. Utilities & Library Health -->
+        <div class="liquid-panel rounded-3xl p-4 space-y-3">
+          <div>
+            <h2 class="text-sm font-semibold text-white">实用工具</h2>
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <button id="btn-diy-add-ios" class="liquid-pill py-3 px-3 rounded-2xl text-xs font-medium text-sky-200 flex items-center justify-center gap-1.5">
+              <span>iPhone 添加音乐</span>
+            </button>
+            <button id="btn-diy-add-android" class="liquid-pill py-3 px-3 rounded-2xl text-xs font-medium text-sky-200 flex items-center justify-center gap-1.5">
+              <span>Android 添加音乐</span>
+            </button>
+            <button id="btn-diy-backup" class="col-span-2 liquid-pill py-3 px-3 rounded-2xl text-xs font-medium text-sky-200 flex items-center justify-center gap-1.5">
+              <span>备份空间</span>
+            </button>
+            <button id="btn-diy-library-health" class="col-span-2 py-3 px-3.5 rounded-2xl bg-emerald-500/14 hover:bg-emerald-500/22 border border-emerald-300/28 text-xs font-semibold text-emerald-100 flex items-center justify-between gap-2 transition active:scale-[0.98]">
+              <div class="flex items-center gap-2 min-w-0">
+                <svg class="w-4 h-4 text-emerald-300 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                <span class="truncate">曲库健康体检 & 同名整理</span>
+              </div>
+              <span id="diy-health-badge" class="px-2 py-0.5 rounded-full bg-emerald-400/20 text-[10px] font-bold text-emerald-200 shrink-0">体检 ›</span>
+            </button>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+
+    <!-- ==================== VIEW 12: BACKUP SPACE (备份空间) ==================== -->
+    <section id="view-backup" class="app-view relative hidden flex-1 flex flex-col overflow-hidden">
+      <div class="collapsible-compact-bar px-4 sm:px-6 items-center justify-between shrink-0" style="padding-top: calc(var(--safe-top) + 10px);">
+        <button id="btn-backup-back-compact" class="liquid-pill w-9 h-9 rounded-full text-white flex items-center justify-center shrink-0" title="返回设置" aria-label="返回设置">
+          <svg class="w-4 h-4 text-white/90" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" /></svg>
+        </button>
+        <span class="text-base font-bold tracking-tight text-white">备份空间</span>
+        <button id="btn-backup-scroll-top" class="liquid-pill w-9 h-9 rounded-full text-white flex items-center justify-center shrink-0" title="返回顶部" aria-label="返回顶部">
+          <svg class="w-4 h-4 text-white/90" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path stroke-linecap="round" stroke-linejoin="round" d="M12 19V5m0 0l-6 6m6-6l6 6" /></svg>
+        </button>
+      </div>
+      <div class="collapsible-expanded-area shrink-0">
+      <header class="px-4 sm:px-6 pb-3 flex items-center justify-between gap-2.5 shrink-0" style="padding-top: calc(var(--safe-top) + 12px);">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <button id="btn-backup-back" class="w-10 h-10 rounded-2xl liquid-pill flex items-center justify-center text-white shrink-0" aria-label="返回设置">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" /></svg>
+          </button>
+          <div class="min-w-0">
+            <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white truncate">备份空间</h1>
+            <p class="text-[11px] text-white/55 truncate">本地 JSON 与 WebDAV 云端同步 · 不含账号凭据</p>
+          </div>
+        </div>
+      </header>
+      </div>
+
+      <div id="backup-scroll-container" class="pl-scroll-pad flex-1 overflow-y-auto no-scrollbar px-4 sm:px-6 pb-48 space-y-4">
+        <!-- 1. Overview Metrics -->
+        <div class="liquid-panel rounded-3xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-semibold text-white">当前数据概览</h2>
+            <span id="bk-last-time" class="text-[10px] text-white/45">尚未备份</span>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <div class="rounded-2xl bg-white/5 border border-white/10 p-2.5">
+              <div id="bk-stat-playlists-label" class="text-[10px] text-white/50">自建歌单 / 曲目数</div>
+              <div id="bk-stat-playlists" class="text-sm font-bold text-white mt-0.5 tabular-nums">0 / 0</div>
+            </div>
+            <div class="rounded-2xl bg-white/5 border border-white/10 p-2.5">
+              <div class="text-[10px] text-white/50">听歌足迹 / 总播放</div>
+              <div id="bk-stat-stats" class="text-sm font-bold text-white mt-0.5 tabular-nums">0 / 0</div>
+            </div>
+            <div class="rounded-2xl bg-white/5 border border-white/10 p-2.5">
+              <div class="text-[10px] text-white/50">歌词 / 元数据 / 收藏</div>
+              <div id="bk-stat-meta" class="text-sm font-bold text-white mt-0.5 tabular-nums">0 / 0 / 0</div>
+            </div>
+            <div class="rounded-2xl bg-white/5 border border-white/10 p-2.5">
+              <div class="text-[10px] text-white/50">外观 DIY / 壁纸</div>
+              <div id="bk-stat-diy" class="text-sm font-bold text-white mt-0.5 truncate">已配置</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. Backup Scope & Restore Mode -->
+        <div class="liquid-panel rounded-3xl p-4 space-y-3">
+          <div>
+            <h2 class="text-sm font-semibold text-white">备份范围与恢复方式</h2>
+            <p class="text-[11px] text-white/50 mt-0.5">导出和 WebDAV 上传均按下方勾选打包；不包含敏感凭证或 WebDAV 密码</p>
+          </div>
+          <div class="space-y-1.5">
+            <label class="flex items-center justify-between gap-2 px-3 py-2 rounded-2xl bg-white/5 border border-white/10 cursor-pointer">
+              <span class="text-xs text-white/85">自建歌单、排序与收藏</span>
+              <input id="chk-bk-playlists" type="checkbox" checked class="w-4 h-4 accent-sky-400 rounded" />
+            </label>
+            <label class="flex items-center justify-between gap-2 px-3 py-2 rounded-2xl bg-white/5 border border-white/10 cursor-pointer">
+              <span class="text-xs text-white/85">听歌足迹与播放统计</span>
+              <input id="chk-bk-stats" type="checkbox" checked class="w-4 h-4 accent-sky-400 rounded" />
+            </label>
+            <label class="flex items-center justify-between gap-2 px-3 py-2 rounded-2xl bg-white/5 border border-white/10 cursor-pointer">
+              <span class="text-xs text-white/85">自定义歌词、歌词偏移与曲目元数据</span>
+              <input id="chk-bk-lyrics" type="checkbox" checked class="w-4 h-4 accent-sky-400 rounded" />
+            </label>
+            <label class="flex items-center justify-between gap-2 px-3 py-2 rounded-2xl bg-white/5 border border-white/10 cursor-pointer">
+              <span class="text-xs text-white/85">视觉 DIY、音效 EQ 与响度配置</span>
+              <input id="chk-bk-diy" type="checkbox" checked class="w-4 h-4 accent-sky-400 rounded" />
+            </label>
+            <label class="flex items-center justify-between gap-2 px-3 py-2 rounded-2xl bg-white/5 border border-white/10 cursor-pointer">
+              <span class="text-xs text-white/85">打包自定义主页 / 播放页壁纸</span>
+              <input id="chk-backup-wallpapers" type="checkbox" checked class="w-4 h-4 accent-sky-400 rounded" />
+            </label>
+          </div>
+
+          <div class="pt-1 flex items-center justify-between gap-2">
+            <span class="text-xs text-white/75">恢复模式</span>
+            <div class="liquid-pill p-1 rounded-full flex items-center gap-1">
+              <button type="button" data-bk-restore-mode="merge" class="bk-restore-mode-btn px-3 py-1 rounded-full text-[11px] font-semibold bg-white text-zinc-950 transition">智能合并</button>
+              <button type="button" data-bk-restore-mode="overwrite" class="bk-restore-mode-btn px-3 py-1 rounded-full text-[11px] font-semibold text-white/70 hover:text-white transition">完整覆盖</button>
+            </div>
+          </div>
+          <div class="pt-1 space-y-1.5">
+            <div class="flex items-center justify-between text-xs text-white/75">
+              <span>备份加密口令（可选 · AES-256-GCM）</span>
+              <span id="bk-encrypt-badge" class="text-[10px] text-white/45">未加密</span>
+            </div>
+            <input id="bk-encrypt-pass" type="password" autocomplete="new-password" placeholder="留空导出明文 JSON；填写口令则自动加密导出/上传，恢复时输入同一口令解密" class="w-full rounded-xl bg-black/30 border border-white/15 px-3 py-2 text-xs text-white placeholder-white/40 outline-none" />
+          </div>
+        </div>
+
+        <!-- 3. Local JSON Backup -->
+        <div class="liquid-panel rounded-3xl p-4 space-y-3">
+          <div>
+            <h2 class="text-sm font-semibold text-white">本地文件备份</h2>
+            <p class="text-[11px] text-white/50 mt-0.5">支持跨重装与换设备智能匹配曲目指纹，重导音频后自动挂回歌单与足迹</p>
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <button id="btn-export-backup" class="py-2.5 px-3 rounded-2xl bg-white text-zinc-950 text-xs font-semibold active:scale-95 transition">导出 JSON 备份</button>
+            <button id="btn-import-backup" class="liquid-pill py-2.5 px-3 rounded-2xl text-xs font-medium text-white active:scale-95 transition">从本地文件恢复</button>
+          </div>
+        </div>
+
+        <!-- 4. WebDAV Cloud Backup -->
+        <div class="liquid-panel rounded-3xl p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-semibold text-white">WebDAV 云端备份</h2>
+              <p class="text-[11px] text-white/50 mt-0.5">兼容坚果云、Alist、Nextcloud、群晖 NAS 等标准 WebDAV</p>
+            </div>
+            <span id="wd-status-badge" class="px-2 py-0.5 rounded-full bg-white/10 text-[10px] font-medium text-white/65 shrink-0">未配置</span>
+          </div>
+
+          <div class="space-y-2">
+            <input id="wd-url" type="url" placeholder="服务器目录 URL（如 https://dav.jianguoyun.com/dav/FengMusic/）" class="w-full rounded-xl bg-black/30 border border-white/15 px-3 py-2 text-xs text-white placeholder-white/40 outline-none" />
+            <div class="grid grid-cols-2 gap-2">
+              <input id="wd-user" type="text" placeholder="用户名 / 邮箱" autocomplete="username" class="w-full rounded-xl bg-black/30 border border-white/15 px-3 py-2 text-xs text-white placeholder-white/40 outline-none" />
+              <input id="wd-pass" type="password" placeholder="应用密码" autocomplete="current-password" class="w-full rounded-xl bg-black/30 border border-white/15 px-3 py-2 text-xs text-white placeholder-white/40 outline-none" />
+            </div>
+            <div class="flex items-center gap-2">
+              <input id="wd-filename" type="text" value="feng-music-backup.json" placeholder="备份文件名（默认 feng-music-backup.json）" class="flex-1 rounded-xl bg-black/30 border border-white/15 px-3 py-2 text-xs text-white placeholder-white/40 outline-none" />
+              <button id="btn-wd-test" class="px-3 py-2 rounded-xl bg-white/12 hover:bg-white/20 text-xs font-medium text-sky-200 shrink-0 transition">保存并测试</button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <button id="btn-wd-upload" class="py-2.5 px-3 rounded-2xl bg-emerald-400 text-zinc-950 text-xs font-bold active:scale-95 transition">立即上传备份</button>
+            <button id="btn-wd-restore" class="liquid-pill py-2.5 px-3 rounded-2xl text-xs font-medium text-white active:scale-95 transition">拉取最新恢复</button>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <button id="btn-wd-upload-dated" class="py-2 px-3 rounded-2xl bg-white/8 hover:bg-white/15 text-[11px] font-medium text-white/85 transition">另存为日期快照</button>
+            <button id="btn-wd-list" class="py-2 px-3 rounded-2xl bg-white/8 hover:bg-white/15 text-[11px] font-medium text-sky-200 transition">刷新云端备份列表</button>
+          </div>
+
+          <!-- Scheduled Auto-Backup -->
+          <div class="rounded-2xl bg-white/5 border border-white/10 p-3 space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-semibold text-white">按日期自动备份</span>
+              <span id="wd-auto-next-hint" class="text-[10px] text-white/50 truncate">已关闭</span>
+            </div>
+            <div class="grid grid-cols-4 gap-1.5">
+              <button type="button" data-wd-auto-days="0" class="wd-auto-days-btn py-1.5 rounded-xl text-[11px] font-semibold bg-white text-zinc-950 transition">关闭</button>
+              <button type="button" data-wd-auto-days="1" class="wd-auto-days-btn py-1.5 rounded-xl text-[11px] font-semibold bg-white/8 text-white/75 transition">每天</button>
+              <button type="button" data-wd-auto-days="3" class="wd-auto-days-btn py-1.5 rounded-xl text-[11px] font-semibold bg-white/8 text-white/75 transition">每3天</button>
+              <button type="button" data-wd-auto-days="7" class="wd-auto-days-btn py-1.5 rounded-xl text-[11px] font-semibold bg-white/8 text-white/75 transition">每周</button>
+            </div>
+            <label class="flex items-center justify-between gap-2 cursor-pointer">
+              <span class="text-[11px] text-white/75">自动备份按日期保存独立快照（防覆盖）</span>
+              <input id="chk-wd-auto-dated" type="checkbox" checked class="w-4 h-4 accent-emerald-400 rounded" />
+            </label>
+            <div class="flex items-center justify-between gap-2 pt-0.5">
+              <span class="text-[11px] text-white/65">云端快照保留数量</span>
+              <div class="flex items-center gap-1">
+                <button type="button" data-wd-keep="0" class="wd-auto-keep-btn px-2 py-1 rounded-lg text-[10px] font-semibold bg-white/8 text-white/70 transition">不限</button>
+                <button type="button" data-wd-keep="5" class="wd-auto-keep-btn px-2 py-1 rounded-lg text-[10px] font-semibold bg-white/8 text-white/70 transition">5份</button>
+                <button type="button" data-wd-keep="10" class="wd-auto-keep-btn px-2 py-1 rounded-lg text-[10px] font-semibold bg-white text-zinc-950 transition">10份</button>
+                <button type="button" data-wd-keep="20" class="wd-auto-keep-btn px-2 py-1 rounded-lg text-[10px] font-semibold bg-white/8 text-white/70 transition">20份</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="wd-remote-list" class="space-y-1.5 pt-1"></div>
+        </div>
+
+        <!-- 5. Static songs.json template (collapsed) -->
+        <details class="liquid-panel rounded-3xl p-4 text-xs text-white/75">
+          <summary class="cursor-pointer font-semibold text-white/85 select-none flex items-center justify-between">
+            <span>静态网站预设曲库模板 (songs.json)</span>
+            <span class="text-[10px] text-white/45">展开</span>
+          </summary>
+          <div class="mt-3 space-y-2">
+            <div class="flex justify-end">
+              <button id="btn-copy-songs-json" class="px-2.5 py-1 rounded-lg bg-sky-500/25 text-[11px] font-medium text-sky-200">复制模板</button>
+            </div>
+            <pre id="songs-json-template" class="p-3 rounded-2xl bg-black/40 border border-white/10 text-[11px] text-white/75 overflow-x-auto font-mono">[
+  {
+    "title": "夜曲",
+    "artist": "周杰伦",
+    "album": "十一月的萧邦",
+    "src": "./music/nocturne.mp3",
+    "lrc": "./music/nocturne.lrc"
+  }
+]</pre>
+          </div>
+        </details>
+      </div>
+    </section>
+
+
+    <!-- =========================================================================
+         FLOATING LIQUID GLASS CAPSULE DOCK MINI-PLAYER
+         ========================================================================= -->
+    <div id="bottom-dock-scrim" aria-hidden="true"></div>
+  <div id="mini-player-wrapper" class="fixed left-0 right-0 z-30 px-3.5 sm:px-6 pointer-events-none" style="bottom: calc(var(--safe-bottom) + var(--native-dock-height, 78px));">
+      <div id="mini-player-bar" class="liquid-dock relative pointer-events-auto max-w-2xl mx-auto rounded-[26px] overflow-hidden cursor-pointer transition-transform duration-200 active:scale-[0.985]">
+        <!-- Liquid Glass Specular Rim Progress Bar (Dual-layer glow + specular comet tip) -->
+        <svg id="mini-progress-svg" class="absolute inset-0 w-full h-full pointer-events-none z-20 overflow-visible" aria-hidden="true">
+          <defs>
+            <linearGradient id="mini-glass-grad" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="rgba(255,255,255,0.75)" />
+              <stop offset="35%" stop-color="var(--aurora-1, #38bdf8)" />
+              <stop offset="70%" stop-color="#ffffff" />
+              <stop offset="100%" stop-color="var(--aurora-3, #2dd4bf)" />
+            </linearGradient>
+            <filter id="mini-glass-glow" x="-20%" y="-80%" width="140%" height="260%">
+              <feGaussianBlur stdDeviation="3" result="blur" />
+              <feMerge>
+                <feMergeNode in="blur" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
+            </filter>
+          </defs>
+          <path id="mini-progress-track" fill="none" stroke="rgba(255,255,255,0.16)" stroke-width="1.8" stroke-linecap="round" />
+          <path id="mini-progress-glow" fill="none" stroke="url(#mini-glass-grad)" stroke-width="5.5" stroke-linecap="round" filter="url(#mini-glass-glow)" style="opacity:0; transition: opacity 0.25s ease;" />
+          <path id="mini-progress-fill" fill="none" stroke="url(#mini-glass-grad)" stroke-width="2.4" stroke-linecap="round" style="opacity:0; transition: opacity 0.25s ease;" />
+          <circle id="mini-progress-tip" r="3" fill="#ffffff" filter="url(#mini-glass-glow)" style="opacity:0; transition: opacity 0.25s ease;" />
+        </svg>
+        <div class="px-3 py-2.5 flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3 min-w-0 flex-1">
+            <img id="mini-cover" src="" alt="" class="w-11 h-11 rounded-2xl object-cover bg-white/10 shrink-0 shadow-md" />
+            <div class="min-w-0 flex-1">
+              <div id="mini-title" class="text-sm font-semibold text-white truncate">FENG MUSIC</div>
+              <div id="mini-artist" class="text-xs text-white/60 truncate">私人纯享无损音乐空间</div>
+            </div>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button id="btn-mini-play" class="play-toggle-btn w-10 h-10 rounded-full bg-white text-zinc-950 flex items-center justify-center shadow-md active:scale-90 transition" aria-label="播放/暂停">
+              <span id="icon-mini-play" class="flex items-center justify-center">
+                <svg class="w-5 h-5 translate-x-[1px]" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+              </span>
+              <span id="icon-mini-pause" class="hidden items-center justify-center">
+                <svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+              </span>
+            </button>
+            <button id="btn-mini-next" class="w-9 h-9 rounded-full hover:bg-white/15 active:scale-90 flex items-center justify-center text-white/90 transition" aria-label="下一首">
+              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
+            </button>
+            <button id="btn-mini-queue" class="w-9 h-9 rounded-full hover:bg-white/15 active:scale-90 flex items-center justify-center text-white/90 transition" aria-label="播放队列">
+              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h10"/></svg>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- =========================================================================
+         4-TAB LIQUID GLASS BOTTOM DOCK (曲库 - 歌单 - 听歌足迹 - 设置)
+         Hidden automatically when native iOS UITabBar Liquid Glass Dock is active
+         ========================================================================= -->
+    <nav id="bottom-tab-dock" class="fixed left-0 right-0 z-30 px-4 sm:px-6 pointer-events-none" style="bottom: calc(var(--safe-bottom) + 10px);" aria-label="主导航">
+      <!-- Landscape Floating Vinyl-Cover Orb (standalone above the intact 4-icon Dock when scrolled) -->
+      <div id="dock-landscape-np" class="hidden relative mx-auto rounded-full shrink-0 cursor-pointer items-center justify-center transition-transform duration-200" title="打开正在播放" aria-label="打开正在播放">
+        <svg class="pointer-events-none absolute -inset-[2px] w-[50px] h-[50px] -rotate-90 overflow-visible" viewBox="0 0 50 50" aria-hidden="true">
+          <defs>
+            <linearGradient id="dockLandNpGrad" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" style="stop-color: var(--aurora-1, #38bdf8);" />
+              <stop offset="55%" style="stop-color: var(--aurora-2, #818cf8);" />
+              <stop offset="100%" style="stop-color: var(--aurora-3, #2dd4bf);" />
+            </linearGradient>
+          </defs>
+          <circle cx="25" cy="25" r="22" fill="none" stroke="rgba(255,255,255,0.16)" stroke-width="2" />
+          <circle id="dock-land-np-ring" cx="25" cy="25" r="22" fill="none" stroke="url(#dockLandNpGrad)" stroke-width="2.4" stroke-linecap="round" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100" style="filter: drop-shadow(0 0 4px var(--aurora-1, rgba(56,189,248,0.75))); transition: stroke-dashoffset 0.22s linear;" />
+        </svg>
+        <img id="dock-land-np-cover" src="/icon-512.png" alt="" class="w-9 h-9 rounded-full object-cover border border-white/25 bg-white/10 shadow-inner" />
+        <span class="pointer-events-none absolute w-2 h-2 rounded-full bg-black/55 border border-white/45 shadow-sm"></span>
+      </div>
+      <div id="bottom-tab-dock-pill" class="liquid-dock pointer-events-auto max-w-md mx-auto rounded-full px-2 py-1.5 grid grid-cols-4 gap-1">
+        <button data-nav="library" class="dock-nav-btn is-active-tab flex flex-col items-center justify-center py-1 rounded-full text-white bg-white/15 transition">
+          <svg class="w-4 h-4 mb-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2z"/></svg>
+          <span class="text-[10px] font-semibold leading-none">曲库</span>
+        </button>
+        <button data-nav="playlists" class="dock-nav-btn flex flex-col items-center justify-center py-1 rounded-full text-white/65 hover:text-white transition">
+          <svg class="w-4 h-4 mb-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h10M4 18h7m9-4v6m0 0l-2-2m2 2l2-2"/></svg>
+          <span class="text-[10px] font-medium leading-none">歌单</span>
+        </button>
+        <button data-nav="stats" class="dock-nav-btn flex flex-col items-center justify-center py-1 rounded-full text-white/65 hover:text-white transition">
+          <svg class="w-4 h-4 mb-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+          <span class="text-[10px] font-medium leading-none">足迹</span>
+        </button>
+        <button data-nav="diy" class="dock-nav-btn flex flex-col items-center justify-center py-1 rounded-full text-white/65 hover:text-white transition">
+          <svg class="w-4 h-4 mb-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><circle cx="12" cy="12" r="3"/></svg>
+          <span class="text-[10px] font-medium leading-none">设置</span>
+        </button>
+      </div>
+    </nav>
+  </main>
+
+  <!-- =========================================================================
+       FULL-SCREEN NOW PLAYING OVERLAY (封面 | 歌词 + 右上角设置)
+       ========================================================================= -->

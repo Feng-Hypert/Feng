@@ -1,0 +1,346 @@
+  <div id="now-playing-modal" class="app-screen-shell fixed top-0 left-0 right-0 z-40 translate-y-full transition-transform duration-350 ease-out flex flex-col overflow-hidden bg-[#090b10]">
+    <!-- Full-Bleed Dynamic Background for Player -->
+    <div class="full-bleed-bg z-0 bg-[#090b10]" aria-hidden="true">
+      <div id="player-aurora-layer" class="absolute inset-0 transition-opacity duration-500">
+        <div class="aurora-orb-1 absolute -top-20 -left-20 w-[95vw] h-[95vw] max-w-[640px] max-h-[640px] rounded-full opacity-55 blur-3xl"></div>
+        <div class="aurora-orb-2 absolute top-1/3 -right-24 w-[90vw] h-[90vw] max-w-[600px] max-h-[600px] rounded-full opacity-50 blur-3xl"></div>
+        <div class="aurora-orb-3 absolute -bottom-24 left-1/4 w-[95vw] h-[95vw] max-w-[640px] max-h-[640px] rounded-full opacity-45 blur-3xl"></div>
+      </div>
+      <div id="player-custom-bg-layer" class="absolute inset-0 hidden">
+        <img id="player-custom-bg-img" src="" alt="" class="w-full h-full object-cover scale-125 transition-all duration-300" />
+        <div id="player-custom-bg-dim" class="absolute inset-0 bg-black/45"></div>
+      </div>
+      <div class="absolute inset-0 bg-gradient-to-b from-black/30 via-black/15 to-black/55"></div>
+    </div>
+
+    <!-- Apple Music-Style Full-Bleed Dynamic Motion Poster Layer -->
+    <div id="np-motion-backdrop" aria-hidden="true">
+      <div id="np-motion-fluid-bg" aria-hidden="true">
+        <div class="np-motion-orb np-motion-orb-1"></div>
+        <div class="np-motion-orb np-motion-orb-2"></div>
+        <div class="np-motion-orb np-motion-orb-3"></div>
+        <div class="np-motion-bottom-scrim"></div>
+      </div>
+      <div id="np-motion-media-box">
+        <img id="np-motion-fill-bg" src="" alt="" />
+        <div id="np-motion-parallax-stage">
+          <img id="np-motion-img" src="" alt="" />
+          <video id="np-motion-video" class="hidden" autoplay loop muted playsinline webkit-playsinline preload="auto"></video>
+        </div>
+        <div id="np-motion-beat-glow"></div>
+        <div id="np-motion-top-scrim"></div>
+      </div>
+    </div>
+
+    <!-- Ambient Playback Particle Canvas (Sparks, Snowflakes, Fireflies, Petals) -->
+    <canvas id="np-particles-canvas" class="absolute inset-0 z-[1] w-full h-full pointer-events-none opacity-0 transition-opacity duration-700" aria-hidden="true"></canvas>
+
+    <!-- Top Navigation Bar: Top-Left Liquid Glass 4-Action Fan (Stage / Trans / Poster / Collapse) | Settings Gear -->
+    <header class="relative z-30 px-4 sm:px-6 pb-2 flex items-center justify-between shrink-0" style="padding-top: calc(var(--safe-top) + 10px);">
+      <div id="np-tl-fan" class="np-radial-fan" aria-label="播放页快捷多功能菜单">
+        <div class="np-fan-arc">
+          <button id="btn-lyrics-to-stage" type="button" class="np-fan-item" style="--fan-x:66px;--fan-y:-7px;--fan-delay:0ms;--fan-close-delay:90ms;" title="邮票巨幕舞台" aria-label="邮票巨幕舞台">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 5.5a1.5 1.5 0 0 1 1.5-1.5h1a1.5 1.5 0 0 0 3 0h1a1.5 1.5 0 0 0 3 0h1a1.5 1.5 0 0 0 3 0h1A1.5 1.5 0 0 1 20 5.5v1a1.5 1.5 0 0 0 0 3v1a1.5 1.5 0 0 0 0 3v1a1.5 1.5 0 0 0 0 3v1a1.5 1.5 0 0 1-1.5 1.5h-1a1.5 1.5 0 0 0-3 0h-1a1.5 1.5 0 0 0-3 0h-1a1.5 1.5 0 0 0-3 0h-1A1.5 1.5 0 0 1 4 18.5v-1a1.5 1.5 0 0 0 0-3v-1a1.5 1.5 0 0 0 0-3v-1a1.5 1.5 0 0 0 0-3z"/>
+              <path d="M10.5 14.5v-4.2l4-1v3.7" stroke-width="1.6"/>
+              <circle cx="9.2" cy="14.7" r="1.2" fill="currentColor" stroke="none"/>
+              <circle cx="13.2" cy="13.7" r="1.2" fill="currentColor" stroke="none"/>
+            </svg>
+          </button>
+          <button id="btn-lyric-trans-toggle" type="button" class="np-fan-item text-[11px] font-bold" style="--fan-x:58px;--fan-y:32px;--fan-delay:36ms;--fan-close-delay:60ms;" title="切换双语翻译 / 音译歌词" aria-label="切换歌词翻译">译</button>
+          <button id="btn-lyric-poster" type="button" class="np-fan-item" style="--fan-x:29px;--fan-y:59px;--fan-delay:72ms;--fan-close-delay:30ms;" title="生成歌词海报" aria-label="生成歌词海报">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+          </button>
+          <button id="btn-np-collapse" type="button" class="np-fan-item np-fan-item-primary" style="--fan-x:-10px;--fan-y:65px;--fan-delay:108ms;--fan-close-delay:0ms;" title="收起播放页" aria-label="收起播放页">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+          </button>
+        </div>
+        <button id="btn-np-tl-menu" type="button" class="np-fan-trigger np-top-adaptive-btn w-10 h-10 rounded-full liquid-pill flex items-center justify-center" aria-label="展开快捷菜单" aria-expanded="false" title="巨幕 / 翻译 / 海报 / 收起">
+          <svg class="np-fan-icon-open w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="4" y="4" width="6.5" height="6.5" rx="1.8"/>
+            <rect x="13.5" y="4" width="6.5" height="6.5" rx="1.8"/>
+            <rect x="4" y="13.5" width="6.5" height="6.5" rx="1.8"/>
+            <rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.8"/>
+          </svg>
+          <svg class="np-fan-icon-close w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
+
+      <button id="btn-np-settings" class="np-top-adaptive-btn w-10 h-10 rounded-full liquid-pill flex items-center justify-center relative" aria-label="设置">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+          <circle cx="12" cy="12" r="3" />
+        </svg>
+        <span id="np-sleep-badge" class="hidden absolute -top-1 -right-1 px-1.5 py-0.5 rounded-full text-[9px] font-bold tabular-nums"></span>
+      </button>
+    </header>
+
+    <!-- ==================== TAB 1: COVER VIEW (封面) ==================== -->
+    <div id="np-panel-cover" class="relative z-10 flex-1 flex flex-col justify-between px-6 sm:px-10 max-w-xl w-full mx-auto overflow-hidden" style="padding-bottom: calc(var(--safe-bottom) + 20px);">
+      <!-- Interactive Apple Music-Style 3D Cover Showcase Area -->
+      <div id="np-cover-swipe-zone" class="flex-1 flex flex-col items-center justify-center min-h-0 py-2">
+        <div id="np-cover-3d-stage" class="cover-3d-stage relative flex items-center justify-center cursor-pointer select-none">
+          <!-- Apple Music Ambient Album Color-Bleed Backglow -->
+          <img id="np-cover-ambient-glow" src="" alt="" aria-hidden="true" class="cover-ambient-glow absolute inset-0 w-full h-full rounded-[36px] object-cover pointer-events-none" />
+
+          <div id="np-cover-3d-card" class="cover-3d-card relative flex items-center justify-center">
+            <!-- Style A: Classic Rounded Square -->
+            <div id="cover-style-rounded" class="w-[68vw] max-w-[300px] aspect-square relative">
+              <img id="np-cover-img-rounded" src="" alt="" class="w-full h-full rounded-[32px] object-cover cover-art-frame cover-paused bg-white/10" />
+            </div>
+
+            <!-- Style B: Audiophile Liquid Glass Vinyl Turntable (Supports Finger Scratching) -->
+            <div id="cover-style-vinyl" class="hidden relative w-[74vw] max-w-[318px] aspect-square flex items-center justify-center">
+              <!-- Smoked Frosted Liquid Glass Platter Base -->
+              <div class="np-vinyl-platter-shell">
+                <div class="np-vinyl-strobe-rim" aria-hidden="true"></div>
+                <!-- Rotating Deep Obsidian Micro-Groove Lacquer Record -->
+                <div id="vinyl-disc-rotor" class="np-vinyl-rotor spin-disc spin-paused">
+                  <div class="np-vinyl-grooves" aria-hidden="true"></div>
+                  <div class="np-vinyl-track-bands" aria-hidden="true"></div>
+                  <div class="np-vinyl-deadwax" aria-hidden="true"></div>
+                  <div class="np-vinyl-label-ring">
+                    <img id="np-cover-img-vinyl" src="" alt="" class="w-full h-full rounded-full object-cover pointer-events-none" />
+                    <div class="np-vinyl-label-vignette" aria-hidden="true"></div>
+                  </div>
+                  <div class="np-vinyl-spindle-boss" aria-hidden="true"></div>
+                </div>
+                <!-- Non-Rotating Dual-Axis Anisotropic Specular Light Sheen -->
+                <div class="np-vinyl-sheen-layer" aria-hidden="true"></div>
+              </div>
+              <!-- Precision Machined S-Shaped Audiophile Tonearm -->
+              <div id="vinyl-tonearm" class="np-vinyl-tonearm pointer-events-none" style="transform: rotate(-25deg);" aria-hidden="true">
+                <svg viewBox="0 0 104 206" fill="none" class="w-full h-full overflow-visible">
+                  <defs>
+                    <linearGradient id="npArmShaftGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                      <stop offset="0%" stop-color="#64748b"/>
+                      <stop offset="32%" stop-color="#e2e8f0"/>
+                      <stop offset="56%" stop-color="#ffffff"/>
+                      <stop offset="82%" stop-color="#94a3b8"/>
+                      <stop offset="100%" stop-color="#475569"/>
+                    </linearGradient>
+                    <radialGradient id="npArmGimbalGrad" cx="35%" cy="30%" r="70%">
+                      <stop offset="0%" stop-color="#334155"/>
+                      <stop offset="55%" stop-color="#0f172a"/>
+                      <stop offset="100%" stop-color="#020617"/>
+                    </radialGradient>
+                    <linearGradient id="npArmWeightGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                      <stop offset="0%" stop-color="#cbd5e1"/>
+                      <stop offset="48%" stop-color="#475569"/>
+                      <stop offset="100%" stop-color="#1e293b"/>
+                    </linearGradient>
+                    <linearGradient id="npArmHeadGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                      <stop offset="0%" stop-color="#334155"/>
+                      <stop offset="50%" stop-color="#0f172a"/>
+                      <stop offset="100%" stop-color="#1e293b"/>
+                    </linearGradient>
+                  </defs>
+                  <!-- Counterweight Barrel behind Gimbal -->
+                  <rect x="65" y="4" width="16" height="22" rx="4.5" transform="rotate(8 73 15)" fill="url(#npArmWeightGrad)" stroke="rgba(255,255,255,0.28)" stroke-width="1"/>
+                  <line x1="68" y1="11" x2="78" y2="12.5" stroke="rgba(255,255,255,0.22)" stroke-width="1"/>
+                  <line x1="67.5" y1="15.5" x2="77.5" y2="17" stroke="rgba(255,255,255,0.16)" stroke-width="1"/>
+                  <!-- Multi-Ring Smoked Glass & Titanium Gimbal Turret -->
+                  <circle cx="73" cy="34" r="20" fill="url(#npArmGimbalGrad)" stroke="rgba(255,255,255,0.24)" stroke-width="1.2"/>
+                  <circle cx="73" cy="34" r="14.5" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="1"/>
+                  <circle cx="73" cy="34" r="9.5" fill="#1e293b" stroke="rgba(226,232,240,0.45)" stroke-width="1.1"/>
+                  <circle cx="73" cy="34" r="3.6" fill="url(#npArmShaftGrad)"/>
+                  <!-- Anti-Skate Sapphire Micro Dial -->
+                  <circle cx="91" cy="40" r="3.2" fill="#0f172a" stroke="rgba(125,211,252,0.55)" stroke-width="1"/>
+                  <!-- Graceful S-Curved Machined Tonearm Tube -->
+                  <path d="M 73 43 C 71 78, 70 105, 58 128 C 51 142, 41 153, 33 164" stroke="rgba(0,0,0,0.45)" stroke-width="6.4" stroke-linecap="round" transform="translate(2,3)"/>
+                  <path d="M 73 43 C 71 78, 70 105, 58 128 C 51 142, 41 153, 33 164" stroke="url(#npArmShaftGrad)" stroke-width="4.6" stroke-linecap="round"/>
+                  <path d="M 72.2 45 C 70.2 79, 69.2 105, 57.3 127.5 C 50.5 141, 40.6 152, 32.8 162.5" stroke="rgba(255,255,255,0.68)" stroke-width="1.1" stroke-linecap="round"/>
+                  <!-- Collar Coupling -->
+                  <rect x="29.5" y="158" width="8.5" height="6" rx="1.6" transform="rotate(34 33.7 161)" fill="#cbd5e1" stroke="rgba(15,23,42,0.55)" stroke-width="0.7"/>
+                  <!-- Angled Audiophile Headshell & Cue Finger Lift -->
+                  <path d="M 35 167 Q 45 170 46 177" stroke="#cbd5e1" stroke-width="1.6" stroke-linecap="round" fill="none"/>
+                  <g transform="rotate(32 25 176)">
+                    <rect x="17" y="162" width="16" height="28" rx="4.2" fill="url(#npArmHeadGrad)" stroke="rgba(255,255,255,0.34)" stroke-width="1.1"/>
+                    <rect x="20.2" y="166" width="9.6" height="16" rx="2" fill="rgba(255,255,255,0.06)" stroke="rgba(255,255,255,0.14)" stroke-width="0.8"/>
+                    <line x1="22.5" y1="169" x2="27.5" y2="169" stroke="rgba(251,191,36,0.75)" stroke-width="1.2" stroke-linecap="round"/>
+                    <!-- Stylus Glow Indicator -->
+                    <circle cx="25" cy="185.5" r="2.1" class="np-tonearm-stylus-led" fill="#7dd3fc"/>
+                  </g>
+                </svg>
+              </div>
+            </div>
+
+            <!-- Style C: Classic Circular Spinning Disc (Supports Finger Scrubbing) -->
+            <div id="cover-style-disc" class="hidden w-[68vw] max-w-[300px] aspect-square relative">
+              <img id="np-cover-img-disc" src="" alt="" class="w-full h-full rounded-full object-cover border-[1.5px] border-white/25 shadow-[0_24px_60px_rgba(0,0,0,0.62)] spin-disc spin-paused pointer-events-none" />
+            </div>
+
+            <!-- Specular Light Reflection Layer -->
+            <div id="np-cover-glint" class="cover-glint-layer absolute inset-0 rounded-[32px]"></div>
+
+            <!-- Tap / Double-Tap / Vinyl Scratch Live HUD Pill -->
+            <div id="np-tap-hud" class="absolute z-30 px-4 py-2 rounded-full liquid-dock text-xs font-semibold text-white flex items-center gap-2 opacity-0 scale-90 pointer-events-none transition-all duration-200">
+              <span id="np-tap-hud-text">播放</span>
+            </div>
+
+            <!-- Floating Note & Ripple Particle Layer -->
+            <div id="np-tap-particles" class="absolute inset-0 z-20 overflow-visible pointer-events-none"></div>
+          </div>
+        </div>
+
+        <!-- Interactive Audio Frequency Wave Bars (Tap to cycle wave styles) -->
+        <div id="np-rhythm-waves" title="轻触切换律动波纹样式" class="mt-4 h-6 px-3 flex items-end justify-center gap-1 opacity-85 cursor-pointer active:scale-95 transition"></div>
+      </div>
+
+      <!-- Track Meta + Progress + Controls + Live 2-Line Lyric Preview -->
+      <div class="space-y-4 shrink-0">
+        <div class="flex items-center justify-between gap-3">
+          <div class="min-w-0 flex-1">
+            <h2 id="np-title" class="text-xl sm:text-2xl font-bold text-white truncate">未在播放</h2>
+            <p id="np-artist" class="text-sm text-white/65 truncate mt-0.5">FENG MUSIC</p>
+          </div>
+          <button id="btn-np-quick-playlist" class="w-10 h-10 rounded-full liquid-pill flex items-center justify-center text-white/90 shrink-0" title="加入歌单">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+          </button>
+        </div>
+
+        <div class="space-y-1">
+          <div id="np-progress-wrap" class="np-progress-wrap">
+            <div class="np-progress-rail">
+              <div id="np-progress-fill" class="np-progress-fill"></div>
+              <div id="np-progress-thumb" class="np-progress-thumb"></div>
+            </div>
+            <div id="np-seek-tooltip" class="np-seek-tooltip">00:00</div>
+            <input id="np-progress-slider" type="range" min="0" max="1000" value="0" aria-label="播放进度" />
+          </div>
+          <div class="flex justify-between text-[11px] font-medium text-white/60 tabular-nums">
+            <span id="np-time-current">00:00</span>
+            <span id="np-time-duration">00:00</span>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between px-2">
+          <button id="btn-np-mode" class="touch-clean-btn w-10 h-10 rounded-full hover:bg-white/10 active:bg-white/15 active:scale-90 flex items-center justify-center text-white/80 transition" title="循环模式"></button>
+
+          <button id="btn-np-prev" class="touch-clean-btn w-12 h-12 rounded-full hover:bg-white/10 active:bg-white/15 active:scale-90 flex items-center justify-center text-white transition" aria-label="上一首">
+            <svg class="w-7 h-7" viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
+          </button>
+
+          <button id="btn-np-play" class="play-toggle-btn w-16 h-16 rounded-full bg-white text-zinc-950 flex items-center justify-center shadow-xl shadow-black/40 active:scale-95 transition" aria-label="播放/暂停">
+            <span id="icon-np-play" class="flex items-center justify-center">
+              <svg class="w-8 h-8 translate-x-[1.5px]" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+            </span>
+            <span id="icon-np-pause" class="hidden items-center justify-center">
+              <svg class="w-8 h-8" viewBox="0 0 24 24" fill="currentColor"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+            </span>
+          </button>
+
+          <button id="btn-np-next" class="touch-clean-btn w-12 h-12 rounded-full hover:bg-white/10 active:bg-white/15 active:scale-90 flex items-center justify-center text-white transition" aria-label="下一首">
+            <svg class="w-7 h-7" viewBox="0 0 24 24" fill="currentColor"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
+          </button>
+
+          <button id="btn-np-queue" class="touch-clean-btn w-10 h-10 rounded-full hover:bg-white/10 active:bg-white/15 active:scale-90 flex items-center justify-center text-white/80 transition" title="当前播放队列">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h10"/></svg>
+          </button>
+        </div>
+
+        <div id="np-mini-lyric-box" class="liquid-panel rounded-2xl px-4 py-2.5 text-center cursor-pointer active:scale-[0.99] transition">
+          <div id="np-mini-lyric-1" class="text-xs sm:text-sm font-semibold text-white truncate">暂无同步歌词</div>
+          <div id="np-mini-lyric-2" class="text-[11px] text-white/50 truncate mt-0.5">左滑或轻触查看滚动歌词</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== TAB 2: PERSONALIZED LYRICS VIEW (歌词) ==================== -->
+    <div id="np-panel-lyrics" class="hidden relative z-10 flex-1 flex flex-col overflow-hidden max-w-2xl w-full mx-auto" style="padding-bottom: calc(var(--safe-bottom) + 16px);">
+      <div id="lyrics-scroll-container" class="flex-1 overflow-y-auto no-scrollbar px-6 py-[35vh] space-y-5"></div>
+    </div>
+
+    <!-- #11 Floating Glass Lyric Diary Bubble (surfaces gently when playback reaches a noted line) -->
+    <button id="np-lyric-note-bubble" type="button" class="text-left" aria-label="查看或编辑当前歌词批注">
+      <div class="flex items-center gap-1.5 text-[10px] font-semibold text-sky-200/85">
+        <span>✎ 听歌日记</span>
+        <span id="np-lyric-note-mood" class="px-1.5 py-0.2 rounded-full bg-white/12 text-amber-200"></span>
+      </div>
+      <div id="np-lyric-note-text" class="text-xs text-white/92 leading-snug mt-0.5 line-clamp-2"></div>
+    </button>
+
+    <!-- ==================== UNIFIED SILK POSTAGE-STAMP STAGE LYRICS (竖屏/横屏通用巨幕舞台) ==================== -->
+    <div id="np-landscape-stage" aria-label="丝绸邮票巨幕歌词舞台">
+      <div class="stage-aurora-layer" aria-hidden="true">
+        <div class="stage-aurora-orb stage-orb-1"></div>
+        <div class="stage-aurora-orb stage-orb-2"></div>
+        <div class="stage-aurora-orb stage-orb-3"></div>
+        <div class="stage-tyndall-beams"></div>
+        <canvas id="np-stage-bokeh-canvas" aria-hidden="true"></canvas>
+        <div class="absolute inset-0 bg-gradient-to-b from-black/26 via-black/14 to-black/46"></div>
+      </div>
+
+      <!-- Top Postcard Row: Left Title/Artist + Collapse | Right Perforated Postage-Stamp Cover + Postmark -->
+      <div class="relative z-10 w-full flex items-start justify-between gap-4 pt-1">
+        <div class="min-w-0 flex-1 space-y-1">
+          <div class="stage-chrome-fade flex items-center gap-2 mb-1">
+            <button id="btn-stage-collapse" class="np-top-adaptive-btn w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition active:scale-90" aria-label="收起播放页">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+            </button>
+            <button id="btn-stage-settings" class="np-top-adaptive-btn w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition active:scale-90" aria-label="播放设置">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><circle cx="12" cy="12" r="3"/></svg>
+            </button>
+          </div>
+          <div id="np-stage-title" class="text-xl sm:text-2xl font-bold tracking-tight text-white/95 truncate">FENG MUSIC</div>
+          <div id="np-stage-artist" class="text-xs sm:text-sm text-white/55 truncate"></div>
+        </div>
+        <div id="btn-stage-to-cover" class="stage-stamp-wrap shrink-0" title="切换封面页" aria-label="切换封面页">
+          <img id="np-stage-stamp-cover" src="/icon-512.png" alt="" />
+          <svg class="stage-postmark" viewBox="0 0 64 64" fill="none" stroke="rgba(255,255,255,0.85)" aria-hidden="true">
+            <circle cx="32" cy="32" r="24" stroke-width="1.4" stroke-dasharray="3 2" />
+            <circle cx="32" cy="32" r="16" stroke-width="1.1" />
+            <path d="M12 32h40M18 24h28M18 40h28" stroke-width="0.9" opacity="0.65" />
+          </svg>
+        </div>
+      </div>
+
+      <!-- Center Kinetic Word-by-Word Typography (Current Line Only) -->
+      <div class="relative z-10 flex-1 flex flex-col items-center justify-center w-full px-3">
+        <div id="np-stage-lyric-text">FENG MUSIC</div>
+      </div>
+
+      <!-- Bottom Minimal Outline Controls + Draggable Progress Bar + List Switch (auto-hide after 3s idle) -->
+      <div class="stage-chrome-fade stage-bottom-bar relative z-10 w-full flex flex-col items-center gap-2 pb-1">
+        <div class="w-full flex items-center justify-between">
+          <span class="w-10 shrink-0"></span>
+          <div class="flex items-center gap-4">
+            <button id="btn-stage-prev" class="w-9 h-9 rounded-full border border-white/45 hover:border-white bg-black/20 flex items-center justify-center text-white transition active:scale-90" aria-label="上一首">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg>
+            </button>
+            <button id="btn-stage-play" class="w-11 h-11 rounded-full border-[1.5px] border-white/80 hover:border-white bg-white/10 flex items-center justify-center text-white transition active:scale-90" aria-label="播放或暂停">
+              <svg id="stage-play-icon" class="w-5 h-5 translate-x-[0.5px]" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+              <svg id="stage-pause-icon" class="w-5 h-5 hidden" viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>
+            </button>
+            <button id="btn-stage-next" class="w-9 h-9 rounded-full border border-white/45 hover:border-white bg-black/20 flex items-center justify-center text-white transition active:scale-90" aria-label="下一首">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/></svg>
+            </button>
+          </div>
+          <button id="btn-stage-to-list" class="w-10 h-10 rounded-xl bg-white/12 hover:bg-white/22 border border-white/18 flex items-center justify-center text-white/85 shrink-0 transition active:scale-90" title="切回滚动歌词列表" aria-label="切回滚动歌词列表">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path stroke-linecap="round" d="M4 7h16M4 12h16M4 17h10"/></svg>
+          </button>
+        </div>
+
+        <!-- Draggable Stage Playback Progress Bar -->
+        <div class="w-full max-w-[440px] flex items-center gap-2.5 px-1">
+          <span id="stage-time-current" class="text-[11px] font-medium text-white/75 tabular-nums w-9 text-right shrink-0 drop-shadow">00:00</span>
+          <div id="stage-progress-wrap" class="np-progress-wrap flex-1">
+            <div class="np-progress-rail">
+              <div id="stage-progress-fill" class="np-progress-fill"></div>
+              <div id="stage-progress-thumb" class="np-progress-thumb"></div>
+            </div>
+            <div id="stage-seek-tooltip" class="np-seek-tooltip">00:00</div>
+            <input id="stage-progress-slider" type="range" min="0" max="1000" value="0" aria-label="巨幕播放进度" />
+          </div>
+          <span id="stage-time-duration" class="text-[11px] font-medium text-white/60 tabular-nums w-9 text-left shrink-0 drop-shadow">00:00</span>
+        </div>
+      </div>
+
+      <!-- Bottom Edge Real-Time Smooth Spectrum Hill Waveform -->
+      <canvas id="np-stage-wave-canvas" aria-hidden="true"></canvas>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       BOTTOM SHEETS & MODALS
+       ========================================================================= -->

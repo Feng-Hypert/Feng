@@ -1,0 +1,3039 @@
+    /* ==================== FULL-SCREEN CLASSIC iPOD COVER FLOW × LIQUID GLASS (完整模式) ==================== */
+    #lib-coverflow {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      background: #000000;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+      --cf-accent-1: rgba(56, 189, 248, 0.30);
+      --cf-accent-2: rgba(129, 140, 248, 0.16);
+      --cf-card-size: clamp(184px, 52vw, 248px);
+    }
+    #lib-coverflow.hidden {
+      display: none !important;
+    }
+    /* Classic Obsidian Cover Flow Stage with progressive multi-layer fusion between Lyrics -> Covers -> Wheel */
+    #cf-backdrop {
+      position: absolute;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      overflow: hidden;
+      background:
+        radial-gradient(84% 34% at 50% 10%, rgba(4, 6, 12, 0.72) 0%, transparent 72%),
+        radial-gradient(82% 44% at 50% 34%, var(--cf-accent-1) 0%, rgba(15, 23, 42, 0.14) 54%, transparent 78%),
+        radial-gradient(76% 30% at 50% 56%, var(--cf-accent-2) 0%, transparent 76%),
+        linear-gradient(180deg, #04060b 0%, #070a13 22%, #050811 44%, #020307 64%, #000000 84%, #000000 100%);
+      transition: background 0.55s ease;
+    }
+    #cf-floor-sheen {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 60%;
+      background: linear-gradient(
+        180deg,
+        rgba(0, 0, 0, 0) 0%,
+        rgba(2, 4, 9, 0.18) 20%,
+        rgba(1, 2, 6, 0.52) 44%,
+        rgba(0, 0, 0, 0.86) 70%,
+        #000000 90%,
+        #000000 100%
+      );
+    }
+    #cf-floor-horizon {
+      position: absolute;
+      left: -6%;
+      right: -6%;
+      top: 46%;
+      height: 78px;
+      pointer-events: none;
+      background: radial-gradient(
+        58% 50% at 50% 50%,
+        rgba(186, 230, 253, 0.085) 0%,
+        rgba(125, 211, 252, 0.035) 45%,
+        transparent 78%
+      );
+      filter: blur(14px);
+    }
+
+    /* Top Complete-Mode Floating Bar */
+    #cf-top-bar {
+      position: relative;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+      padding: calc(max(var(--safe-top, 0px), 10px) + 4px) 14px 6px;
+      flex-shrink: 0;
+      pointer-events: none;
+    }
+    #cf-top-bar > * {
+      pointer-events: auto;
+    }
+    .cf-glass-icon-btn {
+      width: 42px;
+      height: 42px;
+      border-radius: 9999px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--fg-accent-ink, rgba(255, 255, 255, 0.94));
+      background: linear-gradient(
+        150deg,
+        rgba(var(--fg-accent-glow-rgb, 147, 217, 252), 0.24) 0%,
+        rgba(var(--fg-accent-bg1-rgb, 38, 118, 168), 0.44) 48%,
+        rgba(var(--fg-accent-bg2-rgb, 28, 40, 82), 0.64) 100%
+      );
+      border: 1px solid rgba(var(--fg-accent-glow-rgb, 147, 217, 252), 0.40);
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45), 0 0 14px rgba(var(--fg-accent-glow-rgb, 147, 217, 252), 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.46);
+      backdrop-filter: blur(22px) saturate(180%);
+      -webkit-backdrop-filter: blur(22px) saturate(180%);
+      transition: transform 0.16s ease, background 0.45s ease, border-color 0.45s ease, color 0.4s ease, box-shadow 0.45s ease;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .cf-glass-icon-btn:active {
+      transform: scale(0.9);
+    }
+    .cf-glass-icon-btn.is-active {
+      background: linear-gradient(150deg, rgba(var(--fg-accent-glow-rgb, 147, 217, 252), 0.36), rgba(var(--fg-accent-pri-rgb, 56, 168, 224), 0.56));
+      border-color: rgba(var(--fg-accent-glow-rgb, 147, 217, 252), 0.70);
+      color: var(--fg-accent-ink, #bae6fd);
+    }
+
+    /* Top-Right Quarter-Circle Arc Search Wrap (mirrors the corner radial arc language) */
+    #cf-search-capsule {
+      position: absolute;
+      top: calc(max(var(--safe-top, 0px), 10px) + 4px);
+      right: 14px;
+      left: auto;
+      width: 42px;
+      height: 42px;
+      z-index: 31;
+      pointer-events: none;
+    }
+    #cf-search-capsule.is-open {
+      z-index: 34;
+    }
+    #cf-search-arc-svg {
+      position: absolute;
+      right: 21px;
+      top: 21px;
+      width: 108px;
+      height: 108px;
+      overflow: visible;
+      pointer-events: none;
+      opacity: 0;
+      transform-origin: 100% 0%;
+      transform: scale(0.32);
+      transition: opacity 0.22s ease, transform 0.34s cubic-bezier(0.34, 1.44, 0.64, 1);
+    }
+    #cf-search-capsule.is-open #cf-search-arc-svg {
+      opacity: 1;
+      transform: scale(1);
+    }
+    #cf-search-input-arm {
+      position: absolute;
+      right: 52px;
+      top: 1px;
+      width: min(236px, calc(100vw - 130px));
+      height: 40px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 0 10px 0 14px;
+      border-radius: 9999px 14px 28px 9999px;
+      background: linear-gradient(155deg, rgba(24, 38, 62, 0.88) 0%, rgba(9, 15, 28, 0.94) 100%);
+      border: 1px solid rgba(186, 230, 253, 0.34);
+      border-bottom: 1.5px solid rgba(125, 211, 252, 0.62);
+      box-shadow:
+        0 14px 32px rgba(0, 0, 0, 0.58),
+        0 0 18px rgba(56, 189, 248, 0.22),
+        inset 0 1px 0 rgba(255, 255, 255, 0.32);
+      backdrop-filter: blur(24px) saturate(185%);
+      -webkit-backdrop-filter: blur(24px) saturate(185%);
+      transform-origin: right center;
+      opacity: 0;
+      transform: translate3d(18px, 0, 0) scaleX(0.35);
+      pointer-events: none;
+      transition: opacity 0.22s ease, transform 0.34s cubic-bezier(0.34, 1.42, 0.64, 1);
+    }
+    #cf-search-capsule.is-open #cf-search-input-arm {
+      opacity: 1;
+      transform: translate3d(0, 0, 0) scaleX(1);
+      pointer-events: auto;
+    }
+    #cf-search-arc-nodes {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+    .cf-search-arc-pill {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      height: 30px;
+      padding: 0 10px;
+      margin-top: -15px;
+      margin-left: -24px;
+      border-radius: 9999px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      font-size: 11px;
+      font-weight: 600;
+      color: #e0f2fe;
+      background: linear-gradient(155deg, rgba(255, 255, 255, 0.22) 0%, rgba(14, 24, 44, 0.84) 100%);
+      border: 1px solid rgba(125, 211, 252, 0.42);
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.36);
+      backdrop-filter: blur(22px) saturate(180%);
+      -webkit-backdrop-filter: blur(22px) saturate(180%);
+      white-space: nowrap;
+      opacity: 0;
+      pointer-events: none;
+      transform: translate3d(0, 0, 0) scale(0.35);
+      transition:
+        transform 0.34s cubic-bezier(0.34, 1.46, 0.64, 1) var(--s-delay, 0ms),
+        opacity 0.2s ease var(--s-delay, 0ms);
+    }
+    #cf-search-capsule.is-open .cf-search-arc-pill:not(.hidden) {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translate3d(var(--sx, 0px), var(--sy, 0px), 0) scale(1);
+    }
+    #cf-search-icon-open,
+    #cf-search-icon-close {
+      position: absolute;
+      transition: opacity 0.22s ease, transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    #cf-search-icon-close {
+      opacity: 0;
+      transform: rotate(-90deg) scale(0.6);
+    }
+    #lib-coverflow.is-search-open #cf-search-icon-open {
+      opacity: 0;
+      transform: rotate(90deg) scale(0.6);
+    }
+    #lib-coverflow.is-search-open #cf-search-icon-close {
+      opacity: 1;
+      transform: rotate(0deg) scale(1);
+    }
+    #lib-coverflow.is-search-open #btn-cf-search {
+      border-color: rgba(125, 211, 252, 0.75);
+      box-shadow:
+        0 8px 24px rgba(0, 0, 0, 0.52),
+        0 0 20px rgba(56, 189, 248, 0.42),
+        inset 0 1px 0 rgba(255, 255, 255, 0.56);
+      color: #e0f2fe;
+    }
+
+    /* Dynamic Kinetic Live Lyrics Showcase above Cover Flow (Stage Lyrics aesthetic, original line only) */
+    #cf-live-lyric-bar {
+      position: relative;
+      z-index: 19;
+      margin: 0 auto;
+      padding: 2px 18px 6px;
+      width: 100%;
+      max-width: min(92vw, 440px);
+      min-height: 44px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      flex-shrink: 0;
+      cursor: pointer;
+      transition: opacity 0.26s ease, transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    #cf-live-lyric-bar.is-empty,
+    #lib-coverflow.is-search-open #cf-live-lyric-bar {
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(-4px);
+    }
+    #cf-live-lyric-line {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: center;
+      column-gap: 0.24em;
+      row-gap: 0.08em;
+      max-width: 100%;
+      font-weight: 800;
+      font-size: clamp(15px, 4.3vw, 20px);
+      line-height: 1.26;
+      letter-spacing: -0.02em;
+      color: #ffffff;
+    }
+    #cf-live-lyric-line.is-long {
+      font-size: clamp(13.5px, 3.6vw, 17px);
+      line-height: 1.24;
+    }
+    #cf-live-lyric-line.is-xlong {
+      font-size: clamp(12.5px, 3.1vw, 15px);
+      line-height: 1.22;
+    }
+    #cf-live-lyric-line .stage-word {
+      text-shadow: 0 4px 16px rgba(0, 0, 0, 0.62);
+    }
+    #cf-live-lyric-line .stage-word.cf-word-exited {
+      animation: none !important;
+      opacity: 0 !important;
+      visibility: hidden !important;
+      filter: none !important;
+    }
+    #cf-live-lyric-line .stage-word-em {
+      font-size: 1.14em;
+      font-weight: 900;
+      font-style: italic;
+      text-shadow:
+        0 4px 20px rgba(0, 0, 0, 0.65),
+        0 0 18px var(--aurora-1, rgba(56, 189, 248, 0.72)),
+        0 0 10px rgba(255, 255, 255, 0.48);
+    }
+
+    /* Classic Apple iPod Touch 3D Cover Flow Stage + Mirror Floor */
+    #cf-stage-wrap {
+      position: relative;
+      z-index: 10;
+      flex: 1 1 auto;
+      min-height: 204px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      cursor: grab;
+    }
+    /* Progressive feathered atmospheric fusion veils: Lyrics <-> Cover Stage (::before) & Cover Stage <-> Wheel (::after) */
+    #cf-stage-wrap::before,
+    #cf-stage-wrap::after {
+      content: '';
+      position: absolute;
+      left: 0;
+      right: 0;
+      pointer-events: none;
+      z-index: 15;
+    }
+    #cf-stage-wrap::before {
+      top: 0;
+      height: 44px;
+      background: linear-gradient(
+        180deg,
+        rgba(4, 6, 11, 0.72) 0%,
+        rgba(5, 8, 15, 0.34) 46%,
+        rgba(5, 8, 15, 0.08) 78%,
+        transparent 100%
+      );
+    }
+    #cf-stage-wrap::after {
+      bottom: 0;
+      height: 56px;
+      background: linear-gradient(
+        180deg,
+        transparent 0%,
+        rgba(2, 4, 9, 0.14) 44%,
+        rgba(0, 0, 0, 0.34) 100%
+      );
+    }
+    #cf-stage-wrap:active {
+      cursor: grabbing;
+    }
+    #cf-stage {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      perspective: 960px;
+      perspective-origin: 50% 42%;
+      transform-style: preserve-3d;
+    }
+    .cf-card {
+      position: absolute;
+      left: 50%;
+      top: 42%;
+      width: var(--cf-card-size);
+      height: var(--cf-card-size);
+      margin-left: calc(var(--cf-card-size) / -2);
+      margin-top: calc(var(--cf-card-size) / -2);
+      transform-style: preserve-3d;
+      will-change: transform, opacity;
+      cursor: pointer;
+    }
+    .cf-sleeve {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      height: 100%;
+      border-radius: 5px;
+      overflow: hidden;
+      background: #0a0c12;
+      box-shadow:
+        0 18px 40px rgba(0, 0, 0, 0.85),
+        0 0 0 1px rgba(255, 255, 255, 0.14),
+        inset 0 1px 0 rgba(255, 255, 255, 0.30);
+      transition: box-shadow 0.32s ease, border-radius 0.28s ease;
+    }
+    .cf-card.is-focused .cf-sleeve {
+      box-shadow:
+        0 26px 56px rgba(0, 0, 0, 0.92),
+        0 0 36px var(--cf-accent-1),
+        0 0 0 1px rgba(255, 255, 255, 0.32),
+        inset 0 1px 0 rgba(255, 255, 255, 0.48);
+    }
+    .cf-card.is-focused.is-playing .cf-sleeve {
+      box-shadow:
+        0 26px 56px rgba(0, 0, 0, 0.92),
+        0 0 34px rgba(56, 189, 248, 0.42),
+        0 0 0 1.3px rgba(125, 211, 252, 0.78),
+        inset 0 1px 0 rgba(255, 255, 255, 0.52);
+    }
+    .cf-sleeve img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      pointer-events: none;
+    }
+    /* Single reusable live motion cover <video> mounted only on dead-center playing card */
+    .cf-sleeve-motion-video {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.34s ease;
+      z-index: 1;
+      background: transparent;
+    }
+    .cf-sleeve-motion-video.is-ready {
+      opacity: 1;
+    }
+    .cf-sleeve-gloss,
+    .cf-sleeve-dim,
+    .cf-card-kind-badge {
+      z-index: 2;
+    }
+    /* Quick jump index sheet chips */
+    .cf-idx-tab {
+      padding: 5px 12px;
+      border-radius: 9999px;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: rgba(255, 255, 255, 0.65);
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.10);
+      transition: all 0.16s ease;
+    }
+    .cf-idx-tab.is-active {
+      color: #e0f2fe;
+      background: rgba(56, 189, 248, 0.24);
+      border-color: rgba(125, 211, 252, 0.55);
+    }
+    .cf-idx-chip {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 44px;
+      padding: 6px 4px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 700;
+      transition: transform 0.12s ease, background 0.16s ease, border-color 0.16s ease;
+    }
+    .cf-idx-chip:active:not(:disabled) {
+      transform: scale(0.92);
+      background: rgba(56, 189, 248, 0.28);
+      border-color: rgba(125, 211, 252, 0.6);
+    }
+    .cf-idx-chip:disabled {
+      opacity: 0.24;
+      cursor: default;
+    }
+    .cf-idx-chip .cf-idx-cnt {
+      font-size: 9px;
+      font-weight: 500;
+      color: rgba(186, 230, 253, 0.72);
+      line-height: 1.1;
+      margin-top: 1px;
+    }
+    /* Crisp CD jewel-case glass sheen + subtle vertical spine edge highlight */
+    .cf-sleeve-gloss {
+      position: absolute;
+      inset: 0;
+      background:
+        linear-gradient(125deg, rgba(255, 255, 255, 0.20) 0%, rgba(255, 255, 255, 0.05) 22%, transparent 44%, rgba(0, 0, 0, 0.16) 100%),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.16) 0%, transparent 4%, transparent 96%, rgba(255, 255, 255, 0.12) 100%);
+      pointer-events: none;
+    }
+    /* GPU compositor dim layer replaces expensive per-frame CSS filter:brightness() */
+    .cf-sleeve-dim {
+      position: absolute;
+      inset: 0;
+      background: #000000;
+      opacity: 0;
+      pointer-events: none;
+      will-change: opacity;
+    }
+    .cf-card-kind-badge {
+      position: absolute;
+      top: 7px;
+      right: 7px;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: rgba(0, 0, 0, 0.62);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      font-size: 9px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      color: rgba(255, 255, 255, 0.9);
+      display: none;
+      pointer-events: none;
+    }
+    .cf-card.has-kind-badge .cf-card-kind-badge {
+      display: inline-block;
+    }
+    /* Pure Classic Apple iPod Cover Flow Mirror Reflection (90% crisp clarity + opaque #000000 anti-overlap backing) */
+    .cf-reflection {
+      position: absolute;
+      left: 0;
+      top: 100%;
+      width: 100%;
+      height: 52%;
+      border-radius: 0 0 3px 3px;
+      overflow: hidden;
+      pointer-events: none;
+      background: #000000;
+      isolation: isolate;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+    }
+    .cf-reflection::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: linear-gradient(
+        to bottom,
+        rgba(0, 0, 0, 0.10) 0%,
+        rgba(0, 0, 0, 0.46) 40%,
+        rgba(0, 0, 0, 0.84) 76%,
+        #000000 100%
+      );
+    }
+    .cf-reflection img.cf-refl-sharp {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 100%;
+      height: 192.308%;
+      object-fit: cover;
+      display: block;
+      transform: scaleY(-1);
+      filter: brightness(0.96) saturate(1.02);
+    }
+    /* Fast Scrubbing Floating HUD */
+    #cf-scrub-hud {
+      position: absolute;
+      bottom: 8px;
+      left: 50%;
+      transform: translateX(-50%) translateY(6px);
+      z-index: 22;
+      max-width: min(82vw, 320px);
+      padding: 4px 12px;
+      border-radius: 9999px;
+      background: rgba(9, 15, 27, 0.86);
+      border: 1px solid rgba(125, 211, 252, 0.35);
+      color: #e0f2fe;
+      font-size: 11px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.18s ease, transform 0.18s ease;
+    }
+    #cf-scrub-hud.is-visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Focused Track Info, Quick Actions & Interactive Scrubber */
+    #cf-meta-bar {
+      position: relative;
+      z-index: 18;
+      padding: 4px 16px 8px;
+      flex-shrink: 0;
+      background: transparent;
+    }
+    #cf-meta-head {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      max-width: 440px;
+      margin: 0 auto;
+    }
+    #cf-meta-text {
+      min-width: 0;
+      flex: 1;
+      text-align: center;
+    }
+    .cf-mini-act-btn {
+      width: 32px;
+      height: 32px;
+      border-radius: 9999px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: rgba(255, 255, 255, 0.84);
+      background: rgba(10, 14, 24, 0.42);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      transition: transform 0.14s ease, background 0.16s ease, color 0.16s ease;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .cf-mini-act-btn:active {
+      transform: scale(0.88);
+    }
+    .cf-mini-act-btn.is-highlight {
+      color: #38bdf8;
+      border-color: rgba(56, 189, 248, 0.42);
+      background: rgba(56, 189, 248, 0.14);
+    }
+    #cf-ribbon-brand {
+      display: none;
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: 0.16em;
+      color: #ffffff;
+      text-align: center;
+      text-shadow: 0 2px 16px rgba(255, 255, 255, 0.22);
+      margin-bottom: 1px;
+    }
+    #cf-title {
+      font-size: 16.5px;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+      color: #ffffff;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      text-shadow: 0 2px 14px rgba(0, 0, 0, 0.88), 0 0 4px rgba(0, 0, 0, 0.72);
+    }
+    #cf-sub-row {
+      margin-top: 2px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      font-size: 12px;
+      color: rgba(255, 255, 255, 0.72);
+      text-shadow: 0 1px 10px rgba(0, 0, 0, 0.85);
+    }
+    #cf-sub {
+      max-width: 66vw;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Portrait Liquid Glass iPod Click Wheel + Outer Circular Library Progress Ring */
+    #cf-wheel-wrap {
+      position: relative;
+      z-index: 16;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 6px 16px 8px;
+      overflow: visible;
+    }
+    #cf-wheel-fx-plate-bg,
+    #cf-wheel-fx-plate-fg {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      height: 186%;
+      width: 248%;
+      max-width: none;
+      max-height: none;
+      object-fit: contain;
+      transform: translate3d(-50%, -50%, 0);
+      transform-origin: center center;
+      pointer-events: none;
+      user-select: none;
+      -webkit-user-drag: none;
+      opacity: 0;
+      transition: opacity 0.32s ease;
+    }
+    #cf-wheel-fx-plate-bg {
+      z-index: 0;
+    }
+    #cf-wheel-fx-plate-fg {
+      z-index: 4;
+      mix-blend-mode: screen;
+    }
+    /* Dual-layer physics-driven live Canvas overlays locked 1:1 to #cf-wheel-ring-shell (zero hard edges!) */
+    #cf-wheel-fx-canvas-bg,
+    #cf-wheel-fx-canvas-fg {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 250%;
+      height: 192%;
+      max-width: none;
+      max-height: none;
+      transform: translate3d(-50%, -50%, 0);
+      pointer-events: none;
+      user-select: none;
+      mix-blend-mode: screen;
+      opacity: 0;
+      transition: opacity 0.36s ease;
+      -webkit-mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.50) 14%, rgba(0, 0, 0, 1) 28%, rgba(0, 0, 0, 1) 84%, rgba(0, 0, 0, 0) 100%);
+      mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.50) 14%, rgba(0, 0, 0, 1) 28%, rgba(0, 0, 0, 1) 84%, rgba(0, 0, 0, 0) 100%);
+    }
+    #cf-wheel-fx-canvas-bg {
+      z-index: 0;
+    }
+    #cf-wheel-fx-canvas-fg {
+      z-index: 5;
+    }
+    #lib-coverflow.cf-wheel-theme-soundwave #cf-wheel-fx-canvas-bg,
+    #lib-coverflow.cf-wheel-theme-blackhole #cf-wheel-fx-canvas-bg,
+    #lib-coverflow.cf-wheel-theme-stardust #cf-wheel-fx-canvas-bg {
+      opacity: 1;
+    }
+    #lib-coverflow.cf-wheel-theme-blackhole #cf-wheel-fx-canvas-fg,
+    #lib-coverflow.cf-wheel-theme-stardust #cf-wheel-fx-canvas-fg {
+      opacity: 1;
+    }
+    #lib-coverflow.cf-wheel-fx-paused #cf-wheel-fx-canvas-bg,
+    #lib-coverflow.cf-wheel-fx-paused #cf-wheel-fx-canvas-fg {
+      opacity: 0;
+    }
+    /* Static HD Portrait Wheel Plates (1:1 locked to #cf-wheel, softly feathered top/bottom edges with zero hard cutoff) */
+    /* Theme 1: Soundwave Neon (Locked % to #cf-wheel-ring-shell, true RGBA transparent) */
+    #lib-coverflow.cf-wheel-theme-soundwave #cf-wheel-fx-plate-bg {
+      opacity: 1;
+      height: 184%;
+      width: 245.33%;
+      top: 50%;
+      -webkit-mask-image: linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0.55) 14%, rgba(0,0,0,1) 28%, rgba(0,0,0,1) 86%, rgba(0,0,0,0.22) 100%);
+      mask-image: linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0.55) 14%, rgba(0,0,0,1) 28%, rgba(0,0,0,1) 86%, rgba(0,0,0,0.22) 100%);
+    }
+    #lib-coverflow.cf-wheel-theme-soundwave #cf-wheel-fx-plate-fg {
+      opacity: 0;
+    }
+    /* Theme 2: Gargantua Black Hole Horizon (Photon ring locked 1:1 to #cf-wheel rim, seamless top halo fade) */
+    #lib-coverflow.cf-wheel-theme-blackhole #cf-wheel-fx-plate-bg {
+      opacity: 1;
+      height: 184%;
+      width: 245.33%;
+      top: 51.2%;
+      -webkit-mask-image: linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0.42) 13%, rgba(0,0,0,1) 27%, rgba(0,0,0,1) 86%, rgba(0,0,0,0.22) 100%);
+      mask-image: linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0.42) 13%, rgba(0,0,0,1) 27%, rgba(0,0,0,1) 86%, rgba(0,0,0,0.22) 100%);
+    }
+    #lib-coverflow.cf-wheel-theme-blackhole #cf-wheel-fx-plate-fg {
+      opacity: 0.88;
+      height: 184%;
+      width: 245.33%;
+      top: 51.2%;
+      -webkit-mask-image: linear-gradient(163deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0) 45%, rgba(0,0,0,0.96) 53%, rgba(0,0,0,0.96) 64%, rgba(0,0,0,0) 74%);
+      mask-image: linear-gradient(163deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0) 45%, rgba(0,0,0,0.96) 53%, rgba(0,0,0,0.96) 64%, rgba(0,0,0,0) 74%);
+    }
+    /* Theme 3: Liquid Prism & 3D Saturn Stardust Rings (Front arc over lower wheel, seamless top/bottom feather) */
+    #lib-coverflow.cf-wheel-theme-stardust #cf-wheel-fx-plate-bg {
+      opacity: 1;
+      height: 196%;
+      width: 261.33%;
+      top: 47.2%;
+      -webkit-mask-image: linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0.48) 14%, rgba(0,0,0,1) 28%, rgba(0,0,0,1) 86%, rgba(0,0,0,0.22) 100%);
+      mask-image: linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0.48) 14%, rgba(0,0,0,1) 28%, rgba(0,0,0,1) 86%, rgba(0,0,0,0.22) 100%);
+    }
+    #lib-coverflow.cf-wheel-theme-stardust #cf-wheel-fx-plate-fg {
+      opacity: 0.98;
+      height: 196%;
+      width: 261.33%;
+      top: 47.2%;
+      -webkit-mask-image: linear-gradient(158deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0) 48%, rgba(0,0,0,1) 60%, rgba(0,0,0,1) 100%);
+      mask-image: linear-gradient(158deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0) 48%, rgba(0,0,0,1) 60%, rgba(0,0,0,1) 100%);
+    }
+    /* Theme 4: User Custom Uploaded Wheel Artwork (Full-bleed soft-feathered backdrop, zero black slice & zero hard top edge) */
+    #lib-coverflow.cf-wheel-theme-custom #cf-wheel-fx-plate-bg {
+      opacity: 0.92;
+      height: 152%;
+      width: 100vw;
+      top: 54%;
+      object-fit: cover;
+      object-position: center 35%;
+      -webkit-mask-image: linear-gradient(
+        180deg,
+        rgba(0, 0, 0, 0) 0%,
+        rgba(0, 0, 0, 0.24) 16%,
+        rgba(0, 0, 0, 0.86) 36%,
+        rgba(0, 0, 0, 1) 52%,
+        rgba(0, 0, 0, 0.94) 84%,
+        rgba(0, 0, 0, 0.34) 100%
+      );
+      mask-image: linear-gradient(
+        180deg,
+        rgba(0, 0, 0, 0) 0%,
+        rgba(0, 0, 0, 0.24) 16%,
+        rgba(0, 0, 0, 0.86) 36%,
+        rgba(0, 0, 0, 1) 52%,
+        rgba(0, 0, 0, 0.94) 84%,
+        rgba(0, 0, 0, 0.34) 100%
+      );
+    }
+    #lib-coverflow.cf-wheel-theme-custom #cf-wheel-fx-plate-fg {
+      opacity: 0;
+    }
+    #cf-wheel-custom-tint-aura {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 156%;
+      height: 156%;
+      transform: translate3d(-50%, -50%, 0);
+      border-radius: 9999px;
+      pointer-events: none;
+      z-index: 0;
+      opacity: 0;
+      mix-blend-mode: screen;
+      background: radial-gradient(circle, var(--aurora-1, rgba(56, 189, 248, 0.55)) 0%, var(--aurora-2, rgba(168, 85, 247, 0.32)) 48%, transparent 72%);
+      transition: opacity 0.32s ease;
+    }
+    #lib-coverflow.cf-wheel-theme-custom.cf-wheel-custom-tint #cf-wheel-custom-tint-aura {
+      opacity: 0.52;
+    }
+    #cf-lyric-fx-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 24;
+    }
+    #lib-coverflow.cf-wheel-theme-soundwave #cf-wheel {
+      background:
+        radial-gradient(125% 125% at 30% 20%, rgba(255, 255, 255, 0.14) 0%, rgba(22, 22, 30, 0.84) 44%, rgba(10, 10, 16, 0.94) 100%);
+      border-color: rgba(255, 255, 255, 0.34);
+      box-shadow:
+        0 18px 46px rgba(0, 0, 0, 0.68),
+        0 0 26px rgba(244, 114, 182, 0.18),
+        0 0 36px rgba(56, 189, 248, 0.16),
+        inset 0 2px 2px rgba(255, 255, 255, 0.34),
+        inset 0 -10px 20px rgba(2, 6, 23, 0.56);
+    }
+    #lib-coverflow.cf-wheel-theme-blackhole #cf-wheel-progress-svg circle:first-of-type {
+      stroke: rgba(255, 244, 214, 0.10);
+    }
+    #lib-coverflow.cf-wheel-theme-blackhole #cf-wheel {
+      border-color: rgba(255, 246, 228, 0.86);
+      background:
+        radial-gradient(circle at 50% 48%, rgba(4, 3, 6, 0.82) 0%, rgba(7, 6, 9, 0.72) 64%, rgba(255, 232, 195, 0.12) 100%);
+      box-shadow:
+        0 0 18px rgba(255, 246, 224, 0.65),
+        0 0 42px rgba(251, 146, 60, 0.38),
+        inset 0 0 20px rgba(254, 215, 170, 0.18),
+        inset 0 0 3px rgba(255, 255, 255, 0.82);
+    }
+    #lib-coverflow.cf-wheel-theme-blackhole #cf-wheel-center {
+      background: radial-gradient(circle at 40% 34%, rgba(255, 247, 237, 0.14) 0%, rgba(7, 6, 9, 0.72) 68%, rgba(2, 2, 4, 0.88) 100%);
+      border-color: rgba(255, 240, 212, 0.52);
+    }
+    #lib-coverflow.cf-wheel-theme-stardust #cf-wheel-progress-svg circle:first-of-type {
+      stroke: rgba(224, 212, 255, 0.12);
+    }
+    #lib-coverflow.cf-wheel-theme-stardust #cf-wheel {
+      background:
+        radial-gradient(125% 125% at 30% 20%, rgba(255, 255, 255, 0.16) 0%, rgba(20, 22, 34, 0.84) 44%, rgba(10, 12, 22, 0.93) 100%);
+      border-color: rgba(224, 212, 255, 0.42);
+      box-shadow:
+        0 18px 48px rgba(0, 0, 0, 0.66),
+        0 0 28px rgba(168, 85, 247, 0.22),
+        0 0 40px rgba(56, 189, 248, 0.20),
+        inset 0 2px 3px rgba(255, 255, 255, 0.38),
+        inset 0 -10px 22px rgba(15, 23, 42, 0.58);
+    }
+    #cf-wheel-ring-shell {
+      position: relative;
+      z-index: 2;
+      width: clamp(190px, 52vw, 240px);
+      height: clamp(190px, 52vw, 240px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: visible;
+    }
+    #cf-wheel-progress-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      overflow: visible;
+      z-index: 1;
+    }
+    #cf-wheel-star-handle {
+      position: absolute;
+      left: 50%;
+      top: 2.917%;
+      width: 36px;
+      height: 36px;
+      margin: -18px 0 0 -18px;
+      z-index: 8;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: grab;
+      touch-action: none;
+      background: transparent;
+      border: 0;
+      padding: 0;
+    }
+    #cf-wheel-star-handle:active,
+    #cf-wheel-star-handle.is-dragging {
+      cursor: grabbing;
+    }
+    #cf-wheel-star-handle svg {
+      width: 19px;
+      height: 19px;
+      filter: drop-shadow(0 0 6px rgba(var(--fg-accent-glow-rgb, 147, 217, 252), 0.95)) drop-shadow(0 0 12px rgba(var(--fg-accent-pri-rgb, 56, 168, 224), 0.65));
+      transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), filter 0.35s ease;
+    }
+    #cf-wheel-star-handle.is-dragging svg {
+      transform: scale(1.32) rotate(22deg);
+      filter: drop-shadow(0 0 9px rgba(var(--fg-accent-glow-rgb, 186, 230, 253), 1)) drop-shadow(0 0 16px rgba(var(--fg-accent-pri-rgb, 56, 189, 248), 0.9));
+    }
+    #cf-wheel {
+      position: relative;
+      z-index: 2;
+      width: calc(100% - 22px);
+      height: calc(100% - 22px);
+      border-radius: 9999px;
+      background:
+        radial-gradient(125% 125% at 28% 18%, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0.08) 38%, rgba(15, 23, 42, 0.54) 100%);
+      border: 1.5px solid rgba(186, 230, 253, 0.34);
+      box-shadow:
+        0 20px 48px rgba(0, 0, 0, 0.6),
+        0 0 28px rgba(56, 189, 248, 0.14),
+        inset 0 2px 2px rgba(255, 255, 255, 0.36),
+        inset 0 -10px 20px rgba(2, 6, 23, 0.48),
+        inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+      touch-action: none;
+    }
+    #cf-wheel::before {
+      content: '';
+      position: absolute;
+      inset: 9px;
+      border-radius: 9999px;
+      border: 1px solid rgba(255, 255, 255, 0.10);
+      pointer-events: none;
+    }
+    .cf-wheel-btn {
+      position: absolute;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: rgba(255, 255, 255, 0.86);
+      font-weight: 700;
+      transition: color 0.15s ease, transform 0.14s ease;
+      cursor: pointer;
+      z-index: 3;
+      background: transparent;
+      border: 0;
+    }
+    .cf-wheel-btn:active {
+      color: #ffffff;
+      transform: scale(0.88);
+    }
+    #btn-cf-wheel-menu {
+      top: 9px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 5px 14px;
+      font-size: 10.5px;
+      letter-spacing: 0.18em;
+    }
+    #btn-cf-wheel-menu:active {
+      transform: translateX(-50%) scale(0.9);
+    }
+    #btn-cf-wheel-prev {
+      left: 8px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 40px;
+      height: 40px;
+    }
+    #btn-cf-wheel-prev:active {
+      transform: translateY(-50%) scale(0.88);
+    }
+    #btn-cf-wheel-next {
+      right: 8px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 40px;
+      height: 40px;
+    }
+    #btn-cf-wheel-next:active {
+      transform: translateY(-50%) scale(0.88);
+    }
+    #btn-cf-wheel-tab {
+      bottom: 8px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 42px;
+      height: 36px;
+      color: rgba(224, 242, 254, 0.92);
+    }
+    #btn-cf-wheel-tab:active {
+      transform: translateX(-50%) scale(0.88);
+    }
+    #cf-wheel-center {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 39%;
+      height: 39%;
+      transform: translate(-50%, -50%);
+      border-radius: 9999px;
+      background:
+        radial-gradient(110% 110% at 32% 24%, rgba(255, 255, 255, 0.28) 0%, rgba(186, 230, 253, 0.14) 45%, rgba(15, 23, 42, 0.62) 100%);
+      border: 1.2px solid rgba(255, 255, 255, 0.34);
+      box-shadow:
+        0 10px 24px rgba(0, 0, 0, 0.46),
+        inset 0 3px 10px rgba(0, 0, 0, 0.32),
+        inset 0 1px 0 rgba(255, 255, 255, 0.42);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: rgba(255, 255, 255, 0.94);
+      z-index: 4;
+      cursor: pointer;
+      transition: transform 0.15s ease, box-shadow 0.2s ease;
+    }
+    #cf-wheel-center:active {
+      transform: translate(-50%, -50%) scale(0.93);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5), inset 0 4px 12px rgba(0, 0, 0, 0.45);
+    }
+
+    /* Portrait Persistent Bottom Dock (matches main mini-player specular rim progress bar) */
+    #cf-bottom-dock {
+      position: relative;
+      z-index: 18;
+      flex-shrink: 0;
+      padding: 4px 14px calc(max(var(--safe-bottom, 0px), 10px) + 6px);
+    }
+    #cf-bottom-dock-inner {
+      position: relative;
+      max-width: 440px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 9px 7px 7px;
+      border-radius: 26px;
+      overflow: hidden;
+    }
+    #cf-now-pill {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-width: 0;
+      flex: 1;
+      padding: 1px 4px 1px 1px;
+      cursor: pointer;
+      overflow: hidden;
+      z-index: 2;
+    }
+    #cf-np-cover {
+      width: 38px;
+      height: 38px;
+      border-radius: 9999px;
+      object-fit: cover;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      flex-shrink: 0;
+    }
+    #cf-now-pill.is-playing #cf-np-cover {
+      border-color: rgba(56, 189, 248, 0.72);
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.35);
+    }
+    .cf-dock-btn {
+      position: relative;
+      z-index: 2;
+      width: 35px;
+      height: 35px;
+      border-radius: 9999px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: rgba(255, 255, 255, 0.88);
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: transform 0.14s ease, background 0.16s ease, color 0.16s ease;
+    }
+    .cf-dock-btn:active {
+      transform: scale(0.88);
+    }
+
+    /* Quarter-Circle Liquid Glass Radial Fan Menus (Top-Left unified Portrait+Landscape; Bottom Left/Right Landscape) */
+    .cf-radial-fan {
+      display: none;
+      position: absolute;
+      width: 42px;
+      height: 42px;
+      z-index: 26;
+      pointer-events: auto;
+    }
+    #cf-fan-topleft {
+      display: block;
+      left: 14px;
+      top: calc(max(var(--safe-top, 0px), 10px) + 4px);
+      z-index: 33;
+    }
+    #cf-fan-left {
+      left: 16px;
+      bottom: calc(max(var(--safe-bottom, 0px), 12px) + 12px);
+    }
+    #cf-fan-right {
+      right: 16px;
+      bottom: calc(max(var(--safe-bottom, 0px), 12px) + 12px);
+    }
+    .cf-fan-trigger {
+      position: relative;
+      z-index: 4;
+      width: 42px;
+      height: 42px;
+      border-radius: 9999px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--fg-accent-ink, rgba(255, 255, 255, 0.94));
+      background: linear-gradient(
+        150deg,
+        rgba(var(--fg-accent-glow-rgb, 147, 217, 252), 0.24) 0%,
+        rgba(var(--fg-accent-bg1-rgb, 38, 118, 168), 0.46) 48%,
+        rgba(var(--fg-accent-bg2-rgb, 28, 40, 82), 0.66) 100%
+      );
+      border: 1px solid rgba(var(--fg-accent-glow-rgb, 147, 217, 252), 0.42);
+      box-shadow:
+        0 10px 26px rgba(0, 0, 0, 0.45),
+        0 0 14px rgba(var(--fg-accent-glow-rgb, 147, 217, 252), 0.16),
+        inset 0 1px 0 rgba(255, 255, 255, 0.48);
+      backdrop-filter: blur(22px) saturate(180%);
+      -webkit-backdrop-filter: blur(22px) saturate(180%);
+      cursor: pointer;
+      transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.45s ease, border-color 0.45s ease, background 0.45s ease, color 0.4s ease;
+      padding: 0;
+    }
+    .cf-fan-trigger:active {
+      transform: scale(0.92);
+    }
+    .cf-radial-fan.is-open .cf-fan-trigger {
+      transform: scale(0.95);
+      border-color: rgba(var(--fg-accent-glow-rgb, 147, 217, 252), 0.76);
+      box-shadow:
+        0 10px 28px rgba(0, 0, 0, 0.58),
+        0 0 22px rgba(var(--fg-accent-glow-rgb, 147, 217, 252), 0.36),
+        inset 0 1px 0 rgba(255, 255, 255, 0.54);
+    }
+    /* Floating Cover Orb with Aurora Progress Ring */
+    #cf-fan-progress-svg {
+      position: absolute;
+      inset: -2px;
+      width: 46px;
+      height: 46px;
+      transform: rotate(-90deg);
+      pointer-events: none;
+      overflow: visible;
+    }
+    #cf-fan-np-cover {
+      width: 34px;
+      height: 34px;
+      border-radius: 9999px;
+      object-fit: cover;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      background: rgba(255, 255, 255, 0.10);
+      box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.28);
+      display: block;
+    }
+    #cf-fan-left.is-playing #cf-fan-np-cover {
+      animation: dockOrbSpin 14s linear infinite;
+    }
+    .cf-fan-icon-open,
+    .cf-fan-icon-close {
+      position: absolute;
+      transition: opacity 0.22s ease, transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .cf-fan-icon-close {
+      opacity: 0;
+      transform: rotate(-90deg) scale(0.6);
+    }
+    .cf-radial-fan.is-open .cf-fan-icon-open {
+      opacity: 0;
+      transform: rotate(90deg) scale(0.6);
+    }
+    .cf-radial-fan.is-open .cf-fan-icon-close {
+      opacity: 1;
+      transform: rotate(0deg) scale(1);
+    }
+    /* Inner Quarter-Circle Interactive Arc Sliders (Compact R=47px, clear of Dynamic Island) */
+    .cf-fan-inner-arc {
+      position: absolute;
+      width: 72px;
+      height: 72px;
+      pointer-events: none;
+      opacity: 0;
+      transform: scale(0.42);
+      transition:
+        opacity 0.22s ease,
+        transform 0.34s cubic-bezier(0.34, 1.44, 0.64, 1);
+      z-index: 3;
+      overflow: visible;
+    }
+    #cf-fan-audio-arc-svg {
+      left: 21px;
+      bottom: 21px;
+      transform-origin: 0% 100%;
+    }
+    #cf-fan-lib-arc-svg {
+      right: 21px;
+      bottom: 21px;
+      transform-origin: 100% 100%;
+    }
+    .cf-radial-fan.is-open .cf-fan-inner-arc {
+      opacity: 1;
+      transform: scale(1);
+    }
+    .cf-fan-arc-hit {
+      fill: none;
+      stroke: rgba(255, 255, 255, 0.002);
+      stroke-width: 34;
+      stroke-linecap: round;
+      pointer-events: none;
+      cursor: grab;
+      touch-action: none;
+    }
+    .cf-radial-fan.is-open .cf-fan-arc-hit {
+      pointer-events: visibleStroke;
+    }
+    .cf-fan-arc-hit:active {
+      cursor: grabbing;
+    }
+    #cf-fan-lib-arc-thumb.is-dragging path {
+      fill: var(--fg-accent-ink, #e0f2fe);
+      transform: scale(1.28);
+      filter: drop-shadow(0 0 10px rgba(var(--fg-accent-glow-rgb, 147, 217, 252), 1));
+    }
+    #cf-fan-audio-arc-thumb.is-dragging {
+      r: 6.5;
+      filter: drop-shadow(0 0 10px rgba(var(--fg-accent-glow-rgb, 147, 217, 252), 1));
+    }
+    .cf-fan-arc {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+    .cf-fan-item {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 34px;
+      height: 34px;
+      margin: -17px 0 0 -17px;
+      border-radius: 9999px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--fg-accent-ink, rgba(255, 255, 255, 0.94));
+      background: linear-gradient(
+        150deg,
+        rgba(var(--fg-accent-glow-rgb, 147, 217, 252), 0.28) 0%,
+        rgba(var(--fg-accent-bg1-rgb, 38, 118, 168), 0.54) 48%,
+        rgba(var(--fg-accent-bg2-rgb, 28, 40, 82), 0.76) 100%
+      );
+      border: 1px solid rgba(var(--fg-accent-glow-rgb, 147, 217, 252), 0.44);
+      box-shadow:
+        0 10px 24px rgba(0, 0, 0, 0.52),
+        0 0 14px rgba(var(--fg-accent-glow-rgb, 147, 217, 252), 0.18),
+        inset 0 1px 1px rgba(255, 255, 255, 0.44);
+      backdrop-filter: blur(20px) saturate(180%);
+      -webkit-backdrop-filter: blur(20px) saturate(180%);
+      cursor: pointer;
+      opacity: 0;
+      pointer-events: none;
+      transform: translate3d(0, 0, 0) scale(0.32);
+      transition:
+        transform 0.26s cubic-bezier(0.4, 0, 0.2, 1) var(--fan-close-delay, 0ms),
+        opacity 0.18s ease var(--fan-close-delay, 0ms),
+        border-color 0.45s ease,
+        background 0.45s ease,
+        box-shadow 0.45s ease,
+        color 0.4s ease;
+    }
+    .cf-radial-fan.is-open .cf-fan-item {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translate3d(var(--fan-x, 0px), var(--fan-y, 0px), 0) scale(1);
+      transition:
+        transform 0.36s cubic-bezier(0.34, 1.48, 0.64, 1) var(--fan-delay, 0ms),
+        opacity 0.22s ease var(--fan-delay, 0ms),
+        border-color 0.45s ease,
+        background 0.45s ease,
+        box-shadow 0.45s ease,
+        color 0.4s ease;
+    }
+    .cf-radial-fan.is-open .cf-fan-item:active {
+      transform: translate3d(var(--fan-x, 0px), var(--fan-y, 0px), 0) scale(0.88);
+    }
+    .cf-fan-item.is-active {
+      border-color: rgba(var(--fg-accent-glow-rgb, 147, 217, 252), 0.72);
+      color: var(--fg-accent-ink, #bae6fd);
+      box-shadow:
+        0 10px 24px rgba(0, 0, 0, 0.54),
+        0 0 16px rgba(var(--fg-accent-glow-rgb, 147, 217, 252), 0.30),
+        inset 0 1px 1px rgba(255, 255, 255, 0.50);
+    }
+    .cf-fan-item-primary {
+      background: linear-gradient(
+        150deg,
+        rgba(var(--fg-accent-glow-rgb, 147, 217, 252), 0.46) 0%,
+        rgba(var(--fg-accent-pri-rgb, 56, 168, 224), 0.68) 54%,
+        rgba(var(--fg-accent-bg1-rgb, 38, 118, 168), 0.84) 100%
+      );
+      border-color: rgba(var(--fg-accent-glow-rgb, 147, 217, 252), 0.78);
+      box-shadow:
+        0 10px 26px rgba(0, 0, 0, 0.54),
+        0 0 20px rgba(var(--fg-accent-glow-rgb, 147, 217, 252), 0.36),
+        inset 0 1px 1px rgba(255, 255, 255, 0.56);
+    }
+
+    /* Ribbon-Only Elements Hidden in Portrait / Classic Cover Flow */
+    #cf-ribbon-spotlight,
+    #cf-ribbon-base-title,
+    #cf-ribbon-text-fx,
+    #cf-ribbon-inspect,
+    .cf-ribbon-back,
+    .cf-ribbon-spec-sheen,
+    .cf-ribbon-bloom {
+      display: none;
+    }
+
+    /* Landscape Full-Screen Edge-to-Edge Cover Flow Adaptation */
+    @media (max-height: 520px) and (orientation: landscape) {
+      #lib-coverflow {
+        --cf-card-size: clamp(142px, 44vh, 200px);
+        padding-left: 0 !important;
+        padding-right: 0 !important;
+      }
+      #cf-top-bar {
+        position: absolute;
+        top: 12px;
+        left: 16px;
+        right: 16px;
+        padding: 0 !important;
+        justify-content: flex-end;
+        pointer-events: none;
+        z-index: 30;
+      }
+      #cf-top-bar > * {
+        pointer-events: auto;
+      }
+      #cf-fan-topleft {
+        left: 16px;
+        top: 12px;
+      }
+      #btn-cf-search {
+        position: relative;
+      }
+      #cf-live-lyric-bar {
+        position: absolute;
+        top: 6px;
+        left: 72px;
+        right: 72px;
+        width: auto;
+        max-width: min(74vw, 600px);
+        min-height: 44px;
+        padding: 2px 10px;
+      }
+      #cf-live-lyric-line {
+        font-size: clamp(14px, 2.2vw, 18px);
+        line-height: 1.24;
+      }
+      #cf-live-lyric-line.is-long {
+        font-size: clamp(12.5px, 1.85vw, 15.5px);
+        line-height: 1.22;
+      }
+      #cf-live-lyric-line.is-xlong {
+        font-size: clamp(11.5px, 1.6vw, 13.8px);
+        line-height: 1.2;
+      }
+      #cf-search-capsule {
+        top: 12px;
+        right: 16px;
+        width: 42px;
+        height: 42px;
+      }
+      #cf-stage-wrap {
+        width: 100%;
+        min-height: 184px;
+        margin-top: 42px;
+      }
+      #cf-stage {
+        perspective-origin: 50% 42%;
+      }
+      .cf-card {
+        top: 42%;
+      }
+      .cf-reflection {
+        height: 48%;
+        top: 100%;
+      }
+      .cf-reflection img.cf-refl-sharp {
+        height: 208.333%;
+      }
+      #cf-meta-bar {
+        padding: 0 76px calc(max(var(--safe-bottom, 0px), 10px) + 6px);
+      }
+      #cf-meta-head {
+        max-width: min(68vw, 460px);
+      }
+      /* ==================== LANDSCAPE PRISM RIBBON 2.0 (LAUNCH WEEK 16 HELICAL DOUBLE-SIDED DECK + COLLECTIBLE PASS INSPECT) ==================== */
+      #lib-coverflow.cf-land-ribbon #cf-backdrop {
+        background:
+          radial-gradient(54% 46% at 62% 38%, rgba(255, 255, 255, 0.085) 0%, rgba(255, 255, 255, 0.024) 38%, transparent 72%),
+          radial-gradient(58% 42% at 38% 52%, var(--cf-accent-1) 0%, transparent 66%),
+          radial-gradient(92% 76% at 50% 48%, #141518 0%, #0b0c0e 60%, #060708 100%);
+      }
+      #lib-coverflow.cf-land-ribbon #cf-backdrop::after {
+        opacity: 0.45;
+        background: radial-gradient(62% 52% at 64% 42%, rgba(255, 255, 255, 0.06) 0%, transparent 70%);
+      }
+      #lib-coverflow.cf-land-ribbon #cf-floor-horizon,
+      #lib-coverflow.cf-land-ribbon #cf-floor-sheen,
+      #lib-coverflow.cf-land-ribbon .cf-reflection,
+      #lib-coverflow.cf-land-ribbon #cf-stage-wrap::before,
+      #lib-coverflow.cf-land-ribbon #cf-stage-wrap::after {
+        display: none !important;
+      }
+      #lib-coverflow.cf-land-ribbon #cf-stage-wrap {
+        margin-top: 24px;
+        min-height: 210px;
+        overflow: visible;
+        transition: transform 0.56s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.36s ease;
+        transform-origin: 50% 18%;
+      }
+      #lib-coverflow.cf-land-ribbon #cf-ribbon-spotlight {
+        display: block;
+        position: absolute;
+        left: 63%;
+        top: 50%;
+        width: 240px;
+        height: 240px;
+        transform: translate(-50%, -50%);
+        pointer-events: none;
+        z-index: 1;
+        background: radial-gradient(
+          ellipse 42% 68% at 50% 50%,
+          rgba(255, 255, 255, 0.24) 0%,
+          rgba(224, 242, 254, 0.09) 34%,
+          transparent 72%
+        );
+        filter: blur(18px);
+        transition: opacity 0.36s ease;
+      }
+      #lib-coverflow.cf-land-ribbon #cf-stage {
+        perspective: 1180px;
+        perspective-origin: 50% 48%;
+        transform-style: preserve-3d;
+        z-index: 4;
+      }
+      #lib-coverflow.cf-land-ribbon .cf-card {
+        top: 50%;
+        width: clamp(84px, 23.5vh, 132px);
+        height: clamp(130px, 37.5vh, 204px);
+        margin-left: calc(clamp(84px, 23.5vh, 132px) / -2);
+        margin-top: calc(clamp(130px, 37.5vh, 204px) / -2);
+        transform-style: preserve-3d;
+      }
+      /* Double-sided front sleeve in ribbon mode */
+      #lib-coverflow.cf-land-ribbon .cf-sleeve {
+        position: absolute;
+        inset: 0;
+        border-radius: 9px;
+        background: #101216;
+        backface-visibility: hidden;
+        -webkit-backface-visibility: hidden;
+        box-shadow:
+          0 16px 36px rgba(0, 0, 0, 0.72),
+          0 0 0 1px rgba(255, 255, 255, 0.24),
+          inset 0 1px 0 rgba(255, 255, 255, 0.44);
+        transition: box-shadow 0.24s ease;
+      }
+      #lib-coverflow.cf-land-ribbon .cf-card.is-focused .cf-sleeve {
+        border-radius: 9px;
+        box-shadow:
+          0 20px 44px rgba(0, 0, 0, 0.82),
+          0 0 0 1.2px rgba(255, 255, 255, 0.46),
+          inset 0 1px 0 rgba(255, 255, 255, 0.58);
+      }
+      /* Real 3D Card Back revealed when rotateY crosses 90deg: Unified Album Cover (Horizontally Mirrored!) */
+      #lib-coverflow.cf-land-ribbon .cf-ribbon-back {
+        display: block;
+        position: absolute;
+        inset: 0;
+        padding: 0;
+        border-radius: 9px;
+        overflow: hidden;
+        background: #101216;
+        transform: rotateY(180deg);
+        backface-visibility: hidden;
+        -webkit-backface-visibility: hidden;
+        box-shadow:
+          0 16px 36px rgba(0, 0, 0, 0.72),
+          0 0 0 1px rgba(255, 255, 255, 0.24),
+          inset 0 1px 0 rgba(255, 255, 255, 0.44);
+        pointer-events: none;
+      }
+      #lib-coverflow.cf-land-ribbon .cf-ribbon-back-img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+        transform: scaleX(-1);
+        pointer-events: none;
+      }
+      #lib-coverflow.cf-land-ribbon .cf-ribbon-back-dim {
+        position: absolute;
+        inset: 0;
+        background: #000000;
+        opacity: 0;
+        pointer-events: none;
+        z-index: 2;
+        will-change: opacity;
+      }
+      /* Grazing-angle metallic specular sheen (front & back) + knife-edge anamorphic bloom */
+      #lib-coverflow.cf-land-ribbon .cf-ribbon-spec-sheen {
+        display: block;
+        position: absolute;
+        inset: 0;
+        border-radius: inherit;
+        pointer-events: none;
+        z-index: 4;
+        opacity: 0;
+        background: linear-gradient(
+          112deg,
+          rgba(255, 255, 255, 0.08) 0%,
+          rgba(255, 255, 255, 0.94) 44%,
+          rgba(255, 255, 255, 0.98) 54%,
+          rgba(224, 242, 254, 0.25) 100%
+        );
+        mix-blend-mode: screen;
+        will-change: opacity;
+      }
+      #lib-coverflow.cf-land-ribbon .cf-ribbon-bloom {
+        display: block;
+        position: absolute;
+        left: 50%;
+        top: -12%;
+        width: 28px;
+        height: 124%;
+        margin-left: -14px;
+        border-radius: 9999px;
+        pointer-events: none;
+        opacity: 0;
+        background: radial-gradient(
+          ellipse 50% 50% at 50% 50%,
+          rgba(255, 255, 255, 0.96) 0%,
+          rgba(236, 246, 255, 0.52) 32%,
+          rgba(186, 230, 253, 0.14) 64%,
+          transparent 100%
+        );
+        filter: blur(7px);
+        transform: translateZ(-2px);
+        will-change: opacity;
+      }
+      /* Under-layer monumental clean FENG MUSIC typography (sits BEHIND 3D cards at z-index:2) */
+      #lib-coverflow.cf-land-ribbon #cf-ribbon-base-title {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: clamp(22px, 4vw, 48px);
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        transform: translate(-50%, -50%);
+        z-index: 2;
+        pointer-events: none;
+        white-space: nowrap;
+        user-select: none;
+        -webkit-user-select: none;
+        transition: opacity 0.34s ease, transform 0.44s cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      #lib-coverflow.cf-land-ribbon .cf-rbt-word {
+        font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', 'Helvetica Neue', sans-serif;
+        font-size: clamp(54px, 20vh, 98px);
+        font-weight: 800;
+        letter-spacing: -0.025em;
+        line-height: 1;
+        color: rgba(255, 255, 255, 0.78);
+      }
+      /* Over-layer dynamic card-overlap highlight + pixelation prism canvas (sits ABOVE cards at z-index:16) */
+      #lib-coverflow.cf-land-ribbon #cf-ribbon-text-fx {
+        display: block;
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        z-index: 16;
+        pointer-events: none;
+        transition: opacity 0.3s ease;
+      }
+      /* Gallery State Bottom Swiss Editorial Anchor (pure Title + Artist, clickable to open inspected card) */
+      #lib-coverflow.cf-land-ribbon #cf-meta-bar {
+        padding: 4px 78px calc(max(var(--safe-bottom, 0px), 10px) + 8px);
+        transition: opacity 0.28s ease, transform 0.22s ease;
+        cursor: pointer;
+        pointer-events: auto;
+        z-index: 18;
+      }
+      #lib-coverflow.cf-land-ribbon #cf-meta-bar:active {
+        transform: scale(0.96);
+        opacity: 0.85;
+      }
+      #lib-coverflow.cf-land-ribbon #cf-ribbon-brand {
+        display: none;
+      }
+      #lib-coverflow.cf-land-ribbon #cf-title {
+        font-size: 14px;
+        font-weight: 700;
+        color: rgba(255, 255, 255, 0.94);
+        letter-spacing: -0.01em;
+      }
+      #lib-coverflow.cf-land-ribbon #cf-sub-row {
+        font-size: 10.5px;
+        color: rgba(255, 255, 255, 0.50);
+        margin-top: 1px;
+      }
+
+      /* ==================== STATE B: EXTRACTED COLLECTIBLE CARD MINI-PLAYER & LYRICS BACK ==================== */
+      #lib-coverflow.cf-land-ribbon.cf-ribbon-inspecting #cf-live-lyric-bar,
+      #lib-coverflow.cf-land-ribbon.cf-ribbon-inspecting #cf-lyric-fx-canvas,
+      #lib-coverflow.cf-land-ribbon.cf-ribbon-inspecting #cf-ribbon-base-title,
+      #lib-coverflow.cf-land-ribbon.cf-ribbon-inspecting #cf-ribbon-text-fx,
+      #lib-coverflow.cf-land-ribbon.cf-ribbon-inspecting #cf-meta-bar {
+        opacity: 0 !important;
+        visibility: hidden !important;
+        pointer-events: none !important;
+      }
+      #lib-coverflow.cf-land-ribbon.cf-ribbon-inspecting #cf-ribbon-base-title {
+        transform: translate(-50%, -50%) scale(0.92);
+      }
+      /* Lift the helical ribbon smoothly into the top 25% strip — still alive & clickable without blocking center card! */
+      #lib-coverflow.cf-land-ribbon.cf-ribbon-inspecting #cf-stage-wrap {
+        transform: translate3d(0, -40%, 0) scale(0.74);
+        z-index: 21;
+        pointer-events: none;
+      }
+      #lib-coverflow.cf-land-ribbon.cf-ribbon-inspecting #cf-stage-wrap .cf-card {
+        pointer-events: auto;
+      }
+      #lib-coverflow.cf-land-ribbon.cf-ribbon-inspecting #cf-ribbon-spotlight {
+        opacity: 0.58;
+      }
+      #lib-coverflow.cf-land-ribbon #cf-ribbon-inspect {
+        display: flex;
+        position: absolute;
+        inset: 0;
+        z-index: 20;
+        align-items: center;
+        justify-content: center;
+        padding: clamp(78px, 23vh, 108px) 72px calc(max(var(--safe-bottom, 0px), 10px) + 10px);
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      #lib-coverflow.cf-land-ribbon.cf-ribbon-inspecting #cf-ribbon-inspect {
+        opacity: 1;
+        pointer-events: auto;
+      }
+      #lib-coverflow.cf-land-ribbon.cf-ribbon-closing #cf-ribbon-inspect {
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.32s cubic-bezier(0.4, 0, 0.2, 1);
+      }
+      #cf-ri-backdrop-hit {
+        position: absolute;
+        inset: 0;
+        z-index: 0;
+        background: radial-gradient(72% 62% at 50% 56%, rgba(8, 10, 14, 0.34) 0%, rgba(5, 6, 8, 0.80) 100%);
+      }
+      #cf-ri-stage-body {
+        position: relative;
+        z-index: 2;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        width: 100%;
+        pointer-events: none;
+      }
+      #cf-ri-scene {
+        perspective: 1200px;
+        pointer-events: auto;
+        transform: translate3d(var(--ri-from-x, 0px), var(--ri-from-y, -48px), -80px) scale(0.46) rotateZ(var(--ri-from-rz, -8deg)) rotateY(var(--ri-from-ry, -22deg));
+        opacity: 0;
+        filter: blur(5px);
+        transition:
+          transform 0.56s cubic-bezier(0.16, 1, 0.3, 1),
+          opacity 0.34s ease,
+          filter 0.42s ease;
+        will-change: transform, opacity;
+      }
+      #lib-coverflow.cf-land-ribbon.cf-ribbon-inspecting #cf-ri-scene {
+        transform: translate3d(0, 0, 0) scale(1) rotateZ(0deg) rotateY(0deg);
+        opacity: 1;
+        filter: blur(0px);
+      }
+      #cf-ri-scene.is-closing {
+        transform: translate3d(var(--ri-from-x, 0px), -108px, -70px) scale(0.54) rotateX(16deg) rotateZ(var(--ri-from-rz, -5deg)) !important;
+        opacity: 0 !important;
+        filter: blur(4px) !important;
+        transition:
+          transform 0.34s cubic-bezier(0.4, 0, 0.2, 1),
+          opacity 0.28s ease,
+          filter 0.30s ease !important;
+      }
+      #cf-ri-scene.is-swapping {
+        transform: translate3d(0, -18px, -24px) scale(0.90) !important;
+        opacity: 0.25 !important;
+        filter: blur(3px) !important;
+        transition: transform 0.14s ease-in, opacity 0.13s ease, filter 0.13s ease !important;
+      }
+      #cf-ri-scene.is-swapping-next {
+        transform: translate3d(-44px, 4px, -24px) scale(0.91) rotateY(-12deg) !important;
+        opacity: 0.18 !important;
+        filter: blur(3px) !important;
+        transition: transform 0.14s ease-in, opacity 0.13s ease, filter 0.13s ease !important;
+      }
+      #cf-ri-scene.is-swapping-prev {
+        transform: translate3d(44px, 4px, -24px) scale(0.91) rotateY(12deg) !important;
+        opacity: 0.18 !important;
+        filter: blur(3px) !important;
+        transition: transform 0.14s ease-in, opacity 0.13s ease, filter 0.13s ease !important;
+      }
+      #cf-ri-scene.is-entering-next {
+        transform: translate3d(40px, 4px, -18px) scale(0.93) rotateY(10deg) !important;
+        opacity: 0.24 !important;
+        filter: blur(2px) !important;
+        transition: none !important;
+      }
+      #cf-ri-scene.is-entering-prev {
+        transform: translate3d(-40px, 4px, -18px) scale(0.93) rotateY(-10deg) !important;
+        opacity: 0.24 !important;
+        filter: blur(2px) !important;
+        transition: none !important;
+      }
+      #cf-ri-tilt {
+        transform-style: preserve-3d;
+        transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+        will-change: transform;
+        cursor: grab;
+        touch-action: none;
+      }
+      #cf-ri-tilt.is-tilting {
+        transition: none;
+        cursor: grabbing;
+      }
+      #cf-ri-card {
+        position: relative;
+        width: clamp(392px, 66vw, 552px);
+        height: clamp(208px, 58vh, 282px);
+        transform-style: preserve-3d;
+        transition: transform 0.58s cubic-bezier(0.4, 0, 0.2, 1);
+        will-change: transform;
+      }
+      #cf-ri-card.no-flip-anim,
+      #cf-ri-card.no-flip-anim .cf-ri-face {
+        transition: none !important;
+      }
+      #cf-ri-card.is-flipped {
+        transform: rotateY(180deg);
+      }
+      .cf-ri-face {
+        position: absolute;
+        inset: 0;
+        border-radius: 24px;
+        overflow: hidden;
+        clip-path: inset(0 round 24px);
+        -webkit-clip-path: inset(0 round 24px);
+        backface-visibility: hidden;
+        -webkit-backface-visibility: hidden;
+        border: 1px solid rgba(255, 255, 255, 0.22);
+        box-shadow:
+          0 28px 70px rgba(0, 0, 0, 0.80),
+          0 0 36px rgba(0, 0, 0, 0.35),
+          inset 0 1px 0 rgba(255, 255, 255, 0.30);
+        background: #090b10;
+        color: #ffffff;
+        isolation: isolate;
+      }
+      /* Shared Rich Album-Hue Fluid Orbs matching Landscape Motion Poster & Giant Stage */
+      .cf-ri-motion-fluid-bg,
+      .cf-ri-stage-aurora {
+        position: absolute;
+        inset: 0;
+        border-radius: 23px;
+        overflow: hidden;
+        clip-path: inset(0 round 23px);
+        -webkit-clip-path: inset(0 round 23px);
+        pointer-events: none;
+        z-index: 0;
+        background: #07080d;
+      }
+      .cf-ri-orb {
+        position: absolute;
+        border-radius: 9999px;
+        filter: blur(48px);
+      }
+      .cf-ri-orb-1 {
+        width: 310px;
+        height: 310px;
+        top: -90px;
+        left: 16%;
+        background: var(--aurora-1, #ef4444);
+        opacity: 0.62;
+      }
+      .cf-ri-orb-2 {
+        width: 280px;
+        height: 280px;
+        top: 12%;
+        right: -50px;
+        background: var(--aurora-2, #991b1b);
+        opacity: 0.54;
+      }
+      .cf-ri-orb-3 {
+        width: 260px;
+        height: 260px;
+        bottom: -95px;
+        left: 28%;
+        background: var(--aurora-3, #fb7185);
+        opacity: 0.42;
+      }
+      .cf-ri-motion-scrim {
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(90deg, rgba(6, 7, 12, 0.08) 0%, rgba(7, 8, 13, 0.42) 48%, rgba(7, 8, 13, 0.68) 100%);
+      }
+      .cf-ri-stage-scrim {
+        position: absolute;
+        inset: 0;
+        background: radial-gradient(76% 72% at 50% 46%, rgba(8, 10, 16, 0.14) 0%, rgba(5, 6, 10, 0.72) 100%);
+      }
+      /* Front Face: Fixed Landscape Dynamic Motion-Poster Now Playing Style */
+      .cf-ri-front {
+        transform: translateZ(1.5px);
+        opacity: 1;
+        visibility: visible;
+        pointer-events: auto;
+        transition: opacity 0.02s linear 0.195s, visibility 0s linear 0.195s;
+        display: flex;
+        align-items: stretch;
+        justify-content: flex-end;
+      }
+      #cf-ri-card.is-flipped .cf-ri-front {
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+        transition: opacity 0.02s linear 0.195s, visibility 0s linear 0.215s;
+      }
+      .cf-ri-motion-art-stage {
+        position: absolute;
+        top: 0;
+        left: 0;
+        bottom: 0;
+        width: 60%;
+        z-index: 1;
+        border-radius: 23px 0 0 23px;
+        overflow: hidden;
+        clip-path: inset(0 round 23px 0 0 23px);
+        -webkit-clip-path: inset(0 round 23px 0 0 23px);
+        cursor: pointer;
+        -webkit-mask-image: linear-gradient(90deg, #000 0%, #000 58%, rgba(0, 0, 0, 0.44) 82%, transparent 100%);
+        mask-image: linear-gradient(90deg, #000 0%, #000 58%, rgba(0, 0, 0, 0.44) 82%, transparent 100%);
+      }
+      #cf-ri-cover,
+      .cf-ri-motion-video {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        border-radius: 23px 0 0 23px;
+        object-fit: cover;
+        object-position: center 44%;
+        display: block;
+      }
+      #cf-ri-cover {
+        transform: scale(1.03);
+        transition: transform 6s ease-out;
+      }
+      #cf-ribbon-inspect.is-item-playing #cf-ri-cover {
+        animation: cfRiMotionBreathe 14s ease-in-out infinite alternate;
+      }
+      @keyframes cfRiMotionBreathe {
+        0% { transform: scale(1.02) translate3d(0, 0, 0); }
+        100% { transform: scale(1.09) translate3d(-1.5%, -1%, 0); }
+      }
+      .cf-ri-motion-video {
+        opacity: 0;
+        transition: opacity 0.45s ease;
+        z-index: 1;
+        pointer-events: none;
+      }
+      .cf-ri-motion-video.is-ready {
+        opacity: 1;
+      }
+      .cf-ri-front-flip-btn {
+        position: absolute;
+        top: 10px;
+        right: 12px;
+        z-index: 6;
+      }
+      .cf-ri-flip-icon-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        height: 24px;
+        padding: 0 9px;
+        border-radius: 9999px;
+        background: rgba(255, 255, 255, 0.12);
+        border: 1px solid rgba(255, 255, 255, 0.22);
+        color: rgba(255, 255, 255, 0.90);
+        font-size: 10px;
+        font-weight: 600;
+        cursor: pointer;
+        flex-shrink: 0;
+        transition: transform 0.15s ease, background 0.15s ease;
+      }
+      .cf-ri-flip-icon-btn:active {
+        transform: scale(0.91);
+        background: rgba(255, 255, 255, 0.22);
+      }
+      .cf-ri-info-col {
+        position: relative;
+        z-index: 3;
+        width: 53%;
+        margin-left: auto;
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        gap: clamp(7px, 2vh, 11px);
+        padding: 18px 18px 13px 6px;
+        min-width: 0;
+      }
+      .cf-ri-pass-mid {
+        min-width: 0;
+        padding-right: 46px;
+      }
+      .cf-ri-card-title {
+        font-size: clamp(16px, 4.4vh, 21px);
+        font-weight: 800;
+        line-height: 1.18;
+        color: #ffffff;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        letter-spacing: -0.02em;
+        text-shadow: 0 2px 14px rgba(0, 0, 0, 0.50);
+      }
+      .cf-ri-card-artist {
+        font-size: 11px;
+        font-weight: 500;
+        color: rgba(255, 255, 255, 0.72);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        text-shadow: 0 1px 10px rgba(0, 0, 0, 0.45);
+      }
+      /* Interactive Draggable Progress Scrubber (Matches Landscape Motion Poster) */
+      .cf-ri-progress-wrap {
+        width: 100%;
+        padding: 2px 0 0;
+        cursor: pointer;
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+      .cf-ri-progress-track {
+        position: relative;
+        width: 100%;
+        height: 4.5px;
+        border-radius: 9999px;
+        background: rgba(255, 255, 255, 0.22);
+        overflow: visible;
+      }
+      .cf-ri-progress-fill {
+        position: absolute;
+        left: 0;
+        top: 0;
+        bottom: 0;
+        width: 0%;
+        border-radius: 9999px;
+        background: linear-gradient(90deg, var(--aurora-1, #ef4444) 0%, rgba(255, 255, 255, 0.94) 100%);
+        box-shadow: 0 0 10px var(--aurora-1, rgba(255, 255, 255, 0.45));
+        pointer-events: none;
+      }
+      .cf-ri-progress-thumb {
+        position: absolute;
+        top: 50%;
+        left: 0%;
+        width: 11px;
+        height: 11px;
+        border-radius: 9999px;
+        background: #ffffff;
+        box-shadow: 0 0 10px rgba(255, 255, 255, 0.72), 0 2px 6px rgba(0, 0, 0, 0.48);
+        transform: translate(-50%, -50%) scale(1);
+        transition: transform 0.14s ease;
+        pointer-events: none;
+      }
+      .cf-ri-progress-wrap.is-scrubbing .cf-ri-progress-thumb {
+        transform: translate(-50%, -50%) scale(1.42);
+      }
+      .cf-ri-progress-times {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-top: 5px;
+        font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+        font-size: 9.5px;
+        font-weight: 600;
+        color: rgba(255, 255, 255, 0.68);
+        line-height: 1;
+      }
+      /* Front Transport Row: White Primary Circle Play Button */
+      .cf-ri-transport {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 20px;
+      }
+      .cf-ri-ctrl-btn {
+        width: 34px;
+        height: 34px;
+        border-radius: 9999px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: transparent;
+        border: none;
+        color: rgba(255, 255, 255, 0.92);
+        cursor: pointer;
+        transition: transform 0.14s ease, background 0.16s ease;
+      }
+      .cf-ri-ctrl-btn:active {
+        transform: scale(0.86);
+        background: rgba(255, 255, 255, 0.14);
+      }
+      .cf-ri-ctrl-play {
+        width: 44px;
+        height: 44px;
+        background: #ffffff;
+        color: #090b10;
+        box-shadow: 0 10px 24px rgba(0, 0, 0, 0.48);
+      }
+      .cf-ri-ctrl-play:active {
+        background: #e2e8f0;
+      }
+      /* Bottom Translucent 2-Line Lyric Pill (Matches Screenshot 3) */
+      .cf-ri-mini-lyric-box {
+        width: 100%;
+        border-radius: 13px;
+        padding: 7px 11px;
+        text-align: left;
+        background: rgba(255, 255, 255, 0.06);
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+        cursor: pointer;
+        transition: transform 0.15s ease, background 0.16s ease;
+      }
+      .cf-ri-mini-lyric-box:active {
+        transform: scale(0.97);
+        background: rgba(255, 255, 255, 0.12);
+      }
+      .cf-ri-mini-lrc-1 {
+        font-size: 11px;
+        font-weight: 700;
+        color: rgba(255, 255, 255, 0.95);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        line-height: 1.3;
+      }
+      .cf-ri-mini-lrc-2 {
+        font-size: 10px;
+        font-weight: 500;
+        color: rgba(255, 255, 255, 0.56);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        margin-top: 2px;
+        line-height: 1.28;
+      }
+      /* Back Face: Fixed Silk Postage-Stamp Giant Kinetic Stage Lyrics (Matches Screenshot 4) */
+      .cf-ri-back {
+        transform: rotateY(180deg) translateZ(1.5px);
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+        transition: opacity 0.02s linear 0.195s, visibility 0s linear 0.215s;
+        display: flex;
+        flex-direction: column;
+        padding: 14px 18px 14px;
+        color: #ffffff;
+      }
+      #cf-ri-card.is-flipped .cf-ri-back {
+        opacity: 1;
+        visibility: visible;
+        pointer-events: auto;
+        transition: opacity 0.02s linear 0.195s, visibility 0s linear 0.195s;
+      }
+      .cf-ri-stage-canvas {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        border-radius: 23px;
+        clip-path: inset(0 round 23px);
+        -webkit-clip-path: inset(0 round 23px);
+        z-index: 1;
+        pointer-events: none;
+      }
+      .cf-ri-stage-top {
+        position: relative;
+        z-index: 3;
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        flex-shrink: 0;
+      }
+      .cf-ri-back-title {
+        font-size: 14.5px;
+        font-weight: 800;
+        color: rgba(255, 255, 255, 0.96);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        line-height: 1.22;
+        text-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+      }
+      .cf-ri-back-artist {
+        font-size: 10.5px;
+        font-weight: 500;
+        color: rgba(255, 255, 255, 0.58);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        margin-top: 2px;
+      }
+      /* Perforated White Postage-Stamp Mini Album Cover (Tap to flip back) */
+      .cf-ri-stamp-wrap {
+        position: relative;
+        width: 44px;
+        height: 44px;
+        padding: 3.5px;
+        background:
+          radial-gradient(circle at 0 50%, transparent 2.1px, rgba(255, 255, 255, 0.95) 2.4px) left / 51% 7.5px repeat-y,
+          radial-gradient(circle at 100% 50%, transparent 2.1px, rgba(255, 255, 255, 0.95) 2.4px) right / 51% 7.5px repeat-y;
+        box-shadow: 0 8px 20px rgba(0, 0, 0, 0.46);
+        border-radius: 2px;
+        border: none;
+        cursor: pointer;
+        transition: transform 0.18s ease;
+      }
+      .cf-ri-stamp-wrap:active {
+        transform: scale(0.90);
+      }
+      .cf-ri-stamp-wrap img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+        border-radius: 1.5px;
+      }
+      .cf-ri-stamp-postmark {
+        position: absolute;
+        left: -12px;
+        bottom: -9px;
+        width: 28px;
+        height: 28px;
+        pointer-events: none;
+        opacity: 0.44;
+        transform: rotate(-14deg);
+      }
+      .cf-ri-stage-lyric-wrap {
+        position: relative;
+        z-index: 3;
+        flex: 1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 4px 12px 24px;
+        cursor: pointer;
+      }
+      .cf-ri-stage-lyric {
+        max-width: 96%;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        justify-content: center;
+        column-gap: 0.25em;
+        row-gap: 0.14em;
+        text-align: center;
+        font-weight: 800;
+        font-size: clamp(18px, 5.4vh, 28px);
+        line-height: 1.2;
+        letter-spacing: -0.02em;
+        color: #ffffff;
+      }
+      /* Live interactive drag-tilt specular glare on both faces */
+      .cf-ri-glare {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        z-index: 4;
+        opacity: var(--ri-glare-op, 0.14);
+        background: radial-gradient(
+          circle 190px at var(--ri-gx, 72%) var(--ri-gy, 22%),
+          rgba(255, 255, 255, 0.28) 0%,
+          rgba(186, 230, 253, 0.08) 44%,
+          transparent 76%
+        );
+        mix-blend-mode: screen;
+      }
+      /* 90deg mid-flip razor white specular blade flash (Launch Week 16 00:13 tribute) */
+      .cf-ri-flip-flash {
+        position: absolute;
+        left: 50%;
+        top: -10%;
+        width: 26px;
+        height: 120%;
+        margin-left: -13px;
+        border-radius: 9999px;
+        pointer-events: none;
+        opacity: 0;
+        background: radial-gradient(
+          ellipse 48% 50% at 50% 50%,
+          rgba(255, 255, 255, 1) 0%,
+          rgba(224, 242, 254, 0.72) 34%,
+          transparent 78%
+        );
+        filter: blur(5px);
+        transform: translateZ(4px);
+      }
+      #cf-ri-flip-flash.is-flashing {
+        animation: cfRiFlipFlash 0.52s ease-out forwards;
+      }
+      @keyframes cfRiFlipFlash {
+        0% { opacity: 0; transform: translateZ(4px) scaleX(0.4); }
+        36% { opacity: 0.98; transform: translateZ(4px) scaleX(1.35); }
+        56% { opacity: 0.72; transform: translateZ(4px) scaleX(0.9); }
+        100% { opacity: 0; transform: translateZ(4px) scaleX(0.3); }
+      }
+      #cf-title {
+        font-size: 15px;
+      }
+      #cf-sub-row {
+        margin-top: 1px;
+        font-size: 11px;
+      }
+      #cf-wheel-wrap,
+      #cf-bottom-dock {
+        display: none !important;
+      }
+      .cf-radial-fan {
+        display: block !important;
+      }
+    }
+
+    /* iPod Cover Flow DIY Sheet Option Cards */
+    .cf-diy-opt {
+      position: relative;
+      border-radius: 16px;
+      padding: 10px 8px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      transition: border-color 0.2s ease, background 0.2s ease, transform 0.15s ease, box-shadow 0.2s ease;
+      cursor: pointer;
+    }
+    .cf-diy-opt:active {
+      transform: scale(0.95);
+    }
+    .cf-diy-opt.is-selected {
+      background: rgba(var(--fg-accent-pri-rgb, 56, 168, 224), 0.20);
+      border-color: rgba(var(--fg-accent-glow-rgb, 147, 217, 252), 0.70);
+      box-shadow: 0 0 18px rgba(var(--fg-accent-glow-rgb, 147, 217, 252), 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+    }
+    .canvas-card-playing {
+      box-shadow: 0 0 0 1.5px rgba(var(--fg-accent-glow-rgb, 147, 217, 252), 0.92), 0 0 18px rgba(var(--fg-accent-pri-rgb, 56, 168, 224), 0.48), 0 0 28px rgba(var(--fg-accent-bg1-rgb, 38, 118, 168), 0.32);
+      border-color: rgba(var(--fg-accent-glow-rgb, 147, 217, 252), 0.88);
+    }
+    @property --aurora-angle {
+      syntax: '<angle>';
+      initial-value: 0deg;
+      inherits: false;
+    }
+    @keyframes canvasAuroraOrbit {
+      0% { --aurora-angle: 0deg; }
+      100% { --aurora-angle: 360deg; }
+    }
+    .canvas-card-wrap.is-located-wrap {
+      z-index: 80 !important;
+      overflow: visible !important;
+    }
+    .canvas-card-located {
+      --loc-c1: #38bdf8;
+      --loc-c2: #a855f7;
+      --loc-c3: #2dd4bf;
+      position: relative;
+      z-index: 80 !important;
+      overflow: visible !important;
+      transform: scale(1.04);
+      transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+      box-shadow: 0 0 26px color-mix(in srgb, var(--loc-c1) 75%, transparent), 0 0 44px color-mix(in srgb, var(--loc-c2) 55%, transparent) !important;
+    }
+    .canvas-card-located::before {
+      content: '';
+      position: absolute;
+      inset: -2px;
+      border-radius: inherit;
+      padding: 3.5px;
+      background: conic-gradient(from var(--aurora-angle), var(--loc-c1), var(--loc-c2), var(--loc-c3), var(--loc-c1));
+      -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+      -webkit-mask-composite: xor;
+      mask-composite: exclude;
+      animation: canvasAuroraOrbit 2.2s linear infinite;
+      pointer-events: none;
+      z-index: 90;
+    }
+    .canvas-card-located::after {
+      content: '';
+      position: absolute;
+      inset: -7px;
+      border-radius: inherit;
+      background: conic-gradient(from var(--aurora-angle), var(--loc-c1), var(--loc-c2), var(--loc-c3), var(--loc-c1));
+      filter: blur(14px);
+      opacity: 0.68;
+      animation: canvasAuroraOrbit 2.2s linear infinite;
+      pointer-events: none;
+      z-index: -1;
+    }
+    #canvas-search-capsule {
+      position: absolute;
+      left: 50%;
+      bottom: calc(var(--safe-bottom) + 18px);
+      transform: translateX(-50%) translateY(16px);
+      width: min(336px, calc(100% - 28px));
+      z-index: 34;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px 8px 14px;
+      border-radius: 9999px;
+      background: rgba(10, 14, 22, 0.90);
+      backdrop-filter: blur(22px) saturate(160%);
+      -webkit-backdrop-filter: blur(22px) saturate(160%);
+      border: 1px solid rgba(var(--fg-accent-glow-rgb, 147, 217, 252), 0.34);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+      opacity: 0;
+      pointer-events: none;
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease, border-color 0.45s ease;
+    }
+    #canvas-search-capsule.is-open {
+      transform: translateX(-50%) translateY(0);
+      opacity: 1;
+      pointer-events: auto;
+    }
+    /* Crisp non-distorted 4-point star thumb for queue & popup zipper rails (spring-driven in JS) */
+    .zipper-star-knob {
+      position: absolute;
+      left: 28px;
+      top: 50%;
+      width: 15px;
+      height: 15px;
+      transform: translate(-50%, -50%) scale(1);
+      pointer-events: none;
+      opacity: 0.92;
+      filter: drop-shadow(0 0 5px rgba(var(--fg-accent-glow-rgb, 147, 217, 252), 0.88)) drop-shadow(0 0 2px rgba(255, 255, 255, 0.95));
+      transition: opacity 0.16s ease, filter 0.35s ease;
+      will-change: left, top, transform;
+    }
+    .zipper-star-knob svg path {
+      fill: var(--fg-accent-ink, #e0f2fe) !important;
+      transition: fill 0.4s ease;
+    }
+    .zipper-star-knob.is-active {
+      opacity: 1;
+      filter: drop-shadow(0 0 10px rgba(var(--fg-accent-glow-rgb, 147, 217, 252), 1)) drop-shadow(0 0 3px #ffffff);
+    }
+    .canvas-eq-badge {
+      position: absolute;
+      top: 6px;
+      right: 6px;
+      z-index: 4;
+      width: 20px;
+      height: 20px;
+      border-radius: 9999px;
+      background: rgba(9, 12, 20, 0.72);
+      border: 1px solid rgba(125, 211, 252, 0.45);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      gap: 2px;
+      padding-bottom: 4px;
+      pointer-events: none;
+    }
+    .canvas-card-playing .canvas-eq-badge {
+      display: flex;
+    }
+    .canvas-eq-badge i {
+      display: block;
+      width: 2px;
+      border-radius: 99px;
+      background: linear-gradient(180deg, #7dd3fc, #2dd4bf);
+      animation: canvasEqBounce 0.85s ease-in-out infinite alternate;
+    }
+    .canvas-eq-badge i:nth-child(1) { height: 5px; animation-delay: 0s; }
+    .canvas-eq-badge i:nth-child(2) { height: 10px; animation-delay: 0.22s; }
+    .canvas-eq-badge i:nth-child(3) { height: 7px; animation-delay: 0.42s; }
+    @keyframes canvasEqBounce {
+      0% { transform: scaleY(0.35); }
+      100% { transform: scaleY(1); }
+    }
+
+    /* Pure Black Spine with Upper-Zone Honeycomb Hex Matrix */
+    #canvas-spine {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 0;
+      width: 56px;
+      z-index: 22;
+      will-change: left;
+      background: #000000;
+      border-left: 1px solid rgba(255, 255, 255, 0.14);
+      border-right: 1px solid rgba(255, 255, 255, 0.12);
+      box-shadow: 0 0 24px rgba(0, 0, 0, 0.55);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      padding-top: calc(var(--safe-top) + 14px);
+      padding-bottom: calc(var(--safe-bottom) + 16px);
+      overflow: hidden;
+    }
+    #canvas-spine-dots {
+      position: absolute !important;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 1 !important;
+      opacity: 0.96;
+    }
+    #canvas-spine > *:not(#canvas-spine-dots) {
+      position: relative;
+      z-index: 2;
+    }
+    @media (max-width: 379px) {
+      #canvas-spine {
+        width: 48px;
+      }
+    }
+    .canvas-spine-heading {
+      font-size: 11px;
+      font-weight: 700;
+      color: rgba(255, 255, 255, 0.95);
+      letter-spacing: 0.06em;
+      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.55);
+      margin-bottom: 2px;
+      user-select: none;
+    }
+    .canvas-spine-section-tag {
+      font-size: 9px;
+      font-weight: 600;
+      color: rgba(255, 255, 255, 0.48);
+      letter-spacing: 0.08em;
+      margin-top: 2px;
+      user-select: none;
+    }
+    .canvas-spine-tab {
+      width: 34px;
+      padding: 8px 0;
+      border-radius: 9999px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      font-size: 11px;
+      font-weight: 600;
+      line-height: 1.15;
+      color: rgba(255, 255, 255, 0.68);
+      background: transparent;
+      border: 1px solid transparent;
+      text-shadow: 0 1px 5px rgba(0, 0, 0, 0.65);
+      transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
+      flex-shrink: 0;
+    }
+    .canvas-spine-tab:active {
+      transform: scale(0.92);
+    }
+    .canvas-spine-tab.is-active {
+      color: #ffffff;
+      background: rgba(255, 255, 255, 0.22);
+      border-color: rgba(255, 255, 255, 0.34);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 4px 14px rgba(0, 0, 0, 0.32);
+    }
+    .canvas-spine-icon-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 9999px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: rgba(255, 255, 255, 0.84);
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      transition: background 0.18s ease, color 0.18s ease, transform 0.15s ease;
+      flex-shrink: 0;
+    }
+    .canvas-spine-icon-btn:hover,
+    .canvas-spine-icon-btn:active {
+      background: rgba(255, 255, 255, 0.20);
+      color: #ffffff;
+      transform: scale(0.92);
+    }
+    .canvas-spine-glow-ring {
+      position: relative;
+      border-color: rgba(255, 255, 255, 0.08);
+      isolation: isolate;
+    }
+    .canvas-spine-glow-ring::before {
+      content: '';
+      position: absolute;
+      inset: -1px;
+      border-radius: 9999px;
+      padding: 1.25px;
+      background: conic-gradient(
+        from 0deg,
+        rgba(56, 189, 248, 0.03) 0deg,
+        rgba(56, 189, 248, 0.08) 115deg,
+        rgba(56, 189, 248, 0.44) 172deg,
+        rgba(94, 234, 212, 0.50) 205deg,
+        rgba(255, 255, 255, 0.40) 225deg,
+        rgba(129, 140, 248, 0.34) 260deg,
+        rgba(56, 189, 248, 0.04) 315deg,
+        rgba(56, 189, 248, 0.03) 360deg
+      );
+      -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+      -webkit-mask-composite: xor;
+      mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+      mask-composite: exclude;
+      pointer-events: none;
+      animation: canvasRimOrbit 4.8s linear infinite;
+      animation-delay: var(--rim-delay, 0s);
+      opacity: 0.56;
+    }
+    @keyframes canvasRimOrbit {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+    #btn-canvas-np {
+      width: 34px;
+      height: 34px;
+      border-radius: 9999px;
+      overflow: hidden;
+      border: 1.5px solid rgba(255, 255, 255, 0.38);
+      background: rgba(255, 255, 255, 0.10);
+      flex-shrink: 0;
+      transition: transform 0.16s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+    }
+    #btn-canvas-np:active {
+      transform: scale(0.92);
+    }
+    #btn-canvas-np.is-playing {
+      border-color: rgba(125, 211, 252, 0.92);
+      box-shadow: 0 0 14px rgba(56, 189, 248, 0.55);
+    }
+
+    #canvas-spine.is-collapsed {
+      opacity: 0;
+      transform: scaleX(0.2);
+      pointer-events: none;
+    }
+    #btn-canvas-fold-spine svg {
+      filter: drop-shadow(0 0 7px rgba(56, 189, 248, 0.72));
+      transition: transform 0.2s ease, filter 0.2s ease;
+    }
+    #btn-canvas-fold-spine:hover svg {
+      transform: scale(1.12);
+      filter: drop-shadow(0 0 11px rgba(125, 211, 252, 0.95));
+    }
+    #btn-canvas-fold-spine.is-dropping svg {
+      animation: canvasStarFoldDrop 0.36s cubic-bezier(0.32, 0.04, 0.48, 1) forwards;
+    }
+    @keyframes canvasStarFoldDrop {
+      0% {
+        transform: translateY(0) scale(1) rotate(0deg);
+        opacity: 1;
+        filter: drop-shadow(0 0 8px rgba(56, 189, 248, 0.8));
+      }
+      38% {
+        transform: translateY(6px) scale(1.48) rotate(135deg);
+        opacity: 1;
+        filter: drop-shadow(0 0 16px rgba(125, 211, 252, 1));
+      }
+      100% {
+        transform: translateY(82px) scale(1.68) rotate(360deg);
+        opacity: 0;
+        filter: drop-shadow(0 0 22px rgba(45, 212, 191, 0.95));
+      }
+    }
+    #canvas-spine {
+      transition: opacity 0.24s ease, transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    #btn-canvas-unfold-spine {
+      position: absolute;
+      left: max(12px, var(--safe-left));
+      top: 50%;
+      transform: translateY(-50%) scale(0.75);
+      z-index: 30;
+      width: 40px;
+      height: 40px;
+      border-radius: 9999px;
+      background: rgba(8, 12, 20, 0.84);
+      backdrop-filter: blur(18px) saturate(155%);
+      -webkit-backdrop-filter: blur(18px) saturate(155%);
+      border: 1px solid rgba(125, 211, 252, 0.38);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.58), 0 0 16px rgba(56, 189, 248, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+      color: #7dd3fc;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.24s ease, transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    #btn-canvas-unfold-spine.is-visible {
+      opacity: 1;
+      transform: translateY(-50%) scale(1);
+      pointer-events: auto;
+    }
+    #btn-canvas-unfold-spine.is-unfolding {
+      pointer-events: none;
+      animation: canvasStarUnfoldDash 0.38s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    @keyframes canvasStarUnfoldDash {
+      0% {
+        transform: translateY(-50%) translateX(0) scale(1) rotate(0deg);
+        opacity: 1;
+        box-shadow: 0 10px 28px rgba(0, 0, 0, 0.58), 0 0 16px rgba(56, 189, 248, 0.25);
+      }
+      44% {
+        transform: translateY(-50%) translateX(26px) scale(1.38) rotate(135deg);
+        opacity: 1;
+        box-shadow: 0 0 28px rgba(56, 189, 248, 0.92), 0 0 12px rgba(224, 242, 254, 0.85), inset 0 0 10px rgba(125, 211, 252, 0.65);
+      }
+      100% {
+        transform: translateY(-50%) translateX(-44px) scale(0.52) rotate(-45deg);
+        opacity: 0;
+        box-shadow: 0 0 36px rgba(56, 189, 248, 0.15);
+      }
+    }
+    #canvas-edge-tech-flash {
+      position: absolute;
+      inset: 0;
+      z-index: 36;
+      pointer-events: none;
+      opacity: 0;
+      box-shadow:
+        inset 0 0 0 2px rgba(125, 211, 252, 0.92),
+        inset 0 0 22px rgba(56, 189, 248, 0.72),
+        inset 0 0 58px rgba(14, 165, 233, 0.36);
+      overflow: hidden;
+    }
+    #canvas-edge-tech-flash::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      padding: 2.5px;
+      background: conic-gradient(
+        from 0deg,
+        rgba(56, 189, 248, 0.15) 0deg,
+        rgba(56, 189, 248, 0.95) 60deg,
+        rgba(224, 242, 254, 1) 88deg,
+        rgba(34, 211, 238, 0.92) 118deg,
+        rgba(56, 189, 248, 0.12) 175deg,
+        rgba(56, 189, 248, 0.90) 245deg,
+        rgba(224, 242, 254, 0.98) 272deg,
+        rgba(56, 189, 248, 0.15) 360deg
+      );
+      -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+      -webkit-mask-composite: xor;
+      mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+      mask-composite: exclude;
+      opacity: 0;
+    }
+    #canvas-edge-tech-flash.is-flashing {
+      animation: canvasEdgeTechPulse 0.58s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    #canvas-edge-tech-flash.is-flashing::before {
+      opacity: 1;
+      animation: canvasEdgeTechScan 0.58s linear forwards;
+    }
+    @keyframes canvasEdgeTechPulse {
+      0% { opacity: 0; }
+      22% { opacity: 1; }
+      62% { opacity: 0.72; }
+      100% { opacity: 0; }
+    }
+    @keyframes canvasEdgeTechScan {
+      0% { filter: hue-rotate(0deg) brightness(1.1); }
+      50% { filter: hue-rotate(-14deg) brightness(1.35); }
+      100% { filter: hue-rotate(0deg) brightness(1); }
+    }
+
+    #canvas-playlist-banner {
+      position: absolute;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 28;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      max-width: min(280px, calc(100% - 96px));
+      padding: 6px 8px 6px 13px;
+      border-radius: 9999px;
+      background: rgba(8, 12, 20, 0.84);
+      backdrop-filter: blur(18px) saturate(150%);
+      -webkit-backdrop-filter: blur(18px) saturate(150%);
+      border: 1px solid rgba(125, 211, 252, 0.30);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.52);
+    }
+    #canvas-playlist-banner.hidden {
+      display: none !important;
+    }
+    /* Hide top safe-area gap on canvas spine when mobile status bar is hidden */
+    html.canvas-immersive #canvas-spine {
+      padding-top: 10px;
+    }
+
+    /* ==================== AUTHENTIC iPOD COVER FLOW 3D ALBUM / ARTIST FLIP CARD ==================== */
+    .cf-card.is-gf-hidden {
+      opacity: 0 !important;
+      pointer-events: none !important;
+      transition: opacity 0.12s ease !important;
+    }
+    #cf-group-flip-overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 44;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: calc(max(var(--safe-top, 0px), 10px) + 52px) 18px calc(max(var(--safe-bottom, 0px), 12px) + 76px);
+      pointer-events: none;
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.28s ease, visibility 0.28s ease;
+    }
+    #lib-coverflow.cf-group-flipping #cf-group-flip-overlay {
+      opacity: 1;
+      visibility: visible;
+      pointer-events: auto;
+    }
+    #lib-coverflow.cf-group-flipping #cf-lyric-fx-canvas {
+      opacity: 0 !important;
+      visibility: hidden !important;
+    }
+    #cf-gf-backdrop {
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(75% 58% at 50% 48%, rgba(8, 12, 22, 0.42) 0%, rgba(2, 4, 10, 0.72) 100%);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      opacity: 0;
+      transition: opacity 0.34s ease;
+    }
+    #lib-coverflow.cf-group-flipping.cf-group-flipped #cf-gf-backdrop {
+      opacity: 1;
+    }
+    #cf-gf-scene {
+      position: relative;
+      z-index: 2;
+      width: min(85vw, 326px);
+      height: min(50vh, 384px);
+      perspective: 1400px;
+      -webkit-perspective: 1400px;
+      transform: translate3d(var(--gf-from-dx, 0px), var(--gf-from-dy, 0px), 0) scale(var(--gf-from-sx, 0.68), var(--gf-from-sy, 0.58));
+      transition: transform 0.54s cubic-bezier(0.22, 1, 0.36, 1);
+      will-change: transform;
+    }
+    #lib-coverflow.cf-group-flipped #cf-gf-scene {
+      transform: translate3d(0px, 0px, 0) scale(1, 1);
+    }
+    #cf-gf-card {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      transform-style: preserve-3d;
+      -webkit-transform-style: preserve-3d;
+      transform: rotateY(0deg);
+      transition: transform 0.58s cubic-bezier(0.22, 1, 0.36, 1);
+      will-change: transform;
+    }
+    #lib-coverflow.cf-group-flipped #cf-gf-card {
+      transform: rotateY(180deg);
+    }
+    .cf-gf-face {
+      position: absolute;
+      inset: 0;
+      border-radius: 24px;
+      overflow: hidden;
+      clip-path: inset(0 round 24px);
+      -webkit-clip-path: inset(0 round 24px);
+      isolation: isolate;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      border: 1px solid rgba(var(--fg-accent-glow-rgb, 147, 217, 252), 0.34);
+      box-shadow:
+        0 26px 64px rgba(0, 0, 0, 0.72),
+        0 0 28px rgba(var(--fg-accent-glow-rgb, 147, 217, 252), 0.16),
+        inset 0 1px 0 rgba(255, 255, 255, 0.36);
+    }
+    .cf-gf-front {
+      transform: rotateY(0deg) translateZ(1.5px);
+      background: #0c101a;
+      pointer-events: auto;
+    }
+    #lib-coverflow.cf-group-flipped .cf-gf-front {
+      pointer-events: none;
+    }
+    #cf-gf-front-cover {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .cf-gf-front-gloss {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(135deg, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0.04) 38%, transparent 65%);
+      pointer-events: none;
+    }
+    .cf-gf-back {
+      transform: rotateY(180deg) translateZ(1.5px);
+      background: rgba(11, 14, 24, 0.94);
+      display: flex;
+      flex-direction: column;
+      pointer-events: none;
+    }
+    #lib-coverflow.cf-group-flipped .cf-gf-back {
+      pointer-events: auto;
+    }
+    .cf-gf-back-aura {
+      position: absolute;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      overflow: hidden;
+      clip-path: inset(0 round 23px);
+      -webkit-clip-path: inset(0 round 23px);
+    }
+    #cf-gf-back-blur {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transform: scale(1.24);
+      filter: blur(28px) saturate(1.35);
+      opacity: 0.34;
+    }
+    .cf-gf-back-scrim {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(
+        180deg,
+        rgba(8, 10, 18, 0.62) 0%,
+        rgba(7, 9, 16, 0.78) 28%,
+        rgba(5, 7, 13, 0.90) 100%
+      );
+    }
+    .cf-gf-back-header {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 13px 13px 10px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.11);
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.07) 0%, rgba(255, 255, 255, 0) 100%);
+      flex-shrink: 0;
+    }
+    #cf-gf-thumb {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      object-fit: cover;
+      flex-shrink: 0;
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.42);
+    }
+    #cf-gf-card.is-artist-card #cf-gf-thumb {
+      border-radius: 9999px;
+    }
+    .cf-gf-hdr-btn {
+      width: 30px;
+      height: 30px;
+      border-radius: 9999px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      color: var(--fg-accent-ink, rgba(255, 255, 255, 0.92));
+      background: rgba(255, 255, 255, 0.10);
+      border: 1px solid rgba(255, 255, 255, 0.20);
+      cursor: pointer;
+      transition: transform 0.16s ease, background 0.2s ease, border-color 0.2s ease;
+    }
+    .cf-gf-hdr-btn:active {
+      transform: scale(0.88);
+    }
+    .cf-gf-hdr-play {
+      background: linear-gradient(
+        145deg,
+        rgba(var(--fg-accent-glow-rgb, 147, 217, 252), 0.36) 0%,
+        rgba(var(--fg-accent-pri-rgb, 56, 168, 224), 0.68) 100%
+      );
+      border-color: rgba(var(--fg-accent-glow-rgb, 147, 217, 252), 0.72);
+      box-shadow: 0 4px 14px rgba(var(--fg-accent-glow-rgb, 147, 217, 252), 0.26);
+    }
+    .cf-gf-track-list {
+      position: relative;
+      z-index: 2;
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      touch-action: pan-y;
+      overscroll-behavior: contain;
+      padding: 6px 8px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .cf-gf-track-row {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 9px;
+      border-radius: 13px;
+      text-align: left;
+      background: transparent;
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: background 0.16s ease, border-color 0.16s ease, transform 0.14s ease;
+    }
+    .cf-gf-track-row:active {
+      transform: scale(0.985);
+      background: rgba(255, 255, 255, 0.10);
+    }
+    .cf-gf-track-row.is-playing {
+      background: linear-gradient(
+        135deg,
+        rgba(var(--fg-accent-bg1-rgb, 38, 118, 168), 0.42) 0%,
+        rgba(var(--fg-accent-bg2-rgb, 28, 40, 82), 0.32) 100%
+      );
+      border-color: rgba(var(--fg-accent-glow-rgb, 147, 217, 252), 0.48);
+    }
+    .cf-gf-track-num {
+      width: 22px;
+      text-align: center;
+      font-size: 11px;
+      font-weight: 600;
+      color: rgba(255, 255, 255, 0.42);
+      font-variant-numeric: tabular-nums;
+      flex-shrink: 0;
+    }
+    .cf-gf-track-row.is-playing .cf-gf-track-num {
+      color: var(--fg-accent-solid, #7dd3fc);
+    }
+    .cf-gf-track-title {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: rgba(255, 255, 255, 0.92);
+      line-height: 1.28;
+    }
+    .cf-gf-track-row.is-playing .cf-gf-track-title {
+      color: var(--fg-accent-ink, #f0f9ff);
+    }
+    .cf-gf-track-sub {
+      font-size: 10px;
+      color: rgba(255, 255, 255, 0.48);
+      margin-top: 1px;
+    }
+    .cf-gf-track-dur {
+      font-size: 10.5px;
+      color: rgba(255, 255, 255, 0.42);
+      font-variant-numeric: tabular-nums;
+      flex-shrink: 0;
+    }
+    .cf-gf-eq-dot {
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      border-radius: 9999px;
+      background: var(--fg-accent-solid, #7dd3fc);
+      box-shadow: 0 0 8px rgba(var(--fg-accent-glow-rgb, 147, 217, 252), 0.95);
+    }
+    @media (max-height: 520px) and (orientation: landscape) {
+      #cf-group-flip-overlay {
+        padding: 16px 68px 18px;
+      }
+      #cf-gf-scene {
+        width: min(64vw, 430px);
+        height: min(78vh, 286px);
+      }
+      .cf-gf-back-header {
+        padding: 10px 12px 8px;
+      }
+      .cf-gf-track-row {
+        padding: 6px 8px;
+      }
+    }
+
