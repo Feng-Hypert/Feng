@@ -514,6 +514,7 @@ public class MainActivity extends BridgeActivity {
         nativeCurrentQuality = next.optString("qualityBadge", "LOSSLESS");
         nativeAudioPrepared = true;
         nativeAudioPlaying = true;
+        setAndroidNativeLyrics(next.optJSONArray("lyrics"), next.optDouble("lyricOffset", 0.0));
         int dMs = 0;
         try { dMs = incoming.getDuration(); } catch (Exception ignored) {}
         nativeCurrentDurationSec = dMs > 0 ? (dMs / 1000.0) : next.optDouble("duration", 0.0);
@@ -866,6 +867,7 @@ public class MainActivity extends BridgeActivity {
             nativeCurrentQuality = next.optString("qualityBadge", "LOSSLESS");
             nativeAudioPrepared = true;
             nativeAudioPlaying = true;
+            setAndroidNativeLyrics(next.optJSONArray("lyrics"), next.optDouble("lyricOffset", 0.0));
             int dMs = 0;
             try { dMs = promoted.getDuration(); } catch (Exception ignored) {}
             nativeCurrentDurationSec = dMs > 0 ? (dMs / 1000.0) : next.optDouble("duration", 0.0);
@@ -919,6 +921,7 @@ public class MainActivity extends BridgeActivity {
         stopAudioTimeTicker();
         try {
             JSONObject ev = new JSONObject();
+            ev.put("trackId", nativeCurrentTrackId);
             ev.put("message", msg != null ? msg : "音频播放失败");
             emitNativeAudioEvent("error", ev);
         } catch (Exception ignored) {}
@@ -937,6 +940,7 @@ public class MainActivity extends BridgeActivity {
         nativeCurrentArtist = body.optString("artist", "");
         nativeCurrentAlbum = body.optString("album", "");
         nativeCurrentQuality = body.optString("qualityBadge", "LOSSLESS");
+        setAndroidNativeLyrics(body.optJSONArray("lyrics"), body.optDouble("lyricOffset", 0.0));
         nativePlaybackRate = (float) Math.max(0.25, Math.min(2.0, body.optDouble("rate", 1.0)));
         nativePendingResumeMs = isAutoAdvance ? 0 : (int) Math.max(0, Math.round(body.optDouble("resumeTime", 0.0) * 1000.0));
         nativeAudioAutoPlay = isAutoAdvance || body.optBoolean("autoPlay", false);
@@ -1020,8 +1024,10 @@ public class MainActivity extends BridgeActivity {
                     } else {
                         emitNativeAudioEvent("loadedmetadata", metaEv);
                         if (nativeAudioPlaying) {
-                            emitNativeAudioEvent("play", new JSONObject());
-                            emitNativeAudioEvent("playing", new JSONObject());
+                            JSONObject playEv = new JSONObject();
+                            playEv.put("trackId", nativeCurrentTrackId);
+                            emitNativeAudioEvent("play", playEv);
+                            emitNativeAudioEvent("playing", playEv);
                         }
                     }
                 } catch (Exception ignored) {}
@@ -1044,6 +1050,7 @@ public class MainActivity extends BridgeActivity {
     }
 
     private void pauseNativeAudioInternal(boolean emitToWeb) {
+        nativeAudioAutoPlay = false;
         stopFadingOutPlayer();
         double curSec = 0;
         synchronized (audioLock) {
@@ -1062,6 +1069,7 @@ public class MainActivity extends BridgeActivity {
     }
 
     private void resumeNativeAudioInternal(boolean emitToWeb) {
+        nativeAudioAutoPlay = true;
         double curSec = 0;
         boolean started = false;
         synchronized (audioLock) {

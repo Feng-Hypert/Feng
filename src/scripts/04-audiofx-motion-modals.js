@@ -4036,8 +4036,10 @@
                 if (state.playMode === 'shuffle' && nextId) state.shuffleBagPlayed.push(nextId);
                 await loadTrack(nextId || state.queue[0], state.isPlaying);
               } else {
+                if (typeof invalidatePendingPlaybackLoads === 'function') invalidatePendingPlaybackLoads();
                 audio.pause();
-                audio.src = '';
+                audio.removeAttribute('src');
+                if (hasNativeAudioBridge()) postNativeAudioMessage({ action: 'stop' });
                 state.currentTrackId = null;
                 state.isPlaying = false;
                 $('mini-title').textContent = 'FENG MUSIC';
@@ -4328,6 +4330,9 @@
         const removedSet = new Set(removedIds);
         state.tracks = keptTracks;
         state.queue = state.queue.filter((id) => !removedSet.has(id));
+        state.shuffleBag = (state.shuffleBag || []).filter((id) => !removedSet.has(id));
+        state.shuffleBagPlayed = (state.shuffleBagPlayed || []).filter((id) => !removedSet.has(id));
+        state.shuffleBagSignature = state.queue.join(',');
         state.customTrackOrder = (state.customTrackOrder || []).filter((id) => !removedSet.has(id));
         state.playlists.forEach((pl) => {
           pl.trackIds = (pl.trackIds || []).filter((id) => !removedSet.has(id));
@@ -4354,8 +4359,10 @@
           } else if (state.tracks.length) {
             await loadTrack(state.tracks[0].id, wasPlaying);
           } else {
+            if (typeof invalidatePendingPlaybackLoads === 'function') invalidatePendingPlaybackLoads();
             audio.pause();
             audio.removeAttribute('src');
+            if (hasNativeAudioBridge()) postNativeAudioMessage({ action: 'stop' });
             state.currentTrackId = null;
             state.isPlaying = false;
             $('mini-title').textContent = 'FENG MUSIC';
@@ -4369,6 +4376,8 @@
             syncAmbientCoverGlow(DEFAULT_APP_COVER);
             updatePlayStateUI();
           }
+        } else if (typeof syncNativeNextUp === 'function') {
+          syncNativeNextUp();
         }
 
         if (!silent) {
@@ -4963,7 +4972,9 @@
         );
 
         const audioEntries = [];
+        const lrcByDirBase = new Map();
         const lrcMap = new Map();
+        const lrcBaseCount = new Map();
 
         let skippedOggOnIos = 0;
         const isIosEnv = hasNativeAudioBridge() || /iP(hone|ad|od)/i.test(navigator.userAgent || '');
@@ -4973,10 +4984,15 @@
           const lower = f.name.toLowerCase();
           if (lower.endsWith('.lrc')) {
             const base = f.name.replace(/\.lrc$/i, '').trim().toLowerCase();
+            const relP = String(f.webkitRelativePath || '').replace(/\\/g, '/');
+            const slashIdx = relP.lastIndexOf('/');
+            const dirPrefix = slashIdx >= 0 ? relP.slice(0, slashIdx).toLowerCase() : '';
             try {
               const buf = await f.arrayBuffer();
               const text = decodeTagBytes(new Uint8Array(buf), 0);
-              lrcMap.set(base, text);
+              lrcByDirBase.set(`${dirPrefix}/${base}`, text);
+              lrcBaseCount.set(base, (lrcBaseCount.get(base) || 0) + 1);
+              if (!lrcMap.has(base)) lrcMap.set(base, text);
             } catch {}
           } else if (isIosEnv && lower.endsWith('.ogg')) {
             skippedOggOnIos++;
@@ -4990,6 +5006,7 @@
 
         let matchedExistingLrcCount = 0;
         for (const [baseName, lrcText] of lrcMap.entries()) {
+          if (lrcBaseCount.get(baseName) > 1) continue;
           const existing = state.tracks.find(
             (t) => t.title.toLowerCase() === baseName || (t.fileName && t.fileName.replace(/\.[^/.]+$/, '').toLowerCase() === baseName)
           );
@@ -5017,11 +5034,14 @@
         showToast(`正在原位解析 ${audioEntries.length} 首歌曲的封面与歌词...`);
         let importedCount = 0;
         let skippedDupCount = 0;
+        const trackIdx = createTrackLookupIndex(state.tracks);
+        const newlyImportedTracks = [];
 
         for (const entry of audioEntries) {
           const file = entry.file;
           try {
-            const preDup = findDuplicateTrack({ fileName: file.name });
+            const relKey = String(file.webkitRelativePath || '').replace(/\\/g, '/').trim();
+            const preDup = findDuplicateTrack({ relKey, fileName: file.name, index: trackIdx });
             if (preDup) {
               sessionFileMap.set(preDup.id, file);
               if (entry.fileHandle && !preDup.fileHandle) {
@@ -5032,18 +5052,23 @@
               continue;
             }
             const meta = await readMetadataFromFile(file);
-            const metaDup = findDuplicateTrack({ fileName: file.name, title: meta.title, artist: meta.artist });
+            const metaDup = findDuplicateTrack({ relKey, fileName: file.name, title: meta.title, artist: meta.artist, index: trackIdx });
             if (metaDup) {
               sessionFileMap.set(metaDup.id, file);
               skippedDupCount++;
               continue;
             }
             const baseName = file.name.replace(/\.[^/.]+$/, '').trim().toLowerCase();
-            const externalLrc = lrcMap.get(baseName) || '';
+            const slashIdx = relKey.lastIndexOf('/');
+            const dirPrefix = slashIdx >= 0 ? relKey.slice(0, slashIdx).toLowerCase() : '';
+            const externalLrc =
+              lrcByDirBase.get(`${dirPrefix}/${baseName}`) ||
+              (lrcBaseCount.get(baseName) === 1 ? (lrcMap.get(baseName) || '') : '');
             const id = `trk_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 
             const trackRecord = {
               id,
+              relKey: relKey || '',
               fileName: file.name,
               fileSize: file.size || 0,
               lastModified: file.lastModified || 0,
@@ -5062,12 +5087,15 @@
 
             sessionFileMap.set(id, file);
             state.tracks.unshift(trackRecord);
+            trackIdx.add(trackRecord);
+            newlyImportedTracks.push(trackRecord);
             await dbPut('tracks', toStorableTrackRecord(trackRecord));
             importedCount++;
             await new Promise((r) => setTimeout(r, 15));
           } catch {}
         }
 
+        const relinkedCount = await reconcilePendingBackupManifest(newlyImportedTracks);
         refreshLibraryQueueIfAppropriate();
         renderLibrary();
         if (!state.currentTrackId && state.queue.length) {
@@ -5081,7 +5109,8 @@
             renderLyricsList();
           }
         }
-        showToast(skippedDupCount > 0 ? `导入 ${importedCount} 首，已跳过 ${skippedDupCount} 首重复歌曲` : `原位导入成功（${importedCount} 首，零音频体积占用）`);
+        const relinkSuffix = relinkedCount > 0 ? `，已恢复关联 ${relinkedCount} 首备份曲目` : '';
+        showToast(skippedDupCount > 0 ? `导入 ${importedCount} 首，已跳过 ${skippedDupCount} 首重复歌曲${relinkSuffix}` : `原位导入成功（${importedCount} 首，零音频体积占用${relinkSuffix}）`);
       }
 
       async function relinkLocalFiles(fileList) {
@@ -5245,6 +5274,7 @@
           syncSleepSliderVisual(0);
           $('sleep-timer-status').textContent = '未开启';
           badge.classList.add('hidden');
+          if (typeof syncNativeNextUp === 'function') syncNativeNextUp();
           if (!silent) showToast('定时关闭已取消');
           return;
         }
@@ -5255,6 +5285,7 @@
           $('sleep-timer-status').textContent = '播完当前歌曲后停止';
           badge.textContent = '1首';
           badge.classList.remove('hidden');
+          if (typeof syncNativeNextUp === 'function') syncNativeNextUp();
           if (!silent) showToast('将在播完当前歌曲后暂停');
           return;
         }

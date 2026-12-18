@@ -1122,6 +1122,10 @@
               <input id="wd-user" type="text" placeholder="用户名 / 邮箱" autocomplete="username" class="w-full rounded-xl bg-black/30 border border-white/15 px-3 py-2 text-xs text-white placeholder-white/40 outline-none" />
               <input id="wd-pass" type="password" placeholder="应用密码" autocomplete="current-password" class="w-full rounded-xl bg-black/30 border border-white/15 px-3 py-2 text-xs text-white placeholder-white/40 outline-none" />
             </div>
+            <label class="flex items-center justify-between gap-2 px-1 cursor-pointer">
+              <span class="text-[11px] text-white/60">本地记住 WebDAV 密码（关闭则仅本次会话生效）</span>
+              <input id="chk-wd-remember-pass" type="checkbox" checked class="w-3.5 h-3.5 accent-sky-400 rounded" />
+            </label>
             <div class="flex items-center gap-2">
               <input id="wd-filename" type="text" value="feng-music-backup.json" placeholder="备份文件名（默认 feng-music-backup.json）" class="flex-1 rounded-xl bg-black/30 border border-white/15 px-3 py-2 text-xs text-white placeholder-white/40 outline-none" />
               <button id="btn-wd-test" class="px-3 py-2 rounded-xl bg-white/12 hover:bg-white/20 text-xs font-medium text-sky-200 shrink-0 transition">保存并测试</button>
@@ -1152,6 +1156,10 @@
             <label class="flex items-center justify-between gap-2 cursor-pointer">
               <span class="text-[11px] text-white/75">自动备份按日期保存独立快照（防覆盖）</span>
               <input id="chk-wd-auto-dated" type="checkbox" checked class="w-4 h-4 accent-emerald-400 rounded" />
+            </label>
+            <label class="flex items-center justify-between gap-2 cursor-pointer">
+              <span class="text-[11px] text-white/75">自动备份强制加密（重启无口令时暂停，不降级明文）</span>
+              <input id="chk-wd-require-enc" type="checkbox" class="w-4 h-4 accent-emerald-400 rounded" />
             </label>
             <div class="flex items-center justify-between gap-2 pt-0.5">
               <span class="text-[11px] text-white/65">云端快照保留数量</span>

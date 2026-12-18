@@ -14,6 +14,11 @@ on:
         description: 'iOS App Group ID（供主 App 与桌面小组件共享播放状态，需与 p12 描述文件匹配）'
         required: false
         default: 'group.78G3Q25PQG.1iKc'
+      allow_ephemeral_signing:
+        description: '仅限测试包：未配置 ANDROID_KEYSTORE_BASE64 时允许生成临时 Android 签名密钥（默认关闭，防覆盖安装签名冲突）'
+        required: false
+        type: boolean
+        default: false
 
 jobs:
   build-android:
@@ -485,36 +490,35 @@ jobs:
               android:widgetCategory="home_screen" />
           XMLEOF
 
-      - name: Restore Persistent Android Signing Keystore (Cache Fallback)
-        uses: actions/cache@v4
-        with:
-          path: ~/.android/feng-release.keystore
-          key: feng-android-fixed-keystore-v2
-          restore-keys: |
-            feng-android-fixed-keystore-
-
       - name: Prepare Android Release Signing Keystore
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           KEY_PASS: ${{ secrets.ANDROID_KEY_PASS }}
+          ALLOW_EPHEMERAL: ${{ inputs.allow_ephemeral_signing }}
         run: |
           mkdir -p ~/.android
-          STORE_PASS="${KEYSTORE_PASS:-android}"
-          ALIAS_NAME="${KEY_ALIAS:-androiddebugkey}"
-          K_PASS="${KEY_PASS:-$STORE_PASS}"
           if [ -n "$KEYSTORE_B64" ]; then
             echo "Using permanent release keystore from GitHub Secret ANDROID_KEYSTORE_BASE64"
+            STORE_PASS="${KEYSTORE_PASS:-android}"
+            ALIAS_NAME="${KEY_ALIAS:-androiddebugkey}"
+            K_PASS="${KEY_PASS:-$STORE_PASS}"
             printf '%s' "$KEYSTORE_B64" | tr -d '\r\n ' | base64 -d > ~/.android/feng-release.keystore
-          elif [ -f ~/.android/feng-release.keystore ]; then
-            echo "Using cached persistent keystore (~/.android/feng-release.keystore)"
-          else
-            echo "::warning::ANDROID_KEYSTORE_BASE64 secret not set; generating ephemeral release keystore (add secret for consistent upgrade signatures)"
+            chmod 600 ~/.android/feng-release.keystore
+          elif [ "$ALLOW_EPHEMERAL" = "true" ]; then
+            echo "::warning::Generating ephemeral Android TEST keystore (not upgrade-compatible with permanent release builds)"
+            STORE_PASS="${KEYSTORE_PASS:-android}"
+            ALIAS_NAME="${KEY_ALIAS:-androiddebugkey}"
+            K_PASS="${KEY_PASS:-$STORE_PASS}"
             keytool -genkeypair -v -keystore ~/.android/feng-release.keystore \
               -storepass "$STORE_PASS" -alias "$ALIAS_NAME" -keypass "$K_PASS" \
               -keyalg RSA -keysize 2048 -validity 9125 \
-              -dname "CN=FENG MUSIC,OU=Mobile,O=Feng,L=Beijing,ST=Beijing,C=CN"
+              -dname "CN=FENG MUSIC Test,OU=Mobile,O=Feng,L=Beijing,ST=Beijing,C=CN"
+            chmod 600 ~/.android/feng-release.keystore
+          else
+            echo "::error::Missing ANDROID_KEYSTORE_BASE64 secret. Configure Repository Secrets (ANDROID_KEYSTORE_BASE64 / ANDROID_KEYSTORE_PASS / ANDROID_KEY_ALIAS / ANDROID_KEY_PASS) for consistent release signing, or explicitly enable allow_ephemeral_signing=true for a disposable test build."
+            exit 1
           fi
           node -e '
             const fs = require("fs");

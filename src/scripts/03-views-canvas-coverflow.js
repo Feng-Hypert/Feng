@@ -11440,8 +11440,9 @@
         const pl = state.playlists.find((p) => p.id === playlistId);
         if (!pl) return;
         state.editingPlaylistId = playlistId;
+        const trackById = new Map(state.tracks.map((t) => [t.id, t]));
         const validTracks = (pl.trackIds || [])
-          .map((id) => state.tracks.find((t) => t.id === id))
+          .map((id) => trackById.get(id))
           .filter(Boolean)
           .map(getTrackDisplay);
         const fallbackCover = pl.cover || validTracks[0]?.cover || DEFAULT_APP_COVER;
@@ -12051,12 +12052,13 @@
           : (periodEvents.length > 0 ? Math.round(periodEvents.length * 3.5) : 0);
 
         // Top tracks & Top artist & Time-of-day persona
+        const trackById = new Map(state.tracks.map((t) => [t.id, t]));
         const trackCounts = new Map();
         const artistCounts = new Map();
         const slotCounts = { morning: 0, afternoon: 0, evening: 0, night: 0 };
 
         for (const ev of periodEvents) {
-          const raw = state.tracks.find((t) => t.id === ev.trackId);
+          const raw = trackById.get(ev.trackId);
           if (raw) {
             trackCounts.set(raw.id, (trackCounts.get(raw.id) || 0) + 1);
             const disp = getTrackDisplay(raw);
@@ -12072,15 +12074,22 @@
         }
 
         const topTracks = [...trackCounts.entries()]
-          .map(([id, count]) => ({ track: state.tracks.find((t) => t.id === id), count }))
+          .map(([id, count]) => ({ track: trackById.get(id), count }))
           .filter((item) => item.track)
           .sort((a, b) => b.count - a.count)
           .slice(0, 5);
 
         const topArtistEntry = [...artistCounts.entries()].sort((a, b) => b[1] - a[1])[0] || null;
-        const topArtistTrack = topArtistEntry
-          ? state.tracks.map(getTrackDisplay).find((t) => t.artist === topArtistEntry[0])
-          : null;
+        let topArtistTrack = null;
+        if (topArtistEntry) {
+          for (const raw of state.tracks) {
+            const d = getTrackDisplay(raw);
+            if (d.artist === topArtistEntry[0]) {
+              topArtistTrack = d;
+              break;
+            }
+          }
+        }
 
         const peakSlot = Object.entries(slotCounts).sort((a, b) => b[1] - a[1])[0]?.[0] || 'night';
         const personaMap = {

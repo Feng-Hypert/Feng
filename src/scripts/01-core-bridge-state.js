@@ -86,6 +86,13 @@
           nativeAudioState.paused = false;
           nativeAudioState.ended = false;
           nativeAudioState.lastTimeSyncPerf = performance.now();
+          if (typeof confirmPendingNativeTrackPlay === 'function') {
+            confirmPendingNativeTrackPlay(payload.trackId || state.currentTrackId);
+          }
+        } else if (type === 'timeupdate') {
+          if (!nativeAudioState.paused && Number(payload.currentTime) > 0.25 && typeof confirmPendingNativeTrackPlay === 'function') {
+            confirmPendingNativeTrackPlay(payload.trackId || state.currentTrackId);
+          }
         } else if (type === 'pause') {
           nativeAudioState.paused = true;
           nativeAudioState.lastTimeSyncPerf = performance.now();
@@ -103,6 +110,7 @@
           nativeAudioState.ended = true;
         } else if (type === 'error') {
           nativeAudioState.paused = true;
+          if (payload.trackId && state.currentTrackId && payload.trackId !== state.currentTrackId) return;
           const curRaw = state.tracks.find((t) => t.id === state.currentTrackId);
           handlePlaybackFailure(curRaw, payload.message || '');
         }
@@ -505,6 +513,7 @@
         customMeta: {},
         customLyrics: {},
         lyricNotes: {},
+        pendingBackupManifest: {},
         playbackRate: 1,
         isSeeking: false,
         diy: {
@@ -665,8 +674,34 @@
             tx.objectStore(storeName).put(value);
             tx.oncomplete = () => resolve(true);
             tx.onerror = () => resolve(false);
+            tx.onabort = () => resolve(false);
           } catch {
             resolve(false);
+          }
+        });
+      }
+
+      async function dbPutBatch(storeName, records) {
+        const list = Array.isArray(records) ? records.filter(Boolean) : [];
+        if (!list.length) return true;
+        const db = await openDB();
+        if (!db) return false;
+        return new Promise((resolve) => {
+          let settled = false;
+          const finish = (ok) => {
+            if (settled) return;
+            settled = true;
+            resolve(ok);
+          };
+          try {
+            const tx = db.transaction(storeName, 'readwrite');
+            const store = tx.objectStore(storeName);
+            tx.oncomplete = () => finish(true);
+            tx.onerror = () => finish(false);
+            tx.onabort = () => finish(false);
+            for (const rec of list) store.put(rec);
+          } catch {
+            finish(false);
           }
         });
       }
@@ -680,6 +715,7 @@
             tx.objectStore(storeName).delete(key);
             tx.oncomplete = () => resolve(true);
             tx.onerror = () => resolve(false);
+            tx.onabort = () => resolve(false);
           } catch {
             resolve(false);
           }
@@ -697,6 +733,7 @@
             for (const k of keys) store.delete(k);
             tx.oncomplete = () => resolve(true);
             tx.onerror = () => resolve(false);
+            tx.onabort = () => resolve(false);
           } catch {
             resolve(false);
           }
@@ -716,11 +753,12 @@
           customMeta: state.customMeta,
           customLyrics: state.customLyrics,
           lyricNotes: state.lyricNotes || {},
+          pendingBackupManifest: state.pendingBackupManifest && typeof state.pendingBackupManifest === 'object' ? state.pendingBackupManifest : {},
           playMode: state.playMode,
           queue: queueSlice,
           queueContext: state.queueContext || { type: 'library', id: '', label: '全部曲库' },
           shuffleBag: (state.shuffleBag || []).slice(0, 2000),
-          shuffleBagPlayed: (state.shuffleBagPlayed || []).slice(-300),
+          shuffleBagPlayed: (state.shuffleBagPlayed || []).slice(-Math.max(300, queueSlice.length)),
           audioFx: state.audioFx,
           trackLoudness: state.trackLoudness,
           sortMode: state.sortMode,
@@ -785,10 +823,14 @@
           _saveAppStateTimer = null;
         }
         const resolvers = _saveAppStateResolvers.splice(0, _saveAppStateResolvers.length);
+        let ok = false;
         try {
-          await dbPut('kv', buildAppStatePayload());
-        } catch {}
-        for (const r of resolvers) { try { r(); } catch {} }
+          ok = Boolean(await dbPut('kv', buildAppStatePayload()));
+        } catch {
+          ok = false;
+        }
+        for (const r of resolvers) { try { r(ok); } catch {} }
+        return ok;
       }
 
       function saveAppState(immediate = false) {

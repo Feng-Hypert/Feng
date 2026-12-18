@@ -639,7 +639,7 @@ final class FengAudioEnginePlayer {
         }
     }
 
-    func clearArmedNext() {
+    private func resetArmedNextMetadata() {
         armedNextFile = nil
         armedNextURL = nil
         armedNextTrackId = ""
@@ -647,7 +647,29 @@ final class FengAudioEnginePlayer {
         isGaplessChained = false
     }
 
+    func clearArmedNext() {
+        let wasChained = isGaplessChained
+        let wasRunning = isRunningPlay
+        let wasPlaying = wasRunning && activePlayer.isPlaying
+        var curFrames = seekOffsetFrames
+        if wasChained, wasRunning,
+           let nodeTime = activePlayer.lastRenderTime,
+           let pt = activePlayer.playerTime(forNodeTime: nodeTime) {
+            curFrames = min(max(0, seekOffsetFrames + pt.sampleTime), max(0, totalFrames - 1))
+        }
+        resetArmedNextMetadata()
+        // Flush any already-queued AVAudioPlayerNode.scheduleFile(nextFile) buffer by rescheduling ONLY the current track
+        if wasChained && wasRunning && audioFile != nil && curFrames < totalFrames {
+            seekOffsetFrames = curFrames
+            scheduleFromOffset(autoPlay: wasPlaying)
+        }
+    }
+
     func armNextGapless(url: URL, trackId: String) {
+        let wantChained = !(crossfadeEnabled && crossfadeSecs >= 0.5)
+        if armedNextTrackId == trackId && armedNextURL == url && isGaplessChained == wantChained {
+            return
+        }
         clearArmedNext()
         guard url.isFileURL, !trackId.isEmpty, isRunningPlay, let curFmt = currentFormat else { return }
         do {
@@ -697,7 +719,7 @@ final class FengAudioEnginePlayer {
         guard nextFmt.sampleRate > 0, nextLen > 0 else { return }
 
         isCrossfading = true
-        clearArmedNext()
+        resetArmedNextMetadata()
 
         inPlayer.stop()
         engine.disconnectNodeOutput(inPlayer)
@@ -730,7 +752,7 @@ final class FengAudioEnginePlayer {
                        let pt = self.activePlayer.playerTime(forNodeTime: nodeTime) {
                         self.seekOffsetFrames = -pt.sampleTime
                     }
-                    self.clearArmedNext()
+                    self.resetArmedNextMetadata()
                     self.onGaplessTransition?(transitionedId, self.duration)
                     return
                 }
@@ -780,7 +802,7 @@ final class FengAudioEnginePlayer {
 
     private func scheduleFromOffset(autoPlay: Bool) {
         guard let file = audioFile else { return }
-        clearArmedNext()
+        resetArmedNextMetadata()
         scheduleGeneration += 1
         let myGen = scheduleGeneration
         activePlayer.stop()
@@ -811,7 +833,7 @@ final class FengAudioEnginePlayer {
                        let pt = self.activePlayer.playerTime(forNodeTime: nodeTime) {
                         self.seekOffsetFrames = -pt.sampleTime
                     }
-                    self.clearArmedNext()
+                    self.resetArmedNextMetadata()
                     self.onGaplessTransition?(transitionedId, self.duration)
                     return
                 }
@@ -941,7 +963,7 @@ final class FengAudioEnginePlayer {
     func stop() {
         cancelCrossfade()
         removeEnergyTapIfNeeded()
-        clearArmedNext()
+        resetArmedNextMetadata()
         scheduleGeneration += 1
         isRunningPlay = false
         timeTimer?.cancel()

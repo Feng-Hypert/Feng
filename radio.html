@@ -7505,6 +7505,10 @@
               <input id="wd-user" type="text" placeholder="用户名 / 邮箱" autocomplete="username" class="w-full rounded-xl bg-black/30 border border-white/15 px-3 py-2 text-xs text-white placeholder-white/40 outline-none" />
               <input id="wd-pass" type="password" placeholder="应用密码" autocomplete="current-password" class="w-full rounded-xl bg-black/30 border border-white/15 px-3 py-2 text-xs text-white placeholder-white/40 outline-none" />
             </div>
+            <label class="flex items-center justify-between gap-2 px-1 cursor-pointer">
+              <span class="text-[11px] text-white/60">本地记住 WebDAV 密码（关闭则仅本次会话生效）</span>
+              <input id="chk-wd-remember-pass" type="checkbox" checked class="w-3.5 h-3.5 accent-sky-400 rounded" />
+            </label>
             <div class="flex items-center gap-2">
               <input id="wd-filename" type="text" value="feng-music-backup.json" placeholder="备份文件名（默认 feng-music-backup.json）" class="flex-1 rounded-xl bg-black/30 border border-white/15 px-3 py-2 text-xs text-white placeholder-white/40 outline-none" />
               <button id="btn-wd-test" class="px-3 py-2 rounded-xl bg-white/12 hover:bg-white/20 text-xs font-medium text-sky-200 shrink-0 transition">保存并测试</button>
@@ -7535,6 +7539,10 @@
             <label class="flex items-center justify-between gap-2 cursor-pointer">
               <span class="text-[11px] text-white/75">自动备份按日期保存独立快照（防覆盖）</span>
               <input id="chk-wd-auto-dated" type="checkbox" checked class="w-4 h-4 accent-emerald-400 rounded" />
+            </label>
+            <label class="flex items-center justify-between gap-2 cursor-pointer">
+              <span class="text-[11px] text-white/75">自动备份强制加密（重启无口令时暂停，不降级明文）</span>
+              <input id="chk-wd-require-enc" type="checkbox" class="w-4 h-4 accent-emerald-400 rounded" />
             </label>
             <div class="flex items-center justify-between gap-2 pt-0.5">
               <span class="text-[11px] text-white/65">云端快照保留数量</span>
@@ -9444,6 +9452,13 @@
           nativeAudioState.paused = false;
           nativeAudioState.ended = false;
           nativeAudioState.lastTimeSyncPerf = performance.now();
+          if (typeof confirmPendingNativeTrackPlay === 'function') {
+            confirmPendingNativeTrackPlay(payload.trackId || state.currentTrackId);
+          }
+        } else if (type === 'timeupdate') {
+          if (!nativeAudioState.paused && Number(payload.currentTime) > 0.25 && typeof confirmPendingNativeTrackPlay === 'function') {
+            confirmPendingNativeTrackPlay(payload.trackId || state.currentTrackId);
+          }
         } else if (type === 'pause') {
           nativeAudioState.paused = true;
           nativeAudioState.lastTimeSyncPerf = performance.now();
@@ -9461,6 +9476,7 @@
           nativeAudioState.ended = true;
         } else if (type === 'error') {
           nativeAudioState.paused = true;
+          if (payload.trackId && state.currentTrackId && payload.trackId !== state.currentTrackId) return;
           const curRaw = state.tracks.find((t) => t.id === state.currentTrackId);
           handlePlaybackFailure(curRaw, payload.message || '');
         }
@@ -9863,6 +9879,7 @@
         customMeta: {},
         customLyrics: {},
         lyricNotes: {},
+        pendingBackupManifest: {},
         playbackRate: 1,
         isSeeking: false,
         diy: {
@@ -10023,8 +10040,34 @@
             tx.objectStore(storeName).put(value);
             tx.oncomplete = () => resolve(true);
             tx.onerror = () => resolve(false);
+            tx.onabort = () => resolve(false);
           } catch {
             resolve(false);
+          }
+        });
+      }
+
+      async function dbPutBatch(storeName, records) {
+        const list = Array.isArray(records) ? records.filter(Boolean) : [];
+        if (!list.length) return true;
+        const db = await openDB();
+        if (!db) return false;
+        return new Promise((resolve) => {
+          let settled = false;
+          const finish = (ok) => {
+            if (settled) return;
+            settled = true;
+            resolve(ok);
+          };
+          try {
+            const tx = db.transaction(storeName, 'readwrite');
+            const store = tx.objectStore(storeName);
+            tx.oncomplete = () => finish(true);
+            tx.onerror = () => finish(false);
+            tx.onabort = () => finish(false);
+            for (const rec of list) store.put(rec);
+          } catch {
+            finish(false);
           }
         });
       }
@@ -10038,6 +10081,7 @@
             tx.objectStore(storeName).delete(key);
             tx.oncomplete = () => resolve(true);
             tx.onerror = () => resolve(false);
+            tx.onabort = () => resolve(false);
           } catch {
             resolve(false);
           }
@@ -10055,6 +10099,7 @@
             for (const k of keys) store.delete(k);
             tx.oncomplete = () => resolve(true);
             tx.onerror = () => resolve(false);
+            tx.onabort = () => resolve(false);
           } catch {
             resolve(false);
           }
@@ -10074,11 +10119,12 @@
           customMeta: state.customMeta,
           customLyrics: state.customLyrics,
           lyricNotes: state.lyricNotes || {},
+          pendingBackupManifest: state.pendingBackupManifest && typeof state.pendingBackupManifest === 'object' ? state.pendingBackupManifest : {},
           playMode: state.playMode,
           queue: queueSlice,
           queueContext: state.queueContext || { type: 'library', id: '', label: '全部曲库' },
           shuffleBag: (state.shuffleBag || []).slice(0, 2000),
-          shuffleBagPlayed: (state.shuffleBagPlayed || []).slice(-300),
+          shuffleBagPlayed: (state.shuffleBagPlayed || []).slice(-Math.max(300, queueSlice.length)),
           audioFx: state.audioFx,
           trackLoudness: state.trackLoudness,
           sortMode: state.sortMode,
@@ -10143,10 +10189,14 @@
           _saveAppStateTimer = null;
         }
         const resolvers = _saveAppStateResolvers.splice(0, _saveAppStateResolvers.length);
+        let ok = false;
         try {
-          await dbPut('kv', buildAppStatePayload());
-        } catch {}
-        for (const r of resolvers) { try { r(); } catch {} }
+          ok = Boolean(await dbPut('kv', buildAppStatePayload()));
+        } catch {
+          ok = false;
+        }
+        for (const r of resolvers) { try { r(ok); } catch {} }
+        return ok;
       }
 
       function saveAppState(immediate = false) {
@@ -11091,24 +11141,205 @@
         return String(str || '').trim().toLowerCase().replace(/\s+/g, ' ');
       }
 
-      function findDuplicateTrack({ nativePath = '', nativeUri = '', relKey = '', fileName = '', title = '', artist = '' }) {
-        const baseFileName = fileName ? fileName.split('/').pop() : '';
+      const TRACK_VARIANT_RE = /\b(live|remix|dj|inst|instrumental|karaoke|acoustic|unplugged|cover|duet|demo|piano|slowed)\b|现场|演唱会|伴奏|纯音乐|翻唱|合唱/i;
+
+      function extractTrackVariantTag(title = '', album = '') {
+        const m1 = String(title || '').match(TRACK_VARIANT_RE);
+        if (m1) return m1[0].toLowerCase();
+        const m2 = String(album || '').match(TRACK_VARIANT_RE);
+        return m2 ? m2[0].toLowerCase() : '';
+      }
+
+      function getTrackIdentityPath(obj) {
+        if (!obj) return '';
+        return String(obj.relKey || obj.nativePath || obj.nativeUri || '').trim();
+      }
+
+      function tracksHaveDistinctPaths(incoming, existing) {
+        const pa = getTrackIdentityPath(incoming);
+        const pb = getTrackIdentityPath(existing);
+        return Boolean(pa && pb && pa !== pb);
+      }
+
+      function createTrackLookupIndex(tracks = state.tracks) {
+        const byRelKey = new Map();
+        const byNativeUri = new Map();
+        const byNativePath = new Map();
+        const byBaseFileName = new Map();
+        const byMetaKey = new Map();
+
+        const pushList = (map, key, trk) => {
+          if (!key) return;
+          let arr = map.get(key);
+          if (!arr) {
+            arr = [];
+            map.set(key, arr);
+          }
+          arr.push(trk);
+        };
+
+        const add = (t) => {
+          if (!t || t.isRemote) return;
+          if (t.relKey) byRelKey.set(t.relKey, t);
+          if (t.nativeUri) byNativeUri.set(t.nativeUri, t);
+          if (t.isNativeDoc && t.nativePath) byNativePath.set(t.nativePath, t);
+          if (t.fileName) {
+            const base = String(t.fileName).split('/').pop().toLowerCase();
+            if (base) pushList(byBaseFileName, base, t);
+          }
+          const disp = getTrackDisplay(t);
+          const nt = normTrackKey(disp.title);
+          const na = normTrackKey(disp.artist);
+          if (nt && nt !== '未知曲目' && na && na !== '未知歌手') {
+            pushList(byMetaKey, `${nt}\u0000${na}`, t);
+          }
+        };
+
+        for (const t of (tracks || [])) add(t);
+        return { byRelKey, byNativeUri, byNativePath, byBaseFileName, byMetaKey, add };
+      }
+
+      function findDuplicateTrack({ nativePath = '', nativeUri = '', relKey = '', fileName = '', title = '', artist = '', album = '', index = null, checkVariant = false }) {
+        const incoming = { nativePath, nativeUri, relKey };
+        const baseFileName = fileName ? String(fileName).split('/').pop().toLowerCase() : '';
         const nTitle = normTrackKey(title);
         const nArtist = normTrackKey(artist);
         const canCompareMeta = Boolean(nTitle && nTitle !== '未知曲目' && nArtist && nArtist !== '未知歌手');
+        const incomingVariant = checkVariant ? extractTrackVariantTag(title, album) : '';
 
+        const matchCandidateMeta = (t) => {
+          if (!t || t.isRemote) return false;
+          if (tracksHaveDistinctPaths(incoming, t)) return false;
+          if (checkVariant) {
+            const disp = getTrackDisplay(t);
+            if (extractTrackVariantTag(disp.title, disp.album) !== incomingVariant) return false;
+          }
+          return true;
+        };
+
+        if (index) {
+          if (relKey && index.byRelKey.has(relKey)) return index.byRelKey.get(relKey);
+          if (nativeUri && index.byNativeUri.has(nativeUri)) return index.byNativeUri.get(nativeUri);
+          if (nativePath && index.byNativePath.has(nativePath)) return index.byNativePath.get(nativePath);
+          if (baseFileName) {
+            const cands = index.byBaseFileName.get(baseFileName) || [];
+            for (const t of cands) {
+              if (!tracksHaveDistinctPaths(incoming, t)) return t;
+            }
+          }
+          if (canCompareMeta) {
+            const cands = index.byMetaKey.get(`${nTitle}\u0000${nArtist}`) || [];
+            for (const t of cands) {
+              if (matchCandidateMeta(t)) return t;
+            }
+          }
+          return undefined;
+        }
+
+        // 1. Exact path / URI identity matches first
+        for (const t of state.tracks) {
+          if (t.isRemote) continue;
+          if (relKey && t.relKey && t.relKey === relKey) return t;
+          if (nativeUri && t.nativeUri && t.nativeUri === nativeUri) return t;
+          if (nativePath && t.isNativeDoc && t.nativePath === nativePath) return t;
+        }
+
+        // 2. Base filename / metadata fallback ONLY when paths are not distinct
         return state.tracks.find((t) => {
           if (t.isRemote) return false;
-          if (relKey && t.relKey && t.relKey === relKey) return true;
-          if (nativeUri && t.nativeUri && t.nativeUri === nativeUri) return true;
-          if (nativePath && t.isNativeDoc && t.nativePath === nativePath) return true;
-          if (baseFileName && t.fileName && t.fileName.split('/').pop() === baseFileName) return true;
+          if (tracksHaveDistinctPaths(incoming, t)) return false;
+          if (baseFileName && t.fileName && String(t.fileName).split('/').pop().toLowerCase() === baseFileName) {
+            return true;
+          }
           if (canCompareMeta) {
             const disp = getTrackDisplay(t);
-            if (normTrackKey(disp.title) === nTitle && normTrackKey(disp.artist) === nArtist) return true;
+            if (normTrackKey(disp.title) === nTitle && normTrackKey(disp.artist) === nArtist) {
+              if (!checkVariant || extractTrackVariantTag(disp.title, disp.album) === incomingVariant) {
+                return true;
+              }
+            }
           }
           return false;
         });
+      }
+
+      async function reconcilePendingBackupManifest(importedTracks = []) {
+        const pending = state.pendingBackupManifest;
+        if (!pending || typeof pending !== 'object') return 0;
+        const pendingIds = Object.keys(pending);
+        if (!pendingIds.length || !Array.isArray(importedTracks) || !importedTracks.length) return 0;
+
+        const existingIds = new Set(state.tracks.map((t) => t.id));
+        const importIdx = createTrackLookupIndex(importedTracks);
+        const remap = new Map();
+
+        for (const oldId of pendingIds) {
+          if (existingIds.has(oldId)) {
+            delete pending[oldId];
+            continue;
+          }
+          const info = pending[oldId];
+          if (!info || typeof info !== 'object') {
+            delete pending[oldId];
+            continue;
+          }
+          const match = findDuplicateTrack({
+            fileName: info.fileName || '',
+            title: info.title || '',
+            artist: info.artist || '',
+            album: info.album || '',
+            index: importIdx,
+            checkVariant: true
+          });
+          if (match) {
+            remap.set(oldId, match.id);
+            delete pending[oldId];
+          }
+        }
+        if (!remap.size) return 0;
+
+        const mapId = (id) => remap.get(id) || id;
+        const mapIdListUnique = (arr) => Array.isArray(arr) ? [...new Set(arr.map(mapId))] : arr;
+        const remapObjKeys = (obj, mergeNum = false) => {
+          if (!obj || typeof obj !== 'object') return obj;
+          for (const [oldId, newId] of remap.entries()) {
+            if (!Object.prototype.hasOwnProperty.call(obj, oldId)) continue;
+            if (mergeNum) {
+              obj[newId] = Math.max(Number(obj[newId] || 0), Number(obj[oldId] || 0));
+            } else if (!Object.prototype.hasOwnProperty.call(obj, newId)) {
+              obj[newId] = obj[oldId];
+            }
+            delete obj[oldId];
+          }
+          return obj;
+        };
+
+        for (const pl of (state.playlists || [])) {
+          if (!pl) continue;
+          if (Array.isArray(pl.trackIds)) pl.trackIds = mapIdListUnique(pl.trackIds);
+          if (Array.isArray(pl.customOrder)) pl.customOrder = mapIdListUnique(pl.customOrder);
+        }
+        if (Array.isArray(state.favoriteTrackIds)) state.favoriteTrackIds = mapIdListUnique(state.favoriteTrackIds);
+        if (Array.isArray(state.customTrackOrder)) state.customTrackOrder = mapIdListUnique(state.customTrackOrder);
+        if (state.stats && typeof state.stats === 'object') {
+          if (state.stats.trackPlays) remapObjKeys(state.stats.trackPlays, true);
+          if (Array.isArray(state.stats.recentPlays)) {
+            state.stats.recentPlays = state.stats.recentPlays.map((x) => (x && remap.has(x.trackId) ? { ...x, trackId: mapId(x.trackId) } : x));
+          }
+          if (Array.isArray(state.stats.playHistory)) {
+            state.stats.playHistory = state.stats.playHistory.map((x) => (x && remap.has(x.trackId) ? { ...x, trackId: mapId(x.trackId) } : x));
+          }
+        }
+        remapObjKeys(state.lyricOffsets, false);
+        remapObjKeys(state.customMeta, false);
+        remapObjKeys(state.customLyrics, false);
+        remapObjKeys(state.lyricNotes, false);
+        remapObjKeys(state.trackLoudness, false);
+
+        await saveAppState(true);
+        if (typeof renderPlaylists === 'function') renderPlaylists();
+        if (typeof renderStats === 'function' && state.activeView === 'stats') renderStats();
+        return remap.size;
       }
 
       window.__fengBoundFolders = (payload) => {
@@ -11166,11 +11397,15 @@
       window.__fengPatchTrackCovers = async (payload) => {
         const items = Array.isArray(payload?.items) ? payload.items : [];
         if (!items.length) return;
+        const byRelKey = new Map();
+        const byNativeUri = new Map();
+        for (const t of state.tracks) {
+          if (t.relKey) byRelKey.set(t.relKey, t);
+          if (t.nativeUri) byNativeUri.set(t.nativeUri, t);
+        }
         let changed = false;
         for (const item of items) {
-          const trk = state.tracks.find(
-            (t) => (item.relKey && t.relKey === item.relKey) || (item.uri && t.nativeUri === item.uri)
-          );
+          const trk = (item.relKey && byRelKey.get(item.relKey)) || (item.uri && byNativeUri.get(item.uri));
           if (!trk) continue;
           let dirty = false;
           const baseFallback = (trk.fileName || '').replace(/\.[^/.]+$/, '').trim();
@@ -11263,6 +11498,8 @@
         let addedCount = 0;
         let updatedUriCount = 0;
         let skippedCount = 0;
+        const trackIdx = createTrackLookupIndex(state.tracks);
+        const newlyAddedTracks = [];
 
         for (const item of files) {
           const fileName = item.name || '未知曲目';
@@ -11296,7 +11533,8 @@
             nativeUri: fileUri,
             fileName,
             title: resolvedTitle,
-            artist: resolvedArtist
+            artist: resolvedArtist,
+            index: trackIdx
           });
 
           if (existing) {
@@ -11305,6 +11543,7 @@
               existing.nativeUri = fileUri;
               existing.relKey = relKey;
               existing.isNativeDoc = true;
+              trackIdx.add(existing);
               dirty = true;
               updatedUriCount++;
             }
@@ -11352,10 +11591,13 @@
             addedAt: Date.now()
           };
           state.tracks.unshift(trk);
+          trackIdx.add(trk);
+          newlyAddedTracks.push(trk);
           await dbPut('tracks', toStorableTrackRecord(trk));
           addedCount++;
         }
 
+        const relinkedCount = await reconcilePendingBackupManifest(newlyAddedTracks);
         refreshLibraryQueueIfAppropriate();
         renderLibrary();
         if (!state.currentTrackId && state.queue.length) {
@@ -11364,11 +11606,12 @@
           await loadTrack(state.tracks[0].id, false);
         }
         setAndroidScanBusy(false);
-        if (!silent || addedCount > 0) {
+        if (!silent || addedCount > 0 || relinkedCount > 0) {
+          const relinkSuffix = relinkedCount > 0 ? `，已恢复关联 ${relinkedCount} 首备份曲目` : '';
           showToast(
             addedCount > 0
-              ? `已从「${folderName}」新增 ${addedCount} 首，跳过 ${skippedCount} 首重复`
-              : `「${folderName}」已同步（共 ${files.length} 首，无新增）`
+              ? `已从「${folderName}」新增 ${addedCount} 首，跳过 ${skippedCount} 首重复${relinkSuffix}`
+              : `「${folderName}」已同步（共 ${files.length} 首，无新增）${relinkSuffix}`
           );
         }
       };
@@ -11381,16 +11624,22 @@
           const Filesystem = window.Capacitor.Plugins.Filesystem;
           const rootSubdir = (state.diy.scanSubdir || '').trim().replace(/^\/+|\/+$/g, '');
           const audioExts = /\.(mp3|flac|m4a|wav|ogg|aac)$/i;
-          const lrcMap = new Map();
+          const lrcByDirBase = new Map();
+          const lrcByBase = new Map();
+          const lrcBaseCount = new Map();
           const audioPaths = [];
+          let rootReadOk = false;
+          const failedDirs = [];
 
           const walkDir = async (relDir, depth = 0) => {
             if (depth > 4) return;
             let entries = [];
             try {
               const res = await Filesystem.readdir({ path: relDir, directory: 'DOCUMENTS' });
+              if (depth === 0) rootReadOk = true;
               entries = (res && res.files) || [];
             } catch {
+              failedDirs.push(relDir);
               return;
             }
             for (const item of entries) {
@@ -11406,7 +11655,12 @@
                 const base = name.replace(/\.lrc$/i, '').trim().toLowerCase();
                 try {
                   const lrcRes = await Filesystem.readFile({ path: fullPath, directory: 'DOCUMENTS', encoding: 'utf8' });
-                  if (lrcRes && lrcRes.data) lrcMap.set(base, lrcRes.data);
+                  if (lrcRes && lrcRes.data) {
+                    const dirPrefix = relDir ? relDir.toLowerCase() : '';
+                    lrcByDirBase.set(`${dirPrefix}/${base}`, lrcRes.data);
+                    lrcBaseCount.set(base, (lrcBaseCount.get(base) || 0) + 1);
+                    if (!lrcByBase.has(base)) lrcByBase.set(base, lrcRes.data);
+                  }
                 } catch {}
               } else if (audioExts.test(lower)) {
                 audioPaths.push(fullPath);
@@ -11416,28 +11670,60 @@
 
           await walkDir(rootSubdir, 0);
 
-          const currentPathSet = new Set(audioPaths);
-          for (let i = state.tracks.length - 1; i >= 0; i--) {
-            const trk = state.tracks[i];
-            if (trk.isNativeDoc && !trk.nativeUri && trk.nativePath && !currentPathSet.has(trk.nativePath)) {
-              state.tracks.splice(i, 1);
-              await dbDelete('tracks', trk.id);
+          if (!rootReadOk) {
+            if (showFeedback) {
+              const dirLabel = rootSubdir ? `「${rootSubdir}」` : '根目录';
+              showToast(`扫描失败：无法读取${dirLabel}，已保留现有曲库索引`);
             }
+            return 0;
           }
 
+          const isWithinRootScope = (p) => {
+            if (!rootSubdir) return true;
+            return p === rootSubdir || p.startsWith(rootSubdir + '/');
+          };
+          const isInsideFailedDir = (p) => failedDirs.some((fd) => !fd || p === fd || p.startsWith(fd + '/'));
+
+          const currentPathSet = new Set(audioPaths);
+          const removedIds = [];
+          for (let i = state.tracks.length - 1; i >= 0; i--) {
+            const trk = state.tracks[i];
+            if (
+              trk.isNativeDoc &&
+              !trk.nativeUri &&
+              trk.nativePath &&
+              isWithinRootScope(trk.nativePath) &&
+              !isInsideFailedDir(trk.nativePath) &&
+              !currentPathSet.has(trk.nativePath)
+            ) {
+              state.tracks.splice(i, 1);
+              removedIds.push(trk.id);
+            }
+          }
+          if (removedIds.length) {
+            await dbDeleteMany('tracks', removedIds);
+          }
+
+          const trackIdx = createTrackLookupIndex(state.tracks);
+          const newlyAddedTracks = [];
           let addedCount = 0;
           let skippedCount = 0;
           for (const relPath of audioPaths) {
-            const fileName = relPath.split('/').pop() || relPath;
+            const lastSlash = relPath.lastIndexOf('/');
+            const dirPrefix = lastSlash >= 0 ? relPath.slice(0, lastSlash).toLowerCase() : '';
+            const fileName = lastSlash >= 0 ? relPath.slice(lastSlash + 1) : relPath;
             const baseName = fileName.replace(/\.[^/.]+$/, '').trim().toLowerCase();
-            const externalLrc = lrcMap.get(baseName) || '';
+            const externalLrc =
+              lrcByDirBase.get(`${dirPrefix}/${baseName}`) ||
+              (lrcBaseCount.get(baseName) === 1 ? (lrcByBase.get(baseName) || '') : '');
 
-            let existing = findDuplicateTrack({ nativePath: relPath, fileName });
+            let existing = findDuplicateTrack({ nativePath: relPath, fileName, index: trackIdx });
             if (existing) {
               let dirty = false;
               if (!existing.isNativeDoc || existing.nativePath !== relPath) {
                 existing.isNativeDoc = true;
                 existing.nativePath = relPath;
+                trackIdx.add(existing);
                 dirty = true;
               }
               if (externalLrc && !existing.lrc) {
@@ -11468,7 +11754,7 @@
               }
             } catch {}
 
-            existing = findDuplicateTrack({ nativePath: relPath, fileName, title: meta.title, artist: meta.artist });
+            existing = findDuplicateTrack({ nativePath: relPath, fileName, title: meta.title, artist: meta.artist, index: trackIdx });
             if (existing) {
               if (externalLrc && !existing.lrc) {
                 existing.lrc = externalLrc;
@@ -11495,16 +11781,21 @@
               addedAt: Date.now()
             };
             state.tracks.unshift(trk);
+            trackIdx.add(trk);
+            newlyAddedTracks.push(trk);
             await dbPut('tracks', toStorableTrackRecord(trk));
             addedCount++;
             await new Promise((r) => setTimeout(r, 15));
           }
 
+          const relinkedCount = await reconcilePendingBackupManifest(newlyAddedTracks);
           refreshLibraryQueueIfAppropriate();
           renderLibrary();
           if (showFeedback) {
             const dirLabel = rootSubdir ? `「${rootSubdir}」` : '根目录';
-            showToast(addedCount > 0 ? `从${dirLabel}新增 ${addedCount} 首，跳过 ${skippedCount} 首重复` : `扫描${dirLabel}完成（共 ${audioPaths.length} 首，无新增）`);
+            const relinkSuffix = relinkedCount > 0 ? `，已恢复关联 ${relinkedCount} 首备份曲目` : '';
+            const warnSuffix = failedDirs.length ? `（${failedDirs.length} 个子目录读取失败已跳过）` : '';
+            showToast(addedCount > 0 ? `从${dirLabel}新增 ${addedCount} 首，跳过 ${skippedCount} 首重复${relinkSuffix}${warnSuffix}` : `扫描${dirLabel}完成（共 ${audioPaths.length} 首，无新增）${relinkSuffix}${warnSuffix}`);
           }
           return addedCount;
         } finally {
@@ -11661,6 +11952,11 @@
             const body = elrcHead[4];
             const tagRe = /<(\d{1,3}):(\d{2})(?:[.:](\d{1,3}))?>([^<]*)/g;
             const rawTokens = [];
+            const firstTagIdx = body.search(/<\d{1,3}:\d{2}(?:[.:]\d{1,3})?>/);
+            if (firstTagIdx > 0) {
+              const leadingText = body.slice(0, firstTagIdx).replace(/^\s+/, '');
+              if (leadingText) rawTokens.push({ start: lineStart, text: leadingText });
+            }
             let tm;
             while ((tm = tagRe.exec(body)) !== null) {
               const ts = parseInt(tm[1], 10) * 60 + parseInt(tm[2], 10) + parseInt((tm[3] || '0').padEnd(3, '0').slice(0, 3), 10) / 1000;
@@ -12035,6 +12331,8 @@
               </div>`;
             $('np-mini-lyric-1').textContent = plainLines[0] || '纯文本歌词';
             $('np-mini-lyric-2').textContent = plainLines[1] || '轻触查看完整歌词';
+            state.activeLyricIdx = -1;
+            pushNativeLyricsToBridge();
             if (typeof updateCoverFlowLiveLyric === 'function') updateCoverFlowLiveLyric(true);
             return;
           }
@@ -12046,6 +12344,8 @@
             </div>`;
           $('np-mini-lyric-1').textContent = '暂无同步歌词';
           $('np-mini-lyric-2').textContent = '左滑或轻触查看滚动歌词';
+          state.activeLyricIdx = -1;
+          pushNativeLyricsToBridge();
           if (typeof updateCoverFlowLiveLyric === 'function') updateCoverFlowLiveLyric(true);
           return;
         }
@@ -12532,7 +12832,7 @@
         const postClear = () => {
           postNativeAudioMessage({ action: 'setNextUp', trackId: null });
         };
-        if (!state.currentTrackId || !state.queue || !state.queue.length) {
+        if (!state.currentTrackId || !state.queue || !state.queue.length || state.sleepStopAfterTrack) {
           postClear();
           return;
         }
@@ -12636,10 +12936,24 @@
       }
 
       async function handleNativeAutoAdvanced(payload = {}) {
+        if (state.sleepStopAfterTrack) {
+          state.sleepStopAfterTrack = false;
+          state.isPlaying = false;
+          try { audio.pause(); } catch {}
+          if ($('sleep-timer-status')) $('sleep-timer-status').textContent = '未开启';
+          if ($('np-sleep-badge')) $('np-sleep-badge').classList.add('hidden');
+          updatePlayStateUI();
+          if (typeof syncNativeNextUp === 'function') syncNativeNextUp();
+          showToast('本首已播完，睡眠定时已暂停播放');
+          return;
+        }
         const nextId = payload.trackId;
         if (!nextId) return;
         const rawTrack = state.tracks.find((t) => t.id === nextId);
-        if (!rawTrack) {
+        if (!rawTrack || (state.queue.length > 0 && !state.queue.includes(nextId))) {
+          try { audio.pause(); } catch {}
+          state.isPlaying = false;
+          updatePlayStateUI();
           syncNativeNextUp();
           return;
         }
@@ -12648,13 +12962,13 @@
         state.currentTrackId = nextId;
         state.isPlaying = true;
         state.consecutivePlayFailures = 0;
+        pendingNativePlaySeq = 0;
+        pendingNativePlayTrackId = '';
         if (payload.fromCache) rawTrack._fromOfflineCache = true;
 
         if (!state.queue.length) {
           state.queue = getSortedTracks().map((t) => t.id);
           state.queueContext = { type: 'library', id: '', label: '全部曲库' };
-        } else if (!state.queue.includes(nextId)) {
-          state.queue.push(nextId);
         }
         if (state.playMode === 'shuffle' && state.queue.length > 1) {
           syncShuffleBag(nextId);
@@ -12665,7 +12979,8 @@
           }
           if (state.shuffleBagPlayed[state.shuffleBagPlayed.length - 1] !== nextId) {
             state.shuffleBagPlayed.push(nextId);
-            if (state.shuffleBagPlayed.length > 200) state.shuffleBagPlayed = state.shuffleBagPlayed.slice(-200);
+            const maxPlayedKeep = Math.max(200, (state.queue || []).length * 2);
+            if (state.shuffleBagPlayed.length > maxPlayedKeep) state.shuffleBagPlayed = state.shuffleBagPlayed.slice(-maxPlayedKeep);
           }
         }
 
@@ -12720,9 +13035,45 @@
       }
 
       let loadSeq = 0;
-      async function loadTrack(trackId, autoPlay = true, resumeTime = 0) {
+      let pendingNativePlaySeq = 0;
+      let pendingNativePlayTrackId = '';
+      let confirmedNativePlaySeq = 0;
+
+      function confirmPendingNativeTrackPlay(trackId = '') {
+        if (!pendingNativePlaySeq || confirmedNativePlaySeq === pendingNativePlaySeq) return;
+        const expectedId = pendingNativePlayTrackId || state.currentTrackId;
+        if (trackId && expectedId && trackId !== expectedId) return;
+        confirmedNativePlaySeq = pendingNativePlaySeq;
+        state.consecutivePlayFailures = 0;
+        if (expectedId) {
+          recordTrackPlay(expectedId);
+          if (state.activeView === 'stats' && typeof renderStats === 'function') renderStats();
+        }
+      }
+
+      function invalidatePendingPlaybackLoads() {
+        loadSeq++;
+        nativeNextUpSeq++;
+        pendingNativePlaySeq = 0;
+        pendingNativePlayTrackId = '';
+        if (typeof failureSkipTimer !== 'undefined' && failureSkipTimer) {
+          clearTimeout(failureSkipTimer);
+          failureSkipTimer = null;
+        }
+      }
+
+      async function loadTrack(trackId, autoPlay = true, resumeTime = 0, isAutoSkip = false) {
         const rawTrack = state.tracks.find((t) => t.id === trackId);
         if (!rawTrack) return;
+        if (typeof failureSkipTimer !== 'undefined' && failureSkipTimer) {
+          clearTimeout(failureSkipTimer);
+          failureSkipTimer = null;
+        }
+        if (!isAutoSkip) {
+          state.consecutivePlayFailures = 0;
+        }
+        pendingNativePlaySeq = 0;
+        pendingNativePlayTrackId = '';
         const mySeq = ++loadSeq;
 
         if (!state.queue.length) {
@@ -12877,16 +13228,24 @@
 
         if (autoPlay) {
           try {
-            if (!useNativeBridge) await audio.play();
-            if (mySeq !== loadSeq) return;
-            state.isPlaying = true;
-            state.consecutivePlayFailures = 0;
-            recordTrackPlay(track.id);
-            if (!useNativeBridge && state.audioFx.fadeEnabled && state.audioFx.fadeSecs > 0) {
-              const fadeInDur = audioFxRuntime.pendingManualFade ? 0.3 : state.audioFx.fadeSecs;
-              audioFxRuntime.pendingManualFade = false;
-              audioFxRuntime.crossFadeFactor = 1;
-              applyMasterGain(fadeInDur);
+            if (!useNativeBridge) {
+              await audio.play();
+              if (mySeq !== loadSeq) return;
+              state.isPlaying = true;
+              state.consecutivePlayFailures = 0;
+              recordTrackPlay(track.id);
+              if (state.audioFx.fadeEnabled && state.audioFx.fadeSecs > 0) {
+                const fadeInDur = audioFxRuntime.pendingManualFade ? 0.3 : state.audioFx.fadeSecs;
+                audioFxRuntime.pendingManualFade = false;
+                audioFxRuntime.crossFadeFactor = 1;
+                applyMasterGain(fadeInDur);
+              }
+            } else {
+              // Defer failure-counter reset & play-count recording until native emits play/playing/timeupdate
+              pendingNativePlaySeq = mySeq;
+              pendingNativePlayTrackId = track.id;
+              confirmedNativePlaySeq = 0;
+              state.isPlaying = true;
             }
           } catch (err) {
             if (mySeq !== loadSeq) return;
@@ -13084,8 +13443,9 @@
         state.shuffleBag = state.shuffleBag.filter((id) => id !== trackId);
         if (state.shuffleBagPlayed[state.shuffleBagPlayed.length - 1] !== trackId) {
           state.shuffleBagPlayed.push(trackId);
-          if (state.shuffleBagPlayed.length > 200) {
-            state.shuffleBagPlayed = state.shuffleBagPlayed.slice(-200);
+          const maxPlayedKeep = Math.max(200, (state.queue || []).length * 2);
+          if (state.shuffleBagPlayed.length > maxPlayedKeep) {
+            state.shuffleBagPlayed = state.shuffleBagPlayed.slice(-maxPlayedKeep);
           }
         }
       }
@@ -13189,11 +13549,18 @@
         if (hasOnlineSources() && typeof OnlineBridge.tryRecoverPlaybackFailure === 'function' && OnlineBridge.tryRecoverPlaybackFailure(rawTrack)) {
           return;
         }
+        const failSeq = loadSeq;
+        pendingNativePlaySeq = 0;
+        pendingNativePlayTrackId = '';
         const title = rawTrack ? getTrackDisplay(rawTrack).title : '当前曲目';
         state.isPlaying = false;
         updatePlayStateUI();
         state.consecutivePlayFailures = (state.consecutivePlayFailures || 0) + 1;
         if (state.consecutivePlayFailures >= 3) {
+          if (failureSkipTimer) {
+            clearTimeout(failureSkipTimer);
+            failureSkipTimer = null;
+          }
           showToast(customMsg || `连续 ${state.consecutivePlayFailures} 首无法播放（${title}），已停止自动跳过`);
           return;
         }
@@ -13201,7 +13568,9 @@
         if (state.queue.length > 1) {
           clearTimeout(failureSkipTimer);
           failureSkipTimer = setTimeout(() => {
-            playNext(false);
+            failureSkipTimer = null;
+            if (failSeq !== loadSeq) return;
+            playNext(false, true);
           }, 360);
         }
       }
@@ -13215,7 +13584,7 @@
         }
       }
 
-      async function playNext(manual = true) {
+      async function playNext(manual = true, isAutoSkip = false) {
         if (!state.queue.length) return;
         finalizeLoudnessMeasurement(state.currentTrackId);
         if (!manual && state.playMode === 'one') {
@@ -13243,18 +13612,19 @@
           if (pick) {
             if (state.shuffleBagPlayed[state.shuffleBagPlayed.length - 1] !== pick) {
               state.shuffleBagPlayed.push(pick);
-              if (state.shuffleBagPlayed.length > 200) {
-                state.shuffleBagPlayed = state.shuffleBagPlayed.slice(-200);
+              const maxPlayedKeep = Math.max(200, (state.queue || []).length * 2);
+              if (state.shuffleBagPlayed.length > maxPlayedKeep) {
+                state.shuffleBagPlayed = state.shuffleBagPlayed.slice(-maxPlayedKeep);
               }
             }
-            await loadTrack(pick, true);
+            await loadTrack(pick, true, 0, isAutoSkip);
             saveAppState();
             return;
           }
         }
         const curIdx = state.queue.indexOf(state.currentTrackId);
         const nextIdx = curIdx >= 0 ? (curIdx + 1) % state.queue.length : 0;
-        await loadTrack(state.queue[nextIdx], true);
+        await loadTrack(state.queue[nextIdx], true, 0, isAutoSkip);
         saveAppState();
       }
 
@@ -25260,8 +25630,9 @@
         const pl = state.playlists.find((p) => p.id === playlistId);
         if (!pl) return;
         state.editingPlaylistId = playlistId;
+        const trackById = new Map(state.tracks.map((t) => [t.id, t]));
         const validTracks = (pl.trackIds || [])
-          .map((id) => state.tracks.find((t) => t.id === id))
+          .map((id) => trackById.get(id))
           .filter(Boolean)
           .map(getTrackDisplay);
         const fallbackCover = pl.cover || validTracks[0]?.cover || DEFAULT_APP_COVER;
@@ -25871,12 +26242,13 @@
           : (periodEvents.length > 0 ? Math.round(periodEvents.length * 3.5) : 0);
 
         // Top tracks & Top artist & Time-of-day persona
+        const trackById = new Map(state.tracks.map((t) => [t.id, t]));
         const trackCounts = new Map();
         const artistCounts = new Map();
         const slotCounts = { morning: 0, afternoon: 0, evening: 0, night: 0 };
 
         for (const ev of periodEvents) {
-          const raw = state.tracks.find((t) => t.id === ev.trackId);
+          const raw = trackById.get(ev.trackId);
           if (raw) {
             trackCounts.set(raw.id, (trackCounts.get(raw.id) || 0) + 1);
             const disp = getTrackDisplay(raw);
@@ -25892,15 +26264,22 @@
         }
 
         const topTracks = [...trackCounts.entries()]
-          .map(([id, count]) => ({ track: state.tracks.find((t) => t.id === id), count }))
+          .map(([id, count]) => ({ track: trackById.get(id), count }))
           .filter((item) => item.track)
           .sort((a, b) => b.count - a.count)
           .slice(0, 5);
 
         const topArtistEntry = [...artistCounts.entries()].sort((a, b) => b[1] - a[1])[0] || null;
-        const topArtistTrack = topArtistEntry
-          ? state.tracks.map(getTrackDisplay).find((t) => t.artist === topArtistEntry[0])
-          : null;
+        let topArtistTrack = null;
+        if (topArtistEntry) {
+          for (const raw of state.tracks) {
+            const d = getTrackDisplay(raw);
+            if (d.artist === topArtistEntry[0]) {
+              topArtistTrack = d;
+              break;
+            }
+          }
+        }
 
         const peakSlot = Object.entries(slotCounts).sort((a, b) => b[1] - a[1])[0]?.[0] || 'night';
         const personaMap = {
@@ -30499,8 +30878,10 @@
                 if (state.playMode === 'shuffle' && nextId) state.shuffleBagPlayed.push(nextId);
                 await loadTrack(nextId || state.queue[0], state.isPlaying);
               } else {
+                if (typeof invalidatePendingPlaybackLoads === 'function') invalidatePendingPlaybackLoads();
                 audio.pause();
-                audio.src = '';
+                audio.removeAttribute('src');
+                if (hasNativeAudioBridge()) postNativeAudioMessage({ action: 'stop' });
                 state.currentTrackId = null;
                 state.isPlaying = false;
                 $('mini-title').textContent = 'FENG MUSIC';
@@ -30791,6 +31172,9 @@
         const removedSet = new Set(removedIds);
         state.tracks = keptTracks;
         state.queue = state.queue.filter((id) => !removedSet.has(id));
+        state.shuffleBag = (state.shuffleBag || []).filter((id) => !removedSet.has(id));
+        state.shuffleBagPlayed = (state.shuffleBagPlayed || []).filter((id) => !removedSet.has(id));
+        state.shuffleBagSignature = state.queue.join(',');
         state.customTrackOrder = (state.customTrackOrder || []).filter((id) => !removedSet.has(id));
         state.playlists.forEach((pl) => {
           pl.trackIds = (pl.trackIds || []).filter((id) => !removedSet.has(id));
@@ -30817,8 +31201,10 @@
           } else if (state.tracks.length) {
             await loadTrack(state.tracks[0].id, wasPlaying);
           } else {
+            if (typeof invalidatePendingPlaybackLoads === 'function') invalidatePendingPlaybackLoads();
             audio.pause();
             audio.removeAttribute('src');
+            if (hasNativeAudioBridge()) postNativeAudioMessage({ action: 'stop' });
             state.currentTrackId = null;
             state.isPlaying = false;
             $('mini-title').textContent = 'FENG MUSIC';
@@ -30832,6 +31218,8 @@
             syncAmbientCoverGlow(DEFAULT_APP_COVER);
             updatePlayStateUI();
           }
+        } else if (typeof syncNativeNextUp === 'function') {
+          syncNativeNextUp();
         }
 
         if (!silent) {
@@ -31426,7 +31814,9 @@
         );
 
         const audioEntries = [];
+        const lrcByDirBase = new Map();
         const lrcMap = new Map();
+        const lrcBaseCount = new Map();
 
         let skippedOggOnIos = 0;
         const isIosEnv = hasNativeAudioBridge() || /iP(hone|ad|od)/i.test(navigator.userAgent || '');
@@ -31436,10 +31826,15 @@
           const lower = f.name.toLowerCase();
           if (lower.endsWith('.lrc')) {
             const base = f.name.replace(/\.lrc$/i, '').trim().toLowerCase();
+            const relP = String(f.webkitRelativePath || '').replace(/\\/g, '/');
+            const slashIdx = relP.lastIndexOf('/');
+            const dirPrefix = slashIdx >= 0 ? relP.slice(0, slashIdx).toLowerCase() : '';
             try {
               const buf = await f.arrayBuffer();
               const text = decodeTagBytes(new Uint8Array(buf), 0);
-              lrcMap.set(base, text);
+              lrcByDirBase.set(`${dirPrefix}/${base}`, text);
+              lrcBaseCount.set(base, (lrcBaseCount.get(base) || 0) + 1);
+              if (!lrcMap.has(base)) lrcMap.set(base, text);
             } catch {}
           } else if (isIosEnv && lower.endsWith('.ogg')) {
             skippedOggOnIos++;
@@ -31453,6 +31848,7 @@
 
         let matchedExistingLrcCount = 0;
         for (const [baseName, lrcText] of lrcMap.entries()) {
+          if (lrcBaseCount.get(baseName) > 1) continue;
           const existing = state.tracks.find(
             (t) => t.title.toLowerCase() === baseName || (t.fileName && t.fileName.replace(/\.[^/.]+$/, '').toLowerCase() === baseName)
           );
@@ -31480,11 +31876,14 @@
         showToast(`正在原位解析 ${audioEntries.length} 首歌曲的封面与歌词...`);
         let importedCount = 0;
         let skippedDupCount = 0;
+        const trackIdx = createTrackLookupIndex(state.tracks);
+        const newlyImportedTracks = [];
 
         for (const entry of audioEntries) {
           const file = entry.file;
           try {
-            const preDup = findDuplicateTrack({ fileName: file.name });
+            const relKey = String(file.webkitRelativePath || '').replace(/\\/g, '/').trim();
+            const preDup = findDuplicateTrack({ relKey, fileName: file.name, index: trackIdx });
             if (preDup) {
               sessionFileMap.set(preDup.id, file);
               if (entry.fileHandle && !preDup.fileHandle) {
@@ -31495,18 +31894,23 @@
               continue;
             }
             const meta = await readMetadataFromFile(file);
-            const metaDup = findDuplicateTrack({ fileName: file.name, title: meta.title, artist: meta.artist });
+            const metaDup = findDuplicateTrack({ relKey, fileName: file.name, title: meta.title, artist: meta.artist, index: trackIdx });
             if (metaDup) {
               sessionFileMap.set(metaDup.id, file);
               skippedDupCount++;
               continue;
             }
             const baseName = file.name.replace(/\.[^/.]+$/, '').trim().toLowerCase();
-            const externalLrc = lrcMap.get(baseName) || '';
+            const slashIdx = relKey.lastIndexOf('/');
+            const dirPrefix = slashIdx >= 0 ? relKey.slice(0, slashIdx).toLowerCase() : '';
+            const externalLrc =
+              lrcByDirBase.get(`${dirPrefix}/${baseName}`) ||
+              (lrcBaseCount.get(baseName) === 1 ? (lrcMap.get(baseName) || '') : '');
             const id = `trk_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 
             const trackRecord = {
               id,
+              relKey: relKey || '',
               fileName: file.name,
               fileSize: file.size || 0,
               lastModified: file.lastModified || 0,
@@ -31525,12 +31929,15 @@
 
             sessionFileMap.set(id, file);
             state.tracks.unshift(trackRecord);
+            trackIdx.add(trackRecord);
+            newlyImportedTracks.push(trackRecord);
             await dbPut('tracks', toStorableTrackRecord(trackRecord));
             importedCount++;
             await new Promise((r) => setTimeout(r, 15));
           } catch {}
         }
 
+        const relinkedCount = await reconcilePendingBackupManifest(newlyImportedTracks);
         refreshLibraryQueueIfAppropriate();
         renderLibrary();
         if (!state.currentTrackId && state.queue.length) {
@@ -31544,7 +31951,8 @@
             renderLyricsList();
           }
         }
-        showToast(skippedDupCount > 0 ? `导入 ${importedCount} 首，已跳过 ${skippedDupCount} 首重复歌曲` : `原位导入成功（${importedCount} 首，零音频体积占用）`);
+        const relinkSuffix = relinkedCount > 0 ? `，已恢复关联 ${relinkedCount} 首备份曲目` : '';
+        showToast(skippedDupCount > 0 ? `导入 ${importedCount} 首，已跳过 ${skippedDupCount} 首重复歌曲${relinkSuffix}` : `原位导入成功（${importedCount} 首，零音频体积占用${relinkSuffix}）`);
       }
 
       async function relinkLocalFiles(fileList) {
@@ -31708,6 +32116,7 @@
           syncSleepSliderVisual(0);
           $('sleep-timer-status').textContent = '未开启';
           badge.classList.add('hidden');
+          if (typeof syncNativeNextUp === 'function') syncNativeNextUp();
           if (!silent) showToast('定时关闭已取消');
           return;
         }
@@ -31718,6 +32127,7 @@
           $('sleep-timer-status').textContent = '播完当前歌曲后停止';
           badge.textContent = '1首';
           badge.classList.remove('hidden');
+          if (typeof syncNativeNextUp === 'function') syncNativeNextUp();
           if (!silent) showToast('将在播完当前歌曲后暂停');
           return;
         }
@@ -33894,8 +34304,24 @@
         const BackupSpace = (() => {
           const WD_KV_KEY = 'feng_webdav_cfg_v1';
           const BK_META_LS = 'feng_backup_last_meta_v1';
+          const DEFAULT_BACKUP_SCOPE = { playlists: true, stats: true, lyrics: true, diy: true, wallpapers: true };
           let restoreMode = 'merge'; // 'merge' | 'overwrite'
-          let wdCfg = { url: '', user: '', pass: '', filename: 'feng-music-backup.json', autoIntervalDays: 0, autoDated: true, autoKeepCount: 10, lastAutoBackupAt: 0 };
+          let wdCfg = {
+            url: '',
+            user: '',
+            pass: '',
+            filename: 'feng-music-backup.json',
+            rememberPass: true,
+            allowLanHttp: false,
+            requireEncryption: false,
+            autoScope: null,
+            autoIntervalDays: 0,
+            autoDated: true,
+            autoKeepCount: 10,
+            lastAutoBackupAt: 0,
+            lastUploadedFilename: ''
+          };
+          let sessionWdPass = '';
           let autoBackupRunning = false;
 
           // Feature #7: Web Crypto AES-256-GCM + PBKDF2-SHA256 optional backup encryption
@@ -33984,6 +34410,46 @@
             return u;
           }
 
+          function getEffectiveWdPass() {
+            if (wdCfg.rememberPass === false) {
+              return sessionWdPass || String($('wd-pass')?.value || '');
+            }
+            return wdCfg.pass || sessionWdPass || '';
+          }
+
+          function isPrivateLanHost(hostname) {
+            const h = String(hostname || '').trim().toLowerCase().replace(/^\[|\]$/g, '');
+            if (!h) return false;
+            if (h === 'localhost' || h === '::1' || h.endsWith('.local') || h.endsWith('.lan') || h.endsWith('.home.arpa')) return true;
+            const m = h.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+            if (!m) return false;
+            const a = Number(m[1]), b = Number(m[2]);
+            return a === 10 || a === 127 || (a === 192 && b === 168) || (a === 172 && b >= 16 && b <= 31);
+          }
+
+          async function assertWebDavTransportSafe(targetUrl, silent = false) {
+            const uStr = String(targetUrl || '').trim();
+            if (!/^http:\/\//i.test(uStr)) return;
+            const hasCreds = Boolean(wdCfg.user || getEffectiveWdPass());
+            if (!hasCreds) return;
+            let host = '';
+            try { host = new URL(uStr).hostname; } catch {}
+            if (!isPrivateLanHost(host)) {
+              throw new Error('公网 WebDAV 禁止通过明文 HTTP 发送账号密码，请改用 https://');
+            }
+            if (!wdCfg.allowLanHttp) {
+              if (silent) {
+                throw new Error('局域网明文 HTTP 尚未手动确认，已暂停自动备份');
+              }
+              const ok = typeof window.confirm === 'function'
+                ? window.confirm('当前 WebDAV 地址使用局域网明文 HTTP 协议，账号密码将在局域网内明文传输。确认继续连接吗？')
+                : false;
+              if (!ok) throw new Error('已取消明文 HTTP 连接');
+              wdCfg.allowLanHttp = true;
+              await persistWebDavConfig();
+            }
+          }
+
           function sanitizeFilename(name) {
             const clean = String(name || '').trim().replace(/[\\/:*?"<>|]+/g, '_');
             if (!clean) return 'feng-music-backup.json';
@@ -33998,6 +34464,15 @@
               diy: $('chk-bk-diy') ? Boolean($('chk-bk-diy').checked) : true,
               wallpapers: $('chk-backup-wallpapers') ? Boolean($('chk-backup-wallpapers').checked) : true
             };
+          }
+
+          function applyScopeToCheckboxes(scopeObj) {
+            if (!scopeObj || typeof scopeObj !== 'object') return;
+            if ($('chk-bk-playlists')) $('chk-bk-playlists').checked = Boolean(scopeObj.playlists);
+            if ($('chk-bk-stats')) $('chk-bk-stats').checked = Boolean(scopeObj.stats);
+            if ($('chk-bk-lyrics')) $('chk-bk-lyrics').checked = Boolean(scopeObj.lyrics);
+            if ($('chk-bk-diy')) $('chk-bk-diy').checked = Boolean(scopeObj.diy);
+            if ($('chk-backup-wallpapers')) $('chk-backup-wallpapers').checked = Boolean(scopeObj.wallpapers);
           }
 
           function saveLastBackupNote(label) {
@@ -34042,25 +34517,22 @@
             });
           }
 
-          function buildBackupPayload() {
-            const scope = getScope();
-            const trackManifest = {};
-            for (const trk of state.tracks) {
-              const disp = getTrackDisplay(trk);
-              trackManifest[trk.id] = {
-                fileName: trk.fileName || '',
-                title: disp.title || '',
-                artist: disp.artist || '',
-                album: disp.album || ''
-              };
-            }
+          function buildBackupPayload(scopeOverride = null) {
+            const scope = scopeOverride && typeof scopeOverride === 'object'
+              ? { ...DEFAULT_BACKUP_SCOPE, ...scopeOverride }
+              : getScope();
+            const referencedIds = new Set();
+            const addId = (id) => { if (id) referencedIds.add(id); };
+            const addIdList = (arr) => { if (Array.isArray(arr)) arr.forEach(addId); };
+            const addObjKeys = (obj) => { if (obj && typeof obj === 'object') Object.keys(obj).forEach(addId); };
+
             const backupObj = {
               app: 'FENG MUSIC',
               version: '1.2.0',
               schemaVersion: 2,
               exportedAt: new Date().toISOString(),
               scope,
-              trackManifest
+              trackManifest: {}
             };
             if (scope.playlists) {
               if (hasOnlineSources() && typeof OnlineBridge.prepareBackupPlaylists === 'function') {
@@ -34076,15 +34548,28 @@
               backupObj.favoriteAlbums = state.favoriteAlbums;
               backupObj.favoriteArtists = state.favoriteArtists;
               backupObj.favoriteTrackIds = state.favoriteTrackIds || [];
+              for (const pl of (state.playlists || [])) {
+                addIdList(pl?.trackIds);
+                addIdList(pl?.customOrder);
+              }
+              addIdList(state.customTrackOrder);
+              addIdList(state.favoriteTrackIds);
             }
             if (scope.stats) {
               backupObj.stats = state.stats;
+              addObjKeys(state.stats?.trackPlays);
+              if (Array.isArray(state.stats?.recentPlays)) state.stats.recentPlays.forEach((x) => addId(x?.trackId));
+              if (Array.isArray(state.stats?.playHistory)) state.stats.playHistory.forEach((x) => addId(x?.trackId));
             }
             if (scope.lyrics) {
               backupObj.lyricOffsets = state.lyricOffsets;
               backupObj.customMeta = state.customMeta;
               backupObj.customLyrics = state.customLyrics;
               backupObj.lyricNotes = state.lyricNotes || {};
+              addObjKeys(state.lyricOffsets);
+              addObjKeys(state.customMeta);
+              addObjKeys(state.customLyrics);
+              addObjKeys(state.lyricNotes);
             }
             if (scope.diy) {
               backupObj.libViewMode = state.libViewMode;
@@ -34099,41 +34584,71 @@
                 playerBgUrl: scope.wallpapers ? (state.diy.playerBgUrl || '') : '',
                 playerBgLandscapeUrl: scope.wallpapers ? (state.diy.playerBgLandscapeUrl || '') : ''
               };
+              addObjKeys(state.trackLoudness);
+            }
+
+            if (referencedIds.size) {
+              const trackById = new Map(state.tracks.map((t) => [t.id, t]));
+              const pendingManifest = state.pendingBackupManifest && typeof state.pendingBackupManifest === 'object' ? state.pendingBackupManifest : {};
+              for (const tid of referencedIds) {
+                const trk = trackById.get(tid);
+                if (trk) {
+                  const disp = getTrackDisplay(trk);
+                  backupObj.trackManifest[tid] = {
+                    fileName: trk.fileName || '',
+                    title: disp.title || '',
+                    artist: disp.artist || '',
+                    album: disp.album || ''
+                  };
+                } else if (pendingManifest[tid]) {
+                  backupObj.trackManifest[tid] = { ...pendingManifest[tid] };
+                }
+              }
             }
             return backupObj;
           }
 
           async function applyBackupPayload(parsed, mode = restoreMode) {
-            if (!parsed || typeof parsed !== 'object') throw new Error('备份格式无效');
+            if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('备份格式无效');
             const isMerge = mode === 'merge';
             const manifest = parsed.trackManifest && typeof parsed.trackManifest === 'object' ? parsed.trackManifest : {};
             const currentById = new Set(state.tracks.map((t) => t.id));
+            const lookupIdx = createTrackLookupIndex(state.tracks);
+            const protectedIds = (hasOnlineSources() && typeof OnlineBridge.collectBackupProtectedIds === 'function')
+              ? OnlineBridge.collectBackupProtectedIds(parsed)
+              : new Set();
             const remappedCache = new Map();
+            const unresolvedIds = new Set();
             let remappedCount = 0;
 
             const remapTrackId = (oldId) => {
               if (!oldId) return oldId;
               if (currentById.has(oldId)) return oldId;
+              if (protectedIds.has(oldId)) return oldId;
               if (remappedCache.has(oldId)) return remappedCache.get(oldId);
               const info = manifest[oldId];
-              if (info) {
+              if (info && typeof info === 'object') {
                 const match = findDuplicateTrack({
                   fileName: info.fileName || '',
                   title: info.title || '',
-                  artist: info.artist || ''
+                  artist: info.artist || '',
+                  album: info.album || '',
+                  index: lookupIdx,
+                  checkVariant: true
                 });
                 if (match) {
                   remappedCache.set(oldId, match.id);
                   remappedCount++;
                   return match.id;
                 }
+                unresolvedIds.add(oldId);
               }
               remappedCache.set(oldId, oldId);
               return oldId;
             };
 
             const remapRecordMap = (obj) => {
-              if (!obj || typeof obj !== 'object') return {};
+              if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return {};
               const out = {};
               for (const [k, v] of Object.entries(obj)) {
                 out[remapTrackId(k)] = v;
@@ -34141,9 +34656,12 @@
               return out;
             };
 
+            // Stage 1: Validate and compute EVERY next field into local staging variables (ZERO mutation to `state`!)
+            let nextPlaylists = undefined;
             if (Array.isArray(parsed.playlists)) {
               const incomingPls = parsed.playlists.map((pl) => {
-                const nextIds = [...new Set((pl.trackIds || []).map(remapTrackId))];
+                if (!pl || typeof pl !== 'object') throw new Error('备份歌单条目损坏');
+                const nextIds = [...new Set((Array.isArray(pl.trackIds) ? pl.trackIds : []).map(remapTrackId))];
                 if (hasOnlineSources() && typeof OnlineBridge.normalizeBackupPlaylist === 'function') {
                   return OnlineBridge.normalizeBackupPlaylist(pl, nextIds, remapTrackId);
                 }
@@ -34159,7 +34677,8 @@
                 return cleanPl;
               });
               if (isMerge) {
-                const byId = new Map((state.playlists || []).map((p) => [p.id, p]));
+                const cloned = (state.playlists || []).map((p) => ({ ...p, trackIds: [...(p.trackIds || [])] }));
+                const byId = new Map(cloned.map((p) => [p.id, p]));
                 for (const inc of incomingPls) {
                   const exist = byId.get(inc.id);
                   if (exist) {
@@ -34168,26 +34687,31 @@
                       OnlineBridge.mergeBackupPlaylistExtra(exist, inc);
                     }
                   } else {
-                    state.playlists.push(inc);
+                    cloned.push(inc);
                     byId.set(inc.id, inc);
                   }
                 }
+                nextPlaylists = cloned;
               } else {
-                state.playlists = incomingPls;
-              }
-              if (hasOnlineSources() && typeof OnlineBridge.hydratePlaylistTracks === 'function') {
-                OnlineBridge.hydratePlaylistTracks(state.playlists);
+                nextPlaylists = incomingPls;
               }
             }
 
+            let nextStats = undefined;
             if (parsed.stats && typeof parsed.stats === 'object') {
               const inc = { ...parsed.stats };
               if (inc.trackPlays) inc.trackPlays = remapRecordMap(inc.trackPlays);
               if (Array.isArray(inc.recentPlays)) {
-                inc.recentPlays = inc.recentPlays.map((item) => ({ ...item, trackId: remapTrackId(item.trackId) }));
+                inc.recentPlays = inc.recentPlays.map((item) => {
+                  if (!item || typeof item !== 'object') throw new Error('备份最近播放记录损坏');
+                  return { ...item, trackId: remapTrackId(item.trackId) };
+                });
               }
               if (Array.isArray(inc.playHistory)) {
-                inc.playHistory = inc.playHistory.map((item) => ({ ...item, trackId: remapTrackId(item.trackId) }));
+                inc.playHistory = inc.playHistory.map((item) => {
+                  if (!item || typeof item !== 'object') throw new Error('备份播放历史记录损坏');
+                  return { ...item, trackId: remapTrackId(item.trackId) };
+                });
               }
               if (isMerge) {
                 const mergedPlays = { ...(state.stats.trackPlays || {}) };
@@ -34210,7 +34734,7 @@
                   }
                 }
                 mergedHist.sort((a, b) => getTs(b) - getTs(a));
-                state.stats = {
+                nextStats = {
                   ...state.stats,
                   totalSeconds: Math.max(Number(state.stats.totalSeconds || 0), Number(inc.totalSeconds || 0)),
                   totalPlays: Math.max(Number(state.stats.totalPlays || 0), Number(inc.totalPlays || 0)),
@@ -34220,57 +34744,53 @@
                   recentPlays: mergedHist.slice(0, 30)
                 };
               } else {
-                state.stats = { ...state.stats, ...inc };
+                nextStats = { ...state.stats, ...inc };
               }
             }
 
-            if (parsed.lyricOffsets) {
-              const m = remapRecordMap(parsed.lyricOffsets);
-              state.lyricOffsets = isMerge ? { ...state.lyricOffsets, ...m } : m;
-            }
-            if (parsed.customMeta) {
-              const m = remapRecordMap(parsed.customMeta);
-              state.customMeta = isMerge ? { ...state.customMeta, ...m } : m;
-            }
-            if (parsed.customLyrics) {
-              const m = remapRecordMap(parsed.customLyrics);
-              state.customLyrics = isMerge ? { ...state.customLyrics, ...m } : m;
-            }
-            if (parsed.lyricNotes && typeof parsed.lyricNotes === 'object') {
-              const m = remapRecordMap(parsed.lyricNotes);
-              state.lyricNotes = isMerge ? { ...(state.lyricNotes || {}), ...m } : m;
-            }
-            if (parsed.sortMode) state.sortMode = parsed.sortMode;
-            if (parsed.libViewMode === 'canvas' || parsed.libViewMode === 'coverflow' || parsed.libViewMode === 'list') state.libViewMode = parsed.libViewMode;
-            if (Array.isArray(parsed.customTrackOrder)) {
-              const remappedOrder = [...new Set(parsed.customTrackOrder.map(remapTrackId))];
-              state.customTrackOrder = isMerge ? [...new Set([...(state.customTrackOrder || []), ...remappedOrder])] : remappedOrder;
-            }
-            if (parsed.albumSortMode) state.albumSortMode = parsed.albumSortMode;
-            if (parsed.artistSortMode) state.artistSortMode = parsed.artistSortMode;
-            if (Array.isArray(parsed.customAlbumOrder)) {
-              state.customAlbumOrder = isMerge ? [...new Set([...(state.customAlbumOrder || []), ...parsed.customAlbumOrder])] : [...new Set(parsed.customAlbumOrder)];
-            }
-            if (Array.isArray(parsed.customArtistOrder)) {
-              state.customArtistOrder = isMerge ? [...new Set([...(state.customArtistOrder || []), ...parsed.customArtistOrder])] : [...new Set(parsed.customArtistOrder)];
-            }
-            if (Array.isArray(parsed.favoriteAlbums)) {
-              state.favoriteAlbums = isMerge ? [...new Set([...(state.favoriteAlbums || []), ...parsed.favoriteAlbums])] : [...new Set(parsed.favoriteAlbums)];
-            }
-            if (Array.isArray(parsed.favoriteArtists)) {
-              state.favoriteArtists = isMerge ? [...new Set([...(state.favoriteArtists || []), ...parsed.favoriteArtists])] : [...new Set(parsed.favoriteArtists)];
-            }
-            if (Array.isArray(parsed.favoriteTrackIds)) {
-              const incFavIds = parsed.favoriteTrackIds.map(remapTrackId);
-              state.favoriteTrackIds = isMerge ? [...new Set([...(state.favoriteTrackIds || []), ...incFavIds])] : [...new Set(incFavIds)];
-            }
-            if (hasOnlineSources() && typeof OnlineBridge.restoreBackupFavoriteSnapshots === 'function') {
-              OnlineBridge.restoreBackupFavoriteSnapshots(parsed, isMerge, remapTrackId);
-            }
-            if (parsed.playMode) {
-              state.playMode = parsed.playMode;
-              updatePlayModeButton();
-            }
+            const nextLyricOffsets = parsed.lyricOffsets
+              ? (isMerge ? { ...state.lyricOffsets, ...remapRecordMap(parsed.lyricOffsets) } : remapRecordMap(parsed.lyricOffsets))
+              : undefined;
+            const nextCustomMeta = parsed.customMeta
+              ? (isMerge ? { ...state.customMeta, ...remapRecordMap(parsed.customMeta) } : remapRecordMap(parsed.customMeta))
+              : undefined;
+            const nextCustomLyrics = parsed.customLyrics
+              ? (isMerge ? { ...state.customLyrics, ...remapRecordMap(parsed.customLyrics) } : remapRecordMap(parsed.customLyrics))
+              : undefined;
+            const nextLyricNotes = parsed.lyricNotes && typeof parsed.lyricNotes === 'object'
+              ? (isMerge ? { ...(state.lyricNotes || {}), ...remapRecordMap(parsed.lyricNotes) } : remapRecordMap(parsed.lyricNotes))
+              : undefined;
+            const nextSortMode = parsed.sortMode || undefined;
+            const nextLibViewMode = (parsed.libViewMode === 'canvas' || parsed.libViewMode === 'coverflow' || parsed.libViewMode === 'list') ? parsed.libViewMode : undefined;
+            const nextCustomTrackOrder = Array.isArray(parsed.customTrackOrder)
+              ? (() => {
+                  const r = [...new Set(parsed.customTrackOrder.map(remapTrackId))];
+                  return isMerge ? [...new Set([...(state.customTrackOrder || []), ...r])] : r;
+                })()
+              : undefined;
+            const nextAlbumSortMode = parsed.albumSortMode || undefined;
+            const nextArtistSortMode = parsed.artistSortMode || undefined;
+            const nextCustomAlbumOrder = Array.isArray(parsed.customAlbumOrder)
+              ? (isMerge ? [...new Set([...(state.customAlbumOrder || []), ...parsed.customAlbumOrder])] : [...new Set(parsed.customAlbumOrder)])
+              : undefined;
+            const nextCustomArtistOrder = Array.isArray(parsed.customArtistOrder)
+              ? (isMerge ? [...new Set([...(state.customArtistOrder || []), ...parsed.customArtistOrder])] : [...new Set(parsed.customArtistOrder)])
+              : undefined;
+            const nextFavoriteAlbums = Array.isArray(parsed.favoriteAlbums)
+              ? (isMerge ? [...new Set([...(state.favoriteAlbums || []), ...parsed.favoriteAlbums])] : [...new Set(parsed.favoriteAlbums)])
+              : undefined;
+            const nextFavoriteArtists = Array.isArray(parsed.favoriteArtists)
+              ? (isMerge ? [...new Set([...(state.favoriteArtists || []), ...parsed.favoriteArtists])] : [...new Set(parsed.favoriteArtists)])
+              : undefined;
+            const nextFavoriteTrackIds = Array.isArray(parsed.favoriteTrackIds)
+              ? (() => {
+                  const incFavIds = parsed.favoriteTrackIds.map(remapTrackId);
+                  return isMerge ? [...new Set([...(state.favoriteTrackIds || []), ...incFavIds])] : [...new Set(incFavIds)];
+                })()
+              : undefined;
+            const nextPlayMode = parsed.playMode || undefined;
+
+            let nextAudioFx = undefined;
             if (parsed.audioFx && typeof parsed.audioFx === 'object') {
               const nextFx = {
                 ...state.audioFx,
@@ -34288,46 +34808,138 @@
               if (hasOnlineSources() && typeof OnlineBridge.restoreAudioFxExtra === 'function') {
                 OnlineBridge.restoreAudioFxExtra(nextFx, parsed.audioFx);
               }
-              state.audioFx = nextFx;
-              applyAudioFxUI();
-              applyEqNodeGains();
-              applySpatialReverb();
+              nextAudioFx = nextFx;
             }
-            if (parsed.trackLoudness && typeof parsed.trackLoudness === 'object') {
-              const m = remapRecordMap(parsed.trackLoudness);
-              state.trackLoudness = isMerge ? { ...state.trackLoudness, ...m } : m;
-            }
-            if (Number.isFinite(parsed.playbackRate) && parsed.playbackRate > 0) {
-              state.playbackRate = parsed.playbackRate;
-              audio.playbackRate = parsed.playbackRate;
-            }
-            if (parsed.diy) {
+            const nextTrackLoudness = parsed.trackLoudness && typeof parsed.trackLoudness === 'object'
+              ? (isMerge ? { ...state.trackLoudness, ...remapRecordMap(parsed.trackLoudness) } : remapRecordMap(parsed.trackLoudness))
+              : undefined;
+            const nextPlaybackRate = (Number.isFinite(parsed.playbackRate) && parsed.playbackRate > 0) ? parsed.playbackRate : undefined;
+
+            const wallpaperKvRecords = [];
+            let nextDiy = undefined;
+            if (parsed.diy && typeof parsed.diy === 'object') {
               const incomingDiy = { ...parsed.diy };
               if (incomingDiy.showWaves === false) incomingDiy.waveStyle = 'off';
               delete incomingDiy.showWaves;
               if (incomingDiy.homeBgUrl) {
-                await dbPut('kv', { key: 'homeBgDataUrl', value: incomingDiy.homeBgUrl });
+                wallpaperKvRecords.push({ key: 'homeBgDataUrl', value: incomingDiy.homeBgUrl });
               } else {
                 delete incomingDiy.homeBgUrl;
               }
               if (incomingDiy.homeBgLandscapeUrl) {
-                await dbPut('kv', { key: 'homeBgLandscapeDataUrl', value: incomingDiy.homeBgLandscapeUrl });
+                wallpaperKvRecords.push({ key: 'homeBgLandscapeDataUrl', value: incomingDiy.homeBgLandscapeUrl });
               } else {
                 delete incomingDiy.homeBgLandscapeUrl;
               }
               if (incomingDiy.playerBgUrl) {
-                await dbPut('kv', { key: 'playerBgDataUrl', value: incomingDiy.playerBgUrl });
+                wallpaperKvRecords.push({ key: 'playerBgDataUrl', value: incomingDiy.playerBgUrl });
               } else {
                 delete incomingDiy.playerBgUrl;
               }
               if (incomingDiy.playerBgLandscapeUrl) {
-                await dbPut('kv', { key: 'playerBgLandscapeDataUrl', value: incomingDiy.playerBgLandscapeUrl });
+                wallpaperKvRecords.push({ key: 'playerBgLandscapeDataUrl', value: incomingDiy.playerBgLandscapeUrl });
               } else {
                 delete incomingDiy.playerBgLandscapeUrl;
               }
-              state.diy = { ...state.diy, ...incomingDiy };
+              nextDiy = { ...state.diy, ...incomingDiy };
             }
-            await saveAppState(true);
+
+            // Persist unresolved local track manifest entries so importing audio later auto-relinks playlists & stats!
+            const nextPendingManifest = isMerge ? { ...(state.pendingBackupManifest || {}) } : {};
+            for (const uid of unresolvedIds) {
+              const info = manifest[uid];
+              if (info && typeof info === 'object') {
+                nextPendingManifest[uid] = {
+                  fileName: info.fileName || '',
+                  title: info.title || '',
+                  artist: info.artist || '',
+                  album: info.album || ''
+                };
+              }
+            }
+
+            // Stage 2: Snapshot prior state, apply staged fields, atomically persist to IndexedDB, rollback on write failure
+            const rollbackSnapshot = {
+              playlists: state.playlists,
+              stats: state.stats,
+              lyricOffsets: state.lyricOffsets,
+              customMeta: state.customMeta,
+              customLyrics: state.customLyrics,
+              lyricNotes: state.lyricNotes,
+              sortMode: state.sortMode,
+              libViewMode: state.libViewMode,
+              customTrackOrder: state.customTrackOrder,
+              albumSortMode: state.albumSortMode,
+              artistSortMode: state.artistSortMode,
+              customAlbumOrder: state.customAlbumOrder,
+              customArtistOrder: state.customArtistOrder,
+              favoriteAlbums: state.favoriteAlbums,
+              favoriteArtists: state.favoriteArtists,
+              favoriteTrackIds: state.favoriteTrackIds,
+              playMode: state.playMode,
+              audioFx: state.audioFx,
+              trackLoudness: state.trackLoudness,
+              playbackRate: state.playbackRate,
+              diy: state.diy,
+              pendingBackupManifest: state.pendingBackupManifest
+            };
+
+            if (nextPlaylists !== undefined) state.playlists = nextPlaylists;
+            if (nextStats !== undefined) state.stats = nextStats;
+            if (nextLyricOffsets !== undefined) state.lyricOffsets = nextLyricOffsets;
+            if (nextCustomMeta !== undefined) state.customMeta = nextCustomMeta;
+            if (nextCustomLyrics !== undefined) state.customLyrics = nextCustomLyrics;
+            if (nextLyricNotes !== undefined) state.lyricNotes = nextLyricNotes;
+            if (nextSortMode !== undefined) state.sortMode = nextSortMode;
+            if (nextLibViewMode !== undefined) state.libViewMode = nextLibViewMode;
+            if (nextCustomTrackOrder !== undefined) state.customTrackOrder = nextCustomTrackOrder;
+            if (nextAlbumSortMode !== undefined) state.albumSortMode = nextAlbumSortMode;
+            if (nextArtistSortMode !== undefined) state.artistSortMode = nextArtistSortMode;
+            if (nextCustomAlbumOrder !== undefined) state.customAlbumOrder = nextCustomAlbumOrder;
+            if (nextCustomArtistOrder !== undefined) state.customArtistOrder = nextCustomArtistOrder;
+            if (nextFavoriteAlbums !== undefined) state.favoriteAlbums = nextFavoriteAlbums;
+            if (nextFavoriteArtists !== undefined) state.favoriteArtists = nextFavoriteArtists;
+            if (nextFavoriteTrackIds !== undefined) state.favoriteTrackIds = nextFavoriteTrackIds;
+            if (nextPlayMode !== undefined) state.playMode = nextPlayMode;
+            if (nextAudioFx !== undefined) state.audioFx = nextAudioFx;
+            if (nextTrackLoudness !== undefined) state.trackLoudness = nextTrackLoudness;
+            if (nextPlaybackRate !== undefined) state.playbackRate = nextPlaybackRate;
+            if (nextDiy !== undefined) state.diy = nextDiy;
+            state.pendingBackupManifest = nextPendingManifest;
+
+            let persisted = false;
+            try {
+              const kvRecords = [...wallpaperKvRecords, buildAppStatePayload()];
+              persisted = typeof dbPutBatch === 'function'
+                ? await dbPutBatch('kv', kvRecords)
+                : await saveAppState(true);
+            } catch {
+              persisted = false;
+            }
+
+            if (!persisted) {
+              Object.assign(state, rollbackSnapshot);
+              throw new Error('写入本地存储失败（存储空间可能不足）');
+            }
+
+            if (nextPlaylists !== undefined && hasOnlineSources() && typeof OnlineBridge.hydratePlaylistTracks === 'function') {
+              OnlineBridge.hydratePlaylistTracks(state.playlists);
+            }
+            if (hasOnlineSources() && typeof OnlineBridge.restoreBackupFavoriteSnapshots === 'function') {
+              OnlineBridge.restoreBackupFavoriteSnapshots(parsed, isMerge, remapTrackId);
+              await saveAppState(true);
+            }
+            if (nextPlayMode !== undefined && typeof updatePlayModeButton === 'function') {
+              updatePlayModeButton();
+            }
+            if (nextAudioFx !== undefined) {
+              if (typeof applyAudioFxUI === 'function') applyAudioFxUI();
+              if (typeof applyEqNodeGains === 'function') applyEqNodeGains();
+              if (typeof applySpatialReverb === 'function') applySpatialReverb();
+            }
+            if (nextPlaybackRate !== undefined) {
+              audio.playbackRate = nextPlaybackRate;
+            }
             applyDiySettings();
             renderLibrary();
             renderPlaylists();
@@ -34353,12 +34965,17 @@
                 : 'wd-auto-keep-btn px-2 py-1 rounded-lg text-[10px] font-semibold bg-white/8 text-white/70 transition';
             });
             if ($('chk-wd-auto-dated')) $('chk-wd-auto-dated').checked = wdCfg.autoDated !== false;
+            if ($('chk-wd-require-enc')) $('chk-wd-require-enc').checked = Boolean(wdCfg.requireEncryption);
+            if ($('chk-wd-remember-pass')) $('chk-wd-remember-pass').checked = wdCfg.rememberPass !== false;
             const hint = $('wd-auto-next-hint');
             if (hint) {
+              const hasEncPass = Boolean(String($('bk-encrypt-pass')?.value || '').trim());
               if (!days) {
                 hint.textContent = '已关闭';
               } else if (!wdCfg.url) {
                 hint.textContent = '请先填写 WebDAV 地址';
+              } else if (wdCfg.requireEncryption && !hasEncPass) {
+                hint.textContent = '已暂停（需输入加密口令）';
               } else if (wdCfg.lastAutoBackupAt) {
                 const nextDt = new Date(wdCfg.lastAutoBackupAt + days * 86400000);
                 const nextStr = `${nextDt.getFullYear()}-${String(nextDt.getMonth() + 1).padStart(2, '0')}-${String(nextDt.getDate()).padStart(2, '0')}`;
@@ -34370,7 +34987,11 @@
           }
 
           async function persistWebDavConfig() {
-            try { await dbPut('kv', { key: WD_KV_KEY, value: wdCfg }); } catch {}
+            const toStore = {
+              ...wdCfg,
+              pass: wdCfg.rememberPass === false ? '' : wdCfg.pass
+            };
+            try { await dbPut('kv', { key: WD_KV_KEY, value: toStore }); } catch {}
           }
 
           let wdInputsLoaded = false;
@@ -34382,13 +35003,16 @@
                 wdCfg = { ...wdCfg, ...rec.value };
               }
             } catch {}
+            if (wdCfg.autoScope && typeof wdCfg.autoScope === 'object') {
+              applyScopeToCheckboxes(wdCfg.autoScope);
+            }
             if (syncInputs) {
               const active = document.activeElement;
               const isEditingWd = active && ['wd-url', 'wd-user', 'wd-pass', 'wd-filename'].includes(active.id);
               if (!isEditingWd && !wdInputsLoaded) {
                 if ($('wd-url')) $('wd-url').value = wdCfg.url || '';
                 if ($('wd-user')) $('wd-user').value = wdCfg.user || '';
-                if ($('wd-pass')) $('wd-pass').value = wdCfg.pass || '';
+                if ($('wd-pass')) $('wd-pass').value = wdCfg.rememberPass === false ? sessionWdPass : (wdCfg.pass || '');
                 if ($('wd-filename')) $('wd-filename').value = wdCfg.filename || 'feng-music-backup.json';
                 wdInputsLoaded = true;
               }
@@ -34398,13 +35022,22 @@
           }
 
           async function saveWebDavConfigFromInputs() {
+            const rememberPass = $('chk-wd-remember-pass') ? Boolean($('chk-wd-remember-pass').checked) : (wdCfg.rememberPass !== false);
+            const rawPass = String($('wd-pass')?.value || '');
+            sessionWdPass = rawPass;
+            const prevUrl = wdCfg.url;
+            const nextUrl = normalizeDirUrl($('wd-url')?.value || '');
             wdCfg = {
               ...wdCfg,
-              url: normalizeDirUrl($('wd-url')?.value || ''),
+              url: nextUrl,
               user: String($('wd-user')?.value || '').trim(),
-              pass: String($('wd-pass')?.value || ''),
+              pass: rememberPass ? rawPass : '',
+              rememberPass,
+              allowLanHttp: prevUrl && prevUrl !== nextUrl ? false : Boolean(wdCfg.allowLanHttp),
               filename: sanitizeFilename($('wd-filename')?.value || 'feng-music-backup.json'),
-              autoDated: $('chk-wd-auto-dated') ? Boolean($('chk-wd-auto-dated').checked) : (wdCfg.autoDated !== false)
+              autoDated: $('chk-wd-auto-dated') ? Boolean($('chk-wd-auto-dated').checked) : (wdCfg.autoDated !== false),
+              requireEncryption: $('chk-wd-require-enc') ? Boolean($('chk-wd-require-enc').checked) : Boolean(wdCfg.requireEncryption),
+              autoScope: getScope()
             };
             if ($('wd-url')) $('wd-url').value = wdCfg.url;
             if ($('wd-filename')) $('wd-filename').value = wdCfg.filename;
@@ -34424,10 +35057,12 @@
               : 'px-2 py-0.5 rounded-full bg-white/10 text-[10px] font-medium text-white/65 shrink-0';
           }
 
-          async function davRequest(method, url, { headers = {}, data = undefined, timeoutMs = 15000 } = {}) {
+          async function davRequest(method, url, { headers = {}, data = undefined, timeoutMs = 15000, silent = false } = {}) {
+            await assertWebDavTransportSafe(url, silent);
             const reqHeaders = { ...headers };
-            if (wdCfg.user || wdCfg.pass) {
-              reqHeaders['Authorization'] = encodeBasicAuth(wdCfg.user, wdCfg.pass);
+            const effPass = getEffectiveWdPass();
+            if (wdCfg.user || effPass) {
+              reqHeaders['Authorization'] = encodeBasicAuth(wdCfg.user, effPass);
             }
             if (hasNativeHttp()) {
               const opts = { method, url, headers: reqHeaders, responseType: 'text', connectTimeout: timeoutMs, readTimeout: timeoutMs };
@@ -34495,8 +35130,29 @@
                 items.push({ name: decodedName, size, modified });
               }
             } catch {}
-            items.sort((a, b) => (Date.parse(b.modified) || 0) - (Date.parse(a.modified) || 0));
+            items.sort((a, b) => {
+              const td = (Date.parse(b.modified) || 0) - (Date.parse(a.modified) || 0);
+              if (td !== 0) return td;
+              const dateKey = (n) => {
+                const m = String(n || '').match(/(\d{4}-\d{2}-\d{2}(?:[_T]\d{2}-\d{2})?)/);
+                return m ? m[1] : '';
+              };
+              return dateKey(b.name).localeCompare(dateKey(a.name));
+            });
             return items;
+          }
+
+          async function resolveLatestWebDavFilename() {
+            const fallback = sanitizeFilename(wdCfg.lastUploadedFilename || wdCfg.filename);
+            if (!wdCfg.url) return fallback;
+            try {
+              const res = await davRequest('PROPFIND', wdCfg.url, { headers: { Depth: '1' } });
+              if (res.status >= 200 && res.status < 300 && res.text) {
+                const files = parsePropfindJsonFiles(res.text, wdCfg.url);
+                if (files.length && files[0].name) return files[0].name;
+              }
+            } catch {}
+            return fallback;
           }
 
           function formatBytes(n) {
@@ -34549,6 +35205,16 @@
             } else if (!wdCfg.url) {
               return false;
             }
+            const encPass = String($('bk-encrypt-pass')?.value || '').trim();
+            if (wdCfg.requireEncryption && !encPass) {
+              updateWebDavBadge('需加密口令', false);
+              syncAutoBackupUI();
+              if (!silent) showToast('已开启强制加密备份，请先填写加密口令');
+              return false;
+            }
+            const effectiveScope = (silent && wdCfg.autoScope && typeof wdCfg.autoScope === 'object')
+              ? { ...DEFAULT_BACKUP_SCOPE, ...wdCfg.autoScope }
+              : getScope();
             const now = new Date();
             const datePart = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
             const timePart = `${String(now.getHours()).padStart(2, '0')}-${String(now.getMinutes()).padStart(2, '0')}`;
@@ -34558,9 +35224,9 @@
             const targetUrl = wdCfg.url + encodeURIComponent(fname);
             if (!silent) showToast('正在上传备份到 WebDAV...');
             try {
-              const jsonStr = await serializeMaybeEncryptedBackup(buildBackupPayload());
+              const jsonStr = await serializeMaybeEncryptedBackup(buildBackupPayload(effectiveScope));
               const putHeaders = { 'Content-Type': 'text/plain; charset=utf-8' };
-              let res = await davRequest('PUT', targetUrl, { headers: putHeaders, data: jsonStr });
+              let res = await davRequest('PUT', targetUrl, { headers: putHeaders, data: jsonStr, silent });
               if (res.status === 404 || res.status === 409 || res.status === 403) {
                 try {
                   const uObj = new URL(wdCfg.url);
@@ -34568,15 +35234,18 @@
                   let cur = uObj.origin + '/';
                   for (let i = 0; i < segs.length; i++) {
                     cur += segs[i] + '/';
-                    if (i >= 1) await davRequest('MKCOL', cur).catch(() => {});
+                    if (i >= 1) await davRequest('MKCOL', cur, { silent }).catch(() => {});
                   }
                 } catch {
-                  await davRequest('MKCOL', wdCfg.url).catch(() => {});
+                  await davRequest('MKCOL', wdCfg.url, { silent }).catch(() => {});
                 }
-                res = await davRequest('PUT', targetUrl, { headers: putHeaders, data: jsonStr });
+                res = await davRequest('PUT', targetUrl, { headers: putHeaders, data: jsonStr, silent });
               }
               if (res.status >= 200 && res.status < 300) {
                 wdCfg.lastAutoBackupAt = Date.now();
+                wdCfg.lastUploadedFilename = fname;
+                wdCfg.autoScope = effectiveScope;
+                if (encPass) wdCfg.requireEncryption = true;
                 await persistWebDavConfig();
                 syncAutoBackupUI();
                 updateWebDavBadge(silent ? '自动备份已同步' : '已同步', true);
@@ -34727,6 +35396,10 @@
                 const days = Number(btn.dataset.wdAutoDays || 0);
                 await saveWebDavConfigFromInputs();
                 wdCfg.autoIntervalDays = days;
+                wdCfg.autoScope = getScope();
+                if (days > 0 && String($('bk-encrypt-pass')?.value || '').trim()) {
+                  wdCfg.requireEncryption = true;
+                }
                 await persistWebDavConfig();
                 syncAutoBackupUI();
                 if (days > 0) {
@@ -34742,13 +35415,33 @@
                 }
               });
             });
+            ['chk-bk-playlists', 'chk-bk-stats', 'chk-bk-lyrics', 'chk-bk-diy', 'chk-backup-wallpapers'].forEach((id) => {
+              on(id, 'change', async () => {
+                wdCfg.autoScope = getScope();
+                await persistWebDavConfig();
+              });
+            });
             on('chk-wd-auto-dated', 'change', async () => {
               wdCfg.autoDated = Boolean($('chk-wd-auto-dated')?.checked);
               await persistWebDavConfig();
             });
+            on('chk-wd-require-enc', 'change', async () => {
+              wdCfg.requireEncryption = Boolean($('chk-wd-require-enc')?.checked);
+              await persistWebDavConfig();
+              syncAutoBackupUI();
+            });
+            on('chk-wd-remember-pass', 'change', async () => {
+              const remember = Boolean($('chk-wd-remember-pass')?.checked);
+              wdCfg.rememberPass = remember;
+              const curPass = String($('wd-pass')?.value || '');
+              sessionWdPass = curPass;
+              wdCfg.pass = remember ? curPass : '';
+              await persistWebDavConfig();
+              showToast(remember ? '已开启本地记住 WebDAV 密码' : '已关闭本地记住密码（仅本次会话生效）');
+            });
             document.querySelectorAll('.wd-auto-keep-btn').forEach((btn) => {
               on(btn, 'click', async () => {
-                wdCfg.autoKeepCount = Number(btn.dataset.wdAutoKeep || 0);
+                wdCfg.autoKeepCount = Number(btn.dataset.wdKeep || 0);
                 await persistWebDavConfig();
                 syncAutoBackupUI();
                 showToast(wdCfg.autoKeepCount > 0 ? `自动备份将保留最近 ${wdCfg.autoKeepCount} 份` : '自动备份快照数已设为不限');
@@ -34764,6 +35457,7 @@
                 badge.className = hasPass
                   ? 'px-2 py-0.5 rounded-full text-[10px] font-medium bg-emerald-500/20 text-emerald-200 border border-emerald-400/25'
                   : 'px-2 py-0.5 rounded-full text-[10px] font-medium bg-white/10 text-white/60';
+                syncAutoBackupUI();
               };
               encPassEl.addEventListener('input', syncEncBadge);
               syncEncBadge();
@@ -34830,11 +35524,17 @@
               if (!inp) return;
               const persistDraft = () => {
                 wdInputsLoaded = true;
+                const remember = $('chk-wd-remember-pass') ? Boolean($('chk-wd-remember-pass').checked) : (wdCfg.rememberPass !== false);
+                const rawPass = String($('wd-pass')?.value || '');
+                sessionWdPass = rawPass;
+                const nextUrl = String($('wd-url')?.value || '').trim();
                 wdCfg = {
                   ...wdCfg,
-                  url: String($('wd-url')?.value || '').trim(),
+                  url: nextUrl,
                   user: String($('wd-user')?.value || '').trim(),
-                  pass: String($('wd-pass')?.value || ''),
+                  pass: remember ? rawPass : '',
+                  rememberPass: remember,
+                  allowLanHttp: wdCfg.url && wdCfg.url !== nextUrl ? false : Boolean(wdCfg.allowLanHttp),
                   filename: String($('wd-filename')?.value || '').trim() || 'feng-music-backup.json'
                 };
                 if (wdDraftTimer) clearTimeout(wdDraftTimer);
@@ -34850,7 +35550,11 @@
             on('btn-wd-test', () => testWebDavConnection());
             on('btn-wd-upload', () => uploadToWebDav(false));
             on('btn-wd-upload-dated', () => uploadToWebDav(true));
-            on('btn-wd-restore', () => restoreFromWebDavFile(wdCfg.filename));
+            on('btn-wd-restore', async () => {
+              if (!(await ensureWebDavReady())) return;
+              const latest = await resolveLatestWebDavFilename();
+              await restoreFromWebDavFile(latest);
+            });
             on('btn-wd-list', () => refreshRemoteList());
           }
 
@@ -35314,6 +36018,7 @@
             state.customMeta = savedState.customMeta || {};
             state.customLyrics = savedState.customLyrics || {};
             state.lyricNotes = (savedState.lyricNotes && typeof savedState.lyricNotes === 'object') ? savedState.lyricNotes : {};
+            state.pendingBackupManifest = (savedState.pendingBackupManifest && typeof savedState.pendingBackupManifest === 'object') ? savedState.pendingBackupManifest : {};
             if (savedState.diy) { state.diy = { ...state.diy, ...savedState.diy }; if (savedState.diy.showWaves === false) state.diy.waveStyle = 'off'; delete state.diy.showWaves; }
             if (savedState.playMode) state.playMode = savedState.playMode;
             if (savedState.audioFx && typeof savedState.audioFx === 'object') {

@@ -1,0 +1,11 @@
+*.keystore
+*.jks
+*.p12
+*.mobileprovision
+node_modules/
+www/
+android/
+ios/
+capacitor.config.json
+tailwind.input.css
+.DS_Store
