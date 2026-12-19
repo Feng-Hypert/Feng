@@ -76,6 +76,21 @@ function expandDirectives(content, depth = 0) {
 
 const template = fs.readFileSync(tplPath, 'utf8').replace(/\r\n/g, '\n');
 const bundled = expandDirectives(template, 0);
+
+if (variantArg === 'public') {
+  const leakedMarkers = [
+    'OnlineBridge.enabled = true',
+    '// KUGOU DIRECT CLIENT',
+    '// NETEASE CLOUD MUSIC DIRECT CLIENT',
+    '// QQ MUSIC DIRECT CLIENT',
+    '<!-- @include-optional'
+  ].filter((marker) => bundled.includes(marker));
+  if (leakedMarkers.length > 0) {
+    console.error(`[build-radio] FAIL: public build contains forbidden online markers: ${leakedMarkers.join(', ')}`);
+    process.exit(1);
+  }
+}
+
 const bundledHash = crypto.createHash('sha256').update(bundled).digest('hex');
 
 if (isCheck) {
@@ -87,6 +102,9 @@ if (isCheck) {
   const existingHash = crypto.createHash('sha256').update(existing).digest('hex');
   if (existing !== bundled) {
     console.error(`[build-radio] --check FAILED (${variantArg}): ${outPath} (${existingHash.slice(0, 12)}) != bundled src/ (${bundledHash.slice(0, 12)})`);
+    if (existing.replace(/\r\n/g, '\n') === bundled) {
+      console.error('[build-radio] HINT: only CRLF vs LF line endings differ. Ensure .gitattributes enforces eol=lf or run: git config core.autocrlf false && git checkout -- radio.html');
+    }
     process.exit(1);
   }
   console.log(`[build-radio] --check PASSED (variant=${variantArg}): ${includeCount} modules match radio.html byte-for-byte (SHA-256 ${bundledHash.slice(0, 16)})`);

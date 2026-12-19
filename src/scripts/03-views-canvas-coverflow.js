@@ -11850,13 +11850,32 @@
         });
       }
 
-      function openPlaylistDetail(playlistId) {
+      function openPlaylistDetail(playlistId, opts = {}) {
         const pl = findPlaylistById(playlistId);
         if (!pl) return;
-        if (isCloudPlaylistObj(pl) && !pl._loaded && typeof OnlineBridge.ensurePlaylistLoaded === 'function') {
+        const skipAutoLoad = Boolean(opts && opts.skipAutoLoad);
+        const enteringFresh = state.activeView !== 'playlist-detail' || state.activePlaylistId !== playlistId;
+        if (enteringFresh && isCloudPlaylistObj(pl) && pl._loadState === 'error') {
+          pl._loadState = 'idle';
+          pl._loadError = '';
+        }
+        const shouldAutoLoad =
+          isCloudPlaylistObj(pl) &&
+          !skipAutoLoad &&
+          !pl._loaded &&
+          pl._loadState !== 'loading' &&
+          pl._loadState !== 'error' &&
+          typeof OnlineBridge.ensurePlaylistLoaded === 'function';
+        if (shouldAutoLoad) {
+          pl._loadState = 'loading';
           OnlineBridge.ensurePlaylistLoaded(pl).then(() => {
             if (state.activeView === 'playlist-detail' && state.activePlaylistId === pl.id) {
-              openPlaylistDetail(pl.id);
+              openPlaylistDetail(pl.id, { skipAutoLoad: true });
+            }
+          }).catch(() => {
+            pl._loadState = 'error';
+            if (state.activeView === 'playlist-detail' && state.activePlaylistId === pl.id) {
+              openPlaylistDetail(pl.id, { skipAutoLoad: true });
             }
           });
         }
@@ -11908,7 +11927,23 @@
           if (state.plMultiSelectMode) exitPlaylistMultiSelectMode(false);
           state.plCustomEditing = false;
           if (plOrderBar) plOrderBar.classList.add('hidden');
-          container.innerHTML = `<div class="liquid-panel rounded-3xl p-8 text-center text-xs text-white/55 mt-2">歌单内暂无歌曲，点击上方「添加歌曲」从曲库选入</div>`;
+          if (!isUserCustomPl && pl._loadState === 'loading') {
+            container.innerHTML = `<div class="liquid-panel rounded-3xl p-8 text-center text-xs text-white/60 mt-2">正在加载歌单曲目...</div>`;
+          } else if (!isUserCustomPl && pl._loadState === 'error') {
+            container.innerHTML = `<div class="liquid-panel rounded-3xl p-8 text-center space-y-3 mt-2">
+              <div class="text-xs text-rose-200">${escapeHtml(pl._loadError || '歌单加载失败，请检查网络连接')}</div>
+              <button type="button" id="btn-pl-cloud-retry" class="px-4 py-1.5 rounded-full bg-white/15 hover:bg-white/25 text-xs font-semibold text-white transition">重新加载</button>
+            </div>`;
+            on('btn-pl-cloud-retry', () => {
+              pl._loadState = 'idle';
+              pl._loadError = '';
+              openPlaylistDetail(pl.id);
+            });
+          } else if (!isUserCustomPl) {
+            container.innerHTML = `<div class="liquid-panel rounded-3xl p-8 text-center text-xs text-white/55 mt-2">该歌单内暂无歌曲</div>`;
+          } else {
+            container.innerHTML = `<div class="liquid-panel rounded-3xl p-8 text-center text-xs text-white/55 mt-2">歌单内暂无歌曲，点击上方「添加歌曲」从曲库选入</div>`;
+          }
         } else if (isPlReordering) {
           syncPlaylistMultiSelectBar(validTracks.length);
           container.innerHTML = validTracks

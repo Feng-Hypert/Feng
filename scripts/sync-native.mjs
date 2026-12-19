@@ -15,8 +15,15 @@ function getArg(flag, fallback) {
   return i >= 0 && process.argv[i + 1] ? process.argv[i + 1] : fallback;
 }
 
-const ymlPath = path.resolve(rootDir, getArg('--yml', 'build-app.yml'));
+const defaultYml = fs.existsSync(path.join(rootDir, '.github', 'workflows', 'build-app.yml'))
+  ? path.join('.github', 'workflows', 'build-app.yml')
+  : 'build-app.yml';
+const ymlPath = path.resolve(rootDir, getArg('--yml', defaultYml));
 const nativeDir = path.resolve(rootDir, getArg('--native', 'native'));
+if (!fs.existsSync(ymlPath)) {
+  console.error(`[sync-native] FAIL: workflow file not found: ${ymlPath} (pass --yml <path> if using a custom location)`);
+  process.exit(1);
+}
 const explicitVariant = getArg('--variant', '');
 const hasOptionalAuthFiles =
   fs.existsSync(path.join(nativeDir, 'ios/FengQQLogin.swift')) ||
@@ -86,7 +93,7 @@ function countBracesAndParens(code) {
 const ymlBuf = fs.readFileSync(ymlPath);
 const yml = ymlBuf.toString('utf8');
 if (yml.includes('\r\n')) {
-  console.error(`[sync-native] FAIL: ${ymlPath} contains CRLF`);
+  console.error(`[sync-native] FAIL: ${ymlPath} contains CRLF (ensure .gitattributes pins eol=lf or run: git config core.autocrlf false)`);
   process.exit(1);
 }
 if (ymlBuf.length >= 512 * 1024) {
@@ -117,7 +124,7 @@ for (const rel of FILES) {
   }
   const src = fs.readFileSync(full, 'utf8');
   if (src.includes('\r\n')) {
-    console.error(`[sync-native] FAIL: native/${rel} contains CRLF`);
+    console.error(`[sync-native] FAIL: native/${rel} contains CRLF (ensure .gitattributes pins eol=lf or run: git config core.autocrlf false)`);
     errors++;
   }
   if (!yml.includes(`native/${rel}`)) {
