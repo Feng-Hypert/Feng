@@ -35,7 +35,14 @@ import android.os.Looper;
 import android.provider.MediaStore;
 import android.provider.OpenableColumns;
 import android.provider.Settings;
+import android.security.keystore.KeyGenParameterSpec;
+import android.security.keystore.KeyProperties;
 import android.util.Base64;
+import java.security.KeyStore;
+import javax.crypto.Cipher;
+import javax.crypto.KeyGenerator;
+import javax.crypto.SecretKey;
+import javax.crypto.spec.GCMParameterSpec;
 import android.app.Dialog;
 import android.view.Gravity;
 import android.view.MotionEvent;
@@ -132,6 +139,7 @@ public class MainActivity extends BridgeActivity {
     private volatile boolean nativeAudioPlaying = false;
     private volatile boolean nativeAudioPrepared = false;
     private volatile boolean nativeAudioAutoPlay = false;
+    private volatile boolean nativeLoadingAutoAdvance = false;
     private volatile int nativePendingResumeMs = 0;
     private volatile float nativePlaybackRate = 1.0f;
     private volatile boolean fxEqEnabled = false;
@@ -918,10 +926,13 @@ public class MainActivity extends BridgeActivity {
         if (destroyedFlag || gen != audioLoadGeneration) return;
         nativeAudioPlaying = false;
         nativeAudioPrepared = false;
+        boolean wasAutoAdv = nativeLoadingAutoAdvance;
+        nativeLoadingAutoAdvance = false;
         stopAudioTimeTicker();
         try {
             JSONObject ev = new JSONObject();
             ev.put("trackId", nativeCurrentTrackId);
+            ev.put("isAutoAdvance", wasAutoAdv);
             ev.put("message", msg != null ? msg : "音频播放失败");
             emitNativeAudioEvent("error", ev);
         } catch (Exception ignored) {}
@@ -935,6 +946,7 @@ public class MainActivity extends BridgeActivity {
         releaseActivePlayerOnly();
 
         nativeAudioActive = true;
+        nativeLoadingAutoAdvance = isAutoAdvance;
         nativeCurrentTrackId = body.optString("trackId", "");
         nativeCurrentTitle = body.optString("title", "FENG MUSIC");
         nativeCurrentArtist = body.optString("artist", "");
@@ -1016,10 +1028,12 @@ public class MainActivity extends BridgeActivity {
                 syncBackgroundKeepAliveService(nativeAudioPlaying, nativeCurrentTitle, nativeCurrentArtist, nativeCurrentAlbum, nativePendingResumeMs / 1000.0, nativeCurrentDurationSec, true);
                 scheduleWidgetSync(nativeCurrentTitle, nativeCurrentArtist, nativeCurrentAlbum, nativeAudioPlaying, nativePendingResumeMs / 1000.0, nativeCurrentDurationSec, !coverStr.isEmpty(), coverStr, nativeCurrentQuality);
                 try {
+                    nativeLoadingAutoAdvance = false;
                     JSONObject metaEv = new JSONObject();
                     metaEv.put("duration", nativeCurrentDurationSec);
                     if (isAutoAdvance) {
                         metaEv.put("trackId", nativeCurrentTrackId);
+                        metaEv.put("isPlaying", nativeAudioPlaying);
                         emitNativeAudioEvent("autoAdvanced", metaEv);
                     } else {
                         emitNativeAudioEvent("loadedmetadata", metaEv);
@@ -1769,6 +1783,97 @@ public class MainActivity extends BridgeActivity {
                 } catch (Exception ignored) {
                 }
             });
+        }
+
+        @JavascriptInterface
+        public boolean setSecret(String key, String value) {
+            return saveEncryptedSecret(key, value);
+        }
+
+        @JavascriptInterface
+        public String getSecret(String key) {
+            return readEncryptedSecret(key);
+        }
+
+        @JavascriptInterface
+        public boolean deleteSecret(String key) {
+            return removeEncryptedSecret(key);
+        }
+    }
+
+    private static final String SECRET_KEY_ALIAS = "feng_music_secret_aes_v1";
+    private static final String SECRET_PREFS_NAME = "feng_secure_secrets_v1";
+
+    private SecretKey getOrCreateSecretKey() throws Exception {
+        KeyStore ks = KeyStore.getInstance("AndroidKeyStore");
+        ks.load(null);
+        if (ks.containsAlias(SECRET_KEY_ALIAS)) {
+            KeyStore.Entry entry = ks.getEntry(SECRET_KEY_ALIAS, null);
+            if (entry instanceof KeyStore.SecretKeyEntry) {
+                return ((KeyStore.SecretKeyEntry) entry).getSecretKey();
+            }
+        }
+        KeyGenerator kg = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore");
+        kg.init(new KeyGenParameterSpec.Builder(
+            SECRET_KEY_ALIAS,
+            KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT
+        )
+            .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+            .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+            .setKeySize(256)
+            .build());
+        return kg.generateKey();
+    }
+
+    private boolean saveEncryptedSecret(String key, String value) {
+        if (key == null || key.isEmpty()) return false;
+        try {
+            SecretKey secretKey = getOrCreateSecretKey();
+            Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+            cipher.init(Cipher.ENCRYPT_MODE, secretKey);
+            byte[] iv = cipher.getIV();
+            byte[] ct = cipher.doFinal((value != null ? value : "").getBytes("UTF-8"));
+            byte[] combined = new byte[1 + iv.length + ct.length];
+            combined[0] = (byte) iv.length;
+            System.arraycopy(iv, 0, combined, 1, iv.length);
+            System.arraycopy(ct, 0, combined, 1 + iv.length, ct.length);
+            String encoded = Base64.encodeToString(combined, Base64.NO_WRAP);
+            getSharedPreferences(SECRET_PREFS_NAME, MODE_PRIVATE).edit().putString(key, encoded).apply();
+            return true;
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
+    private String readEncryptedSecret(String key) {
+        if (key == null || key.isEmpty()) return "";
+        try {
+            String encoded = getSharedPreferences(SECRET_PREFS_NAME, MODE_PRIVATE).getString(key, null);
+            if (encoded == null || encoded.isEmpty()) return "";
+            byte[] combined = Base64.decode(encoded, Base64.NO_WRAP);
+            if (combined.length < 14) return "";
+            int ivLen = combined[0] & 0xFF;
+            if (ivLen <= 0 || combined.length <= 1 + ivLen) return "";
+            byte[] iv = new byte[ivLen];
+            byte[] ct = new byte[combined.length - 1 - ivLen];
+            System.arraycopy(combined, 1, iv, 0, ivLen);
+            System.arraycopy(combined, 1 + ivLen, ct, 0, ct.length);
+            SecretKey secretKey = getOrCreateSecretKey();
+            Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+            cipher.init(Cipher.DECRYPT_MODE, secretKey, new GCMParameterSpec(128, iv));
+            return new String(cipher.doFinal(ct), "UTF-8");
+        } catch (Exception ignored) {
+            return "";
+        }
+    }
+
+    private boolean removeEncryptedSecret(String key) {
+        if (key == null || key.isEmpty()) return false;
+        try {
+            getSharedPreferences(SECRET_PREFS_NAME, MODE_PRIVATE).edit().remove(key).apply();
+            return true;
+        } catch (Exception ignored) {
+            return false;
         }
     }
 

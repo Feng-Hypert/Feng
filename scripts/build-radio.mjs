@@ -80,9 +80,12 @@ const bundled = expandDirectives(template, 0);
 if (variantArg === 'public') {
   const leakedMarkers = [
     'OnlineBridge.enabled = true',
+    '// FENG LAB ONLINE CLOUD SOURCES START',
     '// KUGOU DIRECT CLIENT',
     '// NETEASE CLOUD MUSIC DIRECT CLIENT',
     '// QQ MUSIC DIRECT CLIENT',
+    'extractCloudReleaseYear',
+    'pluginModalIds',
     '<!-- @include-optional'
   ].filter((marker) => bundled.includes(marker));
   if (leakedMarkers.length > 0) {

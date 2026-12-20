@@ -23,6 +23,77 @@
       const hasIosAudioBridge = () => Boolean(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.fengAudio);
       const hasAndroidAudioBridge = () => Boolean(window.FengAndroidBridge && typeof window.FengAndroidBridge.postAudioMessage === 'function');
       const hasNativeAudioBridge = () => Boolean(hasIosAudioBridge() || hasAndroidAudioBridge());
+
+      // Native OS secure credential store (iOS Keychain / Android Keystore AES-GCM)
+      const hasIosSecretBridge = () => Boolean(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.fengSecret);
+      const hasAndroidSecretBridge = () => Boolean(
+        window.FengAndroidBridge &&
+        typeof window.FengAndroidBridge.getSecret === 'function' &&
+        typeof window.FengAndroidBridge.setSecret === 'function' &&
+        typeof window.FengAndroidBridge.deleteSecret === 'function'
+      );
+      const hasNativeSecretStore = () => Boolean(hasIosSecretBridge() || hasAndroidSecretBridge());
+      const _iosSecretPending = new Map();
+      let _iosSecretSeq = 0;
+      window.__fengSecretResult = (payload) => {
+        if (!payload || typeof payload !== 'object') return;
+        const entry = _iosSecretPending.get(String(payload.reqId || ''));
+        if (!entry) return;
+        _iosSecretPending.delete(String(payload.reqId || ''));
+        clearTimeout(entry.timer);
+        entry.resolve(payload);
+      };
+      function callIosSecretBridge(action, key, value = '') {
+        if (!hasIosSecretBridge()) return Promise.resolve({ ok: false, value: '' });
+        const reqId = String(++_iosSecretSeq);
+        return new Promise((resolve) => {
+          const timer = setTimeout(() => {
+            _iosSecretPending.delete(reqId);
+            resolve({ ok: false, value: '' });
+          }, 3000);
+          _iosSecretPending.set(reqId, { resolve, timer });
+          try {
+            window.webkit.messageHandlers.fengSecret.postMessage({ action, key: String(key || ''), value: String(value || ''), reqId });
+          } catch {
+            clearTimeout(timer);
+            _iosSecretPending.delete(reqId);
+            resolve({ ok: false, value: '' });
+          }
+        });
+      }
+      async function nativeSecretGet(key) {
+        if (!key) return '';
+        if (hasAndroidSecretBridge()) {
+          try { return String(window.FengAndroidBridge.getSecret(String(key)) || ''); } catch { return ''; }
+        }
+        if (hasIosSecretBridge()) {
+          const res = await callIosSecretBridge('get', key);
+          return res && res.ok ? String(res.value || '') : '';
+        }
+        return '';
+      }
+      async function nativeSecretSet(key, value) {
+        if (!key) return false;
+        if (hasAndroidSecretBridge()) {
+          try { return Boolean(window.FengAndroidBridge.setSecret(String(key), String(value || ''))); } catch { return false; }
+        }
+        if (hasIosSecretBridge()) {
+          const res = await callIosSecretBridge('set', key, value);
+          return Boolean(res && res.ok);
+        }
+        return false;
+      }
+      async function nativeSecretDelete(key) {
+        if (!key) return false;
+        if (hasAndroidSecretBridge()) {
+          try { return Boolean(window.FengAndroidBridge.deleteSecret(String(key))); } catch { return false; }
+        }
+        if (hasIosSecretBridge()) {
+          const res = await callIosSecretBridge('delete', key);
+          return Boolean(res && res.ok);
+        }
+        return false;
+      }
       function postNativeAudioMessage(payload) {
         if (hasIosAudioBridge()) {
           try { window.webkit.messageHandlers.fengAudio.postMessage(payload); return true; } catch { return false; }
@@ -42,6 +113,7 @@
         duration: 0,
         playbackRate: 1,
         src: '',
+        scheduledNextTrackId: '',
         listeners: {}
       };
       // Smooth 60fps interpolated playback clock so 250ms native timeupdate ticks drive millisecond-accurate word lyrics & Cover Flow FX
@@ -86,7 +158,8 @@
           nativeAudioState.paused = false;
           nativeAudioState.ended = false;
           nativeAudioState.lastTimeSyncPerf = performance.now();
-          if (typeof confirmPendingNativeTrackPlay === 'function') {
+          // Do NOT confirm playback / reset failure counter on bare play/playing before real playback progress!
+          if (payload.confirmed === true && typeof confirmPendingNativeTrackPlay === 'function') {
             confirmPendingNativeTrackPlay(payload.trackId || state.currentTrackId);
           }
         } else if (type === 'timeupdate') {
@@ -97,9 +170,11 @@
           nativeAudioState.paused = true;
           nativeAudioState.lastTimeSyncPerf = performance.now();
         } else if (type === 'autoAdvanced') {
-          nativeAudioState.paused = false;
+          const isNowPlaying = payload.isPlaying !== false;
+          nativeAudioState.paused = !isNowPlaying;
           nativeAudioState.ended = false;
           nativeAudioState.currentTime = 0;
+          nativeAudioState.scheduledNextTrackId = '';
           nativeAudioState.lastTimeSyncPerf = performance.now();
           if (typeof handleNativeAutoAdvanced === 'function') {
             handleNativeAutoAdvanced(payload);
@@ -110,8 +185,22 @@
           nativeAudioState.ended = true;
         } else if (type === 'error') {
           nativeAudioState.paused = true;
-          if (payload.trackId && state.currentTrackId && payload.trackId !== state.currentTrackId) return;
-          const curRaw = state.tracks.find((t) => t.id === state.currentTrackId);
+          const incomingTid = String(payload.trackId || '');
+          const isPendingNextErr = Boolean(
+            incomingTid &&
+            state.currentTrackId &&
+            incomingTid !== state.currentTrackId &&
+            (incomingTid === nativeAudioState.scheduledNextTrackId || payload.isAutoAdvance === true)
+          );
+          if (incomingTid && state.currentTrackId && incomingTid !== state.currentTrackId && !isPendingNextErr) {
+            return;
+          }
+          if (isPendingNextErr) {
+            nativeAudioState.scheduledNextTrackId = '';
+            state.currentTrackId = incomingTid;
+          }
+          const targetId = isPendingNextErr ? incomingTid : state.currentTrackId;
+          const curRaw = state.tracks.find((t) => t.id === targetId);
           handlePlaybackFailure(curRaw, payload.message || '');
         }
         emitAudioEvent(type);

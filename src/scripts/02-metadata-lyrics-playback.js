@@ -697,6 +697,16 @@
       }
 
       function tracksHaveDistinctPaths(incoming, existing) {
+        if (!incoming || !existing) return false;
+        const ua = String(incoming.nativeUri || '').trim();
+        const ub = String(existing.nativeUri || '').trim();
+        if (ua && ub) return ua !== ub;
+        const npa = String(incoming.nativePath || '').trim();
+        const npb = String(existing.nativePath || '').trim();
+        if (npa && npb) return npa !== npb;
+        const rka = String(incoming.relKey || '').trim();
+        const rkb = String(existing.relKey || '').trim();
+        if (rka && rkb) return rka !== rkb;
         const pa = getTrackIdentityPath(incoming);
         const pb = getTrackIdentityPath(existing);
         return Boolean(pa && pb && pa !== pb);
@@ -716,12 +726,12 @@
             arr = [];
             map.set(key, arr);
           }
-          arr.push(trk);
+          if (!arr.includes(trk)) arr.push(trk);
         };
 
         const add = (t) => {
           if (!t || t.isRemote) return;
-          if (t.relKey) byRelKey.set(t.relKey, t);
+          if (t.relKey) pushList(byRelKey, t.relKey, t);
           if (t.nativeUri) byNativeUri.set(t.nativeUri, t);
           if (t.isNativeDoc && t.nativePath) byNativePath.set(t.nativePath, t);
           if (t.fileName) {
@@ -740,68 +750,131 @@
         return { byRelKey, byNativeUri, byNativePath, byBaseFileName, byMetaKey, add };
       }
 
-      function findDuplicateTrack({ nativePath = '', nativeUri = '', relKey = '', fileName = '', title = '', artist = '', album = '', index = null, checkVariant = false }) {
+      function findDuplicateTrack({ nativePath = '', nativeUri = '', relKey = '', fileName = '', fileSize = 0, lastModified = 0, title = '', artist = '', album = '', index = null, checkVariant = false, strictAmbiguity = false, exactPathOnly = false }) {
         const incoming = { nativePath, nativeUri, relKey };
         const baseFileName = fileName ? String(fileName).split('/').pop().toLowerCase() : '';
+        const incSize = Number(fileSize || 0);
+        const incMtime = Number(lastModified || 0);
         const nTitle = normTrackKey(title);
         const nArtist = normTrackKey(artist);
-        const canCompareMeta = Boolean(nTitle && nTitle !== '未知曲目' && nArtist && nArtist !== '未知歌手');
+        const nAlbum = normTrackKey(album);
+        const hasTitle = Boolean(nTitle && nTitle !== '未知曲目');
+        const hasArtist = Boolean(nArtist && nArtist !== '未知歌手');
+        const canCompareMeta = Boolean(hasTitle && hasArtist);
         const incomingVariant = checkVariant ? extractTrackVariantTag(title, album) : '';
+        const incomingHasPath = Boolean(getTrackIdentityPath(incoming));
 
-        const matchCandidateMeta = (t) => {
-          if (!t || t.isRemote) return false;
-          if (tracksHaveDistinctPaths(incoming, t)) return false;
-          if (checkVariant) {
+        const hasConflictingAttributes = (t) => {
+          if (!t || t.isRemote) return true;
+          if (tracksHaveDistinctPaths(incoming, t)) return true;
+          const exSize = Number(t.fileSize || 0);
+          if (incSize > 0 && exSize > 0 && incSize !== exSize) return true;
+          if (hasTitle || hasArtist || checkVariant) {
             const disp = getTrackDisplay(t);
-            if (extractTrackVariantTag(disp.title, disp.album) !== incomingVariant) return false;
+            const dt = normTrackKey(disp.title);
+            const da = normTrackKey(disp.artist);
+            if (hasTitle && dt && dt !== '未知曲目' && dt !== nTitle) return true;
+            if (hasArtist && da && da !== '未知歌手' && da !== nArtist) return true;
+            if (checkVariant && extractTrackVariantTag(disp.title, disp.album) !== incomingVariant) return true;
           }
-          return true;
+          return false;
+        };
+
+        const pickBestCandidate = (cands, allowFileNameFallback = false) => {
+          if (!cands || !cands.length) return undefined;
+          const valid = [];
+          for (const t of cands) {
+            if (!t || t.isRemote) continue;
+            if (hasConflictingAttributes(t)) continue;
+            if (allowFileNameFallback && !incomingHasPath && !canCompareMeta) {
+              const exSize = Number(t.fileSize || 0);
+              const sizeMatches = incSize > 0 && exSize > 0 && incSize === exSize;
+              const mtimeMatches = incMtime > 0 && Number(t.lastModified || 0) > 0 && Number(t.lastModified) === incMtime;
+              const exHasPath = Boolean(getTrackIdentityPath(t));
+              // Without path or metadata, refuse bare filename collision unless file size matches (or neither side has size/path and it's a legacy manifest)
+              if (!sizeMatches && !(mtimeMatches && !exHasPath) && (incSize > 0 || exSize > 0 || exHasPath)) {
+                continue;
+              }
+            } else if (allowFileNameFallback && incomingHasPath && !getTrackIdentityPath(t) && !canCompareMeta) {
+              // Legacy track missing path vs new file WITH path: only match when fileSize agrees (avoid binding B/01.mp3 onto legacy A/01.mp3)
+              const exSize = Number(t.fileSize || 0);
+              if (incSize > 0 && exSize > 0 && incSize !== exSize) continue;
+              if (!(incSize > 0 && exSize > 0 && incSize === exSize)) continue;
+            }
+            valid.push(t);
+          }
+          if (!valid.length) return undefined;
+          if (valid.length === 1) return valid[0];
+          if (nAlbum && nAlbum !== '未知专辑') {
+            const albMatches = valid.filter((t) => normTrackKey(getTrackDisplay(t).album) === nAlbum);
+            if (albMatches.length === 1) return albMatches[0];
+          }
+          if (baseFileName) {
+            const fnMatches = valid.filter((t) => t.fileName && String(t.fileName).split('/').pop().toLowerCase() === baseFileName);
+            if (fnMatches.length === 1) return fnMatches[0];
+          }
+          if (incSize > 0) {
+            const szMatches = valid.filter((t) => Number(t.fileSize || 0) === incSize);
+            if (szMatches.length === 1) return szMatches[0];
+          }
+          return strictAmbiguity ? undefined : valid[0];
         };
 
         if (index) {
-          if (relKey && index.byRelKey.has(relKey)) return index.byRelKey.get(relKey);
-          if (nativeUri && index.byNativeUri.has(nativeUri)) return index.byNativeUri.get(nativeUri);
-          if (nativePath && index.byNativePath.has(nativePath)) return index.byNativePath.get(nativePath);
-          if (baseFileName) {
-            const cands = index.byBaseFileName.get(baseFileName) || [];
+          // 1. Exact path / URI identity matches first (always verify no URI/path conflict!)
+          if (nativeUri && index.byNativeUri.has(nativeUri)) {
+            const hit = index.byNativeUri.get(nativeUri);
+            if (!tracksHaveDistinctPaths(incoming, hit)) return hit;
+          }
+          if (nativePath && index.byNativePath.has(nativePath)) {
+            const hit = index.byNativePath.get(nativePath);
+            if (!tracksHaveDistinctPaths(incoming, hit)) return hit;
+          }
+          if (relKey && index.byRelKey.has(relKey)) {
+            const cands = index.byRelKey.get(relKey) || [];
             for (const t of cands) {
               if (!tracksHaveDistinctPaths(incoming, t)) return t;
             }
           }
+          if (exactPathOnly) return undefined;
+          // 2. Metadata match (title + artist + variant) BEFORE bare filename so two "01.mp3" files pick the right song!
           if (canCompareMeta) {
-            const cands = index.byMetaKey.get(`${nTitle}\u0000${nArtist}`) || [];
-            for (const t of cands) {
-              if (matchCandidateMeta(t)) return t;
-            }
+            const metaHit = pickBestCandidate(index.byMetaKey.get(`${nTitle}\u0000${nArtist}`) || [], false);
+            if (metaHit) return metaHit;
+          }
+          // 3. Base filename fallback (guarded by path distinctness + file size + metadata conflict checks)
+          if (baseFileName) {
+            const fnHit = pickBestCandidate(index.byBaseFileName.get(baseFileName) || [], true);
+            if (fnHit) return fnHit;
           }
           return undefined;
         }
 
-        // 1. Exact path / URI identity matches first
+        // Non-indexed fallback path
         for (const t of state.tracks) {
           if (t.isRemote) continue;
-          if (relKey && t.relKey && t.relKey === relKey) return t;
-          if (nativeUri && t.nativeUri && t.nativeUri === nativeUri) return t;
-          if (nativePath && t.isNativeDoc && t.nativePath === nativePath) return t;
+          if (nativeUri && t.nativeUri && t.nativeUri === nativeUri && !tracksHaveDistinctPaths(incoming, t)) return t;
+          if (nativePath && t.isNativeDoc && t.nativePath === nativePath && !tracksHaveDistinctPaths(incoming, t)) return t;
+          if (relKey && t.relKey && t.relKey === relKey && !tracksHaveDistinctPaths(incoming, t)) return t;
+        }
+        if (exactPathOnly) return undefined;
+
+        if (canCompareMeta) {
+          const metaCands = state.tracks.filter((t) => {
+            if (!t || t.isRemote) return false;
+            const disp = getTrackDisplay(t);
+            return normTrackKey(disp.title) === nTitle && normTrackKey(disp.artist) === nArtist;
+          });
+          const metaHit = pickBestCandidate(metaCands, false);
+          if (metaHit) return metaHit;
         }
 
-        // 2. Base filename / metadata fallback ONLY when paths are not distinct
-        return state.tracks.find((t) => {
-          if (t.isRemote) return false;
-          if (tracksHaveDistinctPaths(incoming, t)) return false;
-          if (baseFileName && t.fileName && String(t.fileName).split('/').pop().toLowerCase() === baseFileName) {
-            return true;
-          }
-          if (canCompareMeta) {
-            const disp = getTrackDisplay(t);
-            if (normTrackKey(disp.title) === nTitle && normTrackKey(disp.artist) === nArtist) {
-              if (!checkVariant || extractTrackVariantTag(disp.title, disp.album) === incomingVariant) {
-                return true;
-              }
-            }
-          }
-          return false;
-        });
+        if (baseFileName) {
+          const fnCands = state.tracks.filter((t) => t && !t.isRemote && t.fileName && String(t.fileName).split('/').pop().toLowerCase() === baseFileName);
+          const fnHit = pickBestCandidate(fnCands, true);
+          if (fnHit) return fnHit;
+        }
+        return undefined;
       }
 
       async function reconcilePendingBackupManifest(importedTracks = []) {
@@ -813,15 +886,16 @@
         const existingIds = new Set(state.tracks.map((t) => t.id));
         const importIdx = createTrackLookupIndex(importedTracks);
         const remap = new Map();
+        const resolvedPendingKeys = [];
 
         for (const oldId of pendingIds) {
           if (existingIds.has(oldId)) {
-            delete pending[oldId];
+            resolvedPendingKeys.push(oldId);
             continue;
           }
           const info = pending[oldId];
           if (!info || typeof info !== 'object') {
-            delete pending[oldId];
+            resolvedPendingKeys.push(oldId);
             continue;
           }
           const match = findDuplicateTrack({
@@ -830,14 +904,41 @@
             artist: info.artist || '',
             album: info.album || '',
             index: importIdx,
-            checkVariant: true
+            checkVariant: true,
+            strictAmbiguity: true
           });
           if (match) {
             remap.set(oldId, match.id);
-            delete pending[oldId];
+            resolvedPendingKeys.push(oldId);
           }
         }
-        if (!remap.size) return 0;
+        if (!remap.size) {
+          if (resolvedPendingKeys.length) {
+            const prevPending = { ...pending };
+            for (const k of resolvedPendingKeys) delete pending[k];
+            const ok = await saveAppState(true);
+            if (!ok) state.pendingBackupManifest = prevPending;
+          }
+          return 0;
+        }
+
+        // Snapshot prior state so failed IndexedDB persistence rolls back cleanly and allows retry on next import
+        const cloneVal = (v) => {
+          try { return typeof structuredClone === 'function' ? structuredClone(v) : JSON.parse(JSON.stringify(v)); }
+          catch { return v; }
+        };
+        const rollbackSnap = {
+          playlists: cloneVal(state.playlists),
+          favoriteTrackIds: cloneVal(state.favoriteTrackIds),
+          customTrackOrder: cloneVal(state.customTrackOrder),
+          stats: cloneVal(state.stats),
+          lyricOffsets: cloneVal(state.lyricOffsets),
+          customMeta: cloneVal(state.customMeta),
+          customLyrics: cloneVal(state.customLyrics),
+          lyricNotes: cloneVal(state.lyricNotes),
+          trackLoudness: cloneVal(state.trackLoudness),
+          pendingBackupManifest: cloneVal(state.pendingBackupManifest)
+        };
 
         const mapId = (id) => remap.get(id) || id;
         const mapIdListUnique = (arr) => Array.isArray(arr) ? [...new Set(arr.map(mapId))] : arr;
@@ -876,8 +977,20 @@
         remapObjKeys(state.customLyrics, false);
         remapObjKeys(state.lyricNotes, false);
         remapObjKeys(state.trackLoudness, false);
+        for (const k of resolvedPendingKeys) delete state.pendingBackupManifest[k];
 
-        await saveAppState(true);
+        let persisted = false;
+        try {
+          persisted = await saveAppState(true);
+        } catch {
+          persisted = false;
+        }
+        if (!persisted) {
+          Object.assign(state, rollbackSnap);
+          showToast('备份曲目关联保存失败，已保留待关联记录（下次导入可自动重试）');
+          return 0;
+        }
+
         if (typeof renderPlaylists === 'function') renderPlaylists();
         if (typeof renderStats === 'function' && state.activeView === 'stats') renderStats();
         return remap.size;
@@ -1040,12 +1153,13 @@
         let updatedUriCount = 0;
         let skippedCount = 0;
         const trackIdx = createTrackLookupIndex(state.tracks);
-        const newlyAddedTracks = [];
+        const relinkCandidates = [];
 
         for (const item of files) {
           const fileName = item.name || '未知曲目';
           const fileUri = item.uri || '';
           const relKey = item.relKey || `${folderName}/${fileName}`;
+          const fileSize = Number(item.size || 0);
           const externalLrc = item.lrc || '';
           const nativeTitle = (item.title || '').trim();
           const nativeArtist = (item.artist || '').trim();
@@ -1073,8 +1187,10 @@
             relKey,
             nativeUri: fileUri,
             fileName,
+            fileSize,
             title: resolvedTitle,
             artist: resolvedArtist,
+            album: resolvedAlbum,
             index: trackIdx
           });
 
@@ -1087,6 +1203,10 @@
               trackIdx.add(existing);
               dirty = true;
               updatedUriCount++;
+            }
+            if (fileSize > 0 && !existing.fileSize) {
+              existing.fileSize = fileSize;
+              dirty = true;
             }
             if (nativeTitle && (!existing.title || existing.title === fallbackTitle || existing.title === '未知曲目')) {
               existing.title = nativeTitle;
@@ -1110,17 +1230,20 @@
               dirty = true;
             }
             if (dirty) await dbPut('tracks', toStorableTrackRecord(existing));
+            relinkCandidates.push(existing);
             skippedCount++;
             continue;
           }
 
+          const uniqueKey = fileUri && relKey ? `${relKey}\0${fileUri}` : (fileUri || relKey);
           const trk = {
-            id: `pick_${hashNativeKey(relKey)}_${fileName.length}`,
+            id: `pick_${hashNativeKey(uniqueKey)}_${fileName.length}`,
             isNativeDoc: true,
             relKey,
             nativeUri: fileUri,
             nativePath: '',
             fileName,
+            fileSize,
             title: resolvedTitle,
             artist: resolvedArtist,
             album: resolvedAlbum,
@@ -1133,12 +1256,12 @@
           };
           state.tracks.unshift(trk);
           trackIdx.add(trk);
-          newlyAddedTracks.push(trk);
+          relinkCandidates.push(trk);
           await dbPut('tracks', toStorableTrackRecord(trk));
           addedCount++;
         }
 
-        const relinkedCount = await reconcilePendingBackupManifest(newlyAddedTracks);
+        const relinkedCount = await reconcilePendingBackupManifest(relinkCandidates);
         refreshLibraryQueueIfAppropriate();
         renderLibrary();
         if (!state.currentTrackId && state.queue.length) {
@@ -1173,7 +1296,11 @@
           const failedDirs = [];
 
           const walkDir = async (relDir, depth = 0) => {
-            if (depth > 4) return;
+            if (depth > 4) {
+              // Unvisited deeper subtree must be preserved (never treat skipped depth as deleted!)
+              failedDirs.push(relDir);
+              return;
+            }
             let entries = [];
             try {
               const res = await Filesystem.readdir({ path: relDir, directory: 'DOCUMENTS' });
@@ -1272,6 +1399,7 @@
                 dirty = true;
               }
               if (dirty) await dbPut('tracks', toStorableTrackRecord(existing));
+              newlyAddedTracks.push(existing);
               skippedCount++;
               continue;
             }
@@ -2371,6 +2499,7 @@
         if (!hasNativeAudioBridge()) return;
         const seq = ++nativeNextUpSeq;
         const postClear = () => {
+          nativeAudioState.scheduledNextTrackId = '';
           postNativeAudioMessage({ action: 'setNextUp', trackId: null });
         };
         if (!state.currentTrackId || !state.queue || !state.queue.length || state.sleepStopAfterTrack) {
@@ -2426,6 +2555,7 @@
             ? state.trackLoudness[nextRaw.id]
             : 1;
 
+        nativeAudioState.scheduledNextTrackId = nextRaw.id;
         postNativeAudioMessage({
           action: 'setNextUp',
           forTrackId: state.currentTrackId,
@@ -2500,9 +2630,13 @@
         }
 
         finalizeLoudnessMeasurement(state.currentTrackId);
+        const isNowPlaying = payload.isPlaying !== false;
         state.currentTrackId = nextId;
-        state.isPlaying = true;
-        state.consecutivePlayFailures = 0;
+        state.isPlaying = isNowPlaying;
+        nativeAudioState.scheduledNextTrackId = '';
+        if (isNowPlaying) {
+          state.consecutivePlayFailures = 0;
+        }
         pendingNativePlaySeq = 0;
         pendingNativePlayTrackId = '';
         if (payload.fromCache) rawTrack._fromOfflineCache = true;
@@ -2566,7 +2700,12 @@
         }
 
         resetLoudnessAccumulator(nextId);
-        recordTrackPlay(nextId);
+        if (isNowPlaying) {
+          recordTrackPlay(nextId);
+        } else {
+          pendingNativePlaySeq = ++loadSeq;
+          pendingNativePlayTrackId = nextId;
+        }
         updatePlayStateUI();
         patchLibraryActiveTrack();
         renderQueue();

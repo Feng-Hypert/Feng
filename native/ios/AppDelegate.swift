@@ -8,6 +8,7 @@ import WidgetKit
 import AVKit
 import CoreMedia
 import CoreVideo
+import Security
 
 // Native iOS Picture-in-Picture Floating Desktop Lyrics Bar (AVSampleBufferDisplayLayer, 24fps R->L smooth marquee)
 @available(iOS 15.0, *)
@@ -1410,6 +1411,7 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
             ucc.add(self, name: "fengDock")
             ucc.add(self, name: "fengFolder")
             ucc.add(self, name: "fengExport")
+            ucc.add(self, name: "fengSecret")
             for extraName in FengRemoteMediaBridge.optionalBridgeNames {
                 ucc.add(self, name: extraName)
             }
@@ -1663,6 +1665,52 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
     }
 
     // Backup export: write JSON to temp file and present system Files export picker.
+    private func handleSecretStoreMessage(_ body: [String: Any]) {
+        let action = (body["action"] as? String) ?? ""
+        let key = (body["key"] as? String) ?? ""
+        let reqId = (body["reqId"] as? String) ?? ""
+        let service = "com.feng.music.secrets"
+        guard !key.isEmpty else {
+            dispatchJSONToWeb("__fengSecretResult", payload: ["reqId": reqId, "ok": false, "value": ""])
+            return
+        }
+        let baseQuery: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: key
+        ]
+        if action == "set" {
+            let val = (body["value"] as? String) ?? ""
+            guard let data = val.data(using: .utf8) else {
+                dispatchJSONToWeb("__fengSecretResult", payload: ["reqId": reqId, "ok": false, "value": ""])
+                return
+            }
+            SecItemDelete(baseQuery as CFDictionary)
+            var addQuery = baseQuery
+            addQuery[kSecValueData as String] = data
+            addQuery[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+            let status = SecItemAdd(addQuery as CFDictionary, nil)
+            dispatchJSONToWeb("__fengSecretResult", payload: ["reqId": reqId, "ok": status == errSecSuccess, "value": ""])
+        } else if action == "get" {
+            var getQuery = baseQuery
+            getQuery[kSecReturnData as String] = true
+            getQuery[kSecMatchLimit as String] = kSecMatchLimitOne
+            var item: CFTypeRef?
+            let status = SecItemCopyMatching(getQuery as CFDictionary, &item)
+            if status == errSecSuccess, let data = item as? Data, let str = String(data: data, encoding: .utf8) {
+                dispatchJSONToWeb("__fengSecretResult", payload: ["reqId": reqId, "ok": true, "value": str])
+            } else {
+                dispatchJSONToWeb("__fengSecretResult", payload: ["reqId": reqId, "ok": false, "value": ""])
+            }
+        } else if action == "delete" {
+            let status = SecItemDelete(baseQuery as CFDictionary)
+            let ok = (status == errSecSuccess || status == errSecItemNotFound)
+            dispatchJSONToWeb("__fengSecretResult", payload: ["reqId": reqId, "ok": ok, "value": ""])
+        } else {
+            dispatchJSONToWeb("__fengSecretResult", payload: ["reqId": reqId, "ok": false, "value": ""])
+        }
+    }
+
     private func exportDocument(filename: String, content: String) {
         DispatchQueue.main.async {
             let safeName = (filename as NSString).lastPathComponent
@@ -2865,13 +2913,15 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
             newPlayer.rate = currentRate
             updateNowPlayingInfo(saveCoverToWidget: true)
             if isAutoAdvance {
-                sendEvent("autoAdvanced", extra: ["trackId": incomingTid, "duration": currentDuration])
+                sendEvent("autoAdvanced", extra: ["trackId": incomingTid, "duration": currentDuration, "isPlaying": true])
             } else {
-                sendEvent("play", extra: [:])
-                sendEvent("playing", extra: [:])
+                sendEvent("play", extra: ["trackId": incomingTid])
             }
         } else {
             updateNowPlayingInfo(saveCoverToWidget: true)
+            if isAutoAdvance {
+                sendEvent("autoAdvanced", extra: ["trackId": incomingTid, "duration": currentDuration, "isPlaying": false])
+            }
         }
     }
 
@@ -3252,6 +3302,13 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
             return
         }
 
+        if message.name == "fengSecret" {
+            if let body = message.body as? [String: Any] {
+                handleSecretStoreMessage(body)
+            }
+            return
+        }
+
         if message.name == "fengFolder" {
             if let body = message.body as? [String: Any],
                let action = body["action"] as? String {
@@ -3327,10 +3384,13 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
             if let tid = body["trackId"] as? String, !tid.isEmpty,
                let urlStr = body["url"] as? String, !urlStr.isEmpty {
                 nextUpPayload = body
-                if (gaplessEnabled || (fxFadeEnabled && fxFadeSecs >= 0.5)) && useEnginePlayer, let rawNextURL = URL(string: urlStr) {
-                    if rawNextURL.isFileURL {
-                        enginePlayer.armNextGapless(url: rawNextURL, trackId: tid)
-                    }
+                if (gaplessEnabled || (fxFadeEnabled && fxFadeSecs >= 0.5)) && useEnginePlayer,
+                   let rawNextURL = URL(string: urlStr),
+                   rawNextURL.isFileURL {
+                    enginePlayer.armNextGapless(url: rawNextURL, trackId: tid)
+                } else {
+                    // Always clear any prior local-engine schedule when next track cannot be handled by AVAudioEngine (e.g. HTTPS stream)
+                    enginePlayer.clearArmedNext()
                 }
             } else {
                 nextUpPayload = nil

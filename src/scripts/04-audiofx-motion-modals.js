@@ -5035,26 +5035,47 @@
         let importedCount = 0;
         let skippedDupCount = 0;
         const trackIdx = createTrackLookupIndex(state.tracks);
-        const newlyImportedTracks = [];
+        const relinkCandidates = [];
 
         for (const entry of audioEntries) {
           const file = entry.file;
           try {
             const relKey = String(file.webkitRelativePath || '').replace(/\\/g, '/').trim();
-            const preDup = findDuplicateTrack({ relKey, fileName: file.name, index: trackIdx });
+            const fileSize = Number(file.size || 0);
+            const lastModified = Number(file.lastModified || 0);
+            // Pre-metadata shortcut ONLY on exact relative path match so distinct same-named files without relKey never collide before reading tags!
+            const preDup = relKey
+              ? findDuplicateTrack({ relKey, fileName: file.name, fileSize, lastModified, index: trackIdx, exactPathOnly: true })
+              : undefined;
             if (preDup) {
               sessionFileMap.set(preDup.id, file);
               if (entry.fileHandle && !preDup.fileHandle) {
                 preDup.fileHandle = entry.fileHandle;
                 await dbPut('tracks', toStorableTrackRecord(preDup));
               }
+              relinkCandidates.push(preDup);
               skippedDupCount++;
               continue;
             }
             const meta = await readMetadataFromFile(file);
-            const metaDup = findDuplicateTrack({ relKey, fileName: file.name, title: meta.title, artist: meta.artist, index: trackIdx });
+            const metaDup = findDuplicateTrack({
+              relKey,
+              fileName: file.name,
+              fileSize,
+              lastModified,
+              title: meta.title,
+              artist: meta.artist,
+              album: meta.album,
+              index: trackIdx,
+              strictAmbiguity: true
+            });
             if (metaDup) {
               sessionFileMap.set(metaDup.id, file);
+              if (entry.fileHandle && !metaDup.fileHandle) {
+                metaDup.fileHandle = entry.fileHandle;
+                await dbPut('tracks', toStorableTrackRecord(metaDup));
+              }
+              relinkCandidates.push(metaDup);
               skippedDupCount++;
               continue;
             }
@@ -5070,8 +5091,8 @@
               id,
               relKey: relKey || '',
               fileName: file.name,
-              fileSize: file.size || 0,
-              lastModified: file.lastModified || 0,
+              fileSize,
+              lastModified,
               fileHandle: entry.fileHandle || null,
               title: meta.title,
               artist: meta.artist,
@@ -5088,14 +5109,14 @@
             sessionFileMap.set(id, file);
             state.tracks.unshift(trackRecord);
             trackIdx.add(trackRecord);
-            newlyImportedTracks.push(trackRecord);
+            relinkCandidates.push(trackRecord);
             await dbPut('tracks', toStorableTrackRecord(trackRecord));
             importedCount++;
             await new Promise((r) => setTimeout(r, 15));
           } catch {}
         }
 
-        const relinkedCount = await reconcilePendingBackupManifest(newlyImportedTracks);
+        const relinkedCount = await reconcilePendingBackupManifest(relinkCandidates);
         refreshLibraryQueueIfAppropriate();
         renderLibrary();
         if (!state.currentTrackId && state.queue.length) {
