@@ -4857,6 +4857,7 @@
               const digest = await localFileDigest(job.file);
               if (digest && state.tracks.some((t) => t.id === job.trackRecord.id) && !job.trackRecord.contentDigest) {
                 job.trackRecord.contentDigest = digest;
+                job.trackRecord.contentDigestPending = false;
                 await dbPut('tracks', toStorableTrackRecord(job.trackRecord));
               }
               await new Promise((r) => setTimeout(r, 40));
@@ -4889,6 +4890,16 @@
           try { previous = await track.fileHandle.getFile(); } catch {}
         }
         if (!previous || typeof previous.slice !== 'function') {
+          const isPendingDigest = Boolean(track.contentDigestPending);
+          // Pending background digest interrupted by reload: NEVER weak-match during import/batch relink.
+          // Only allow rescue if the user explicitly clicked this exact broken track to relink it.
+          if (isPendingDigest) {
+            return Boolean(
+              manual === 'explicit' &&
+              !track.contentDigest &&
+              (!track.importProbe || (probe && probe === track.importProbe))
+            );
+          }
           // Only an explicit, unambiguous manual relink may use a legacy partial probe.
           if (manual && !track.contentDigest && (!track.importProbe || (probe && probe === track.importProbe))) return true;
           if (file.size <= 256 * 1024 && probe && probe === track.importProbe) return true;
@@ -5021,14 +5032,20 @@
             if (existing) {
               sessionFileMap.set(existing.id, file);
               const needsDigest = !existing.contentDigest || existing.contentDigest.startsWith('full:');
-              if (entry.fileHandle || existing.lastModified !== lastModified || (needsDigest && fileSize <= 8 * 1024 * 1024)) {
-                if (needsDigest && fileSize <= 8 * 1024 * 1024) existing.contentDigest = await localFileDigest(file);
+              const willQueueBg = needsDigest && fileSize > 8 * 1024 * 1024 && Boolean(globalThis.crypto?.subtle);
+              if (entry.fileHandle || existing.lastModified !== lastModified || (needsDigest && fileSize <= 8 * 1024 * 1024) || (willQueueBg && !existing.contentDigestPending)) {
+                if (needsDigest && fileSize <= 8 * 1024 * 1024) {
+                  existing.contentDigest = await localFileDigest(file);
+                  existing.contentDigestPending = false;
+                } else if (willQueueBg) {
+                  if (existing.contentDigest && existing.contentDigest.startsWith('full:')) existing.contentDigest = '';
+                  existing.contentDigestPending = true;
+                }
                 if (entry.fileHandle) existing.fileHandle = entry.fileHandle;
                 existing.lastModified = lastModified;
                 await dbPut('tracks', toStorableTrackRecord(existing));
               }
-              if (needsDigest && fileSize > 8 * 1024 * 1024) {
-                if (existing.contentDigest && existing.contentDigest.startsWith('full:')) existing.contentDigest = '';
+              if (willQueueBg) {
                 scheduleBackgroundContentDigest(existing, file);
               }
               relinkCandidates.push(existing);
@@ -5044,6 +5061,7 @@
             const id = `trk_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 
             const inlineDigest = fileSize <= 8 * 1024 * 1024 ? await localFileDigest(file) : '';
+            const willHashBg = !inlineDigest && fileSize > 8 * 1024 * 1024 && Boolean(globalThis.crypto?.subtle);
             const trackRecord = {
               id,
               relKey: relKey || '',
@@ -5053,6 +5071,7 @@
               fileHandle: entry.fileHandle || null,
               importProbe: meta.importProbe || '',
               contentDigest: inlineDigest,
+              contentDigestPending: willHashBg,
               title: meta.title,
               artist: meta.artist,
               album: meta.album,
@@ -5070,7 +5089,7 @@
             trackIdx.add(trackRecord);
             relinkCandidates.push(trackRecord);
             await dbPut('tracks', toStorableTrackRecord(trackRecord));
-            if (!inlineDigest && fileSize > 8 * 1024 * 1024) {
+            if (willHashBg) {
               scheduleBackgroundContentDigest(trackRecord, file);
             }
             importedCount++;
@@ -5111,6 +5130,12 @@
           if (!byName.has(nameKey)) byName.set(nameKey, []);
           byName.get(nameKey).push(trk);
         }
+        const isSingleFilePick = files.length === 1;
+        const selectedNameSizeCounts = new Map();
+        for (const file of files) {
+          const nsKey = `${String(file.name || '').toLowerCase()}\0${file.size}`;
+          selectedNameSizeCounts.set(nsKey, (selectedNameSizeCounts.get(nsKey) || 0) + 1);
+        }
         let matchedCount = 0;
         for (const file of files) {
           const nameKey = String(file.name || '').toLowerCase();
@@ -5118,9 +5143,27 @@
           if (!candidates.length) continue;
           let probe = '';
           try { probe = (await readMetadataFromFile(file)).importProbe; } catch { continue; }
+          const sameNameSizeCount = selectedNameSizeCounts.get(`${nameKey}\0${file.size}`) || 1;
+          const explicitTarget = (isSingleFilePick && pendingId)
+            ? candidates.find(t => t.id === pendingId)
+            : null;
           let matches = [];
           for (const candidate of candidates) {
-            if (await matchesLocalFile(candidate, file, probe, null, candidates.length === 1)) matches.push(candidate);
+            const hasStrongIdentity = Boolean(candidate.contentDigest || sessionFileMap.get(candidate.id) || candidate.fileHandle);
+            if (!hasStrongIdentity && sameNameSizeCount > 1) continue;
+            if (explicitTarget && candidate !== explicitTarget && !hasStrongIdentity) continue;
+            if (await matchesLocalFile(candidate, file, probe, null, false)) matches.push(candidate);
+          }
+          if (!matches.length && isSingleFilePick) {
+            if (explicitTarget) {
+              if (await matchesLocalFile(explicitTarget, file, probe, null, 'explicit')) {
+                matches = [explicitTarget];
+              }
+            } else if (candidates.length === 1) {
+              if (await matchesLocalFile(candidates[0], file, probe, null, true)) {
+                matches = [candidates[0]];
+              }
+            }
           }
           if (matches.length > 1) matches = matches.filter(t => t.lastModified === file.lastModified);
           if (matches.length !== 1) continue;
@@ -5132,11 +5175,16 @@
           trk.importProbe = probe;
           if (file.size <= 8 * 1024 * 1024) {
             trk.contentDigest = await localFileDigest(file) || trk.contentDigest || '';
+            trk.contentDigestPending = false;
           } else {
-            trk.contentDigest = trk.contentDigest && !trk.contentDigest.startsWith('full:') ? trk.contentDigest : '';
-            scheduleBackgroundContentDigest(trk, file);
+            const hasCanonical = Boolean(trk.contentDigest && !trk.contentDigest.startsWith('full:'));
+            trk.contentDigest = hasCanonical ? trk.contentDigest : '';
+            trk.contentDigestPending = !hasCanonical && Boolean(globalThis.crypto?.subtle);
           }
           await dbPut('tracks', toStorableTrackRecord(trk));
+          if (trk.contentDigestPending) {
+            scheduleBackgroundContentDigest(trk, file);
+          }
           matchedCount++;
         }
         renderLibrary();
