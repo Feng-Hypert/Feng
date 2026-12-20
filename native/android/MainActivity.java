@@ -1547,6 +1547,7 @@ public class MainActivity extends BridgeActivity {
         widgetHost = new WeakReference<>(this);
         if (getBridge() != null && getBridge().getWebView() != null) {
             getBridge().getWebView().addJavascriptInterface(new FengFolderJsBridge(), "FengAndroidBridge");
+            getBridge().getWebView().setVerticalScrollBarEnabled(false);
         }
         handleWidgetIntent(getIntent());
         invokeOptionalAuthReturnIntent(getIntent());

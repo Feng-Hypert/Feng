@@ -1405,6 +1405,7 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
         if !isAttached {
             isAttached = true
             self.webView = wv
+            wv.scrollView.showsVerticalScrollIndicator = false
             let ucc = wv.configuration.userContentController
             ucc.add(self, name: "fengMedia")
             ucc.add(self, name: "fengAudio")

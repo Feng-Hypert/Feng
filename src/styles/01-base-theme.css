@@ -104,6 +104,52 @@
     }
 
     /* Library List Mode Top-Left 4-Action Liquid Glass Radial Fan */
+    #view-library:not(.is-scrolled) #btn-lib-scroll-top,
+    #view-library.is-scrolled #btn-lib-locate {
+      display: none;
+    }
+    #lib-tl-fan:not(.is-open) .lib-fan-item {
+      pointer-events: none;
+      visibility: hidden;
+    }
+    /* Reserve the arc's footprint smoothly without moving the trigger or the list. */
+    #lib-fan-expanded-slot {
+      transition: margin-right 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .lib-filter-tabs {
+      transition: margin-left 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .lib-tab-btn {
+      transition: padding-inline 0.24s cubic-bezier(0.22, 1, 0.36, 1), color 0.18s ease, background-color 0.18s ease;
+    }
+    #library-subtitle {
+      transition: opacity 0.2s ease, visibility 0.2s ease;
+    }
+    .lib-fan-open #lib-fan-expanded-slot {
+      margin-right: 68px;
+    }
+    .lib-fan-open .lib-filter-tabs {
+      margin-left: 104px;
+    }
+    @media (max-width: 480px) {
+      .lib-fan-open .lib-tab-btn {
+        padding-inline: clamp(7px, calc(11vw - 26px), 16px);
+      }
+      .lib-fan-open #library-subtitle {
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+      }
+      .lib-fan-open .lib-logo-classic {
+        font-size: clamp(15px, calc(12vw - 20px), 27px);
+      }
+      .lib-fan-open .lib-logo-glass-serif {
+        font-size: clamp(17px, calc(13vw - 22px), 30px);
+      }
+      .lib-fan-open .lib-logo-pixel-img {
+        height: clamp(34px, calc(11vw - 4px), 48px);
+      }
+    }
     .lib-radial-fan {
       position: relative;
       display: inline-flex;
@@ -177,6 +223,7 @@
       transition:
         transform 0.26s cubic-bezier(0.4, 0, 0.2, 1) var(--fan-close-delay, 0ms),
         opacity 0.18s ease var(--fan-close-delay, 0ms),
+        visibility 0s linear 0.36s,
         border-color 0.45s ease,
         background 0.45s ease,
         box-shadow 0.45s ease,
@@ -564,6 +611,43 @@
         0 18px 42px rgba(0, 0, 0, 0.50);
     }
 
+    .sheet-close, .sheet-clear {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      height: 34px;
+      border-radius: 9999px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .sheet-close { width: 34px; }
+    .sheet-clear { padding: 0 15px; }
+    .sheet-grip {
+      display: block;
+      position: relative;
+      z-index: 3;
+      width: 40px;
+      height: 4px;
+      padding: 0;
+      border-radius: 999px;
+      background: rgb(255 255 255 / 32%);
+      cursor: grab;
+      touch-action: none;
+      user-select: none;
+      -webkit-touch-callout: none;
+    }
+    /* A generous finger target without increasing the space above the title. */
+    .sheet-grip::before {
+      content: '';
+      position: absolute;
+      inset: -15px -20px;
+    }
+    .sheet-grip:active {
+      background: rgb(var(--fg-accent-glow-rgb, 147, 217, 252));
+      cursor: grabbing;
+    }
+    .liquid-sheet.sheet-moving { transition: none !important; }
     .liquid-sheet {
       background: linear-gradient(155deg, rgba(255, 255, 255, 0.12) 0%, rgba(20, 26, 40, 0.52) 45%, rgba(10, 14, 24, 0.62) 100%);
       backdrop-filter: blur(24px) saturate(175%);
@@ -601,11 +685,6 @@
       box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.46), 0 10px 26px rgba(56, 189, 248, 0.24);
       color: #ffffff;
     }
-    .queue-row-zipper-focus {
-      transform: scale(0.945) !important;
-      background: rgba(255, 255, 255, 0.14) !important;
-      border-color: rgba(186, 230, 253, 0.42) !important;
-    }
     .sheet-primary-cta:hover {
       background: linear-gradient(135deg, rgba(125, 211, 252, 0.56), rgba(56, 189, 248, 0.44));
     }
@@ -636,11 +715,13 @@
       transform: scale(1);
     }
 
-    /* Hide Scrollbars */
-    .no-scrollbar::-webkit-scrollbar {
+    /* Keep touch, wheel and keyboard scrolling available. */
+    *::-webkit-scrollbar {
+      width: 0;
+      height: 0;
       display: none;
     }
-    .no-scrollbar {
+    * {
       -ms-overflow-style: none;
       scrollbar-width: none;
     }
@@ -1491,12 +1572,137 @@
     .is-scrolled .collapsible-compact-bar button {
       pointer-events: auto;
     }
+    /* Clickable 3-Style Library Header Wordmark (Classic / Tilted-Star White Glass Serif / Pixel Gothic) */
+    .lib-logo-btn {
+      position: relative;
+      height: 50px;
+      padding: 0 4px;
+      border: 0;
+      background: transparent;
+      cursor: pointer;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      transition: transform 0.2s var(--ease-spring-pop, cubic-bezier(0.34, 1.48, 0.64, 1));
+    }
+    .lib-logo-btn:active {
+      transform: scale(0.95);
+    }
+    .lib-logo-face {
+      display: none;
+      align-items: center;
+      justify-content: center;
+      max-width: 100%;
+    }
+    .lib-logo-btn[data-logo-style="classic"] .lib-logo-classic,
+    .lib-logo-btn[data-logo-style="glass-serif"] .lib-logo-glass-serif,
+    .lib-logo-btn[data-logo-style="pixel-gothic"] .lib-logo-pixel-gothic {
+      display: inline-flex;
+    }
+    .lib-logo-btn.is-logo-switching .lib-logo-face {
+      animation: libLogoFaceEnter 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    @keyframes libLogoFaceEnter {
+      0% {
+        opacity: 0;
+        transform: translate3d(0, 5px, 0) scale(0.92);
+        filter: blur(4px);
+      }
+      100% {
+        opacity: 1;
+        transform: translate3d(0, 0, 0) scale(1);
+        filter: blur(0);
+      }
+    }
+    .lib-logo-classic {
+      margin: 0;
+      font-size: clamp(23px, 6.9vw, 31px);
+      font-weight: 800;
+      letter-spacing: 0.015em;
+      line-height: 1.04;
+      color: #ffffff;
+      white-space: nowrap;
+      text-shadow: 0 2px 12px rgba(0, 0, 0, 0.28);
+      transition: font-size 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .lib-logo-glass-serif {
+      position: relative;
+      font-family: 'Didot', 'Bodoni MT', 'Sitka Display', 'Baskerville', 'Georgia', serif;
+      font-style: italic;
+      font-weight: 400;
+      font-size: clamp(28px, 7.8vw, 35px);
+      letter-spacing: 0.03em;
+      line-height: 1;
+      padding: 0.14em 0.22em;
+      white-space: nowrap;
+      transition: font-size 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .lib-logo-serif-halo {
+      position: absolute;
+      inset: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0.14em 0.22em;
+      color: rgba(255, 255, 255, 0.60);
+      filter: blur(8px);
+      opacity: 0.40;
+      pointer-events: none;
+      z-index: 1;
+    }
+    .lib-logo-serif-word {
+      position: relative;
+      z-index: 2;
+      color: rgba(255, 255, 255, 0.96);
+      text-shadow: 0 0 12px rgba(255, 255, 255, 0.24), 0 2px 10px rgba(0, 0, 0, 0.28);
+    }
+    .lib-logo-star-i {
+      position: relative;
+      display: inline-block;
+    }
+    .lib-logo-star-dot {
+      position: absolute;
+      top: 0.16em;
+      left: 0.26em;
+      width: 0.34em;
+      height: 0.34em;
+      overflow: visible;
+      pointer-events: none;
+      transform: translate(-50%, -50%) rotate(15deg);
+      filter: drop-shadow(0 0 5px var(--aurora-1, rgba(56, 189, 248, 0.85)));
+      animation: libLogoStarPulse 3.8s ease-in-out infinite;
+    }
+    @keyframes libLogoStarPulse {
+      0%, 100% {
+        transform: translate(-50%, -50%) rotate(15deg) scale(1);
+        opacity: 0.94;
+      }
+      50% {
+        transform: translate(-50%, -50%) rotate(19deg) scale(1.14);
+        opacity: 1;
+      }
+    }
+    .lib-logo-pixel-gothic {
+      height: 50px;
+      padding: 0 2px;
+    }
+    .lib-logo-pixel-img {
+      height: clamp(44px, 12.2vw, 56px);
+      width: auto;
+      max-width: 100%;
+      object-fit: contain;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      filter: drop-shadow(0 2px 10px rgba(0, 0, 0, 0.36));
+      transition: height 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
     /* Constant top padding prevents scroll-jump / layout-thrash when header collapses */
     .lib-scroll-pad {
-      padding-top: calc(var(--safe-top) + 114px);
+      padding-top: calc(var(--safe-top) + 128px);
     }
     #view-library.has-agg-search .lib-scroll-pad {
-      padding-top: calc(var(--safe-top) + 148px);
+      padding-top: calc(var(--safe-top) + 164px);
     }
     .pl-scroll-pad {
       padding-top: calc(var(--safe-top) + 84px);

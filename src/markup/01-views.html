@@ -1,12 +1,8 @@
     <!-- ==================== VIEW 1: LIBRARY (曲库 + 专辑/歌手筛选) ==================== -->
     <section id="view-library" class="app-view relative flex-1 flex flex-col overflow-hidden">
-      <!-- Borderless Compact Collapsed Header (left ↑ Back-to-Top + centered 曲库/专辑/歌手 + right Search icon) -->
+    <!-- Compact header shares the library fan with the expanded header. -->
       <div class="collapsible-compact-bar px-4 sm:px-6 items-center justify-between shrink-0" style="padding-top: calc(var(--safe-top) + 10px);">
-        <button id="btn-lib-scroll-top" class="fg-adaptive-orb w-10 h-10 rounded-full flex items-center justify-center shrink-0" title="返回顶部" aria-label="返回顶部">
-          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M12 19V5m0 0l-6 6m6-6l6 6" />
-          </svg>
-        </button>
+      <div id="lib-fan-compact-slot" class="flex w-10 h-10 shrink-0"></div>
         <span id="lib-compact-title" class="text-base font-bold tracking-tight text-white">曲库</span>
         <button id="btn-open-search-compact" class="fg-adaptive-orb w-10 h-10 rounded-full flex items-center justify-center shrink-0" title="搜索" aria-label="搜索">
           <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
@@ -17,38 +13,49 @@
       </div>
 
       <div class="collapsible-expanded-area shrink-0">
-      <!-- Option A Unified Minimal Top Bar: Top-Left 4-Action Radial Fan | Centered Title | Top-Right Search Orb -->
-      <header class="px-4 sm:px-6 pb-2 flex items-center justify-between gap-2 shrink-0" style="padding-top: calc(var(--safe-top) + 10px);">
-        <div id="lib-tl-fan" class="lib-radial-fan shrink-0" aria-label="曲库快捷多功能扇形菜单">
-          <div class="lib-fan-arc">
-            <button id="btn-lib-locate" type="button" class="lib-fan-item" style="--fan-x:68px;--fan-y:-4px;--fan-delay:0ms;--fan-close-delay:90ms;" title="定位当前正在播放" aria-label="定位当前正在播放">
-              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="3"/><path stroke-linecap="round" d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg>
-            </button>
-            <button id="btn-lib-sort" type="button" class="lib-fan-item" style="--fan-x:59px;--fan-y:33px;--fan-delay:36ms;--fan-close-delay:60ms;" title="视图模式与排序" aria-label="视图模式与排序">
-              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.6"/><rect x="14" y="3" width="7" height="7" rx="1.6"/><rect x="3" y="14" width="7" height="7" rx="1.6"/><path d="M14 15.5h7M14 19.5h4.5"/></svg>
-            </button>
-            <button id="btn-lib-multiselect" type="button" class="lib-fan-item" style="--fan-x:31px;--fan-y:60px;--fan-delay:72ms;--fan-close-delay:30ms;" title="多选歌曲" aria-label="多选">
-              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path stroke-linecap="round" stroke-linejoin="round" d="M9 11l3 3L22 4"/><path stroke-linecap="round" stroke-linejoin="round" d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>
-            </button>
-            <button id="btn-daily-fortune" type="button" class="lib-fan-item lib-fan-item-fortune" style="--fan-x:-6px;--fan-y:67px;--fan-delay:108ms;--fan-close-delay:0ms;" title="今日音乐签" aria-label="今日音乐签">
-              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"/></svg>
+      <!-- Row 1: Top-Left 4-Action Radial Fan | Clickable 3-Style FENG MUSIC Wordmark | Top-Right Search Orb -->
+      <header class="px-4 sm:px-6 pb-2.5 flex items-center justify-between gap-2 shrink-0" style="padding-top: calc(var(--safe-top) + 10px);">
+        <div id="lib-fan-expanded-slot" class="flex w-10 h-10 shrink-0">
+          <div id="lib-tl-fan" class="lib-radial-fan shrink-0" aria-label="曲库快捷多功能扇形菜单">
+            <div class="lib-fan-arc">
+              <button id="btn-lib-scroll-top" type="button" class="lib-fan-item" style="--fan-x:68px;--fan-y:-4px;--fan-delay:0ms;--fan-close-delay:90ms;" title="返回顶部" aria-label="返回顶部">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path stroke-linecap="round" stroke-linejoin="round" d="M12 19V5m0 0l-6 6m6-6l6 6"/></svg>
+              </button>
+              <button id="btn-lib-locate" type="button" class="lib-fan-item" style="--fan-x:68px;--fan-y:-4px;--fan-delay:0ms;--fan-close-delay:90ms;" title="定位当前正在播放" aria-label="定位当前正在播放">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="3"/><path stroke-linecap="round" d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg>
+              </button>
+              <button id="btn-daily-fortune" type="button" class="lib-fan-item lib-fan-item-fortune" style="--fan-x:59px;--fan-y:33px;--fan-delay:36ms;--fan-close-delay:60ms;" title="今日音乐签" aria-label="今日音乐签">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"/></svg>
+              </button>
+              <button id="btn-lib-multiselect" type="button" class="lib-fan-item" style="--fan-x:31px;--fan-y:60px;--fan-delay:72ms;--fan-close-delay:30ms;" title="多选歌曲" aria-label="多选">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path stroke-linecap="round" stroke-linejoin="round" d="M9 11l3 3L22 4"/><path stroke-linecap="round" stroke-linejoin="round" d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>
+              </button>
+              <button id="btn-lib-sort" type="button" class="lib-fan-item" style="--fan-x:-6px;--fan-y:67px;--fan-delay:108ms;--fan-close-delay:0ms;" title="视图模式与排序" aria-label="视图模式与排序">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.6"/><rect x="14" y="3" width="7" height="7" rx="1.6"/><rect x="3" y="14" width="7" height="7" rx="1.6"/><path d="M14 15.5h7M14 19.5h4.5"/></svg>
+              </button>
+            </div>
+            <button id="btn-lib-tl-menu" type="button" class="lib-fan-trigger fg-adaptive-orb w-10 h-10 rounded-full flex items-center justify-center" title="展开曲库工具菜单" aria-label="展开曲库工具菜单" aria-expanded="false">
+              <svg class="lib-fan-icon-open w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="4" y="4" width="6.5" height="6.5" rx="1.8"/>
+                <rect x="13.5" y="4" width="6.5" height="6.5" rx="1.8"/>
+                <rect x="4" y="13.5" width="6.5" height="6.5" rx="1.8"/>
+                <rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.8"/>
+              </svg>
+              <svg class="lib-fan-icon-close w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></svg>
             </button>
           </div>
-          <button id="btn-lib-tl-menu" type="button" class="lib-fan-trigger fg-adaptive-orb w-10 h-10 rounded-full flex items-center justify-center" title="展开曲库工具菜单" aria-label="展开曲库工具菜单" aria-expanded="false">
-            <svg class="lib-fan-icon-open w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="4" y="4" width="6.5" height="6.5" rx="1.8"/>
-              <rect x="13.5" y="4" width="6.5" height="6.5" rx="1.8"/>
-              <rect x="4" y="13.5" width="6.5" height="6.5" rx="1.8"/>
-              <rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.8"/>
-            </svg>
-            <svg class="lib-fan-icon-close w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></svg>
-          </button>
         </div>
 
-        <div class="min-w-0 flex-1 text-center px-1">
-          <h1 id="library-main-title" class="text-lg sm:text-xl font-bold tracking-tight text-white truncate leading-tight">FENG MUSIC</h1>
-          <p id="library-subtitle" class="text-[11px] text-white/55 truncate mt-0.5">本地 · 共 0 首歌曲</p>
-        </div>
+        <button id="btn-lib-logo-cycle" type="button" class="lib-logo-btn flex-1 min-w-0 flex items-center justify-center" data-logo-style="classic" title="点击切换 FENG MUSIC 标识样式" aria-label="FENG MUSIC，点击切换标识样式">
+          <h1 id="library-main-title" class="lib-logo-face lib-logo-classic">FENG MUSIC</h1>
+          <span class="lib-logo-face lib-logo-glass-serif" aria-hidden="true">
+            <span class="lib-logo-serif-halo" aria-hidden="true">feng&nbsp;musıc</span>
+            <span class="lib-logo-serif-word">feng&nbsp;mus<span class="lib-logo-star-i">ı<svg class="lib-logo-star-dot" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="libLogoStarGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#ffffff"/><stop offset="45%" style="stop-color: var(--aurora-1, #38bdf8);"/><stop offset="82%" style="stop-color: var(--aurora-2, #818cf8);"/><stop offset="100%" style="stop-color: var(--aurora-3, #2dd4bf);"/></linearGradient></defs><path d="M12 1.2C12 8.2 15.8 12 22.8 12C15.8 12 12 15.8 12 22.8C12 15.8 8.2 12 1.2 12C8.2 12 12 8.2 12 1.2Z" fill="url(#libLogoStarGrad)"/></svg></span>c</span>
+          </span>
+          <span class="lib-logo-face lib-logo-pixel-gothic" aria-hidden="true">
+            <img id="lib-logo-pixel-img" class="lib-logo-pixel-img" src="" alt="FENG MUSIC" decoding="async" draggable="false" />
+          </span>
+        </button>
 
         <button id="btn-open-search" class="fg-adaptive-orb w-10 h-10 rounded-full flex items-center justify-center shrink-0" title="搜索歌曲、专辑或歌手" aria-label="搜索">
           <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
@@ -58,12 +65,16 @@
         </button>
       </header>
 
-      <!-- Centered Filter Capsule: [全部 | 专辑 | 歌手] -->
-      <div class="px-4 sm:px-6 pb-2 flex items-center justify-center shrink-0">
-        <div class="liquid-pill p-1 rounded-full flex items-center gap-1">
+      <!-- Row 2: Left-Aligned Filter Capsule [全部 | 专辑 | 歌手] + Right-Aligned 2-Line Source & Count -->
+      <div class="px-4 sm:px-6 pb-2.5 flex items-center justify-between gap-3 shrink-0">
+        <div class="lib-filter-tabs liquid-pill p-1 rounded-full flex items-center gap-1 shrink-0">
           <button data-lib-tab="songs" class="lib-tab-btn px-4 py-1 rounded-full text-xs font-semibold bg-white text-zinc-950 transition">全部</button>
           <button data-lib-tab="albums" class="lib-tab-btn px-4 py-1 rounded-full text-xs font-semibold text-white/75 hover:text-white transition">专辑</button>
           <button data-lib-tab="artists" class="lib-tab-btn px-4 py-1 rounded-full text-xs font-semibold text-white/75 hover:text-white transition">歌手</button>
+        </div>
+        <div id="library-subtitle" class="min-w-0 text-right leading-tight">
+          <div id="library-subtitle-source" class="text-[12px] font-medium text-white/65 truncate">本地</div>
+          <div id="library-subtitle-count" class="text-[12px] text-white/55 tabular-nums truncate mt-0.5">共 0 首歌曲</div>
         </div>
       </div>
 </div>
@@ -1123,7 +1134,7 @@
               <input id="wd-pass" type="password" placeholder="应用密码" autocomplete="current-password" class="w-full rounded-xl bg-black/30 border border-white/15 px-3 py-2 text-xs text-white placeholder-white/40 outline-none" />
             </div>
             <label class="flex items-center justify-between gap-2 px-1 cursor-pointer">
-              <span class="text-[11px] text-white/60">本地记住 WebDAV 密码（默认关闭；原生端使用系统安全存储）</span>
+              <span class="text-[11px] text-white/60">用系统安全存储记住 WebDAV 密码（不可用时仅本次有效）</span>
               <input id="chk-wd-remember-pass" type="checkbox" class="w-3.5 h-3.5 accent-sky-400 rounded" />
             </label>
             <div class="flex items-center gap-2">

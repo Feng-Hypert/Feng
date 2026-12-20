@@ -1735,10 +1735,70 @@
 
         applyPlaylistLayoutUI();
         applyLyricStyleUI();
+        applyLibraryLogoStyle(false);
         updatePlayerEffectButtons();
         if (typeof syncRibbonInspectDynamicState === 'function' && typeof cfState !== 'undefined' && cfState.ribbonInspecting) {
           syncRibbonInspectDynamicState();
         }
+      }
+
+      const LIB_LOGO_STYLES = ['classic', 'glass-serif', 'pixel-gothic'];
+      let _libLogoSwitchTimer = 0;
+
+      function setLibrarySubtitle(sourceOrFull, countText) {
+        const srcEl = $('library-subtitle-source');
+        const cntEl = $('library-subtitle-count');
+        const wrap = $('library-subtitle');
+        let src = String(sourceOrFull || '').trim();
+        let cnt = countText !== undefined ? String(countText || '').trim() : '';
+        if (countText === undefined) {
+          const sepIdx = src.indexOf(' · ');
+          if (sepIdx >= 0) {
+            cnt = src.slice(sepIdx + 3).trim();
+            src = src.slice(0, sepIdx).trim();
+          }
+        }
+        if (srcEl && cntEl) {
+          srcEl.textContent = src;
+          cntEl.textContent = cnt;
+          cntEl.style.display = cnt ? '' : 'none';
+        } else if (wrap) {
+          wrap.textContent = cnt ? `${src} · ${cnt}` : src;
+        }
+      }
+
+      function applyLibraryLogoStyle(animate = false) {
+        const btn = $('btn-lib-logo-cycle');
+        if (!btn) return;
+        const raw = state.diy && state.diy.libLogoStyle;
+        const style = LIB_LOGO_STYLES.includes(raw) ? raw : 'classic';
+        if (state.diy) state.diy.libLogoStyle = style;
+        if (style === 'pixel-gothic') {
+          const img = $('lib-logo-pixel-img');
+          if (img && !img.getAttribute('src') && typeof FENG_PIXEL_GOTHIC_LOGO_URI === 'string' && FENG_PIXEL_GOTHIC_LOGO_URI) {
+            img.src = FENG_PIXEL_GOTHIC_LOGO_URI;
+          }
+        }
+        btn.dataset.logoStyle = style;
+        if (animate) {
+          btn.classList.remove('is-logo-switching');
+          void btn.offsetWidth;
+          btn.classList.add('is-logo-switching');
+          if (_libLogoSwitchTimer) clearTimeout(_libLogoSwitchTimer);
+          _libLogoSwitchTimer = setTimeout(() => {
+            _libLogoSwitchTimer = 0;
+            btn.classList.remove('is-logo-switching');
+          }, 380);
+        }
+      }
+
+      function cycleLibraryLogoStyle() {
+        const cur = (state.diy && LIB_LOGO_STYLES.includes(state.diy.libLogoStyle)) ? state.diy.libLogoStyle : 'classic';
+        const next = LIB_LOGO_STYLES[(LIB_LOGO_STYLES.indexOf(cur) + 1) % LIB_LOGO_STYLES.length];
+        if (state.diy) state.diy.libLogoStyle = next;
+        applyLibraryLogoStyle(true);
+        try { if (navigator.vibrate) navigator.vibrate(10); } catch {}
+        saveAppState();
       }
 
       // =========================================================================
@@ -3031,11 +3091,77 @@
       // =========================================================================
       // SHEETS, MODALS, POSTER GENERATOR & DAILY MUSICAL FORTUNE
       // =========================================================================
+      // Only the grip captures pointers. Keep the grip reachable even when a
+      // panel is deliberately moved partly off screen to see the player behind it.
+      function bindSheetGrips() {
+        const grips = document.querySelectorAll('.sheet-grip');
+        for (const grip of grips) {
+          const sheet = grip.closest('.liquid-sheet');
+          let drag = null;
+          const origin = () => ({
+            x: sheet.offsetLeft + grip.offsetLeft + grip.offsetWidth / 2,
+            y: sheet.offsetTop + grip.offsetTop - sheet.scrollTop + grip.offsetHeight / 2
+          });
+          const move = (x, y) => {
+            const view = window.visualViewport;
+            const left = view?.offsetLeft || 0;
+            const top = view?.offsetTop || 0;
+            const safe = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--safe-top')) || 0;
+            const center = origin();
+            const dx = Math.max(left + 46, Math.min(left + (view?.width || innerWidth) - 46, x)) - center.x;
+            const dy = Math.max(top + safe + 24, Math.min(top + (view?.height || innerHeight) - 96, y)) - center.y;
+            sheet.style.transform = 'translate3d(' + dx + 'px,' + dy + 'px,0)';
+          };
+          const end = event => {
+            if (!drag || (event && event.pointerId !== drag.id)) return;
+            const id = drag.id;
+            drag = null;
+            if (grip.hasPointerCapture(id)) grip.releasePointerCapture(id);
+          };
+          const reset = () => {
+            end();
+            sheet.classList.remove('sheet-moving');
+            sheet.style.removeProperty('transform');
+          };
+          grip.addEventListener('pointerdown', e => {
+            if (drag || !e.isPrimary || e.button !== 0) return;
+            const rect = grip.getBoundingClientRect();
+            drag = { id: e.pointerId, dx: rect.left + rect.width / 2 - e.clientX, dy: rect.top + rect.height / 2 - e.clientY };
+            grip.setPointerCapture(e.pointerId);
+          });
+          grip.addEventListener('pointermove', e => {
+            if (!drag || drag.id !== e.pointerId) return;
+            sheet.classList.add('sheet-moving');
+            move(e.clientX + drag.dx, e.clientY + drag.dy);
+          });
+          for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) grip.addEventListener(type, end);
+          grip.addEventListener('dblclick', reset);
+          grip.addEventListener('keydown', e => {
+            if (['Home', 'Enter', ' '].includes(e.key)) {
+              e.preventDefault();
+              reset();
+              return;
+            }
+            const step = { ArrowUp: [0, -16], ArrowDown: [0, 16], ArrowLeft: [-16, 0], ArrowRight: [16, 0] }[e.key];
+            if (!step) return;
+            e.preventDefault();
+            const rect = grip.getBoundingClientRect();
+            sheet.classList.add('sheet-moving');
+            move(rect.left + rect.width / 2 + step[0], rect.top + rect.height / 2 + step[1]);
+          });
+          sheet.addEventListener('sheet-reset', reset);
+        }
+        window.addEventListener('resize', () => {
+          document.querySelectorAll('.sheet-moving').forEach(sheet => sheet.dispatchEvent(new Event('sheet-reset')));
+        });
+      }
+
       function closeAllBottomSheets(skipDockSync = false) {
         modalBackdrop.classList.add('opacity-0', 'pointer-events-none');
         ['sheet-np-settings', 'sheet-track-actions', 'sheet-queue', 'sheet-pick-playlist', 'sheet-playlist-layout', 'sheet-add-music-ios', 'sheet-add-music-android', 'sheet-sort-menu', 'sheet-canvas-subview', 'sheet-cf-diy', 'sheet-cf-index', 'sheet-library-health', 'sheet-lyric-note', 'sheet-home-bg-settings', 'sheet-player-bg-settings'].forEach((id) => {
           const el = $(id);
           if (el) {
+            if (el.classList.contains('sheet-moving')) el.dispatchEvent(new Event('sheet-reset'));
             el.classList.add('translate-y-[115%]');
             el.classList.remove('translate-y-full');
           }
@@ -3538,276 +3664,6 @@
         syncLandscapeStageMode();
       }
 
-      // Shared 1:1 DPR Canvas Elastic Zipper Rail (eliminates WebKit SVG tile tearing + adds physical spring rebound)
-      function attachElasticZipperRail(opts) {
-        const { rail, canvas, knob, list, rowSelector } = opts || {};
-        if (!rail || !canvas || !knob || !list) return null;
-
-        let curFrac = 0;
-        let curBulge = 0;
-        let bulgeVel = 0;
-        let targetBulge = 0;
-        let zipperActive = false;
-        let springRaf = 0;
-        let lastSpringTs = 0;
-        let lastClientY = 0;
-        let lastMoveTs = 0;
-        let lastFocusedRow = null;
-
-        const readScrollFrac = () => {
-          const maxScroll = Math.max(1, list.scrollHeight - list.clientHeight);
-          return Math.max(0, Math.min(1, list.scrollTop / maxScroll));
-        };
-
-        const paintZipper = (frac, bulgePx) => {
-          const W = Math.max(32, Math.round(rail.clientWidth || 36));
-          const H = Math.max(100, Math.round(rail.clientHeight || 260));
-          const dpr = Math.min(window.devicePixelRatio || 1, 3);
-          const cw = Math.round(W * dpr);
-          const ch = Math.round(H * dpr);
-          if (canvas.width !== cw || canvas.height !== ch) {
-            canvas.width = cw;
-            canvas.height = ch;
-          }
-          const ctx = canvas.getContext('2d');
-          if (!ctx) return;
-
-          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-          ctx.clearRect(0, 0, W, H);
-
-          const padY = 12;
-          const spanH = Math.max(24, H - padY * 2);
-          const safeFrac = Math.max(0, Math.min(1, Number(frac) || 0));
-          const activeY = padY + safeFrac * spanH;
-          const baseX = W - 8.5;
-          const sigma = Math.max(42, Math.min(68, spanH * 0.175));
-          const maxPull = Math.max(12, W - 14.5);
-          const clampedBulge = Math.max(-6, Math.min(maxPull + 3, bulgePx));
-
-          const xAt = (y) => {
-            const dy = (y - activeY) / sigma;
-            return baseX - clampedBulge * Math.exp(-0.5 * dy * dy);
-          };
-
-          const accRgb = (typeof cachedAuroraColors !== 'undefined' && cachedAuroraColors.accentGlowRgb)
-            ? cachedAuroraColors.accentGlowRgb
-            : [147, 217, 252];
-          const accStr = `${accRgb[0]}, ${accRgb[1]}, ${accRgb[2]}`;
-
-          // 1. Uniform real-pixel zipper teeth ticks along the curve (zero SVG stretch distortion)
-          const toothStep = 6.5;
-          ctx.lineCap = 'round';
-          ctx.lineWidth = 1.75;
-          for (let y = padY + 2; y <= H - padY - 2; y += toothStep) {
-            const x = xAt(y);
-            const prox = Math.exp(-0.5 * Math.pow((y - activeY) / (sigma * 0.85), 2));
-            const alpha = 0.22 + prox * (Math.abs(clampedBulge) > 0.6 ? 0.34 : 0.14);
-            const halfTick = 2.0 + prox * (Math.abs(clampedBulge) > 0.6 ? 1.15 : 0.35);
-            ctx.strokeStyle = `rgba(${accStr}, ${alpha.toFixed(3)})`;
-            ctx.beginPath();
-            ctx.moveTo(x - halfTick, y);
-            ctx.lineTo(x + halfTick, y);
-            ctx.stroke();
-          }
-
-          // 2. Soft luminous aura halo under the active elastic curve
-          const steps = Math.max(48, Math.min(120, Math.round(spanH / 3)));
-          if (Math.abs(clampedBulge) > 0.35) {
-            const glowAlpha = Math.min(0.32, (Math.abs(clampedBulge) / maxPull) * 0.30);
-            ctx.save();
-            ctx.strokeStyle = `rgba(${accStr}, ${glowAlpha.toFixed(3)})`;
-            ctx.lineWidth = 6.2;
-            ctx.lineCap = 'round';
-            ctx.lineJoin = 'round';
-            ctx.beginPath();
-            for (let i = 0; i <= steps; i++) {
-              const y = padY + (i / steps) * spanH;
-              const x = xAt(y);
-              if (i === 0) ctx.moveTo(x, y);
-              else ctx.lineTo(x, y);
-            }
-            ctx.stroke();
-            ctx.restore();
-          }
-
-          // 3. Continuous razor-sharp cover-adaptive spine
-          const spineGrad = ctx.createLinearGradient(0, padY, 0, H - padY);
-          const peakStop = Math.max(0.05, Math.min(0.95, safeFrac));
-          spineGrad.addColorStop(0, `rgba(${accStr}, 0.44)`);
-          spineGrad.addColorStop(peakStop, 'rgba(255, 255, 255, 0.96)');
-          spineGrad.addColorStop(1, `rgba(${accStr}, 0.44)`);
-          ctx.strokeStyle = spineGrad;
-          ctx.lineWidth = 2.15;
-          ctx.lineCap = 'round';
-          ctx.lineJoin = 'round';
-          ctx.beginPath();
-          for (let i = 0; i <= steps; i++) {
-            const y = padY + (i / steps) * spanH;
-            const x = xAt(y);
-            if (i === 0) ctx.moveTo(x, y);
-            else ctx.lineTo(x, y);
-          }
-          ctx.stroke();
-
-          // 4. Pixel-locked 4-point star knob (scale & rotation synced directly to spring bulge)
-          const knobX = baseX - clampedBulge;
-          const pullNorm = Math.max(-0.25, Math.min(1.15, clampedBulge / maxPull));
-          const starScale = 1 + Math.max(-0.08, pullNorm * 0.34);
-          const starDeg = pullNorm * 45;
-          knob.style.left = `${knobX.toFixed(2)}px`;
-          knob.style.top = `${activeY.toFixed(2)}px`;
-          knob.style.transform = `translate(-50%, -50%) scale(${starScale.toFixed(3)}) rotate(${starDeg.toFixed(1)}deg)`;
-          knob.classList.toggle('is-active', Math.abs(clampedBulge) > 1.2 || zipperActive);
-        };
-
-        const runSpringLoop = () => {
-          if (springRaf) return;
-          lastSpringTs = performance.now();
-          const tick = (ts) => {
-            if (!rail.isConnected) {
-              springRaf = 0;
-              return;
-            }
-            const rawDt = Math.min(0.032, Math.max(0.004, (ts - lastSpringTs) / 1000));
-            lastSpringTs = ts;
-            if (!zipperActive) {
-              curFrac = readScrollFrac();
-            }
-            // Grab uses crisp responsive spring; release uses silky underdamped elastic rebound (ζ ≈ 0.445)
-            const k = zipperActive ? 340 : 240;
-            const c = zipperActive ? 25.5 : 13.8;
-            const subDt = rawDt * 0.5;
-            for (let s = 0; s < 2; s++) {
-              const force = -k * (curBulge - targetBulge) - c * bulgeVel;
-              bulgeVel += force * subDt;
-              curBulge += bulgeVel * subDt;
-            }
-            paintZipper(curFrac, curBulge);
-
-            const settled = !zipperActive && Math.abs(curBulge - targetBulge) < 0.08 && Math.abs(bulgeVel) < 0.45;
-            const grabSettled = zipperActive && Math.abs(curBulge - targetBulge) < 0.08 && Math.abs(bulgeVel) < 0.45;
-            if (settled) {
-              curBulge = 0;
-              bulgeVel = 0;
-              paintZipper(curFrac, 0);
-              springRaf = 0;
-              return;
-            }
-            if (grabSettled) {
-              curBulge = targetBulge;
-              bulgeVel = 0;
-              paintZipper(curFrac, curBulge);
-              springRaf = 0;
-              return;
-            }
-            springRaf = requestAnimationFrame(tick);
-          };
-          springRaf = requestAnimationFrame(tick);
-        };
-
-        const syncFromScroll = () => {
-          curFrac = readScrollFrac();
-          paintZipper(curFrac, curBulge);
-        };
-
-        const clearFocusedRow = () => {
-          if (lastFocusedRow) {
-            lastFocusedRow.classList.remove('queue-row-zipper-focus');
-            lastFocusedRow = null;
-          }
-        };
-
-        const scrubAtClientY = (clientY) => {
-          const rect = rail.getBoundingClientRect();
-          if (!rect.height) return;
-          const W = Math.max(32, Math.round(rect.width || 36));
-          const basePull = Math.max(14, Math.min(22, W - 14.5));
-          const now = performance.now();
-          const dtMs = Math.max(8, now - (lastMoveTs || now));
-          const speedPx = lastMoveTs ? Math.abs(clientY - lastClientY) / dtMs : 0;
-          lastClientY = clientY;
-          lastMoveTs = now;
-
-          const frac = Math.max(0, Math.min(1, (clientY - rect.top) / rect.height));
-          curFrac = frac;
-          targetBulge = Math.min(basePull + 2.5, basePull + Math.min(2.5, speedPx * 1.4));
-          paintZipper(curFrac, curBulge);
-          runSpringLoop();
-
-          const maxScroll = Math.max(0, list.scrollHeight - list.clientHeight);
-          list.scrollTop = frac * maxScroll;
-
-          const rows = list.querySelectorAll(rowSelector);
-          if (rows.length) {
-            const targetIdx = Math.min(rows.length - 1, Math.max(0, Math.round(frac * (rows.length - 1))));
-            const targetRow = rows[targetIdx];
-            if (targetRow !== lastFocusedRow) {
-              clearFocusedRow();
-              targetRow.classList.add('queue-row-zipper-focus');
-              lastFocusedRow = targetRow;
-            }
-          }
-        };
-
-        on(rail, 'pointerdown', (e) => {
-          zipperActive = true;
-          lastClientY = e.clientY;
-          lastMoveTs = performance.now();
-          try { rail.setPointerCapture(e.pointerId); } catch {}
-          scrubAtClientY(e.clientY);
-        });
-        on(rail, 'pointermove', (e) => {
-          if (!zipperActive) return;
-          scrubAtClientY(e.clientY);
-        });
-        const endZipper = () => {
-          if (!zipperActive) return;
-          zipperActive = false;
-          clearFocusedRow();
-          curFrac = readScrollFrac();
-          targetBulge = 0;
-          // Give gentle inward snap momentum so release feels like an authentic plucked elastic cord
-          bulgeVel = Math.min(bulgeVel, -32);
-          runSpringLoop();
-        };
-        on(rail, 'pointerup', endZipper);
-        on(rail, 'pointercancel', endZipper);
-        on(list, 'scroll', () => {
-          if (!zipperActive) syncFromScroll();
-        }, { passive: true });
-
-        if (typeof ResizeObserver !== 'undefined') {
-          const ro = new ResizeObserver(() => {
-            if (rail.isConnected && rail.clientHeight > 0) syncFromScroll();
-          });
-          ro.observe(rail);
-        }
-
-        requestAnimationFrame(syncFromScroll);
-        return { syncFromScroll };
-      }
-
-      let queueZipperHandle = null;
-      function setupQueueZipperRail() {
-        const rail = $('queue-zipper-rail');
-        const canvas = $('queue-zipper-canvas');
-        const list = $('queue-list-container');
-        const knob = $('queue-zipper-knob');
-        if (!rail || !canvas || !list || !knob) return;
-        if (!queueZipperHandle) {
-          queueZipperHandle = attachElasticZipperRail({
-            rail,
-            canvas,
-            knob,
-            list,
-            rowSelector: '.queue-row'
-          });
-        } else {
-          queueZipperHandle.syncFromScroll();
-          requestAnimationFrame(() => queueZipperHandle && queueZipperHandle.syncFromScroll());
-        }
-      }
-
       let _queueRenderItems = [];
       let _queueWinStart = 0;
       let _queueWinEnd = 0;
@@ -4113,7 +3969,6 @@
         }
 
         container.innerHTML = validQueue.slice(_queueWinStart, _queueWinEnd).map(buildQueueRowHtml).join('');
-        setupQueueZipperRail();
 
         if (opts && opts.scrollToCurrent) {
           requestAnimationFrame(() => {
@@ -4963,6 +4818,116 @@
         $('file-import-input').click();
       }
 
+      // File inputs have no durable handle. Keep a bounded-memory content ID so a
+      // later import can be verified without reading (or retaining) the old audio.
+      const localFileDigests = new WeakMap();
+      async function localFileDigest(file) {
+        if (localFileDigests.has(file)) return localFileDigests.get(file);
+        if (!globalThis.crypto?.subtle) return '';
+        const chunk = 2 * 1024 * 1024;
+        try {
+          const parts = new Uint8Array(Math.ceil(file.size / chunk) * 32);
+          for (let pos = 0; pos < file.size; pos += chunk) {
+            const end = Math.min(pos + chunk, file.size);
+            const bytes = await file.slice(pos, end).arrayBuffer();
+            if (bytes.byteLength !== end - pos) return '';
+            const hash = await crypto.subtle.digest('SHA-256', bytes);
+            parts.set(new Uint8Array(hash), (pos / chunk) * 32);
+          }
+          const root = await crypto.subtle.digest('SHA-256', parts);
+          const id = 'sha256-2m:' + Array.from(new Uint8Array(root), b => b.toString(16).padStart(2, '0')).join('');
+          localFileDigests.set(file, id);
+          return id;
+        } catch { return ''; }
+      }
+
+      const _pendingBgDigestQueue = [];
+      let _bgDigestRunning = false;
+      function scheduleBackgroundContentDigest(trackRecord, file) {
+        if (!trackRecord || !file || trackRecord.contentDigest || !globalThis.crypto?.subtle) return;
+        _pendingBgDigestQueue.push({ trackRecord, file });
+        if (_bgDigestRunning) return;
+        _bgDigestRunning = true;
+        const drain = async () => {
+          try {
+            while (_pendingBgDigestQueue.length) {
+              const job = _pendingBgDigestQueue.shift();
+              if (!job || !job.trackRecord || job.trackRecord.contentDigest) continue;
+              if (!state.tracks.some((t) => t.id === job.trackRecord.id)) continue;
+              const digest = await localFileDigest(job.file);
+              if (digest && state.tracks.some((t) => t.id === job.trackRecord.id) && !job.trackRecord.contentDigest) {
+                job.trackRecord.contentDigest = digest;
+                await dbPut('tracks', toStorableTrackRecord(job.trackRecord));
+              }
+              await new Promise((r) => setTimeout(r, 40));
+            }
+          } finally {
+            _bgDigestRunning = false;
+          }
+        };
+        setTimeout(drain, 120);
+      }
+
+      // A browser may expose two unrelated files with exactly the same name, size
+      // and relative path. Compare bytes only for candidates, in bounded chunks.
+      async function matchesLocalFile(track, file, probe, handle, manual = false) {
+        if (track.isNativeDoc || track.isRemote || (track.fileSize !== file.size && !(manual && !track.fileSize))) return false;
+        if (track.importProbe && probe && track.importProbe !== probe) return false;
+        let previous = sessionFileMap.get(track.id) || track.blob;
+        if (previous === file) return true;
+        if (handle && track.fileHandle && file.lastModified === track.lastModified) {
+          try { if (await handle.isSameEntry(track.fileHandle)) return true; } catch {}
+        }
+        if (track.contentDigest) {
+          if (track.contentDigest.startsWith('full:') && probe && file.size <= 256 * 1024) {
+            return track.contentDigest === 'full:' + probe;
+          }
+          const digest = await localFileDigest(file);
+          if (digest) return digest === track.contentDigest;
+        }
+        if (!previous && track.fileHandle) {
+          try { previous = await track.fileHandle.getFile(); } catch {}
+        }
+        if (!previous || typeof previous.slice !== 'function') {
+          // Only an explicit, unambiguous manual relink may use a legacy partial probe.
+          if (manual && !track.contentDigest && (!track.importProbe || (probe && probe === track.importProbe))) return true;
+          if (file.size <= 256 * 1024 && probe && probe === track.importProbe) return true;
+          // Legacy pre-contentDigest or revoked-handle track: require exact size + mtime + header SHA-256 probe.
+          return Boolean(
+            !track.contentDigest &&
+            probe && track.importProbe && probe === track.importProbe &&
+            file.lastModified && track.lastModified && file.lastModified === track.lastModified
+          );
+        }
+        if (previous.size !== file.size) return false;
+        try {
+          const compareSlice = async (start, end) => {
+            const [a, b] = await Promise.all([previous, file].map(f => f.slice(start, end).arrayBuffer()));
+            const x = new Uint8Array(a), y = new Uint8Array(b);
+            if (x.length !== end - start || y.length !== end - start) return false;
+            for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return false;
+            return true;
+          };
+          // Samples reject mismatches quickly, but only checking every gap can prove equality.
+          const sample = 256 * 1024;
+          const last = file.size - sample;
+          const offsets = file.size > 4 * 1024 * 1024
+            ? [0, Math.floor(last / 3), Math.floor(2 * last / 3), last] : [];
+          for (const start of offsets) {
+            if (!(await compareSlice(start, start + sample))) return false;
+          }
+          const chunk = 1024 * 1024;
+          let pos = 0;
+          for (const end of [...offsets, file.size]) {
+            for (; pos < end; pos += chunk) {
+              if (!(await compareSlice(pos, Math.min(pos + chunk, end)))) return false;
+            }
+            pos = end + sample;
+          }
+          return true;
+        } catch { return false; }
+      }
+
       async function handleFileImport(fileListOrEntries) {
         const rawItems = [...(fileListOrEntries || [])];
         if (!rawItems.length) return;
@@ -5043,39 +5008,30 @@
             const relKey = String(file.webkitRelativePath || '').replace(/\\/g, '/').trim();
             const fileSize = Number(file.size || 0);
             const lastModified = Number(file.lastModified || 0);
-            // Pre-metadata shortcut ONLY on exact relative path match so distinct same-named files without relKey never collide before reading tags!
-            const preDup = relKey
-              ? findDuplicateTrack({ relKey, fileName: file.name, fileSize, lastModified, index: trackIdx, exactPathOnly: true })
-              : undefined;
-            if (preDup) {
-              sessionFileMap.set(preDup.id, file);
-              if (entry.fileHandle && !preDup.fileHandle) {
-                preDup.fileHandle = entry.fileHandle;
-                await dbPut('tracks', toStorableTrackRecord(preDup));
-              }
-              relinkCandidates.push(preDup);
-              skippedDupCount++;
-              continue;
-            }
             const meta = await readMetadataFromFile(file);
-            const metaDup = findDuplicateTrack({
-              relKey,
-              fileName: file.name,
-              fileSize,
-              lastModified,
-              title: meta.title,
-              artist: meta.artist,
-              album: meta.album,
-              index: trackIdx,
-              strictAmbiguity: true
-            });
-            if (metaDup) {
-              sessionFileMap.set(metaDup.id, file);
-              if (entry.fileHandle && !metaDup.fileHandle) {
-                metaDup.fileHandle = entry.fileHandle;
-                await dbPut('tracks', toStorableTrackRecord(metaDup));
+            const candidates = trackIdx.byBaseFileName.get(file.name.toLowerCase()) || [];
+            let existing = null;
+            for (const candidate of candidates) {
+              if (candidate.relKey && relKey && candidate.relKey !== relKey) continue;
+              if (await matchesLocalFile(candidate, file, meta.importProbe, entry.fileHandle)) {
+                existing = candidate;
+                break;
               }
-              relinkCandidates.push(metaDup);
+            }
+            if (existing) {
+              sessionFileMap.set(existing.id, file);
+              const needsDigest = !existing.contentDigest || existing.contentDigest.startsWith('full:');
+              if (entry.fileHandle || existing.lastModified !== lastModified || (needsDigest && fileSize <= 8 * 1024 * 1024)) {
+                if (needsDigest && fileSize <= 8 * 1024 * 1024) existing.contentDigest = await localFileDigest(file);
+                if (entry.fileHandle) existing.fileHandle = entry.fileHandle;
+                existing.lastModified = lastModified;
+                await dbPut('tracks', toStorableTrackRecord(existing));
+              }
+              if (needsDigest && fileSize > 8 * 1024 * 1024) {
+                if (existing.contentDigest && existing.contentDigest.startsWith('full:')) existing.contentDigest = '';
+                scheduleBackgroundContentDigest(existing, file);
+              }
+              relinkCandidates.push(existing);
               skippedDupCount++;
               continue;
             }
@@ -5087,6 +5043,7 @@
               (lrcBaseCount.get(baseName) === 1 ? (lrcMap.get(baseName) || '') : '');
             const id = `trk_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 
+            const inlineDigest = fileSize <= 8 * 1024 * 1024 ? await localFileDigest(file) : '';
             const trackRecord = {
               id,
               relKey: relKey || '',
@@ -5094,6 +5051,8 @@
               fileSize,
               lastModified,
               fileHandle: entry.fileHandle || null,
+              importProbe: meta.importProbe || '',
+              contentDigest: inlineDigest,
               title: meta.title,
               artist: meta.artist,
               album: meta.album,
@@ -5111,6 +5070,9 @@
             trackIdx.add(trackRecord);
             relinkCandidates.push(trackRecord);
             await dbPut('tracks', toStorableTrackRecord(trackRecord));
+            if (!inlineDigest && fileSize > 8 * 1024 * 1024) {
+              scheduleBackgroundContentDigest(trackRecord, file);
+            }
             importedCount++;
             await new Promise((r) => setTimeout(r, 15));
           } catch {}
@@ -5139,16 +5101,43 @@
         const pendingId = state.pendingRelinkTrackId;
         state.pendingRelinkTrackId = null;
         if (!files.length) return;
-        let matchedCount = 0;
+        // One selection can repair only one binding. Match the stored probe
+        // before considering a manual fallback for an older, unambiguous entry.
+        const byName = new Map();
         for (const trk of state.tracks) {
-          if (trk.isRemote || isCloudSourceTrack(trk)) continue;
-          const match =
-            files.find((f) => f.name === trk.fileName && (!trk.fileSize || f.size === trk.fileSize)) ||
-            files.find((f) => f.name === trk.fileName);
-          if (match) {
-            sessionFileMap.set(trk.id, match);
-            matchedCount++;
+          if (trk.isRemote || isCloudSourceTrack(trk) || trk.isNativeDoc) continue;
+          const nameKey = String(trk.fileName || '').toLowerCase();
+          if (!nameKey) continue;
+          if (!byName.has(nameKey)) byName.set(nameKey, []);
+          byName.get(nameKey).push(trk);
+        }
+        let matchedCount = 0;
+        for (const file of files) {
+          const nameKey = String(file.name || '').toLowerCase();
+          const candidates = (byName.get(nameKey) || []).filter(t => !t.fileSize || t.fileSize === file.size);
+          if (!candidates.length) continue;
+          let probe = '';
+          try { probe = (await readMetadataFromFile(file)).importProbe; } catch { continue; }
+          let matches = [];
+          for (const candidate of candidates) {
+            if (await matchesLocalFile(candidate, file, probe, null, candidates.length === 1)) matches.push(candidate);
           }
+          if (matches.length > 1) matches = matches.filter(t => t.lastModified === file.lastModified);
+          if (matches.length !== 1) continue;
+          const trk = matches[0];
+          sessionFileMap.set(trk.id, file);
+          byName.set(nameKey, byName.get(nameKey).filter(t => t !== trk));
+          trk.fileSize = file.size;
+          trk.lastModified = file.lastModified;
+          trk.importProbe = probe;
+          if (file.size <= 8 * 1024 * 1024) {
+            trk.contentDigest = await localFileDigest(file) || trk.contentDigest || '';
+          } else {
+            trk.contentDigest = trk.contentDigest && !trk.contentDigest.startsWith('full:') ? trk.contentDigest : '';
+            scheduleBackgroundContentDigest(trk, file);
+          }
+          await dbPut('tracks', toStorableTrackRecord(trk));
+          matchedCount++;
         }
         renderLibrary();
         if (matchedCount > 0) {
@@ -5157,7 +5146,7 @@
             await loadTrack(pendingId, true);
           }
         } else {
-          showToast('未匹配到对应文件名的音频文件');
+          showToast('未找到唯一匹配的原音频文件');
         }
       }
 

@@ -575,6 +575,13 @@
           headBuf = await file.slice(0, neededSize).arrayBuffer();
         }
         const meta = await extractEmbeddedMetadata(headBuf, file.name);
+        // For a cold import without a file handle, also require the previous size and mtime.
+        if (globalThis.crypto?.subtle) {
+          try {
+            const digest = await crypto.subtle.digest('SHA-256', headBuf);
+            meta.importProbe = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('');
+          } catch {}
+        }
         headBuf = null;
         if ((!meta.title || meta.artist === '未知歌手' || meta.album === '未知专辑') && file.size > 128) {
           try {
@@ -2634,11 +2641,10 @@
         state.currentTrackId = nextId;
         state.isPlaying = isNowPlaying;
         nativeAudioState.scheduledNextTrackId = '';
-        if (isNowPlaying) {
-          state.consecutivePlayFailures = 0;
-        }
-        pendingNativePlaySeq = 0;
-        pendingNativePlayTrackId = '';
+        // Native auto-advance announces the item before AVPlayer has produced audio.
+        // Use the same one-shot progress confirmation as a manual load, even on resume.
+        pendingNativePlaySeq = ++loadSeq;
+        pendingNativePlayTrackId = nextId;
         if (payload.fromCache) rawTrack._fromOfflineCache = true;
 
         if (!state.queue.length) {
@@ -2700,12 +2706,6 @@
         }
 
         resetLoudnessAccumulator(nextId);
-        if (isNowPlaying) {
-          recordTrackPlay(nextId);
-        } else {
-          pendingNativePlaySeq = ++loadSeq;
-          pendingNativePlayTrackId = nextId;
-        }
         updatePlayStateUI();
         patchLibraryActiveTrack();
         renderQueue();

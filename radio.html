@@ -124,6 +124,52 @@
     }
 
     /* Library List Mode Top-Left 4-Action Liquid Glass Radial Fan */
+    #view-library:not(.is-scrolled) #btn-lib-scroll-top,
+    #view-library.is-scrolled #btn-lib-locate {
+      display: none;
+    }
+    #lib-tl-fan:not(.is-open) .lib-fan-item {
+      pointer-events: none;
+      visibility: hidden;
+    }
+    /* Reserve the arc's footprint smoothly without moving the trigger or the list. */
+    #lib-fan-expanded-slot {
+      transition: margin-right 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .lib-filter-tabs {
+      transition: margin-left 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .lib-tab-btn {
+      transition: padding-inline 0.24s cubic-bezier(0.22, 1, 0.36, 1), color 0.18s ease, background-color 0.18s ease;
+    }
+    #library-subtitle {
+      transition: opacity 0.2s ease, visibility 0.2s ease;
+    }
+    .lib-fan-open #lib-fan-expanded-slot {
+      margin-right: 68px;
+    }
+    .lib-fan-open .lib-filter-tabs {
+      margin-left: 104px;
+    }
+    @media (max-width: 480px) {
+      .lib-fan-open .lib-tab-btn {
+        padding-inline: clamp(7px, calc(11vw - 26px), 16px);
+      }
+      .lib-fan-open #library-subtitle {
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+      }
+      .lib-fan-open .lib-logo-classic {
+        font-size: clamp(15px, calc(12vw - 20px), 27px);
+      }
+      .lib-fan-open .lib-logo-glass-serif {
+        font-size: clamp(17px, calc(13vw - 22px), 30px);
+      }
+      .lib-fan-open .lib-logo-pixel-img {
+        height: clamp(34px, calc(11vw - 4px), 48px);
+      }
+    }
     .lib-radial-fan {
       position: relative;
       display: inline-flex;
@@ -197,6 +243,7 @@
       transition:
         transform 0.26s cubic-bezier(0.4, 0, 0.2, 1) var(--fan-close-delay, 0ms),
         opacity 0.18s ease var(--fan-close-delay, 0ms),
+        visibility 0s linear 0.36s,
         border-color 0.45s ease,
         background 0.45s ease,
         box-shadow 0.45s ease,
@@ -584,6 +631,43 @@
         0 18px 42px rgba(0, 0, 0, 0.50);
     }
 
+    .sheet-close, .sheet-clear {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      height: 34px;
+      border-radius: 9999px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .sheet-close { width: 34px; }
+    .sheet-clear { padding: 0 15px; }
+    .sheet-grip {
+      display: block;
+      position: relative;
+      z-index: 3;
+      width: 40px;
+      height: 4px;
+      padding: 0;
+      border-radius: 999px;
+      background: rgb(255 255 255 / 32%);
+      cursor: grab;
+      touch-action: none;
+      user-select: none;
+      -webkit-touch-callout: none;
+    }
+    /* A generous finger target without increasing the space above the title. */
+    .sheet-grip::before {
+      content: '';
+      position: absolute;
+      inset: -15px -20px;
+    }
+    .sheet-grip:active {
+      background: rgb(var(--fg-accent-glow-rgb, 147, 217, 252));
+      cursor: grabbing;
+    }
+    .liquid-sheet.sheet-moving { transition: none !important; }
     .liquid-sheet {
       background: linear-gradient(155deg, rgba(255, 255, 255, 0.12) 0%, rgba(20, 26, 40, 0.52) 45%, rgba(10, 14, 24, 0.62) 100%);
       backdrop-filter: blur(24px) saturate(175%);
@@ -621,11 +705,6 @@
       box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.46), 0 10px 26px rgba(56, 189, 248, 0.24);
       color: #ffffff;
     }
-    .queue-row-zipper-focus {
-      transform: scale(0.945) !important;
-      background: rgba(255, 255, 255, 0.14) !important;
-      border-color: rgba(186, 230, 253, 0.42) !important;
-    }
     .sheet-primary-cta:hover {
       background: linear-gradient(135deg, rgba(125, 211, 252, 0.56), rgba(56, 189, 248, 0.44));
     }
@@ -656,11 +735,13 @@
       transform: scale(1);
     }
 
-    /* Hide Scrollbars */
-    .no-scrollbar::-webkit-scrollbar {
+    /* Keep touch, wheel and keyboard scrolling available. */
+    *::-webkit-scrollbar {
+      width: 0;
+      height: 0;
       display: none;
     }
-    .no-scrollbar {
+    * {
       -ms-overflow-style: none;
       scrollbar-width: none;
     }
@@ -1511,12 +1592,137 @@
     .is-scrolled .collapsible-compact-bar button {
       pointer-events: auto;
     }
+    /* Clickable 3-Style Library Header Wordmark (Classic / Tilted-Star White Glass Serif / Pixel Gothic) */
+    .lib-logo-btn {
+      position: relative;
+      height: 50px;
+      padding: 0 4px;
+      border: 0;
+      background: transparent;
+      cursor: pointer;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      transition: transform 0.2s var(--ease-spring-pop, cubic-bezier(0.34, 1.48, 0.64, 1));
+    }
+    .lib-logo-btn:active {
+      transform: scale(0.95);
+    }
+    .lib-logo-face {
+      display: none;
+      align-items: center;
+      justify-content: center;
+      max-width: 100%;
+    }
+    .lib-logo-btn[data-logo-style="classic"] .lib-logo-classic,
+    .lib-logo-btn[data-logo-style="glass-serif"] .lib-logo-glass-serif,
+    .lib-logo-btn[data-logo-style="pixel-gothic"] .lib-logo-pixel-gothic {
+      display: inline-flex;
+    }
+    .lib-logo-btn.is-logo-switching .lib-logo-face {
+      animation: libLogoFaceEnter 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    @keyframes libLogoFaceEnter {
+      0% {
+        opacity: 0;
+        transform: translate3d(0, 5px, 0) scale(0.92);
+        filter: blur(4px);
+      }
+      100% {
+        opacity: 1;
+        transform: translate3d(0, 0, 0) scale(1);
+        filter: blur(0);
+      }
+    }
+    .lib-logo-classic {
+      margin: 0;
+      font-size: clamp(23px, 6.9vw, 31px);
+      font-weight: 800;
+      letter-spacing: 0.015em;
+      line-height: 1.04;
+      color: #ffffff;
+      white-space: nowrap;
+      text-shadow: 0 2px 12px rgba(0, 0, 0, 0.28);
+      transition: font-size 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .lib-logo-glass-serif {
+      position: relative;
+      font-family: 'Didot', 'Bodoni MT', 'Sitka Display', 'Baskerville', 'Georgia', serif;
+      font-style: italic;
+      font-weight: 400;
+      font-size: clamp(28px, 7.8vw, 35px);
+      letter-spacing: 0.03em;
+      line-height: 1;
+      padding: 0.14em 0.22em;
+      white-space: nowrap;
+      transition: font-size 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .lib-logo-serif-halo {
+      position: absolute;
+      inset: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0.14em 0.22em;
+      color: rgba(255, 255, 255, 0.60);
+      filter: blur(8px);
+      opacity: 0.40;
+      pointer-events: none;
+      z-index: 1;
+    }
+    .lib-logo-serif-word {
+      position: relative;
+      z-index: 2;
+      color: rgba(255, 255, 255, 0.96);
+      text-shadow: 0 0 12px rgba(255, 255, 255, 0.24), 0 2px 10px rgba(0, 0, 0, 0.28);
+    }
+    .lib-logo-star-i {
+      position: relative;
+      display: inline-block;
+    }
+    .lib-logo-star-dot {
+      position: absolute;
+      top: 0.16em;
+      left: 0.26em;
+      width: 0.34em;
+      height: 0.34em;
+      overflow: visible;
+      pointer-events: none;
+      transform: translate(-50%, -50%) rotate(15deg);
+      filter: drop-shadow(0 0 5px var(--aurora-1, rgba(56, 189, 248, 0.85)));
+      animation: libLogoStarPulse 3.8s ease-in-out infinite;
+    }
+    @keyframes libLogoStarPulse {
+      0%, 100% {
+        transform: translate(-50%, -50%) rotate(15deg) scale(1);
+        opacity: 0.94;
+      }
+      50% {
+        transform: translate(-50%, -50%) rotate(19deg) scale(1.14);
+        opacity: 1;
+      }
+    }
+    .lib-logo-pixel-gothic {
+      height: 50px;
+      padding: 0 2px;
+    }
+    .lib-logo-pixel-img {
+      height: clamp(44px, 12.2vw, 56px);
+      width: auto;
+      max-width: 100%;
+      object-fit: contain;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      filter: drop-shadow(0 2px 10px rgba(0, 0, 0, 0.36));
+      transition: height 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
     /* Constant top padding prevents scroll-jump / layout-thrash when header collapses */
     .lib-scroll-pad {
-      padding-top: calc(var(--safe-top) + 114px);
+      padding-top: calc(var(--safe-top) + 128px);
     }
     #view-library.has-agg-search .lib-scroll-pad {
-      padding-top: calc(var(--safe-top) + 148px);
+      padding-top: calc(var(--safe-top) + 164px);
     }
     .pl-scroll-pad {
       padding-top: calc(var(--safe-top) + 84px);
@@ -4688,28 +4894,6 @@
       opacity: 1;
       pointer-events: auto;
     }
-    /* Crisp non-distorted 4-point star thumb for queue & popup zipper rails (spring-driven in JS) */
-    .zipper-star-knob {
-      position: absolute;
-      left: 28px;
-      top: 50%;
-      width: 15px;
-      height: 15px;
-      transform: translate(-50%, -50%) scale(1);
-      pointer-events: none;
-      opacity: 0.92;
-      filter: drop-shadow(0 0 5px rgba(var(--fg-accent-glow-rgb, 147, 217, 252), 0.88)) drop-shadow(0 0 2px rgba(255, 255, 255, 0.95));
-      transition: opacity 0.16s ease, filter 0.35s ease;
-      will-change: left, top, transform;
-    }
-    .zipper-star-knob svg path {
-      fill: var(--fg-accent-ink, #e0f2fe) !important;
-      transition: fill 0.4s ease;
-    }
-    .zipper-star-knob.is-active {
-      opacity: 1;
-      filter: drop-shadow(0 0 10px rgba(var(--fg-accent-glow-rgb, 147, 217, 252), 1)) drop-shadow(0 0 3px #ffffff);
-    }
     .canvas-eq-badge {
       position: absolute;
       top: 6px;
@@ -6383,13 +6567,9 @@
 
     <!-- ==================== VIEW 1: LIBRARY (曲库 + 专辑/歌手筛选) ==================== -->
     <section id="view-library" class="app-view relative flex-1 flex flex-col overflow-hidden">
-      <!-- Borderless Compact Collapsed Header (left ↑ Back-to-Top + centered 曲库/专辑/歌手 + right Search icon) -->
+    <!-- Compact header shares the library fan with the expanded header. -->
       <div class="collapsible-compact-bar px-4 sm:px-6 items-center justify-between shrink-0" style="padding-top: calc(var(--safe-top) + 10px);">
-        <button id="btn-lib-scroll-top" class="fg-adaptive-orb w-10 h-10 rounded-full flex items-center justify-center shrink-0" title="返回顶部" aria-label="返回顶部">
-          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M12 19V5m0 0l-6 6m6-6l6 6" />
-          </svg>
-        </button>
+      <div id="lib-fan-compact-slot" class="flex w-10 h-10 shrink-0"></div>
         <span id="lib-compact-title" class="text-base font-bold tracking-tight text-white">曲库</span>
         <button id="btn-open-search-compact" class="fg-adaptive-orb w-10 h-10 rounded-full flex items-center justify-center shrink-0" title="搜索" aria-label="搜索">
           <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
@@ -6400,38 +6580,49 @@
       </div>
 
       <div class="collapsible-expanded-area shrink-0">
-      <!-- Option A Unified Minimal Top Bar: Top-Left 4-Action Radial Fan | Centered Title | Top-Right Search Orb -->
-      <header class="px-4 sm:px-6 pb-2 flex items-center justify-between gap-2 shrink-0" style="padding-top: calc(var(--safe-top) + 10px);">
-        <div id="lib-tl-fan" class="lib-radial-fan shrink-0" aria-label="曲库快捷多功能扇形菜单">
-          <div class="lib-fan-arc">
-            <button id="btn-lib-locate" type="button" class="lib-fan-item" style="--fan-x:68px;--fan-y:-4px;--fan-delay:0ms;--fan-close-delay:90ms;" title="定位当前正在播放" aria-label="定位当前正在播放">
-              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="3"/><path stroke-linecap="round" d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg>
-            </button>
-            <button id="btn-lib-sort" type="button" class="lib-fan-item" style="--fan-x:59px;--fan-y:33px;--fan-delay:36ms;--fan-close-delay:60ms;" title="视图模式与排序" aria-label="视图模式与排序">
-              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.6"/><rect x="14" y="3" width="7" height="7" rx="1.6"/><rect x="3" y="14" width="7" height="7" rx="1.6"/><path d="M14 15.5h7M14 19.5h4.5"/></svg>
-            </button>
-            <button id="btn-lib-multiselect" type="button" class="lib-fan-item" style="--fan-x:31px;--fan-y:60px;--fan-delay:72ms;--fan-close-delay:30ms;" title="多选歌曲" aria-label="多选">
-              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path stroke-linecap="round" stroke-linejoin="round" d="M9 11l3 3L22 4"/><path stroke-linecap="round" stroke-linejoin="round" d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>
-            </button>
-            <button id="btn-daily-fortune" type="button" class="lib-fan-item lib-fan-item-fortune" style="--fan-x:-6px;--fan-y:67px;--fan-delay:108ms;--fan-close-delay:0ms;" title="今日音乐签" aria-label="今日音乐签">
-              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"/></svg>
+      <!-- Row 1: Top-Left 4-Action Radial Fan | Clickable 3-Style FENG MUSIC Wordmark | Top-Right Search Orb -->
+      <header class="px-4 sm:px-6 pb-2.5 flex items-center justify-between gap-2 shrink-0" style="padding-top: calc(var(--safe-top) + 10px);">
+        <div id="lib-fan-expanded-slot" class="flex w-10 h-10 shrink-0">
+          <div id="lib-tl-fan" class="lib-radial-fan shrink-0" aria-label="曲库快捷多功能扇形菜单">
+            <div class="lib-fan-arc">
+              <button id="btn-lib-scroll-top" type="button" class="lib-fan-item" style="--fan-x:68px;--fan-y:-4px;--fan-delay:0ms;--fan-close-delay:90ms;" title="返回顶部" aria-label="返回顶部">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path stroke-linecap="round" stroke-linejoin="round" d="M12 19V5m0 0l-6 6m6-6l6 6"/></svg>
+              </button>
+              <button id="btn-lib-locate" type="button" class="lib-fan-item" style="--fan-x:68px;--fan-y:-4px;--fan-delay:0ms;--fan-close-delay:90ms;" title="定位当前正在播放" aria-label="定位当前正在播放">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="3"/><path stroke-linecap="round" d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg>
+              </button>
+              <button id="btn-daily-fortune" type="button" class="lib-fan-item lib-fan-item-fortune" style="--fan-x:59px;--fan-y:33px;--fan-delay:36ms;--fan-close-delay:60ms;" title="今日音乐签" aria-label="今日音乐签">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"/></svg>
+              </button>
+              <button id="btn-lib-multiselect" type="button" class="lib-fan-item" style="--fan-x:31px;--fan-y:60px;--fan-delay:72ms;--fan-close-delay:30ms;" title="多选歌曲" aria-label="多选">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path stroke-linecap="round" stroke-linejoin="round" d="M9 11l3 3L22 4"/><path stroke-linecap="round" stroke-linejoin="round" d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>
+              </button>
+              <button id="btn-lib-sort" type="button" class="lib-fan-item" style="--fan-x:-6px;--fan-y:67px;--fan-delay:108ms;--fan-close-delay:0ms;" title="视图模式与排序" aria-label="视图模式与排序">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.6"/><rect x="14" y="3" width="7" height="7" rx="1.6"/><rect x="3" y="14" width="7" height="7" rx="1.6"/><path d="M14 15.5h7M14 19.5h4.5"/></svg>
+              </button>
+            </div>
+            <button id="btn-lib-tl-menu" type="button" class="lib-fan-trigger fg-adaptive-orb w-10 h-10 rounded-full flex items-center justify-center" title="展开曲库工具菜单" aria-label="展开曲库工具菜单" aria-expanded="false">
+              <svg class="lib-fan-icon-open w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="4" y="4" width="6.5" height="6.5" rx="1.8"/>
+                <rect x="13.5" y="4" width="6.5" height="6.5" rx="1.8"/>
+                <rect x="4" y="13.5" width="6.5" height="6.5" rx="1.8"/>
+                <rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.8"/>
+              </svg>
+              <svg class="lib-fan-icon-close w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></svg>
             </button>
           </div>
-          <button id="btn-lib-tl-menu" type="button" class="lib-fan-trigger fg-adaptive-orb w-10 h-10 rounded-full flex items-center justify-center" title="展开曲库工具菜单" aria-label="展开曲库工具菜单" aria-expanded="false">
-            <svg class="lib-fan-icon-open w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="4" y="4" width="6.5" height="6.5" rx="1.8"/>
-              <rect x="13.5" y="4" width="6.5" height="6.5" rx="1.8"/>
-              <rect x="4" y="13.5" width="6.5" height="6.5" rx="1.8"/>
-              <rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.8"/>
-            </svg>
-            <svg class="lib-fan-icon-close w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></svg>
-          </button>
         </div>
 
-        <div class="min-w-0 flex-1 text-center px-1">
-          <h1 id="library-main-title" class="text-lg sm:text-xl font-bold tracking-tight text-white truncate leading-tight">FENG MUSIC</h1>
-          <p id="library-subtitle" class="text-[11px] text-white/55 truncate mt-0.5">本地 · 共 0 首歌曲</p>
-        </div>
+        <button id="btn-lib-logo-cycle" type="button" class="lib-logo-btn flex-1 min-w-0 flex items-center justify-center" data-logo-style="classic" title="点击切换 FENG MUSIC 标识样式" aria-label="FENG MUSIC，点击切换标识样式">
+          <h1 id="library-main-title" class="lib-logo-face lib-logo-classic">FENG MUSIC</h1>
+          <span class="lib-logo-face lib-logo-glass-serif" aria-hidden="true">
+            <span class="lib-logo-serif-halo" aria-hidden="true">feng&nbsp;musıc</span>
+            <span class="lib-logo-serif-word">feng&nbsp;mus<span class="lib-logo-star-i">ı<svg class="lib-logo-star-dot" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="libLogoStarGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#ffffff"/><stop offset="45%" style="stop-color: var(--aurora-1, #38bdf8);"/><stop offset="82%" style="stop-color: var(--aurora-2, #818cf8);"/><stop offset="100%" style="stop-color: var(--aurora-3, #2dd4bf);"/></linearGradient></defs><path d="M12 1.2C12 8.2 15.8 12 22.8 12C15.8 12 12 15.8 12 22.8C12 15.8 8.2 12 1.2 12C8.2 12 12 8.2 12 1.2Z" fill="url(#libLogoStarGrad)"/></svg></span>c</span>
+          </span>
+          <span class="lib-logo-face lib-logo-pixel-gothic" aria-hidden="true">
+            <img id="lib-logo-pixel-img" class="lib-logo-pixel-img" src="" alt="FENG MUSIC" decoding="async" draggable="false" />
+          </span>
+        </button>
 
         <button id="btn-open-search" class="fg-adaptive-orb w-10 h-10 rounded-full flex items-center justify-center shrink-0" title="搜索歌曲、专辑或歌手" aria-label="搜索">
           <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
@@ -6441,12 +6632,16 @@
         </button>
       </header>
 
-      <!-- Centered Filter Capsule: [全部 | 专辑 | 歌手] -->
-      <div class="px-4 sm:px-6 pb-2 flex items-center justify-center shrink-0">
-        <div class="liquid-pill p-1 rounded-full flex items-center gap-1">
+      <!-- Row 2: Left-Aligned Filter Capsule [全部 | 专辑 | 歌手] + Right-Aligned 2-Line Source & Count -->
+      <div class="px-4 sm:px-6 pb-2.5 flex items-center justify-between gap-3 shrink-0">
+        <div class="lib-filter-tabs liquid-pill p-1 rounded-full flex items-center gap-1 shrink-0">
           <button data-lib-tab="songs" class="lib-tab-btn px-4 py-1 rounded-full text-xs font-semibold bg-white text-zinc-950 transition">全部</button>
           <button data-lib-tab="albums" class="lib-tab-btn px-4 py-1 rounded-full text-xs font-semibold text-white/75 hover:text-white transition">专辑</button>
           <button data-lib-tab="artists" class="lib-tab-btn px-4 py-1 rounded-full text-xs font-semibold text-white/75 hover:text-white transition">歌手</button>
+        </div>
+        <div id="library-subtitle" class="min-w-0 text-right leading-tight">
+          <div id="library-subtitle-source" class="text-[12px] font-medium text-white/65 truncate">本地</div>
+          <div id="library-subtitle-count" class="text-[12px] text-white/55 tabular-nums truncate mt-0.5">共 0 首歌曲</div>
         </div>
       </div>
 </div>
@@ -7506,7 +7701,7 @@
               <input id="wd-pass" type="password" placeholder="应用密码" autocomplete="current-password" class="w-full rounded-xl bg-black/30 border border-white/15 px-3 py-2 text-xs text-white placeholder-white/40 outline-none" />
             </div>
             <label class="flex items-center justify-between gap-2 px-1 cursor-pointer">
-              <span class="text-[11px] text-white/60">本地记住 WebDAV 密码（默认关闭；原生端使用系统安全存储）</span>
+              <span class="text-[11px] text-white/60">用系统安全存储记住 WebDAV 密码（不可用时仅本次有效）</span>
               <input id="chk-wd-remember-pass" type="checkbox" class="w-3.5 h-3.5 accent-sky-400 rounded" />
             </label>
             <div class="flex items-center gap-2">
@@ -8033,12 +8228,13 @@
   <div id="modal-backdrop" class="fixed inset-0 z-50 bg-black/38 backdrop-blur-[2px] opacity-0 pointer-events-none transition-opacity duration-250"></div>
 
   <!-- 1. Now Playing Top-Right Settings Drawer -->
-  <div id="sheet-np-settings" class="fixed left-3 right-3 bottom-3 z-50 liquid-sheet rounded-[34px] translate-y-[115%] transition-transform duration-300 max-w-xl mx-auto p-5 space-y-4 max-h-[85vh] overflow-y-auto no-scrollbar" style="padding-bottom: calc(var(--safe-bottom) + 22px);">
-    <div class="w-10 h-1 rounded-full bg-white/25 mx-auto"></div>
-    <div class="flex items-center justify-between">
+  <div id="sheet-np-settings" class="fixed left-3 right-3 bottom-3 z-50 liquid-sheet rounded-[34px] translate-y-[115%] transition-transform duration-300 max-w-xl mx-auto p-5 flex flex-col max-h-[85vh]" style="padding-bottom: calc(var(--safe-bottom) + 22px);">
+    <button type="button" class="sheet-grip mx-auto mb-3 shrink-0" aria-label="拖动面板，双击复位" title="拖动面板，双击复位"></button>
+    <div class="flex items-center justify-between pb-3 border-b border-white/10 shrink-0">
       <h3 class="text-base font-bold text-white">播放设置与工具</h3>
-      <button class="btn-close-sheets text-xs text-white/65 hover:text-white px-2.5 py-1 rounded-full bg-white/10">关闭</button>
+      <button type="button" class="btn-close-sheets fg-adaptive-orb sheet-close" aria-label="关闭"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
     </div>
+    <div class="flex-1 min-h-0 overflow-y-auto no-scrollbar pt-3.5 space-y-4">
 
     <!-- 1. Stepless Sleep Timer (关闭 - 0~120min - 播完本首) -->
     <div class="space-y-2">
@@ -8315,11 +8511,12 @@
         <span>编辑 LRC 歌词</span>
       </button>
     </div>
+    </div>
   </div>
 
   <!-- 2. Track Action Sheet (··· Menu on any song) -->
   <div id="sheet-track-actions" class="fixed left-3 right-3 bottom-3 z-50 liquid-sheet rounded-[34px] translate-y-[115%] transition-transform duration-300 max-w-xl mx-auto p-5 space-y-3" style="padding-bottom: calc(var(--safe-bottom) + 22px);">
-    <div class="w-10 h-1 rounded-full bg-white/25 mx-auto"></div>
+    <button type="button" class="sheet-grip mx-auto" aria-label="拖动面板，双击复位" title="拖动面板，双击复位"></button>
     <div class="flex items-center gap-3 pb-2 border-b border-white/10">
       <img id="sheet-track-cover" src="" alt="" class="w-12 h-12 rounded-xl object-cover bg-white/10" />
       <div class="min-w-0 flex-1">
@@ -8356,38 +8553,28 @@
 
   <!-- 3. Current Playback Queue Drawer -->
   <div id="sheet-queue" class="fixed left-3 right-3 bottom-3 z-50 liquid-sheet rounded-[34px] translate-y-[115%] transition-transform duration-300 max-w-xl mx-auto p-5 flex flex-col max-h-[75vh]" style="padding-bottom: calc(var(--safe-bottom) + 18px);">
-    <div class="w-10 h-1 rounded-full bg-white/25 mx-auto mb-3 shrink-0"></div>
+    <button type="button" class="sheet-grip mx-auto mb-3 shrink-0" aria-label="拖动面板，双击复位" title="拖动面板，双击复位"></button>
     <div class="flex items-center justify-between pb-3 border-b border-white/10 shrink-0">
-      <div>
+      <div class="min-w-0 mr-2">
         <h3 class="text-base font-bold text-white">当前播放列表</h3>
-        <p id="queue-count-label" class="text-xs text-white/50">共 0 首</p>
+        <p id="queue-count-label" class="truncate text-xs text-white/50">共 0 首</p>
       </div>
-      <div class="flex items-center gap-2">
-        <button id="btn-queue-clear" class="px-3 py-1.5 rounded-full bg-rose-500/15 text-xs font-medium text-rose-300">清空列表</button>
-        <button class="btn-close-sheets px-3 py-1.5 rounded-full bg-white/10 text-xs text-white/80">关闭</button>
-      </div>
-    </div>
-    <div class="relative flex-1 min-h-0 flex items-stretch gap-1">
-      <div id="queue-list-container" class="flex-1 overflow-y-auto no-scrollbar py-2 space-y-1.5 pr-1"></div>
-      <div id="queue-zipper-rail" class="w-9 shrink-0 relative touch-none select-none cursor-ns-resize flex items-center justify-center my-2" aria-label="快速滑动播放列表">
-        <canvas id="queue-zipper-canvas" class="w-full h-full block pointer-events-none" aria-hidden="true"></canvas>
-        <span id="queue-zipper-knob" class="zipper-star-knob" aria-hidden="true">
-          <svg viewBox="0 0 24 24" class="w-full h-full">
-            <path d="M12 1.5C12 8.2 15.8 12 22.5 12C15.8 12 12 15.8 12 22.5C12 15.8 8.2 12 1.5 12C8.2 12 12 8.2 12 1.5Z" fill="#e0f2fe" />
-          </svg>
-        </span>
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="btn-queue-clear" type="button" class="fg-adaptive-orb sheet-clear" aria-label="清空待播列表">清空</button>
+        <button type="button" class="btn-close-sheets fg-adaptive-orb sheet-close" aria-label="关闭"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
       </div>
     </div>
+    <div id="queue-list-container" class="relative flex-1 min-h-0 overflow-y-auto no-scrollbar py-2 space-y-1.5"></div>
   </div>
 
   <!-- 4. Add Track to Playlist Sheet -->
   <div id="sheet-pick-playlist" class="fixed left-3 right-3 bottom-3 z-50 liquid-sheet rounded-[34px] translate-y-[115%] transition-transform duration-300 max-w-xl mx-auto p-5 flex flex-col max-h-[70vh]" style="padding-bottom: calc(var(--safe-bottom) + 18px);">
-    <div class="w-10 h-1 rounded-full bg-white/25 mx-auto mb-3 shrink-0"></div>
+    <button type="button" class="sheet-grip mx-auto mb-3 shrink-0" aria-label="拖动面板，双击复位" title="拖动面板，双击复位"></button>
     <div class="flex items-center justify-between pb-3 border-b border-white/10 shrink-0">
       <h3 class="text-base font-bold text-white">添加到歌单</h3>
       <div class="flex items-center gap-2">
         <button id="btn-pick-playlist-new" class="px-3 py-1.5 rounded-full bg-sky-500/25 text-xs font-semibold text-sky-200">+ 新建歌单</button>
-        <button class="btn-close-sheets px-3 py-1.5 rounded-full bg-white/10 text-xs text-white/80">关闭</button>
+        <button type="button" class="btn-close-sheets fg-adaptive-orb sheet-close" aria-label="关闭"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
       </div>
     </div>
     <div id="pick-playlist-list" class="flex-1 overflow-y-auto no-scrollbar py-2 space-y-2"></div>
@@ -8553,10 +8740,10 @@
 
   <!-- 12. Playlist Card Layout/Size/Shape Sheet -->
   <div id="sheet-playlist-layout" class="fixed left-3 right-3 bottom-3 z-50 liquid-sheet rounded-[34px] translate-y-[115%] transition-transform duration-300 max-w-xl mx-auto p-5 space-y-4" style="padding-bottom: calc(var(--safe-bottom) + 22px);">
-    <div class="w-10 h-1 rounded-full bg-white/25 mx-auto"></div>
+    <button type="button" class="sheet-grip mx-auto" aria-label="拖动面板，双击复位" title="拖动面板，双击复位"></button>
     <div class="flex items-center justify-between">
       <h3 class="text-base font-bold text-white">歌单卡片设置</h3>
-      <button class="btn-close-sheets text-xs text-white/65 hover:text-white px-2.5 py-1 rounded-full bg-white/10">关闭</button>
+      <button type="button" class="btn-close-sheets fg-adaptive-orb sheet-close" aria-label="关闭"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
     </div>
 
     <div class="space-y-2">
@@ -8614,13 +8801,13 @@
 
   <!-- 14A. iPhone Add Music Sheet (单曲/歌词 + FENG MUSIC) -->
   <div id="sheet-add-music-ios" class="fixed left-3 right-3 bottom-3 z-50 liquid-sheet rounded-[34px] translate-y-[115%] transition-transform duration-300 max-w-xl mx-auto p-5 space-y-4" style="padding-bottom: calc(var(--safe-bottom) + 22px);">
-    <div class="w-10 h-1 rounded-full bg-white/25 mx-auto"></div>
+    <button type="button" class="sheet-grip mx-auto" aria-label="拖动面板，双击复位" title="拖动面板，双击复位"></button>
     <div class="flex items-center justify-between">
       <div>
         <h3 class="text-lg font-bold text-white">iPhone 添加音乐</h3>
         <p class="text-xs text-white/55 mt-0.5">批量永久入库或扫描应用专属目录</p>
       </div>
-      <button class="btn-close-sheets w-8 h-8 rounded-full bg-white/12 flex items-center justify-center text-white/80 text-xs">✕</button>
+      <button type="button" class="btn-close-sheets fg-adaptive-orb sheet-close" aria-label="关闭"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
     </div>
 
     <div class="grid grid-cols-2 gap-3 pt-1">
@@ -8647,15 +8834,16 @@
   </div>
 
   <!-- 14B. Android Add Music Sheet (扫描音乐 + 关联文件夹) -->
-  <div id="sheet-add-music-android" class="fixed left-3 right-3 bottom-3 z-50 liquid-sheet rounded-[34px] translate-y-[115%] transition-transform duration-300 max-w-xl mx-auto p-5 space-y-4 max-h-[82vh] overflow-y-auto no-scrollbar" style="padding-bottom: calc(var(--safe-bottom) + 22px);">
-    <div class="w-10 h-1 rounded-full bg-white/25 mx-auto"></div>
-    <div class="flex items-center justify-between">
+  <div id="sheet-add-music-android" class="fixed left-3 right-3 bottom-3 z-50 liquid-sheet rounded-[34px] translate-y-[115%] transition-transform duration-300 max-w-xl mx-auto p-5 flex flex-col max-h-[82vh]" style="padding-bottom: calc(var(--safe-bottom) + 22px);">
+    <button type="button" class="sheet-grip mx-auto mb-3 shrink-0" aria-label="拖动面板，双击复位" title="拖动面板，双击复位"></button>
+    <div class="flex items-center justify-between pb-3 border-b border-white/10 shrink-0">
       <div>
         <h3 class="text-lg font-bold text-white">Android 添加音乐</h3>
         <p class="text-xs text-white/55 mt-0.5">扫描本机曲库或持久化关联音乐文件夹</p>
       </div>
-      <button class="btn-close-sheets w-8 h-8 rounded-full bg-white/12 flex items-center justify-center text-white/80 text-xs">✕</button>
+      <button type="button" class="btn-close-sheets fg-adaptive-orb sheet-close" aria-label="关闭"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
     </div>
+    <div class="flex-1 min-h-0 overflow-y-auto no-scrollbar pt-3.5 space-y-4">
 
     <div class="grid grid-cols-2 gap-3 pt-1">
       <button id="btn-scan-music-android" class="liquid-panel rounded-3xl p-4 text-left space-y-3 hover:bg-white/15 active:scale-[0.98] transition border border-emerald-400/25 disabled:opacity-50 disabled:pointer-events-none">
@@ -8681,14 +8869,15 @@
 
     <p class="text-[11px] leading-relaxed text-white/45 px-1">扫描本机音乐并补齐封面与内嵌歌词；外置 .lrc 歌词会从已关联的文件夹自动配对。</p>
     <div id="bound-folders-container" class="hidden space-y-2 pt-2 border-t border-white/10"></div>
+    </div>
   </div>
 
   <!-- 15. Shared Sort Mode Sheet (Library & Playlist) -->
   <div id="sheet-sort-menu" class="fixed left-3 right-3 bottom-3 z-50 liquid-sheet rounded-[34px] translate-y-[115%] transition-transform duration-300 max-w-xl mx-auto p-5 space-y-3" style="padding-bottom: calc(var(--safe-bottom) + 22px);">
-    <div class="w-10 h-1 rounded-full bg-white/25 mx-auto"></div>
+    <button type="button" class="sheet-grip mx-auto" aria-label="拖动面板，双击复位" title="拖动面板，双击复位"></button>
     <div class="flex items-center justify-between pb-1">
       <h3 id="sort-sheet-title" class="text-base font-bold text-white">排序方式</h3>
-      <button class="btn-close-sheets text-xs text-white/65 hover:text-white px-2.5 py-1 rounded-full bg-white/10">关闭</button>
+      <button type="button" class="btn-close-sheets fg-adaptive-orb sheet-close" aria-label="关闭"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
     </div>
     <div id="sort-sheet-view-group" class="space-y-2 pb-2 border-b border-white/10">
       <div class="text-[11px] font-medium text-white/50 px-1">视图模式</div>
@@ -8736,14 +8925,14 @@
 
   <!-- 16. Canvas Mode Unified Floating Subview Sheet (Albums / Artists / Playlists / Stats / Settings) -->
   <div id="sheet-canvas-subview" class="fixed left-3 right-3 bottom-3 z-50 liquid-sheet rounded-[34px] translate-y-[115%] transition-transform duration-300 max-w-xl mx-auto p-5 flex flex-col max-h-[80vh]" style="padding-bottom: calc(var(--safe-bottom) + 20px);">
-    <div class="w-10 h-1 rounded-full bg-white/25 mx-auto mb-3 shrink-0"></div>
+    <button type="button" class="sheet-grip mx-auto mb-3 shrink-0" aria-label="拖动面板，双击复位" title="拖动面板，双击复位"></button>
     <div id="canvas-subview-header" class="flex items-center justify-between gap-2 pb-3 border-b border-white/10 shrink-0"></div>
     <div id="canvas-subview-body" class="flex-1 overflow-y-auto no-scrollbar pt-3 space-y-2"></div>
   </div>
 
   <!-- 17. iPod Music Flow DIY Sheet (Wheel FX / Top Lyric Exit FX / Landscape Cover Style) -->
   <div id="sheet-cf-diy" class="fixed left-3 right-3 bottom-3 z-50 liquid-sheet rounded-[34px] translate-y-[115%] transition-transform duration-300 max-w-xl mx-auto p-5 flex flex-col max-h-[82vh]" style="padding-bottom: calc(var(--safe-bottom) + 20px);" aria-label="iPod 音乐流 DIY 设置">
-    <div class="w-10 h-1 rounded-full bg-white/25 mx-auto mb-3 shrink-0"></div>
+    <button type="button" class="sheet-grip mx-auto mb-3 shrink-0" aria-label="拖动面板，双击复位" title="拖动面板，双击复位"></button>
     <div class="flex items-center justify-between gap-2 pb-3 border-b border-white/10 shrink-0">
       <div class="flex items-center gap-2 min-w-0">
         <span class="w-7 h-7 rounded-full bg-sky-400/20 border border-sky-300/35 flex items-center justify-center text-sky-200 shrink-0">
@@ -8754,7 +8943,7 @@
           <p class="text-[10.5px] text-white/50 truncate">竖屏滚轮动效 · 顶栏歌词特效 · 横屏封面样式</p>
         </div>
       </div>
-      <button id="btn-cf-diy-close" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white/80 text-xs transition active:scale-90 shrink-0" aria-label="关闭">✕</button>
+      <button id="btn-cf-diy-close" type="button" class="fg-adaptive-orb sheet-close" aria-label="关闭"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
     </div>
     <div class="flex-1 overflow-y-auto no-scrollbar pt-3.5 space-y-4">
       <!-- Section 1: Portrait Click Wheel DIY Styles -->
@@ -8914,13 +9103,13 @@
 
   <!-- 18. iPod Music Flow Quick Jump Index Sheet (A-Z Pinyin / Decade / Source) -->
   <div id="sheet-cf-index" class="fixed left-3 right-3 bottom-3 z-50 liquid-sheet rounded-[34px] translate-y-[115%] transition-transform duration-300 max-w-xl mx-auto p-5 flex flex-col max-h-[76vh]" style="padding-bottom: calc(var(--safe-bottom) + 18px);" aria-label="大曲库快速跳转索引">
-    <div class="w-10 h-1 rounded-full bg-white/25 mx-auto mb-3 shrink-0"></div>
+    <button type="button" class="sheet-grip mx-auto mb-3 shrink-0" aria-label="拖动面板，双击复位" title="拖动面板，双击复位"></button>
     <div class="flex items-center justify-between gap-2 pb-3 border-b border-white/10 shrink-0">
       <div class="min-w-0">
         <h3 class="text-sm font-bold text-white truncate">快速跳转索引</h3>
         <p id="cf-index-sub" class="text-[10.5px] text-white/50 truncate">点选分组瞬间飞至目标位置</p>
       </div>
-      <button id="btn-cf-index-close" type="button" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white/80 text-xs transition active:scale-90 shrink-0" aria-label="关闭">✕</button>
+      <button id="btn-cf-index-close" type="button" class="fg-adaptive-orb sheet-close" aria-label="关闭"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
     </div>
     <div id="cf-index-tabs" class="flex items-center gap-2 pt-3 pb-2.5 shrink-0">
       <button type="button" data-cf-idx-mode="alpha" class="cf-idx-tab is-active">A–Z 拼音</button>
@@ -8931,7 +9120,7 @@
 
   <!-- 19. Library Health Check & Batch Metadata / Source Repair Sheet (#9) -->
   <div id="sheet-library-health" class="fixed left-3 right-3 bottom-3 z-50 liquid-sheet rounded-[34px] translate-y-[115%] transition-transform duration-300 max-w-xl mx-auto p-5 flex flex-col max-h-[84vh]" style="padding-bottom: calc(var(--safe-bottom) + 20px);" aria-label="曲库健康体检与元数据补全">
-    <div class="w-10 h-1 rounded-full bg-white/25 mx-auto mb-3 shrink-0"></div>
+    <button type="button" class="sheet-grip mx-auto mb-3 shrink-0" aria-label="拖动面板，双击复位" title="拖动面板，双击复位"></button>
     <div class="flex items-center justify-between gap-2 pb-3 border-b border-white/10 shrink-0">
       <div class="min-w-0">
         <h3 class="text-base font-bold text-white truncate">曲库健康体检</h3>
@@ -8939,7 +9128,7 @@
       </div>
       <div class="flex items-center gap-1.5 shrink-0">
         <button id="btn-health-rescan" type="button" class="px-2.5 py-1 rounded-full bg-white/10 hover:bg-white/18 text-[11px] font-medium text-sky-200 transition">重新体检</button>
-        <button class="btn-close-sheets px-2.5 py-1 rounded-full bg-white/10 text-[11px] text-white/80">关闭</button>
+        <button type="button" class="btn-close-sheets fg-adaptive-orb sheet-close" aria-label="关闭"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
       </div>
     </div>
 
@@ -9012,13 +9201,13 @@
 
   <!-- 20. Lyric Annotation / Single-Track Listening Diary Sheet (#11) -->
   <div id="sheet-lyric-note" class="fixed left-3 right-3 bottom-3 z-50 liquid-sheet rounded-[34px] translate-y-[115%] transition-transform duration-300 max-w-xl mx-auto p-5 flex flex-col max-h-[82vh]" style="padding-bottom: calc(var(--safe-bottom) + 20px);" aria-label="歌词批注与听歌日记">
-    <div class="w-10 h-1 rounded-full bg-white/25 mx-auto mb-3 shrink-0"></div>
+    <button type="button" class="sheet-grip mx-auto mb-3 shrink-0" aria-label="拖动面板，双击复位" title="拖动面板，双击复位"></button>
     <div class="flex items-center justify-between gap-2 pb-3 border-b border-white/10 shrink-0">
       <div class="min-w-0">
         <h3 class="text-base font-bold text-white truncate">歌词批注 · 听歌日记</h3>
         <p class="text-[11px] text-white/50 truncate">下次听到这句歌词时将以玻璃气泡轻柔浮现，也可印入歌词海报</p>
       </div>
-      <button class="btn-close-sheets px-2.5 py-1 rounded-full bg-white/10 text-[11px] text-white/80 shrink-0">关闭</button>
+      <button type="button" class="btn-close-sheets fg-adaptive-orb sheet-close" aria-label="关闭"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
     </div>
 
     <div class="flex-1 overflow-y-auto no-scrollbar pt-3.5 space-y-3.5">
@@ -9055,16 +9244,16 @@
   </div>
 
   <!-- 21. Home Background Wallpaper Sub-Sheet -->
-  <div id="sheet-home-bg-settings" class="fixed left-3 right-3 bottom-3 z-50 liquid-sheet rounded-[34px] translate-y-[115%] transition-transform duration-300 max-w-xl mx-auto p-5 space-y-4 max-h-[82vh] overflow-y-auto no-scrollbar" style="padding-bottom: calc(var(--safe-bottom) + 22px);" aria-label="主页背景设置">
-    <div class="w-10 h-1 rounded-full bg-white/25 mx-auto"></div>
-    <div class="flex items-center justify-between gap-2 pb-2 border-b border-white/10">
+  <div id="sheet-home-bg-settings" class="fixed left-3 right-3 bottom-3 z-50 liquid-sheet rounded-[34px] translate-y-[115%] transition-transform duration-300 max-w-xl mx-auto p-5 flex flex-col max-h-[82vh]" style="padding-bottom: calc(var(--safe-bottom) + 22px);" aria-label="主页背景设置">
+    <button type="button" class="sheet-grip mx-auto mb-3 shrink-0" aria-label="拖动面板，双击复位" title="拖动面板，双击复位"></button>
+    <div class="flex items-center justify-between gap-2 pb-3 border-b border-white/10 shrink-0">
       <div class="min-w-0">
         <h3 class="text-base font-bold text-white truncate">主页背景设置</h3>
         <p class="text-[11px] text-white/50 truncate">默认随当前封面生成动态流光，也可上传相册图片离线保存</p>
       </div>
-      <button class="btn-close-sheets px-2.5 py-1 rounded-full bg-white/10 text-xs text-white/75 shrink-0">完成</button>
+      <button type="button" class="btn-close-sheets fg-adaptive-orb sheet-close" aria-label="关闭"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
     </div>
-    <div class="space-y-3.5">
+    <div class="flex-1 min-h-0 overflow-y-auto no-scrollbar pt-3.5 space-y-3.5">
       <div class="flex flex-wrap items-center gap-2">
         <button id="btn-diy-home-upload" class="liquid-pill px-3.5 py-2 rounded-xl text-xs font-medium text-white">上传竖屏图片</button>
         <button id="btn-diy-home-reset" class="px-3 py-2 rounded-xl bg-white/8 hover:bg-white/15 text-xs text-white/75">恢复默认流光</button>
@@ -9092,16 +9281,16 @@
   </div>
 
   <!-- 22. Now Playing Background Mode Sub-Sheet -->
-  <div id="sheet-player-bg-settings" class="fixed left-3 right-3 bottom-3 z-50 liquid-sheet rounded-[34px] translate-y-[115%] transition-transform duration-300 max-w-xl mx-auto p-5 space-y-4 max-h-[82vh] overflow-y-auto no-scrollbar" style="padding-bottom: calc(var(--safe-bottom) + 22px);" aria-label="播放页背景设置">
-    <div class="w-10 h-1 rounded-full bg-white/25 mx-auto"></div>
-    <div class="flex items-center justify-between gap-2 pb-2 border-b border-white/10">
+  <div id="sheet-player-bg-settings" class="fixed left-3 right-3 bottom-3 z-50 liquid-sheet rounded-[34px] translate-y-[115%] transition-transform duration-300 max-w-xl mx-auto p-5 flex flex-col max-h-[82vh]" style="padding-bottom: calc(var(--safe-bottom) + 22px);" aria-label="播放页背景设置">
+    <button type="button" class="sheet-grip mx-auto mb-3 shrink-0" aria-label="拖动面板，双击复位" title="拖动面板，双击复位"></button>
+    <div class="flex items-center justify-between gap-2 pb-3 border-b border-white/10 shrink-0">
       <div class="min-w-0">
         <h3 class="text-base font-bold text-white truncate">播放页背景设置</h3>
         <p class="text-[11px] text-white/50 truncate">独立定制全屏播放界面的背景氛围</p>
       </div>
-      <button class="btn-close-sheets px-2.5 py-1 rounded-full bg-white/10 text-xs text-white/75 shrink-0">完成</button>
+      <button type="button" class="btn-close-sheets fg-adaptive-orb sheet-close" aria-label="关闭"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
     </div>
-    <div class="space-y-3.5">
+    <div class="flex-1 min-h-0 overflow-y-auto no-scrollbar pt-3.5 space-y-3.5">
       <div class="grid grid-cols-3 gap-2">
         <button data-player-bg="aurora" class="diy-player-bg-btn py-2.5 px-2 rounded-xl text-xs font-medium bg-white/20 text-white border border-white/25">封面流光溢彩</button>
         <button data-player-bg="custom" class="diy-player-bg-btn py-2.5 px-2 rounded-xl text-xs font-medium bg-white/8 text-white/70 border border-transparent">自定义壁纸</button>
@@ -10010,6 +10199,7 @@
           cfLyricFx: 'none', // 'none' | 'falling_star' | 'sakura' | 'frost' | 'ember' | 'ink' | 'prism' | 'butterfly'
           cfLandscapeCoverStyle: 'coverflow', // 'coverflow' | 'ribbon'
           cfLiveMotionCover: true,
+          libLogoStyle: 'classic', // 'classic' | 'glass-serif' | 'pixel-gothic'
           scanSubdir: ''
         },
         parsedLyrics: [],
@@ -10263,6 +10453,7 @@
             cfLyricFx: state.diy.cfLyricFx || 'none',
             cfLandscapeCoverStyle: state.diy.cfLandscapeCoverStyle || 'coverflow',
             cfLiveMotionCover: state.diy.cfLiveMotionCover !== false,
+            libLogoStyle: state.diy.libLogoStyle || 'classic',
             scanSubdir: state.diy.scanSubdir || ''
           }
         };
@@ -10332,6 +10523,7 @@
       }
 
       const DEFAULT_APP_COVER = '/icon-512.png';
+      const FENG_PIXEL_GOTHIC_LOGO_URI = 'data:image/png;base64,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';
 
       const DEFAULT_AURORA_COLORS = ['rgb(56, 189, 248)', 'rgb(99, 102, 241)', 'rgb(30, 41, 59)'];
       const cachedAuroraColors = {
@@ -11123,6 +11315,13 @@
           headBuf = await file.slice(0, neededSize).arrayBuffer();
         }
         const meta = await extractEmbeddedMetadata(headBuf, file.name);
+        // For a cold import without a file handle, also require the previous size and mtime.
+        if (globalThis.crypto?.subtle) {
+          try {
+            const digest = await crypto.subtle.digest('SHA-256', headBuf);
+            meta.importProbe = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('');
+          } catch {}
+        }
         headBuf = null;
         if ((!meta.title || meta.artist === '未知歌手' || meta.album === '未知专辑') && file.size > 128) {
           try {
@@ -13182,11 +13381,10 @@
         state.currentTrackId = nextId;
         state.isPlaying = isNowPlaying;
         nativeAudioState.scheduledNextTrackId = '';
-        if (isNowPlaying) {
-          state.consecutivePlayFailures = 0;
-        }
-        pendingNativePlaySeq = 0;
-        pendingNativePlayTrackId = '';
+        // Native auto-advance announces the item before AVPlayer has produced audio.
+        // Use the same one-shot progress confirmation as a manual load, even on resume.
+        pendingNativePlaySeq = ++loadSeq;
+        pendingNativePlayTrackId = nextId;
         if (payload.fromCache) rawTrack._fromOfflineCache = true;
 
         if (!state.queue.length) {
@@ -13248,12 +13446,6 @@
         }
 
         resetLoudnessAccumulator(nextId);
-        if (isNowPlaying) {
-          recordTrackPlay(nextId);
-        } else {
-          pendingNativePlaySeq = ++loadSeq;
-          pendingNativePlayTrackId = nextId;
-        }
         updatePlayStateUI();
         patchLibraryActiveTrack();
         renderQueue();
@@ -15199,6 +15391,7 @@
         const fan = $('lib-tl-fan');
         const trig = $('btn-lib-tl-menu');
         if (fan) fan.classList.remove('is-open');
+        $('view-library')?.classList.remove('lib-fan-open');
         if (trig) trig.setAttribute('aria-expanded', 'false');
       }
 
@@ -15362,7 +15555,7 @@
         }
 
         const tracks = getSortedTracks();
-        $('library-subtitle').textContent = `${getLibrarySourceLabel()} · 共 ${tracks.length} 首歌曲`;
+        setLibrarySubtitle(getLibrarySourceLabel(), `共 ${tracks.length} 首歌曲`);
         if (isCanvas) {
           renderCanvas();
           return;
@@ -15679,7 +15872,7 @@
         const favSet = new Set(state.favoriteAlbums);
         const isMs = state.multiSelectMode && state.libTab === 'albums';
         const isCustom = state.libCustomEditing && !isMs && state.libTab === 'albums';
-        $('library-subtitle').textContent = `${getLibrarySourceLabel()} · 共 ${albums.length} 张专辑`;
+        setLibrarySubtitle(getLibrarySourceLabel(), `共 ${albums.length} 张专辑`);
         const grid = $('albums-grid');
         if (!albums.length) {
           grid.innerHTML = `<div class="col-span-full text-center text-xs text-white/45 py-12">${state.musicSource && state.musicSource !== 'local' ? '暂无音乐' : '暂无专辑数据，请先导入音乐'}</div>`;
@@ -15767,7 +15960,7 @@
         const favSet = new Set(state.favoriteArtists);
         const isMs = state.multiSelectMode && state.libTab === 'artists';
         const isCustom = state.libCustomEditing && !isMs && state.libTab === 'artists';
-        $('library-subtitle').textContent = `${getLibrarySourceLabel()} · 共 ${artists.length} 位歌手`;
+        setLibrarySubtitle(getLibrarySourceLabel(), `共 ${artists.length} 位歌手`);
         const grid = $('artists-grid');
         if (!artists.length) {
           grid.innerHTML = `<div class="col-span-full text-center text-xs text-white/45 py-12">${state.musicSource && state.musicSource !== 'local' ? '暂无音乐' : '暂无歌手数据，请先导入音乐'}</div>`;
@@ -16721,24 +16914,13 @@
         spineDotRaf = requestAnimationFrame(drawSpineDotFrame);
       }
 
-      function bindCanvasPopupZipperRail(rowSelector) {
-        const rail = $('cpop-zipper-rail');
-        const canvas = $('cpop-zipper-canvas');
-        const list = $('cpop-zipper-list');
-        const knob = $('cpop-zipper-knob');
-        if (!rail || !canvas || !list || !knob) return;
-        if (typeof attachElasticZipperRail === 'function') {
-          attachElasticZipperRail({ rail, canvas, knob, list, rowSelector });
-        }
-      }
-
       // Unified Floating Popup Sheet for ALL Canvas Secondary Views
       function openCanvasPopupSheet(mode, payload = null) {
         const headerEl = $('canvas-subview-header');
         const bodyEl = $('canvas-subview-body');
         if (!headerEl || !bodyEl) return;
 
-        const closeBtnHtml = `<button class="btn-close-sheets px-3 py-1.5 rounded-full bg-white/10 text-xs text-white/80 shrink-0">关闭</button>`;
+        const closeBtnHtml = `<button type="button" class="btn-close-sheets fg-adaptive-orb sheet-close" aria-label="关闭"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg></button>`;
 
         const renderTrackRows = (tracks, queueIds) => {
           if (!tracks.length) {
@@ -16837,20 +17019,8 @@
               <button id="btn-cpop-pl-playall" class="px-3 py-1.5 rounded-full bg-sky-500/25 text-xs font-semibold text-sky-200">播放</button>
               ${closeBtnHtml}
             </div>`;
-          bodyEl.innerHTML = `
-            <div class="relative flex items-stretch gap-1 h-[48vh] max-h-[420px]">
-              <div id="cpop-zipper-list" class="flex-1 overflow-y-auto no-scrollbar space-y-2 pr-1">${renderTrackRows(tracks, ids)}</div>
-              <div id="cpop-zipper-rail" class="w-9 shrink-0 relative touch-none select-none cursor-ns-resize flex items-center justify-center my-1" aria-label="快速滑动歌单曲目">
-                <canvas id="cpop-zipper-canvas" class="w-full h-full block pointer-events-none" aria-hidden="true"></canvas>
-                <span id="cpop-zipper-knob" class="zipper-star-knob" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" class="w-full h-full">
-                    <path d="M12 1.5C12 8.2 15.8 12 22.5 12C15.8 12 12 15.8 12 22.5C12 15.8 8.2 12 1.5 12C8.2 12 12 8.2 12 1.5Z" fill="#e0f2fe" />
-                  </svg>
-                </span>
-              </div>
-            </div>`;
+          bodyEl.innerHTML = `<div class="space-y-2 pb-1">${renderTrackRows(tracks, ids)}</div>`;
           bindTrackRows(ids, plCtx);
-          bindCanvasPopupZipperRail('.canvas-popup-track');
           on('btn-cpop-back-pl', () => openCanvasPopupSheet('playlists'));
           on('btn-cpop-pl-playall', async () => {
             if (!ids.length) return;
@@ -16896,20 +17066,7 @@
                   <span class="text-white/40 text-xs pr-1">›</span>
                 </div>`;
             }).join('');
-            const needsZipper = activePls.length >= 5;
-            bodyEl.innerHTML = needsZipper
-              ? `<div class="relative flex items-stretch gap-1 max-h-[52vh]">
-                  <div id="cpop-zipper-list" class="flex-1 overflow-y-auto no-scrollbar space-y-2 pr-1">${plRowsHtml}</div>
-                  <div id="cpop-zipper-rail" class="w-9 shrink-0 relative touch-none select-none cursor-ns-resize flex items-center justify-center my-1" aria-label="快速滑动歌单列表">
-                    <canvas id="cpop-zipper-canvas" class="w-full h-full block pointer-events-none" aria-hidden="true"></canvas>
-                    <span id="cpop-zipper-knob" class="zipper-star-knob" aria-hidden="true">
-                      <svg viewBox="0 0 24 24" class="w-full h-full">
-                        <path d="M12 1.5C12 8.2 15.8 12 22.5 12C15.8 12 12 15.8 12 22.5C12 15.8 8.2 12 1.5 12C8.2 12 12 8.2 12 1.5Z" fill="#e0f2fe" />
-                      </svg>
-                    </span>
-                  </div>
-                </div>`
-              : `<div class="space-y-2 pb-1">${plRowsHtml}</div>`;
+            bodyEl.innerHTML = `<div class="space-y-2 pb-1">${plRowsHtml}</div>`;
             bodyEl.querySelectorAll('.cpop-pl-row').forEach((row) => {
               on(row, 'click', async () => {
                 const plId = row.dataset.cpopPl;
@@ -16931,7 +17088,6 @@
                 }
               });
             });
-            bindCanvasPopupZipperRail('.cpop-pl-row');
           }
           if (showCfResetAll) {
             on('btn-cpop-cf-all', () => {
@@ -28840,10 +28996,70 @@
 
         applyPlaylistLayoutUI();
         applyLyricStyleUI();
+        applyLibraryLogoStyle(false);
         updatePlayerEffectButtons();
         if (typeof syncRibbonInspectDynamicState === 'function' && typeof cfState !== 'undefined' && cfState.ribbonInspecting) {
           syncRibbonInspectDynamicState();
         }
+      }
+
+      const LIB_LOGO_STYLES = ['classic', 'glass-serif', 'pixel-gothic'];
+      let _libLogoSwitchTimer = 0;
+
+      function setLibrarySubtitle(sourceOrFull, countText) {
+        const srcEl = $('library-subtitle-source');
+        const cntEl = $('library-subtitle-count');
+        const wrap = $('library-subtitle');
+        let src = String(sourceOrFull || '').trim();
+        let cnt = countText !== undefined ? String(countText || '').trim() : '';
+        if (countText === undefined) {
+          const sepIdx = src.indexOf(' · ');
+          if (sepIdx >= 0) {
+            cnt = src.slice(sepIdx + 3).trim();
+            src = src.slice(0, sepIdx).trim();
+          }
+        }
+        if (srcEl && cntEl) {
+          srcEl.textContent = src;
+          cntEl.textContent = cnt;
+          cntEl.style.display = cnt ? '' : 'none';
+        } else if (wrap) {
+          wrap.textContent = cnt ? `${src} · ${cnt}` : src;
+        }
+      }
+
+      function applyLibraryLogoStyle(animate = false) {
+        const btn = $('btn-lib-logo-cycle');
+        if (!btn) return;
+        const raw = state.diy && state.diy.libLogoStyle;
+        const style = LIB_LOGO_STYLES.includes(raw) ? raw : 'classic';
+        if (state.diy) state.diy.libLogoStyle = style;
+        if (style === 'pixel-gothic') {
+          const img = $('lib-logo-pixel-img');
+          if (img && !img.getAttribute('src') && typeof FENG_PIXEL_GOTHIC_LOGO_URI === 'string' && FENG_PIXEL_GOTHIC_LOGO_URI) {
+            img.src = FENG_PIXEL_GOTHIC_LOGO_URI;
+          }
+        }
+        btn.dataset.logoStyle = style;
+        if (animate) {
+          btn.classList.remove('is-logo-switching');
+          void btn.offsetWidth;
+          btn.classList.add('is-logo-switching');
+          if (_libLogoSwitchTimer) clearTimeout(_libLogoSwitchTimer);
+          _libLogoSwitchTimer = setTimeout(() => {
+            _libLogoSwitchTimer = 0;
+            btn.classList.remove('is-logo-switching');
+          }, 380);
+        }
+      }
+
+      function cycleLibraryLogoStyle() {
+        const cur = (state.diy && LIB_LOGO_STYLES.includes(state.diy.libLogoStyle)) ? state.diy.libLogoStyle : 'classic';
+        const next = LIB_LOGO_STYLES[(LIB_LOGO_STYLES.indexOf(cur) + 1) % LIB_LOGO_STYLES.length];
+        if (state.diy) state.diy.libLogoStyle = next;
+        applyLibraryLogoStyle(true);
+        try { if (navigator.vibrate) navigator.vibrate(10); } catch {}
+        saveAppState();
       }
 
       // =========================================================================
@@ -30136,11 +30352,77 @@
       // =========================================================================
       // SHEETS, MODALS, POSTER GENERATOR & DAILY MUSICAL FORTUNE
       // =========================================================================
+      // Only the grip captures pointers. Keep the grip reachable even when a
+      // panel is deliberately moved partly off screen to see the player behind it.
+      function bindSheetGrips() {
+        const grips = document.querySelectorAll('.sheet-grip');
+        for (const grip of grips) {
+          const sheet = grip.closest('.liquid-sheet');
+          let drag = null;
+          const origin = () => ({
+            x: sheet.offsetLeft + grip.offsetLeft + grip.offsetWidth / 2,
+            y: sheet.offsetTop + grip.offsetTop - sheet.scrollTop + grip.offsetHeight / 2
+          });
+          const move = (x, y) => {
+            const view = window.visualViewport;
+            const left = view?.offsetLeft || 0;
+            const top = view?.offsetTop || 0;
+            const safe = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--safe-top')) || 0;
+            const center = origin();
+            const dx = Math.max(left + 46, Math.min(left + (view?.width || innerWidth) - 46, x)) - center.x;
+            const dy = Math.max(top + safe + 24, Math.min(top + (view?.height || innerHeight) - 96, y)) - center.y;
+            sheet.style.transform = 'translate3d(' + dx + 'px,' + dy + 'px,0)';
+          };
+          const end = event => {
+            if (!drag || (event && event.pointerId !== drag.id)) return;
+            const id = drag.id;
+            drag = null;
+            if (grip.hasPointerCapture(id)) grip.releasePointerCapture(id);
+          };
+          const reset = () => {
+            end();
+            sheet.classList.remove('sheet-moving');
+            sheet.style.removeProperty('transform');
+          };
+          grip.addEventListener('pointerdown', e => {
+            if (drag || !e.isPrimary || e.button !== 0) return;
+            const rect = grip.getBoundingClientRect();
+            drag = { id: e.pointerId, dx: rect.left + rect.width / 2 - e.clientX, dy: rect.top + rect.height / 2 - e.clientY };
+            grip.setPointerCapture(e.pointerId);
+          });
+          grip.addEventListener('pointermove', e => {
+            if (!drag || drag.id !== e.pointerId) return;
+            sheet.classList.add('sheet-moving');
+            move(e.clientX + drag.dx, e.clientY + drag.dy);
+          });
+          for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) grip.addEventListener(type, end);
+          grip.addEventListener('dblclick', reset);
+          grip.addEventListener('keydown', e => {
+            if (['Home', 'Enter', ' '].includes(e.key)) {
+              e.preventDefault();
+              reset();
+              return;
+            }
+            const step = { ArrowUp: [0, -16], ArrowDown: [0, 16], ArrowLeft: [-16, 0], ArrowRight: [16, 0] }[e.key];
+            if (!step) return;
+            e.preventDefault();
+            const rect = grip.getBoundingClientRect();
+            sheet.classList.add('sheet-moving');
+            move(rect.left + rect.width / 2 + step[0], rect.top + rect.height / 2 + step[1]);
+          });
+          sheet.addEventListener('sheet-reset', reset);
+        }
+        window.addEventListener('resize', () => {
+          document.querySelectorAll('.sheet-moving').forEach(sheet => sheet.dispatchEvent(new Event('sheet-reset')));
+        });
+      }
+
       function closeAllBottomSheets(skipDockSync = false) {
         modalBackdrop.classList.add('opacity-0', 'pointer-events-none');
         ['sheet-np-settings', 'sheet-track-actions', 'sheet-queue', 'sheet-pick-playlist', 'sheet-playlist-layout', 'sheet-add-music-ios', 'sheet-add-music-android', 'sheet-sort-menu', 'sheet-canvas-subview', 'sheet-cf-diy', 'sheet-cf-index', 'sheet-library-health', 'sheet-lyric-note', 'sheet-home-bg-settings', 'sheet-player-bg-settings'].forEach((id) => {
           const el = $(id);
           if (el) {
+            if (el.classList.contains('sheet-moving')) el.dispatchEvent(new Event('sheet-reset'));
             el.classList.add('translate-y-[115%]');
             el.classList.remove('translate-y-full');
           }
@@ -30643,276 +30925,6 @@
         syncLandscapeStageMode();
       }
 
-      // Shared 1:1 DPR Canvas Elastic Zipper Rail (eliminates WebKit SVG tile tearing + adds physical spring rebound)
-      function attachElasticZipperRail(opts) {
-        const { rail, canvas, knob, list, rowSelector } = opts || {};
-        if (!rail || !canvas || !knob || !list) return null;
-
-        let curFrac = 0;
-        let curBulge = 0;
-        let bulgeVel = 0;
-        let targetBulge = 0;
-        let zipperActive = false;
-        let springRaf = 0;
-        let lastSpringTs = 0;
-        let lastClientY = 0;
-        let lastMoveTs = 0;
-        let lastFocusedRow = null;
-
-        const readScrollFrac = () => {
-          const maxScroll = Math.max(1, list.scrollHeight - list.clientHeight);
-          return Math.max(0, Math.min(1, list.scrollTop / maxScroll));
-        };
-
-        const paintZipper = (frac, bulgePx) => {
-          const W = Math.max(32, Math.round(rail.clientWidth || 36));
-          const H = Math.max(100, Math.round(rail.clientHeight || 260));
-          const dpr = Math.min(window.devicePixelRatio || 1, 3);
-          const cw = Math.round(W * dpr);
-          const ch = Math.round(H * dpr);
-          if (canvas.width !== cw || canvas.height !== ch) {
-            canvas.width = cw;
-            canvas.height = ch;
-          }
-          const ctx = canvas.getContext('2d');
-          if (!ctx) return;
-
-          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-          ctx.clearRect(0, 0, W, H);
-
-          const padY = 12;
-          const spanH = Math.max(24, H - padY * 2);
-          const safeFrac = Math.max(0, Math.min(1, Number(frac) || 0));
-          const activeY = padY + safeFrac * spanH;
-          const baseX = W - 8.5;
-          const sigma = Math.max(42, Math.min(68, spanH * 0.175));
-          const maxPull = Math.max(12, W - 14.5);
-          const clampedBulge = Math.max(-6, Math.min(maxPull + 3, bulgePx));
-
-          const xAt = (y) => {
-            const dy = (y - activeY) / sigma;
-            return baseX - clampedBulge * Math.exp(-0.5 * dy * dy);
-          };
-
-          const accRgb = (typeof cachedAuroraColors !== 'undefined' && cachedAuroraColors.accentGlowRgb)
-            ? cachedAuroraColors.accentGlowRgb
-            : [147, 217, 252];
-          const accStr = `${accRgb[0]}, ${accRgb[1]}, ${accRgb[2]}`;
-
-          // 1. Uniform real-pixel zipper teeth ticks along the curve (zero SVG stretch distortion)
-          const toothStep = 6.5;
-          ctx.lineCap = 'round';
-          ctx.lineWidth = 1.75;
-          for (let y = padY + 2; y <= H - padY - 2; y += toothStep) {
-            const x = xAt(y);
-            const prox = Math.exp(-0.5 * Math.pow((y - activeY) / (sigma * 0.85), 2));
-            const alpha = 0.22 + prox * (Math.abs(clampedBulge) > 0.6 ? 0.34 : 0.14);
-            const halfTick = 2.0 + prox * (Math.abs(clampedBulge) > 0.6 ? 1.15 : 0.35);
-            ctx.strokeStyle = `rgba(${accStr}, ${alpha.toFixed(3)})`;
-            ctx.beginPath();
-            ctx.moveTo(x - halfTick, y);
-            ctx.lineTo(x + halfTick, y);
-            ctx.stroke();
-          }
-
-          // 2. Soft luminous aura halo under the active elastic curve
-          const steps = Math.max(48, Math.min(120, Math.round(spanH / 3)));
-          if (Math.abs(clampedBulge) > 0.35) {
-            const glowAlpha = Math.min(0.32, (Math.abs(clampedBulge) / maxPull) * 0.30);
-            ctx.save();
-            ctx.strokeStyle = `rgba(${accStr}, ${glowAlpha.toFixed(3)})`;
-            ctx.lineWidth = 6.2;
-            ctx.lineCap = 'round';
-            ctx.lineJoin = 'round';
-            ctx.beginPath();
-            for (let i = 0; i <= steps; i++) {
-              const y = padY + (i / steps) * spanH;
-              const x = xAt(y);
-              if (i === 0) ctx.moveTo(x, y);
-              else ctx.lineTo(x, y);
-            }
-            ctx.stroke();
-            ctx.restore();
-          }
-
-          // 3. Continuous razor-sharp cover-adaptive spine
-          const spineGrad = ctx.createLinearGradient(0, padY, 0, H - padY);
-          const peakStop = Math.max(0.05, Math.min(0.95, safeFrac));
-          spineGrad.addColorStop(0, `rgba(${accStr}, 0.44)`);
-          spineGrad.addColorStop(peakStop, 'rgba(255, 255, 255, 0.96)');
-          spineGrad.addColorStop(1, `rgba(${accStr}, 0.44)`);
-          ctx.strokeStyle = spineGrad;
-          ctx.lineWidth = 2.15;
-          ctx.lineCap = 'round';
-          ctx.lineJoin = 'round';
-          ctx.beginPath();
-          for (let i = 0; i <= steps; i++) {
-            const y = padY + (i / steps) * spanH;
-            const x = xAt(y);
-            if (i === 0) ctx.moveTo(x, y);
-            else ctx.lineTo(x, y);
-          }
-          ctx.stroke();
-
-          // 4. Pixel-locked 4-point star knob (scale & rotation synced directly to spring bulge)
-          const knobX = baseX - clampedBulge;
-          const pullNorm = Math.max(-0.25, Math.min(1.15, clampedBulge / maxPull));
-          const starScale = 1 + Math.max(-0.08, pullNorm * 0.34);
-          const starDeg = pullNorm * 45;
-          knob.style.left = `${knobX.toFixed(2)}px`;
-          knob.style.top = `${activeY.toFixed(2)}px`;
-          knob.style.transform = `translate(-50%, -50%) scale(${starScale.toFixed(3)}) rotate(${starDeg.toFixed(1)}deg)`;
-          knob.classList.toggle('is-active', Math.abs(clampedBulge) > 1.2 || zipperActive);
-        };
-
-        const runSpringLoop = () => {
-          if (springRaf) return;
-          lastSpringTs = performance.now();
-          const tick = (ts) => {
-            if (!rail.isConnected) {
-              springRaf = 0;
-              return;
-            }
-            const rawDt = Math.min(0.032, Math.max(0.004, (ts - lastSpringTs) / 1000));
-            lastSpringTs = ts;
-            if (!zipperActive) {
-              curFrac = readScrollFrac();
-            }
-            // Grab uses crisp responsive spring; release uses silky underdamped elastic rebound (ζ ≈ 0.445)
-            const k = zipperActive ? 340 : 240;
-            const c = zipperActive ? 25.5 : 13.8;
-            const subDt = rawDt * 0.5;
-            for (let s = 0; s < 2; s++) {
-              const force = -k * (curBulge - targetBulge) - c * bulgeVel;
-              bulgeVel += force * subDt;
-              curBulge += bulgeVel * subDt;
-            }
-            paintZipper(curFrac, curBulge);
-
-            const settled = !zipperActive && Math.abs(curBulge - targetBulge) < 0.08 && Math.abs(bulgeVel) < 0.45;
-            const grabSettled = zipperActive && Math.abs(curBulge - targetBulge) < 0.08 && Math.abs(bulgeVel) < 0.45;
-            if (settled) {
-              curBulge = 0;
-              bulgeVel = 0;
-              paintZipper(curFrac, 0);
-              springRaf = 0;
-              return;
-            }
-            if (grabSettled) {
-              curBulge = targetBulge;
-              bulgeVel = 0;
-              paintZipper(curFrac, curBulge);
-              springRaf = 0;
-              return;
-            }
-            springRaf = requestAnimationFrame(tick);
-          };
-          springRaf = requestAnimationFrame(tick);
-        };
-
-        const syncFromScroll = () => {
-          curFrac = readScrollFrac();
-          paintZipper(curFrac, curBulge);
-        };
-
-        const clearFocusedRow = () => {
-          if (lastFocusedRow) {
-            lastFocusedRow.classList.remove('queue-row-zipper-focus');
-            lastFocusedRow = null;
-          }
-        };
-
-        const scrubAtClientY = (clientY) => {
-          const rect = rail.getBoundingClientRect();
-          if (!rect.height) return;
-          const W = Math.max(32, Math.round(rect.width || 36));
-          const basePull = Math.max(14, Math.min(22, W - 14.5));
-          const now = performance.now();
-          const dtMs = Math.max(8, now - (lastMoveTs || now));
-          const speedPx = lastMoveTs ? Math.abs(clientY - lastClientY) / dtMs : 0;
-          lastClientY = clientY;
-          lastMoveTs = now;
-
-          const frac = Math.max(0, Math.min(1, (clientY - rect.top) / rect.height));
-          curFrac = frac;
-          targetBulge = Math.min(basePull + 2.5, basePull + Math.min(2.5, speedPx * 1.4));
-          paintZipper(curFrac, curBulge);
-          runSpringLoop();
-
-          const maxScroll = Math.max(0, list.scrollHeight - list.clientHeight);
-          list.scrollTop = frac * maxScroll;
-
-          const rows = list.querySelectorAll(rowSelector);
-          if (rows.length) {
-            const targetIdx = Math.min(rows.length - 1, Math.max(0, Math.round(frac * (rows.length - 1))));
-            const targetRow = rows[targetIdx];
-            if (targetRow !== lastFocusedRow) {
-              clearFocusedRow();
-              targetRow.classList.add('queue-row-zipper-focus');
-              lastFocusedRow = targetRow;
-            }
-          }
-        };
-
-        on(rail, 'pointerdown', (e) => {
-          zipperActive = true;
-          lastClientY = e.clientY;
-          lastMoveTs = performance.now();
-          try { rail.setPointerCapture(e.pointerId); } catch {}
-          scrubAtClientY(e.clientY);
-        });
-        on(rail, 'pointermove', (e) => {
-          if (!zipperActive) return;
-          scrubAtClientY(e.clientY);
-        });
-        const endZipper = () => {
-          if (!zipperActive) return;
-          zipperActive = false;
-          clearFocusedRow();
-          curFrac = readScrollFrac();
-          targetBulge = 0;
-          // Give gentle inward snap momentum so release feels like an authentic plucked elastic cord
-          bulgeVel = Math.min(bulgeVel, -32);
-          runSpringLoop();
-        };
-        on(rail, 'pointerup', endZipper);
-        on(rail, 'pointercancel', endZipper);
-        on(list, 'scroll', () => {
-          if (!zipperActive) syncFromScroll();
-        }, { passive: true });
-
-        if (typeof ResizeObserver !== 'undefined') {
-          const ro = new ResizeObserver(() => {
-            if (rail.isConnected && rail.clientHeight > 0) syncFromScroll();
-          });
-          ro.observe(rail);
-        }
-
-        requestAnimationFrame(syncFromScroll);
-        return { syncFromScroll };
-      }
-
-      let queueZipperHandle = null;
-      function setupQueueZipperRail() {
-        const rail = $('queue-zipper-rail');
-        const canvas = $('queue-zipper-canvas');
-        const list = $('queue-list-container');
-        const knob = $('queue-zipper-knob');
-        if (!rail || !canvas || !list || !knob) return;
-        if (!queueZipperHandle) {
-          queueZipperHandle = attachElasticZipperRail({
-            rail,
-            canvas,
-            knob,
-            list,
-            rowSelector: '.queue-row'
-          });
-        } else {
-          queueZipperHandle.syncFromScroll();
-          requestAnimationFrame(() => queueZipperHandle && queueZipperHandle.syncFromScroll());
-        }
-      }
-
       let _queueRenderItems = [];
       let _queueWinStart = 0;
       let _queueWinEnd = 0;
@@ -31218,7 +31230,6 @@
         }
 
         container.innerHTML = validQueue.slice(_queueWinStart, _queueWinEnd).map(buildQueueRowHtml).join('');
-        setupQueueZipperRail();
 
         if (opts && opts.scrollToCurrent) {
           requestAnimationFrame(() => {
@@ -32068,6 +32079,116 @@
         $('file-import-input').click();
       }
 
+      // File inputs have no durable handle. Keep a bounded-memory content ID so a
+      // later import can be verified without reading (or retaining) the old audio.
+      const localFileDigests = new WeakMap();
+      async function localFileDigest(file) {
+        if (localFileDigests.has(file)) return localFileDigests.get(file);
+        if (!globalThis.crypto?.subtle) return '';
+        const chunk = 2 * 1024 * 1024;
+        try {
+          const parts = new Uint8Array(Math.ceil(file.size / chunk) * 32);
+          for (let pos = 0; pos < file.size; pos += chunk) {
+            const end = Math.min(pos + chunk, file.size);
+            const bytes = await file.slice(pos, end).arrayBuffer();
+            if (bytes.byteLength !== end - pos) return '';
+            const hash = await crypto.subtle.digest('SHA-256', bytes);
+            parts.set(new Uint8Array(hash), (pos / chunk) * 32);
+          }
+          const root = await crypto.subtle.digest('SHA-256', parts);
+          const id = 'sha256-2m:' + Array.from(new Uint8Array(root), b => b.toString(16).padStart(2, '0')).join('');
+          localFileDigests.set(file, id);
+          return id;
+        } catch { return ''; }
+      }
+
+      const _pendingBgDigestQueue = [];
+      let _bgDigestRunning = false;
+      function scheduleBackgroundContentDigest(trackRecord, file) {
+        if (!trackRecord || !file || trackRecord.contentDigest || !globalThis.crypto?.subtle) return;
+        _pendingBgDigestQueue.push({ trackRecord, file });
+        if (_bgDigestRunning) return;
+        _bgDigestRunning = true;
+        const drain = async () => {
+          try {
+            while (_pendingBgDigestQueue.length) {
+              const job = _pendingBgDigestQueue.shift();
+              if (!job || !job.trackRecord || job.trackRecord.contentDigest) continue;
+              if (!state.tracks.some((t) => t.id === job.trackRecord.id)) continue;
+              const digest = await localFileDigest(job.file);
+              if (digest && state.tracks.some((t) => t.id === job.trackRecord.id) && !job.trackRecord.contentDigest) {
+                job.trackRecord.contentDigest = digest;
+                await dbPut('tracks', toStorableTrackRecord(job.trackRecord));
+              }
+              await new Promise((r) => setTimeout(r, 40));
+            }
+          } finally {
+            _bgDigestRunning = false;
+          }
+        };
+        setTimeout(drain, 120);
+      }
+
+      // A browser may expose two unrelated files with exactly the same name, size
+      // and relative path. Compare bytes only for candidates, in bounded chunks.
+      async function matchesLocalFile(track, file, probe, handle, manual = false) {
+        if (track.isNativeDoc || track.isRemote || (track.fileSize !== file.size && !(manual && !track.fileSize))) return false;
+        if (track.importProbe && probe && track.importProbe !== probe) return false;
+        let previous = sessionFileMap.get(track.id) || track.blob;
+        if (previous === file) return true;
+        if (handle && track.fileHandle && file.lastModified === track.lastModified) {
+          try { if (await handle.isSameEntry(track.fileHandle)) return true; } catch {}
+        }
+        if (track.contentDigest) {
+          if (track.contentDigest.startsWith('full:') && probe && file.size <= 256 * 1024) {
+            return track.contentDigest === 'full:' + probe;
+          }
+          const digest = await localFileDigest(file);
+          if (digest) return digest === track.contentDigest;
+        }
+        if (!previous && track.fileHandle) {
+          try { previous = await track.fileHandle.getFile(); } catch {}
+        }
+        if (!previous || typeof previous.slice !== 'function') {
+          // Only an explicit, unambiguous manual relink may use a legacy partial probe.
+          if (manual && !track.contentDigest && (!track.importProbe || (probe && probe === track.importProbe))) return true;
+          if (file.size <= 256 * 1024 && probe && probe === track.importProbe) return true;
+          // Legacy pre-contentDigest or revoked-handle track: require exact size + mtime + header SHA-256 probe.
+          return Boolean(
+            !track.contentDigest &&
+            probe && track.importProbe && probe === track.importProbe &&
+            file.lastModified && track.lastModified && file.lastModified === track.lastModified
+          );
+        }
+        if (previous.size !== file.size) return false;
+        try {
+          const compareSlice = async (start, end) => {
+            const [a, b] = await Promise.all([previous, file].map(f => f.slice(start, end).arrayBuffer()));
+            const x = new Uint8Array(a), y = new Uint8Array(b);
+            if (x.length !== end - start || y.length !== end - start) return false;
+            for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return false;
+            return true;
+          };
+          // Samples reject mismatches quickly, but only checking every gap can prove equality.
+          const sample = 256 * 1024;
+          const last = file.size - sample;
+          const offsets = file.size > 4 * 1024 * 1024
+            ? [0, Math.floor(last / 3), Math.floor(2 * last / 3), last] : [];
+          for (const start of offsets) {
+            if (!(await compareSlice(start, start + sample))) return false;
+          }
+          const chunk = 1024 * 1024;
+          let pos = 0;
+          for (const end of [...offsets, file.size]) {
+            for (; pos < end; pos += chunk) {
+              if (!(await compareSlice(pos, Math.min(pos + chunk, end)))) return false;
+            }
+            pos = end + sample;
+          }
+          return true;
+        } catch { return false; }
+      }
+
       async function handleFileImport(fileListOrEntries) {
         const rawItems = [...(fileListOrEntries || [])];
         if (!rawItems.length) return;
@@ -32148,39 +32269,30 @@
             const relKey = String(file.webkitRelativePath || '').replace(/\\/g, '/').trim();
             const fileSize = Number(file.size || 0);
             const lastModified = Number(file.lastModified || 0);
-            // Pre-metadata shortcut ONLY on exact relative path match so distinct same-named files without relKey never collide before reading tags!
-            const preDup = relKey
-              ? findDuplicateTrack({ relKey, fileName: file.name, fileSize, lastModified, index: trackIdx, exactPathOnly: true })
-              : undefined;
-            if (preDup) {
-              sessionFileMap.set(preDup.id, file);
-              if (entry.fileHandle && !preDup.fileHandle) {
-                preDup.fileHandle = entry.fileHandle;
-                await dbPut('tracks', toStorableTrackRecord(preDup));
-              }
-              relinkCandidates.push(preDup);
-              skippedDupCount++;
-              continue;
-            }
             const meta = await readMetadataFromFile(file);
-            const metaDup = findDuplicateTrack({
-              relKey,
-              fileName: file.name,
-              fileSize,
-              lastModified,
-              title: meta.title,
-              artist: meta.artist,
-              album: meta.album,
-              index: trackIdx,
-              strictAmbiguity: true
-            });
-            if (metaDup) {
-              sessionFileMap.set(metaDup.id, file);
-              if (entry.fileHandle && !metaDup.fileHandle) {
-                metaDup.fileHandle = entry.fileHandle;
-                await dbPut('tracks', toStorableTrackRecord(metaDup));
+            const candidates = trackIdx.byBaseFileName.get(file.name.toLowerCase()) || [];
+            let existing = null;
+            for (const candidate of candidates) {
+              if (candidate.relKey && relKey && candidate.relKey !== relKey) continue;
+              if (await matchesLocalFile(candidate, file, meta.importProbe, entry.fileHandle)) {
+                existing = candidate;
+                break;
               }
-              relinkCandidates.push(metaDup);
+            }
+            if (existing) {
+              sessionFileMap.set(existing.id, file);
+              const needsDigest = !existing.contentDigest || existing.contentDigest.startsWith('full:');
+              if (entry.fileHandle || existing.lastModified !== lastModified || (needsDigest && fileSize <= 8 * 1024 * 1024)) {
+                if (needsDigest && fileSize <= 8 * 1024 * 1024) existing.contentDigest = await localFileDigest(file);
+                if (entry.fileHandle) existing.fileHandle = entry.fileHandle;
+                existing.lastModified = lastModified;
+                await dbPut('tracks', toStorableTrackRecord(existing));
+              }
+              if (needsDigest && fileSize > 8 * 1024 * 1024) {
+                if (existing.contentDigest && existing.contentDigest.startsWith('full:')) existing.contentDigest = '';
+                scheduleBackgroundContentDigest(existing, file);
+              }
+              relinkCandidates.push(existing);
               skippedDupCount++;
               continue;
             }
@@ -32192,6 +32304,7 @@
               (lrcBaseCount.get(baseName) === 1 ? (lrcMap.get(baseName) || '') : '');
             const id = `trk_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 
+            const inlineDigest = fileSize <= 8 * 1024 * 1024 ? await localFileDigest(file) : '';
             const trackRecord = {
               id,
               relKey: relKey || '',
@@ -32199,6 +32312,8 @@
               fileSize,
               lastModified,
               fileHandle: entry.fileHandle || null,
+              importProbe: meta.importProbe || '',
+              contentDigest: inlineDigest,
               title: meta.title,
               artist: meta.artist,
               album: meta.album,
@@ -32216,6 +32331,9 @@
             trackIdx.add(trackRecord);
             relinkCandidates.push(trackRecord);
             await dbPut('tracks', toStorableTrackRecord(trackRecord));
+            if (!inlineDigest && fileSize > 8 * 1024 * 1024) {
+              scheduleBackgroundContentDigest(trackRecord, file);
+            }
             importedCount++;
             await new Promise((r) => setTimeout(r, 15));
           } catch {}
@@ -32244,16 +32362,43 @@
         const pendingId = state.pendingRelinkTrackId;
         state.pendingRelinkTrackId = null;
         if (!files.length) return;
-        let matchedCount = 0;
+        // One selection can repair only one binding. Match the stored probe
+        // before considering a manual fallback for an older, unambiguous entry.
+        const byName = new Map();
         for (const trk of state.tracks) {
-          if (trk.isRemote || isCloudSourceTrack(trk)) continue;
-          const match =
-            files.find((f) => f.name === trk.fileName && (!trk.fileSize || f.size === trk.fileSize)) ||
-            files.find((f) => f.name === trk.fileName);
-          if (match) {
-            sessionFileMap.set(trk.id, match);
-            matchedCount++;
+          if (trk.isRemote || isCloudSourceTrack(trk) || trk.isNativeDoc) continue;
+          const nameKey = String(trk.fileName || '').toLowerCase();
+          if (!nameKey) continue;
+          if (!byName.has(nameKey)) byName.set(nameKey, []);
+          byName.get(nameKey).push(trk);
+        }
+        let matchedCount = 0;
+        for (const file of files) {
+          const nameKey = String(file.name || '').toLowerCase();
+          const candidates = (byName.get(nameKey) || []).filter(t => !t.fileSize || t.fileSize === file.size);
+          if (!candidates.length) continue;
+          let probe = '';
+          try { probe = (await readMetadataFromFile(file)).importProbe; } catch { continue; }
+          let matches = [];
+          for (const candidate of candidates) {
+            if (await matchesLocalFile(candidate, file, probe, null, candidates.length === 1)) matches.push(candidate);
           }
+          if (matches.length > 1) matches = matches.filter(t => t.lastModified === file.lastModified);
+          if (matches.length !== 1) continue;
+          const trk = matches[0];
+          sessionFileMap.set(trk.id, file);
+          byName.set(nameKey, byName.get(nameKey).filter(t => t !== trk));
+          trk.fileSize = file.size;
+          trk.lastModified = file.lastModified;
+          trk.importProbe = probe;
+          if (file.size <= 8 * 1024 * 1024) {
+            trk.contentDigest = await localFileDigest(file) || trk.contentDigest || '';
+          } else {
+            trk.contentDigest = trk.contentDigest && !trk.contentDigest.startsWith('full:') ? trk.contentDigest : '';
+            scheduleBackgroundContentDigest(trk, file);
+          }
+          await dbPut('tracks', toStorableTrackRecord(trk));
+          matchedCount++;
         }
         renderLibrary();
         if (matchedCount > 0) {
@@ -32262,7 +32407,7 @@
             await loadTrack(pendingId, true);
           }
         } else {
-          showToast('未匹配到对应文件名的音频文件');
+          showToast('未找到唯一匹配的原音频文件');
         }
       }
 
@@ -32698,6 +32843,7 @@
       // BIND ALL UI EVENTS
       // =========================================================================
       function bindEvents() {
+        bindSheetGrips();
         enforceNativeBridgeVisibility();
         document.querySelectorAll('.dock-nav-btn').forEach((btn) => {
           on(btn, 'click', () => {
@@ -32758,7 +32904,6 @@
                   const allowCollapse = !state.multiSelectMode && !state.libCustomEditing;
                   if (allowCollapse && st > 44) {
                     libView.classList.add('is-scrolled');
-                    if (typeof closeLibraryTopLeftFan === 'function') closeLibraryTopLeftFan();
                   } else if (st < 18 || !allowCollapse) libView.classList.remove('is-scrolled');
                 }
               } else if (scrollId === 'playlists-grid') {
@@ -33054,11 +33199,29 @@
         };
         on('btn-open-search', handleLibrarySearchEntry);
         on('btn-open-search-compact', handleLibrarySearchEntry);
+        on('btn-lib-logo-cycle', () => {
+          if (typeof closeLibraryTopLeftFan === 'function') closeLibraryTopLeftFan();
+          cycleLibraryLogoStyle();
+        });
         on('btn-pl-search-compact', () => openScopedSearch(null));
         on('btn-pl-detail-search-compact', () => openScopedSearch(state.activePlaylistId));
         on('btn-pl-detail-search', () => openScopedSearch(state.activePlaylistId));
         on('btn-pl-daily-fortune', () => openDailyFortuneModal(false, state.activePlaylistId));
+        // Tab changes, editing and programmatic scrolling all update this class.
+        const libraryHeader = $('view-library');
+        const syncLibraryFan = () => {
+          const compact = libraryHeader.classList.contains('is-scrolled');
+          const slot = $(compact ? 'lib-fan-compact-slot' : 'lib-fan-expanded-slot');
+          const fan = $('lib-tl-fan');
+          if (fan.parentElement !== slot) {
+            closeLibraryTopLeftFan();
+            slot.appendChild(fan);
+          }
+        };
+        new MutationObserver(syncLibraryFan).observe(libraryHeader, { attributes: true, attributeFilter: ['class'] });
+        syncLibraryFan();
         on('btn-lib-scroll-top', () => {
+          closeLibraryTopLeftFan();
           const targetId = state.libTab === 'albums' ? 'albums-grid' : state.libTab === 'artists' ? 'artists-grid' : 'library-list-container';
           const box = $(targetId);
           if (box) box.scrollTo({ top: 0, behavior: 'smooth' });
@@ -33127,6 +33290,7 @@
           const willOpen = !fan.classList.contains('is-open');
           if (typeof closeCoverFlowRadialFans === 'function') closeCoverFlowRadialFans();
           fan.classList.toggle('is-open', willOpen);
+          libraryHeader.classList.toggle('lib-fan-open', willOpen);
           if (trig) trig.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
           try { if (navigator.vibrate) navigator.vibrate(7); } catch {}
         });
@@ -33134,13 +33298,36 @@
           e.stopPropagation();
           if (typeof locatePlayingInLibrary === 'function') locatePlayingInLibrary();
         });
+        let _libFanDeferredControl = null;
         document.addEventListener('pointerdown', (e) => {
           const fan = $('lib-tl-fan');
-          if (!fan || !fan.classList.contains('is-open')) return;
+          if (!fan || !fan.classList.contains('is-open')) {
+            _libFanDeferredControl = null;
+            return;
+          }
+          // These controls close the fan on click. Keep them still between press and release.
+          const deferred = e.target && typeof e.target.closest === 'function'
+            ? e.target.closest('#btn-lib-logo-cycle, .lib-tab-btn')
+            : null;
+          if (deferred) {
+            _libFanDeferredControl = deferred;
+            return;
+          }
+          _libFanDeferredControl = null;
           if (!fan.contains(e.target)) {
             if (typeof closeLibraryTopLeftFan === 'function') closeLibraryTopLeftFan();
           }
         }, true);
+        const closeDeferredFanIfCancelled = (e) => {
+          if (!_libFanDeferredControl) return;
+          const ctl = _libFanDeferredControl;
+          _libFanDeferredControl = null;
+          if (e.type === 'pointercancel' || (e.target && !ctl.contains(e.target))) {
+            if (typeof closeLibraryTopLeftFan === 'function') closeLibraryTopLeftFan();
+          }
+        };
+        document.addEventListener('pointerup', closeDeferredFanIfCancelled, true);
+        document.addEventListener('pointercancel', closeDeferredFanIfCancelled, true);
         on('btn-daily-fortune', () => {
           if (typeof closeLibraryTopLeftFan === 'function') closeLibraryTopLeftFan();
           openDailyFortuneModal(false, null);
@@ -34944,7 +35131,7 @@
                 throw new Error(`不支持的备份版本（schemaVersion=${String(parsed.schemaVersion)}）`);
               }
             }
-            const arrayKeys = ['playlists', 'customTrackOrder', 'customAlbumOrder', 'customArtistOrder', 'favoriteAlbums', 'favoriteArtists', 'favoriteTrackIds'];
+            const arrayKeys = ['playlists', 'customAlbumOrder', 'customArtistOrder', 'favoriteAlbums', 'favoriteArtists'];
             for (const k of arrayKeys) {
               if (k in parsed && parsed[k] !== undefined && !Array.isArray(parsed[k])) {
                 throw new Error(`备份字段 ${k} 格式无效`);
@@ -34956,16 +35143,15 @@
                 throw new Error(`备份字段 ${k} 格式无效`);
               }
             }
-            if (Array.isArray(parsed.playlists)) {
-              for (const pl of parsed.playlists) {
-                if (!isPlainRecord(pl)) throw new Error('备份歌单条目损坏');
-                if ('trackIds' in pl && pl.trackIds !== undefined && !Array.isArray(pl.trackIds)) {
-                  throw new Error('备份歌单曲目列表格式无效');
-                }
-                if ('customOrder' in pl && pl.customOrder !== undefined && !Array.isArray(pl.customOrder)) {
-                  throw new Error('备份歌单排序列表格式无效');
-                }
-              }
+            const validId = id => typeof id === 'string' && id.trim().length > 0;
+            const validIds = ids => Array.isArray(ids) && ids.every(validId);
+            for (const key of ['favoriteTrackIds', 'customTrackOrder']) {
+              if (parsed[key] != null && !validIds(parsed[key])) throw new Error('备份曲目 ID 格式无效');
+            }
+            for (const pl of (parsed.playlists || [])) {
+              if (!isPlainRecord(pl) || !validId(pl.id)) throw new Error('备份歌单条目损坏');
+              if (!validIds(pl.trackIds)) throw new Error('备份歌单曲目列表格式无效');
+              if (pl.customOrder != null && !validIds(pl.customOrder)) throw new Error('备份歌单排序列表格式无效');
             }
             if (parsed.stats) {
               if ('recentPlays' in parsed.stats && parsed.stats.recentPlays !== undefined && !Array.isArray(parsed.stats.recentPlays)) {
@@ -35032,7 +35218,7 @@
             if (Array.isArray(parsed.playlists)) {
               const incomingPls = parsed.playlists.map((pl) => {
                 if (!pl || typeof pl !== 'object') throw new Error('备份歌单条目损坏');
-                const nextIds = [...new Set((Array.isArray(pl.trackIds) ? pl.trackIds : []).map(remapTrackId))];
+                const nextIds = [...new Set(pl.trackIds.map(remapTrackId))];
                 if (hasOnlineSources() && typeof OnlineBridge.normalizeBackupPlaylist === 'function') {
                   return OnlineBridge.normalizeBackupPlaylist(pl, nextIds, remapTrackId);
                 }
@@ -35399,24 +35585,26 @@
 
           async function persistWebDavConfig() {
             const wantRemember = Boolean(wdCfg.rememberPass);
-            const effectivePass = wantRemember ? (sessionWdPass || wdCfg.pass || '') : '';
-            let kvPass = '';
-            if (wantRemember && effectivePass) {
-              if (typeof hasNativeSecretStore === 'function' && hasNativeSecretStore()) {
-                const storedOk = await nativeSecretSet(WD_SECRET_KEY, effectivePass);
-                kvPass = storedOk ? '' : effectivePass;
-              } else {
-                kvPass = effectivePass;
-              }
-            } else if (typeof hasNativeSecretStore === 'function' && hasNativeSecretStore()) {
-              await nativeSecretDelete(WD_SECRET_KEY);
+            const password = sessionWdPass || wdCfg.pass || '';
+            const available = hasNativeSecretStore();
+            const failed = wantRemember && (!available || (Boolean(password) && !(await nativeSecretSet(WD_SECRET_KEY, password))));
+            if (failed) {
+              sessionWdPass = password;
+              wdCfg.rememberPass = false;
+              if ($('chk-wd-remember-pass')) $('chk-wd-remember-pass').checked = false;
+              showToast('安全存储不可用，WebDAV 密码仅在本次会话生效');
             }
-            const toStore = {
-              ...wdCfg,
-              rememberPass: wantRemember,
-              pass: kvPass
-            };
-            try { await dbPut('kv', { key: WD_KV_KEY, value: toStore }); } catch {}
+            wdCfg.pass = '';
+            if (available && (!wdCfg.rememberPass || !password)) await nativeSecretDelete(WD_SECRET_KEY);
+            // Never let an unavailable bridge, a timeout or a failed migration write a password to IndexedDB.
+            const saved = await dbPut('kv', { key: WD_KV_KEY, value: { ...wdCfg, pass: '' } });
+            if (!saved) {
+              // An aborted migration must not leave an old plaintext record behind.
+              const old = await dbGet('kv', WD_KV_KEY).catch(() => null);
+              if (old?.value?.pass) await dbDelete('kv', WD_KV_KEY);
+              showToast('WebDAV 配置保存失败');
+            }
+            return saved && !failed;
           }
 
           let wdInputsLoaded = false;
@@ -35444,28 +35632,13 @@
                 if (hadLegacySchedule && !rawCfg.legacyAutoPaused) {
                   needPersistMigration = true;
                 }
-                // Migrate legacy plaintext KV password into native Keychain/Keystore when rememberPass is enabled, or clear if disabled
-                if (rememberFlag) {
-                  if (typeof hasNativeSecretStore === 'function' && hasNativeSecretStore()) {
-                    if (rawCfg.pass) {
-                      const moved = await nativeSecretSet(WD_SECRET_KEY, rawCfg.pass);
-                      sessionWdPass = rawCfg.pass;
-                      if (moved) {
-                        wdCfg.pass = '';
-                        needPersistMigration = true;
-                      }
-                    } else if (!sessionWdPass) {
-                      const secVal = await nativeSecretGet(WD_SECRET_KEY);
-                      if (secVal) sessionWdPass = secVal;
-                    }
-                  } else if (rawCfg.pass && !sessionWdPass) {
-                    sessionWdPass = rawCfg.pass;
-                  }
-                } else {
-                  if (rawCfg.pass) {
-                    wdCfg.pass = '';
-                    needPersistMigration = true;
-                  }
+                // Strip old plaintext even when the secure store cannot accept it.
+                if (rawCfg.pass) {
+                  if (rememberFlag && !sessionWdPass) sessionWdPass = rawCfg.pass;
+                  wdCfg.pass = '';
+                  needPersistMigration = true;
+                } else if (rememberFlag && !sessionWdPass && hasNativeSecretStore()) {
+                  sessionWdPass = await nativeSecretGet(WD_SECRET_KEY);
                 }
               }
             } catch {}
@@ -35951,7 +36124,7 @@
               const curPass = String($('wd-pass')?.value || '');
               sessionWdPass = curPass;
               wdCfg.pass = remember ? curPass : '';
-              await persistWebDavConfig();
+              if (!(await persistWebDavConfig())) return;
               showToast(remember ? '已开启本地记住 WebDAV 密码' : '已关闭本地记住密码（仅本次会话生效）');
             });
             document.querySelectorAll('.wd-auto-keep-btn').forEach((btn) => {

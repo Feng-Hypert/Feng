@@ -781,6 +781,7 @@
         const fan = $('lib-tl-fan');
         const trig = $('btn-lib-tl-menu');
         if (fan) fan.classList.remove('is-open');
+        $('view-library')?.classList.remove('lib-fan-open');
         if (trig) trig.setAttribute('aria-expanded', 'false');
       }
 
@@ -944,7 +945,7 @@
         }
 
         const tracks = getSortedTracks();
-        $('library-subtitle').textContent = `${getLibrarySourceLabel()} · 共 ${tracks.length} 首歌曲`;
+        setLibrarySubtitle(getLibrarySourceLabel(), `共 ${tracks.length} 首歌曲`);
         if (isCanvas) {
           renderCanvas();
           return;
@@ -1261,7 +1262,7 @@
         const favSet = new Set(state.favoriteAlbums);
         const isMs = state.multiSelectMode && state.libTab === 'albums';
         const isCustom = state.libCustomEditing && !isMs && state.libTab === 'albums';
-        $('library-subtitle').textContent = `${getLibrarySourceLabel()} · 共 ${albums.length} 张专辑`;
+        setLibrarySubtitle(getLibrarySourceLabel(), `共 ${albums.length} 张专辑`);
         const grid = $('albums-grid');
         if (!albums.length) {
           grid.innerHTML = `<div class="col-span-full text-center text-xs text-white/45 py-12">${state.musicSource && state.musicSource !== 'local' ? '暂无音乐' : '暂无专辑数据，请先导入音乐'}</div>`;
@@ -1349,7 +1350,7 @@
         const favSet = new Set(state.favoriteArtists);
         const isMs = state.multiSelectMode && state.libTab === 'artists';
         const isCustom = state.libCustomEditing && !isMs && state.libTab === 'artists';
-        $('library-subtitle').textContent = `${getLibrarySourceLabel()} · 共 ${artists.length} 位歌手`;
+        setLibrarySubtitle(getLibrarySourceLabel(), `共 ${artists.length} 位歌手`);
         const grid = $('artists-grid');
         if (!artists.length) {
           grid.innerHTML = `<div class="col-span-full text-center text-xs text-white/45 py-12">${state.musicSource && state.musicSource !== 'local' ? '暂无音乐' : '暂无歌手数据，请先导入音乐'}</div>`;
@@ -2303,24 +2304,13 @@
         spineDotRaf = requestAnimationFrame(drawSpineDotFrame);
       }
 
-      function bindCanvasPopupZipperRail(rowSelector) {
-        const rail = $('cpop-zipper-rail');
-        const canvas = $('cpop-zipper-canvas');
-        const list = $('cpop-zipper-list');
-        const knob = $('cpop-zipper-knob');
-        if (!rail || !canvas || !list || !knob) return;
-        if (typeof attachElasticZipperRail === 'function') {
-          attachElasticZipperRail({ rail, canvas, knob, list, rowSelector });
-        }
-      }
-
       // Unified Floating Popup Sheet for ALL Canvas Secondary Views
       function openCanvasPopupSheet(mode, payload = null) {
         const headerEl = $('canvas-subview-header');
         const bodyEl = $('canvas-subview-body');
         if (!headerEl || !bodyEl) return;
 
-        const closeBtnHtml = `<button class="btn-close-sheets px-3 py-1.5 rounded-full bg-white/10 text-xs text-white/80 shrink-0">关闭</button>`;
+        const closeBtnHtml = `<button type="button" class="btn-close-sheets fg-adaptive-orb sheet-close" aria-label="关闭"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg></button>`;
 
         const renderTrackRows = (tracks, queueIds) => {
           if (!tracks.length) {
@@ -2419,20 +2409,8 @@
               <button id="btn-cpop-pl-playall" class="px-3 py-1.5 rounded-full bg-sky-500/25 text-xs font-semibold text-sky-200">播放</button>
               ${closeBtnHtml}
             </div>`;
-          bodyEl.innerHTML = `
-            <div class="relative flex items-stretch gap-1 h-[48vh] max-h-[420px]">
-              <div id="cpop-zipper-list" class="flex-1 overflow-y-auto no-scrollbar space-y-2 pr-1">${renderTrackRows(tracks, ids)}</div>
-              <div id="cpop-zipper-rail" class="w-9 shrink-0 relative touch-none select-none cursor-ns-resize flex items-center justify-center my-1" aria-label="快速滑动歌单曲目">
-                <canvas id="cpop-zipper-canvas" class="w-full h-full block pointer-events-none" aria-hidden="true"></canvas>
-                <span id="cpop-zipper-knob" class="zipper-star-knob" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" class="w-full h-full">
-                    <path d="M12 1.5C12 8.2 15.8 12 22.5 12C15.8 12 12 15.8 12 22.5C12 15.8 8.2 12 1.5 12C8.2 12 12 8.2 12 1.5Z" fill="#e0f2fe" />
-                  </svg>
-                </span>
-              </div>
-            </div>`;
+          bodyEl.innerHTML = `<div class="space-y-2 pb-1">${renderTrackRows(tracks, ids)}</div>`;
           bindTrackRows(ids, plCtx);
-          bindCanvasPopupZipperRail('.canvas-popup-track');
           on('btn-cpop-back-pl', () => openCanvasPopupSheet('playlists'));
           on('btn-cpop-pl-playall', async () => {
             if (!ids.length) return;
@@ -2478,20 +2456,7 @@
                   <span class="text-white/40 text-xs pr-1">›</span>
                 </div>`;
             }).join('');
-            const needsZipper = activePls.length >= 5;
-            bodyEl.innerHTML = needsZipper
-              ? `<div class="relative flex items-stretch gap-1 max-h-[52vh]">
-                  <div id="cpop-zipper-list" class="flex-1 overflow-y-auto no-scrollbar space-y-2 pr-1">${plRowsHtml}</div>
-                  <div id="cpop-zipper-rail" class="w-9 shrink-0 relative touch-none select-none cursor-ns-resize flex items-center justify-center my-1" aria-label="快速滑动歌单列表">
-                    <canvas id="cpop-zipper-canvas" class="w-full h-full block pointer-events-none" aria-hidden="true"></canvas>
-                    <span id="cpop-zipper-knob" class="zipper-star-knob" aria-hidden="true">
-                      <svg viewBox="0 0 24 24" class="w-full h-full">
-                        <path d="M12 1.5C12 8.2 15.8 12 22.5 12C15.8 12 12 15.8 12 22.5C12 15.8 8.2 12 1.5 12C8.2 12 12 8.2 12 1.5Z" fill="#e0f2fe" />
-                      </svg>
-                    </span>
-                  </div>
-                </div>`
-              : `<div class="space-y-2 pb-1">${plRowsHtml}</div>`;
+            bodyEl.innerHTML = `<div class="space-y-2 pb-1">${plRowsHtml}</div>`;
             bodyEl.querySelectorAll('.cpop-pl-row').forEach((row) => {
               on(row, 'click', async () => {
                 const plId = row.dataset.cpopPl;
@@ -2513,7 +2478,6 @@
                 }
               });
             });
-            bindCanvasPopupZipperRail('.cpop-pl-row');
           }
           if (showCfResetAll) {
             on('btn-cpop-cf-all', () => {

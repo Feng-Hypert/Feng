@@ -2,6 +2,7 @@
       // BIND ALL UI EVENTS
       // =========================================================================
       function bindEvents() {
+        bindSheetGrips();
         enforceNativeBridgeVisibility();
         document.querySelectorAll('.dock-nav-btn').forEach((btn) => {
           on(btn, 'click', () => {
@@ -62,7 +63,6 @@
                   const allowCollapse = !state.multiSelectMode && !state.libCustomEditing;
                   if (allowCollapse && st > 44) {
                     libView.classList.add('is-scrolled');
-                    if (typeof closeLibraryTopLeftFan === 'function') closeLibraryTopLeftFan();
                   } else if (st < 18 || !allowCollapse) libView.classList.remove('is-scrolled');
                 }
               } else if (scrollId === 'playlists-grid') {
@@ -358,11 +358,29 @@
         };
         on('btn-open-search', handleLibrarySearchEntry);
         on('btn-open-search-compact', handleLibrarySearchEntry);
+        on('btn-lib-logo-cycle', () => {
+          if (typeof closeLibraryTopLeftFan === 'function') closeLibraryTopLeftFan();
+          cycleLibraryLogoStyle();
+        });
         on('btn-pl-search-compact', () => openScopedSearch(null));
         on('btn-pl-detail-search-compact', () => openScopedSearch(state.activePlaylistId));
         on('btn-pl-detail-search', () => openScopedSearch(state.activePlaylistId));
         on('btn-pl-daily-fortune', () => openDailyFortuneModal(false, state.activePlaylistId));
+        // Tab changes, editing and programmatic scrolling all update this class.
+        const libraryHeader = $('view-library');
+        const syncLibraryFan = () => {
+          const compact = libraryHeader.classList.contains('is-scrolled');
+          const slot = $(compact ? 'lib-fan-compact-slot' : 'lib-fan-expanded-slot');
+          const fan = $('lib-tl-fan');
+          if (fan.parentElement !== slot) {
+            closeLibraryTopLeftFan();
+            slot.appendChild(fan);
+          }
+        };
+        new MutationObserver(syncLibraryFan).observe(libraryHeader, { attributes: true, attributeFilter: ['class'] });
+        syncLibraryFan();
         on('btn-lib-scroll-top', () => {
+          closeLibraryTopLeftFan();
           const targetId = state.libTab === 'albums' ? 'albums-grid' : state.libTab === 'artists' ? 'artists-grid' : 'library-list-container';
           const box = $(targetId);
           if (box) box.scrollTo({ top: 0, behavior: 'smooth' });
@@ -431,6 +449,7 @@
           const willOpen = !fan.classList.contains('is-open');
           if (typeof closeCoverFlowRadialFans === 'function') closeCoverFlowRadialFans();
           fan.classList.toggle('is-open', willOpen);
+          libraryHeader.classList.toggle('lib-fan-open', willOpen);
           if (trig) trig.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
           try { if (navigator.vibrate) navigator.vibrate(7); } catch {}
         });
@@ -438,13 +457,36 @@
           e.stopPropagation();
           if (typeof locatePlayingInLibrary === 'function') locatePlayingInLibrary();
         });
+        let _libFanDeferredControl = null;
         document.addEventListener('pointerdown', (e) => {
           const fan = $('lib-tl-fan');
-          if (!fan || !fan.classList.contains('is-open')) return;
+          if (!fan || !fan.classList.contains('is-open')) {
+            _libFanDeferredControl = null;
+            return;
+          }
+          // These controls close the fan on click. Keep them still between press and release.
+          const deferred = e.target && typeof e.target.closest === 'function'
+            ? e.target.closest('#btn-lib-logo-cycle, .lib-tab-btn')
+            : null;
+          if (deferred) {
+            _libFanDeferredControl = deferred;
+            return;
+          }
+          _libFanDeferredControl = null;
           if (!fan.contains(e.target)) {
             if (typeof closeLibraryTopLeftFan === 'function') closeLibraryTopLeftFan();
           }
         }, true);
+        const closeDeferredFanIfCancelled = (e) => {
+          if (!_libFanDeferredControl) return;
+          const ctl = _libFanDeferredControl;
+          _libFanDeferredControl = null;
+          if (e.type === 'pointercancel' || (e.target && !ctl.contains(e.target))) {
+            if (typeof closeLibraryTopLeftFan === 'function') closeLibraryTopLeftFan();
+          }
+        };
+        document.addEventListener('pointerup', closeDeferredFanIfCancelled, true);
+        document.addEventListener('pointercancel', closeDeferredFanIfCancelled, true);
         on('btn-daily-fortune', () => {
           if (typeof closeLibraryTopLeftFan === 'function') closeLibraryTopLeftFan();
           openDailyFortuneModal(false, null);
@@ -2248,7 +2290,7 @@
                 throw new Error(`不支持的备份版本（schemaVersion=${String(parsed.schemaVersion)}）`);
               }
             }
-            const arrayKeys = ['playlists', 'customTrackOrder', 'customAlbumOrder', 'customArtistOrder', 'favoriteAlbums', 'favoriteArtists', 'favoriteTrackIds'];
+            const arrayKeys = ['playlists', 'customAlbumOrder', 'customArtistOrder', 'favoriteAlbums', 'favoriteArtists'];
             for (const k of arrayKeys) {
               if (k in parsed && parsed[k] !== undefined && !Array.isArray(parsed[k])) {
                 throw new Error(`备份字段 ${k} 格式无效`);
@@ -2260,16 +2302,15 @@
                 throw new Error(`备份字段 ${k} 格式无效`);
               }
             }
-            if (Array.isArray(parsed.playlists)) {
-              for (const pl of parsed.playlists) {
-                if (!isPlainRecord(pl)) throw new Error('备份歌单条目损坏');
-                if ('trackIds' in pl && pl.trackIds !== undefined && !Array.isArray(pl.trackIds)) {
-                  throw new Error('备份歌单曲目列表格式无效');
-                }
-                if ('customOrder' in pl && pl.customOrder !== undefined && !Array.isArray(pl.customOrder)) {
-                  throw new Error('备份歌单排序列表格式无效');
-                }
-              }
+            const validId = id => typeof id === 'string' && id.trim().length > 0;
+            const validIds = ids => Array.isArray(ids) && ids.every(validId);
+            for (const key of ['favoriteTrackIds', 'customTrackOrder']) {
+              if (parsed[key] != null && !validIds(parsed[key])) throw new Error('备份曲目 ID 格式无效');
+            }
+            for (const pl of (parsed.playlists || [])) {
+              if (!isPlainRecord(pl) || !validId(pl.id)) throw new Error('备份歌单条目损坏');
+              if (!validIds(pl.trackIds)) throw new Error('备份歌单曲目列表格式无效');
+              if (pl.customOrder != null && !validIds(pl.customOrder)) throw new Error('备份歌单排序列表格式无效');
             }
             if (parsed.stats) {
               if ('recentPlays' in parsed.stats && parsed.stats.recentPlays !== undefined && !Array.isArray(parsed.stats.recentPlays)) {
@@ -2336,7 +2377,7 @@
             if (Array.isArray(parsed.playlists)) {
               const incomingPls = parsed.playlists.map((pl) => {
                 if (!pl || typeof pl !== 'object') throw new Error('备份歌单条目损坏');
-                const nextIds = [...new Set((Array.isArray(pl.trackIds) ? pl.trackIds : []).map(remapTrackId))];
+                const nextIds = [...new Set(pl.trackIds.map(remapTrackId))];
                 if (hasOnlineSources() && typeof OnlineBridge.normalizeBackupPlaylist === 'function') {
                   return OnlineBridge.normalizeBackupPlaylist(pl, nextIds, remapTrackId);
                 }
@@ -2703,24 +2744,26 @@
 
           async function persistWebDavConfig() {
             const wantRemember = Boolean(wdCfg.rememberPass);
-            const effectivePass = wantRemember ? (sessionWdPass || wdCfg.pass || '') : '';
-            let kvPass = '';
-            if (wantRemember && effectivePass) {
-              if (typeof hasNativeSecretStore === 'function' && hasNativeSecretStore()) {
-                const storedOk = await nativeSecretSet(WD_SECRET_KEY, effectivePass);
-                kvPass = storedOk ? '' : effectivePass;
-              } else {
-                kvPass = effectivePass;
-              }
-            } else if (typeof hasNativeSecretStore === 'function' && hasNativeSecretStore()) {
-              await nativeSecretDelete(WD_SECRET_KEY);
+            const password = sessionWdPass || wdCfg.pass || '';
+            const available = hasNativeSecretStore();
+            const failed = wantRemember && (!available || (Boolean(password) && !(await nativeSecretSet(WD_SECRET_KEY, password))));
+            if (failed) {
+              sessionWdPass = password;
+              wdCfg.rememberPass = false;
+              if ($('chk-wd-remember-pass')) $('chk-wd-remember-pass').checked = false;
+              showToast('安全存储不可用，WebDAV 密码仅在本次会话生效');
             }
-            const toStore = {
-              ...wdCfg,
-              rememberPass: wantRemember,
-              pass: kvPass
-            };
-            try { await dbPut('kv', { key: WD_KV_KEY, value: toStore }); } catch {}
+            wdCfg.pass = '';
+            if (available && (!wdCfg.rememberPass || !password)) await nativeSecretDelete(WD_SECRET_KEY);
+            // Never let an unavailable bridge, a timeout or a failed migration write a password to IndexedDB.
+            const saved = await dbPut('kv', { key: WD_KV_KEY, value: { ...wdCfg, pass: '' } });
+            if (!saved) {
+              // An aborted migration must not leave an old plaintext record behind.
+              const old = await dbGet('kv', WD_KV_KEY).catch(() => null);
+              if (old?.value?.pass) await dbDelete('kv', WD_KV_KEY);
+              showToast('WebDAV 配置保存失败');
+            }
+            return saved && !failed;
           }
 
           let wdInputsLoaded = false;
@@ -2748,28 +2791,13 @@
                 if (hadLegacySchedule && !rawCfg.legacyAutoPaused) {
                   needPersistMigration = true;
                 }
-                // Migrate legacy plaintext KV password into native Keychain/Keystore when rememberPass is enabled, or clear if disabled
-                if (rememberFlag) {
-                  if (typeof hasNativeSecretStore === 'function' && hasNativeSecretStore()) {
-                    if (rawCfg.pass) {
-                      const moved = await nativeSecretSet(WD_SECRET_KEY, rawCfg.pass);
-                      sessionWdPass = rawCfg.pass;
-                      if (moved) {
-                        wdCfg.pass = '';
-                        needPersistMigration = true;
-                      }
-                    } else if (!sessionWdPass) {
-                      const secVal = await nativeSecretGet(WD_SECRET_KEY);
-                      if (secVal) sessionWdPass = secVal;
-                    }
-                  } else if (rawCfg.pass && !sessionWdPass) {
-                    sessionWdPass = rawCfg.pass;
-                  }
-                } else {
-                  if (rawCfg.pass) {
-                    wdCfg.pass = '';
-                    needPersistMigration = true;
-                  }
+                // Strip old plaintext even when the secure store cannot accept it.
+                if (rawCfg.pass) {
+                  if (rememberFlag && !sessionWdPass) sessionWdPass = rawCfg.pass;
+                  wdCfg.pass = '';
+                  needPersistMigration = true;
+                } else if (rememberFlag && !sessionWdPass && hasNativeSecretStore()) {
+                  sessionWdPass = await nativeSecretGet(WD_SECRET_KEY);
                 }
               }
             } catch {}
@@ -3255,7 +3283,7 @@
               const curPass = String($('wd-pass')?.value || '');
               sessionWdPass = curPass;
               wdCfg.pass = remember ? curPass : '';
-              await persistWebDavConfig();
+              if (!(await persistWebDavConfig())) return;
               showToast(remember ? '已开启本地记住 WebDAV 密码' : '已关闭本地记住密码（仅本次会话生效）');
             });
             document.querySelectorAll('.wd-auto-keep-btn').forEach((btn) => {
