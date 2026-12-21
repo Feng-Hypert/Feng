@@ -157,6 +157,7 @@
       }
 
       function applyMotionMediaAspectClass(hintKind = '') {
+        const box = $('np-motion-media-box');
         const stage = $('np-motion-parallax-stage');
         const img = $('np-motion-img');
         const vid = $('np-motion-video');
@@ -165,14 +166,19 @@
         if (!isTallPhone && !isLandscape) {
           if (img) img.classList.remove('is-aspect-tall', 'is-aspect-square', 'is-aspect-wide');
           if (vid) vid.classList.remove('is-aspect-tall', 'is-aspect-square', 'is-aspect-wide');
+          if (box) {
+            box.classList.remove('is-tall-mode');
+            box.style.removeProperty('--motion-art-ratio');
+          }
           if (stage) {
             stage.classList.remove('is-mode-tall', 'is-mode-square', 'is-mode-wide');
             stage.style.removeProperty('--motion-art-ratio');
           }
           return;
         }
-        // Mode only selects the feathering and vertical placement.
-        const aspectMode = ratio => ratio >= 1.25 ? 'wide' : ratio >= 0.85 ? 'square' : 'tall';
+        // Portrait phones keep 9:16 (<0.64) full-bleed edge-to-edge while preserving 16:9/1:1/3:4 full-width with zero crop;
+        // landscape phones keep all ratios uncropped (flush-left tall/square + right feather, wide with top/bottom edge extensions).
+        const aspectMode = (ratio, minSquare) => ratio > 1.25 ? 'wide' : ratio >= minSquare ? 'square' : (isLandscape || ratio >= 0.64) ? 'tall' : '';
         let imgMode = 'square';
         let imgRatio = 1;
         if (img) {
@@ -180,7 +186,7 @@
           const ih = Number(img.naturalHeight) || 0;
           if (iw > 0 && ih > 0) {
             imgRatio = iw / ih;
-            imgMode = aspectMode(imgRatio);
+            imgMode = aspectMode(imgRatio, 0.85);
           }
           img.classList.toggle('is-aspect-tall', imgMode === 'tall');
           img.classList.toggle('is-aspect-square', imgMode === 'square');
@@ -196,26 +202,40 @@
             const vh = Number(vid.videoHeight) || 0;
             if (vw > 0 && vh > 0) {
               vidRatio = vw / vh;
-              vidMode = aspectMode(vidRatio);
+              vidMode = aspectMode(vidRatio, 0.86);
             } else {
               const h = String(hintKind || motionPosterState.activeAspectHint || '').toLowerCase();
               if (h === 'wide' || h === '16:9') { vidMode = 'wide'; vidRatio = 16 / 9; }
               else if (h === 'square' || h === '1:1') { vidMode = 'square'; vidRatio = 1; }
               else if (h === 'tall' || h === '3:4') { vidMode = 'tall'; vidRatio = 0.75; }
+              else if (isLandscape && (h === '9:16' || h === 'vertical' || h === 'portrait')) { vidMode = 'tall'; vidRatio = 9 / 16; }
             }
             vid.classList.toggle('is-aspect-tall', vidMode === 'tall');
             vid.classList.toggle('is-aspect-square', vidMode === 'square');
             vid.classList.toggle('is-aspect-wide', vidMode === 'wide');
           }
         }
+        const useVideo = Boolean(stage && stage.classList.contains('has-video') && vid && !vid.classList.contains('hidden'));
+        const activeMode = useVideo ? vidMode : imgMode;
+        const activeRatio = useVideo ? vidRatio : imgRatio;
+        const minRatio = isLandscape ? 0.45 : 0.64;
+        const ratioCss = activeMode
+          ? Math.max(minRatio, Math.min(2.4, activeRatio || (activeMode === 'tall' ? 0.75 : activeMode === 'wide' ? 16 / 9 : 1))).toFixed(4)
+          : '';
+        if (box) {
+          box.classList.toggle('is-tall-mode', Boolean(isTallPhone && activeMode === 'tall'));
+          if (ratioCss) box.style.setProperty('--motion-art-ratio', ratioCss);
+          else box.style.removeProperty('--motion-art-ratio');
+        }
         if (stage) {
-          const useVideo = Boolean(stage.classList.contains('has-video') && vid && !vid.classList.contains('hidden'));
-          const activeMode = useVideo ? vidMode : imgMode;
-          const activeRatio = useVideo ? vidRatio : imgRatio;
           stage.classList.toggle('is-mode-tall', activeMode === 'tall');
           stage.classList.toggle('is-mode-square', activeMode === 'square');
           stage.classList.toggle('is-mode-wide', activeMode === 'wide');
-          stage.style.setProperty('--motion-art-ratio', String(activeRatio || 1));
+          if (ratioCss) {
+            stage.style.setProperty('--motion-art-ratio', ratioCss);
+          } else {
+            stage.style.removeProperty('--motion-art-ratio');
+          }
         }
       }
 
