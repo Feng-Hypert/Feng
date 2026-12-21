@@ -2377,6 +2377,28 @@
       opacity: 1;
       pointer-events: auto;
     }
+    /* Crisp non-distorted 4-point star thumb for queue zipper rail (spring-driven in JS) */
+    .zipper-star-knob {
+      position: absolute;
+      left: 28px;
+      top: 50%;
+      width: 15px;
+      height: 15px;
+      transform: translate(-50%, -50%) scale(1);
+      pointer-events: none;
+      opacity: 0.92;
+      filter: drop-shadow(0 0 5px rgba(var(--fg-accent-glow-rgb, 147, 217, 252), 0.88)) drop-shadow(0 0 2px rgba(255, 255, 255, 0.95));
+      transition: opacity 0.16s ease, filter 0.35s ease;
+      will-change: left, top, transform;
+    }
+    .zipper-star-knob svg path {
+      fill: var(--fg-accent-ink, #e0f2fe) !important;
+      transition: fill 0.4s ease;
+    }
+    .zipper-star-knob.is-active {
+      opacity: 1;
+      filter: drop-shadow(0 0 10px rgba(var(--fg-accent-glow-rgb, 147, 217, 252), 1)) drop-shadow(0 0 3px #ffffff);
+    }
     .canvas-eq-badge {
       position: absolute;
       top: 6px;

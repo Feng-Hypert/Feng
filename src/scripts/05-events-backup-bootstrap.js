@@ -1,7 +1,7 @@
       // =========================================================================
       // BIND ALL UI EVENTS
       // =========================================================================
-      // Preview under the finger, then run the existing click action once on release.
+      // Preview under the finger with 1:1 liquid-glass tracking, then activate once on release.
       function bindGlassSelector(selector) {
         const buttons = [...document.querySelectorAll(selector)];
         const rail = buttons[0]?.parentElement;
@@ -12,80 +12,218 @@
         rail.classList.add('glass-selector');
         rail.append(lens);
         let drag = null;
-        let suppressClick = false;
-        let releaseTimer;
-        const preview = (coord) => {
-          const { centers, vertical } = drag;
-          const pos = Math.max(centers[0], Math.min(centers[centers.length - 1], coord));
-          const index = centers.reduce((best, value, i) =>
-            Math.abs(value - pos) < Math.abs(centers[best] - pos) ? i : best, 0);
-          if (index !== drag.index) {
-            buttons[drag.index]?.classList.remove('glass-preview');
-            buttons[index].classList.add('glass-preview');
-            drag.index = index;
+        let suppressClickUntil = 0;
+        let releaseTimer = 0;
+        let moveRaf = 0;
+        let pendingCoord = null;
+
+        const rubberClamp = (val, min, max, over = 6) => {
+          if (val < min) {
+            const d = min - val;
+            return min - over * (1 - Math.exp(-d / (over * 2.2)));
           }
-          const delta = pos - centers[0];
-          lens.style.transform = vertical ? 'translate3d(0,' + delta + 'px,0)' : 'translate3d(' + delta + 'px,0,0)';
+          if (val > max) {
+            const d = val - max;
+            return max + over * (1 - Math.exp(-d / (over * 2.2)));
+          }
+          return val;
         };
+
+        const renderLensAt = (pos, isSettling = false) => {
+          if (!drag) return;
+          const { items, vertical } = drag;
+          const first = items[0];
+          const last = items[items.length - 1];
+          const minC = first.center;
+          const maxC = last.center;
+          const clamped = isSettling
+            ? Math.max(minC, Math.min(maxC, pos))
+            : rubberClamp(pos, minC, maxC, 6);
+
+          let bestIdx = 0;
+          let bestDist = Infinity;
+          for (let i = 0; i < items.length; i++) {
+            const d = Math.abs(items[i].center - pos);
+            if (d < bestDist) { bestDist = d; bestIdx = i; }
+          }
+          if (bestIdx !== drag.index) {
+            if (drag.index >= 0) buttons[drag.index]?.classList.remove('glass-preview');
+            buttons[bestIdx].classList.add('glass-preview');
+            if (drag.index >= 0 && drag.moved) {
+              try { if (navigator.vibrate) navigator.vibrate(4); } catch {}
+            }
+            drag.index = bestIdx;
+          }
+
+          // Smoothly interpolate lens dimension between neighboring buttons so unequal tabs align cleanly
+          const spanPos = Math.max(minC, Math.min(maxC, pos));
+          let lo = 0;
+          for (let i = 0; i < items.length - 1; i++) {
+            if (spanPos >= items[i].center) lo = i;
+          }
+          const hi = Math.min(items.length - 1, lo + 1);
+          const span = Math.max(1, items[hi].center - items[lo].center);
+          const t = hi === lo ? 0 : Math.max(0, Math.min(1, (spanPos - items[lo].center) / span));
+          const curW = items[lo].w + (items[hi].w - items[lo].w) * t;
+          const curH = items[lo].h + (items[hi].h - items[lo].h) * t;
+          const curHalf = (vertical ? curH : curW) / 2;
+          const firstHalf = (vertical ? first.h : first.w) / 2;
+          const delta = (clamped - curHalf) - (minC - firstHalf);
+
+          lens.style.width = curW.toFixed(1) + 'px';
+          lens.style.height = curH.toFixed(1) + 'px';
+          lens.style.transform = vertical
+            ? `translate3d(0,${delta.toFixed(2)}px,0)`
+            : `translate3d(${delta.toFixed(2)}px,0,0)`;
+        };
+
+        const flushMove = () => {
+          moveRaf = 0;
+          if (!drag || pendingCoord == null) return;
+          const coord = pendingCoord;
+          pendingCoord = null;
+          const travel = Math.abs(coord - drag.origin);
+          if (travel >= 4) drag.moved = true;
+          // Decay initial finger-grab offset smoothly over first 24px so movement begins on pixel 1 with zero jump
+          const decay = Math.max(0, 1 - travel / 24);
+          renderLensAt(coord - drag.grabOffset * decay, false);
+        };
+
+        const detachWinListeners = () => {
+          window.removeEventListener('pointermove', onPointerMove, true);
+          window.removeEventListener('pointerup', finish, true);
+          window.removeEventListener('pointercancel', finish, true);
+        };
+
         const finish = (ev) => {
-          if (!drag || (ev.pointerId != null && ev.pointerId !== drag.id)) return;
-          const commit = ev.type === 'pointerup';
-          if (commit && drag.moved) preview(drag.vertical ? ev.clientY : ev.clientX);
-          const { index, centers, moved } = drag;
-          const target = buttons[index];
-          suppressClick = moved || !commit;
+          if (!drag) return;
+          if (ev && ev.pointerId != null && ev.pointerId !== drag.id) return;
+          if (moveRaf) { cancelAnimationFrame(moveRaf); moveRaf = 0; }
+          detachWinListeners();
+          const pid = drag.id;
+          try {
+            if (typeof rail.hasPointerCapture === 'function' && rail.hasPointerCapture(pid)) {
+              rail.releasePointerCapture(pid);
+            }
+          } catch {}
+          const commit = Boolean(ev && ev.type === 'pointerup');
+          if (commit) {
+            const rawCoord = (ev && Number.isFinite(drag.vertical ? ev.clientY : ev.clientX))
+              ? (drag.vertical ? ev.clientY : ev.clientX)
+              : pendingCoord;
+            pendingCoord = null;
+            if (rawCoord != null) {
+              const travel = Math.abs(rawCoord - drag.origin);
+              if (travel >= 4) drag.moved = true;
+              if (drag.moved) {
+                const decay = Math.max(0, 1 - travel / 24);
+                renderLensAt(rawCoord - drag.grabOffset * decay, false);
+              }
+            }
+          }
+          const { index, items } = drag;
+          const target = buttons[index] || buttons[0];
           rail.classList.remove('is-tracking');
           rail.classList.add('is-settling');
-          preview(centers[index]);
-          target.classList.remove('glass-preview');
+          renderLensAt(items[index >= 0 ? index : 0].center, true);
+          if (target) target.classList.remove('glass-preview');
           drag = null;
+          pendingCoord = null;
+          clearTimeout(releaseTimer);
           releaseTimer = setTimeout(() => rail.classList.remove('is-settling'), 240);
-          if (commit && moved) target.click();
+          if (commit && target) {
+            suppressClickUntil = performance.now() + 360;
+            target.click();
+          } else {
+            suppressClickUntil = performance.now() + 220;
+          }
         };
+
+        const onPointerMove = (ev) => {
+          if (!drag || ev.pointerId !== drag.id) return;
+          const list = typeof ev.getCoalescedEvents === 'function' ? ev.getCoalescedEvents() : null;
+          const latest = list && list.length ? list[list.length - 1] : ev;
+          pendingCoord = drag.vertical ? latest.clientY : latest.clientX;
+          if (!moveRaf) moveRaf = requestAnimationFrame(flushMove);
+        };
+
         rail.addEventListener('pointerdown', ev => {
-          if (!ev.isPrimary || ev.button !== 0 || drag) return;
-          suppressClick = false;
-          const start = ev.target.closest('button');
-          if (!start || !buttons.includes(start)) return;
+          if (!ev.isPrimary || (ev.button != null && ev.button !== 0)) return;
+          if (drag) finish(null);
+          if (buttons.some(b => !b.offsetWidth || !b.offsetHeight)) return;
           const first = buttons[0];
-          if (buttons.some(b => !b.offsetWidth)) return;
-          // A cancelled or released pointer can disappear before capture on WebKit.
-          // Keep the normal click path available if the gesture cannot start.
-          try {
-            start.setPointerCapture(ev.pointerId);
-            if (start.hasPointerCapture && !start.hasPointerCapture(ev.pointerId)) return;
-          } catch { return; }
-          const vertical = buttons[1].offsetTop > first.offsetTop + first.offsetHeight / 2;
-          const centers = buttons.map(btn => {
+          const vertical = buttons.length > 1 && buttons[1].offsetTop > first.offsetTop + first.offsetHeight / 2;
+          const items = buttons.map(btn => {
             const r = btn.getBoundingClientRect();
-            return vertical ? r.top + r.height / 2 : r.left + r.width / 2;
+            return {
+              center: vertical ? r.top + r.height / 2 : r.left + r.width / 2,
+              w: btn.offsetWidth,
+              h: btn.offsetHeight
+            };
           });
           const origin = vertical ? ev.clientY : ev.clientX;
+          const hitBtn = ev.target && typeof ev.target.closest === 'function' ? ev.target.closest('button') : null;
+          let startIdx = hitBtn ? buttons.indexOf(hitBtn) : -1;
+          if (startIdx < 0) {
+            // Landed on inner padding/gap of the pill -> resolve nearest button so zero touches are lost
+            let bestDist = Infinity;
+            for (let i = 0; i < items.length; i++) {
+              const d = Math.abs(items[i].center - origin);
+              if (d < bestDist) { bestDist = d; startIdx = i; }
+            }
+          }
+          if (startIdx < 0) return;
+
+          // Capture on rail when supported, but NEVER bail if WebKit declines; window listeners guarantee continuity
+          try { rail.setPointerCapture(ev.pointerId); } catch {}
           clearTimeout(releaseTimer);
           rail.classList.remove('is-settling');
           Object.assign(lens.style, {
-            left: first.offsetLeft + 'px', top: first.offsetTop + 'px',
-            width: first.offsetWidth + 'px', height: first.offsetHeight + 'px'
+            left: first.offsetLeft + 'px',
+            top: first.offsetTop + 'px',
+            width: items[startIdx].w + 'px',
+            height: items[startIdx].h + 'px'
           });
-          drag = { id: ev.pointerId, vertical, centers, origin, moved: false, index: -1 };
+          drag = {
+            id: ev.pointerId,
+            vertical,
+            items,
+            origin,
+            grabOffset: origin - items[startIdx].center,
+            moved: false,
+            index: -1
+          };
+          pendingCoord = null;
           rail.classList.add('is-tracking');
-          preview(centers[buttons.indexOf(start)]);
+          renderLensAt(items[startIdx].center, false);
+          window.addEventListener('pointermove', onPointerMove, true);
+          window.addEventListener('pointerup', finish, true);
+          window.addEventListener('pointercancel', finish, true);
         });
-        rail.addEventListener('pointermove', ev => {
-          if (!drag || ev.pointerId !== drag.id) return;
-          const coord = drag.vertical ? ev.clientY : ev.clientX;
-          if (!drag.moved && Math.abs(coord - drag.origin) < 5) return;
-          drag.moved = true;
-          preview(coord);
-        });
-        for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) rail.addEventListener(type, finish);
-        window.addEventListener('blur', finish);
-        window.addEventListener('resize', finish);
-        rail.addEventListener('click', ev => {
-          if (!suppressClick || !ev.isTrusted || ev.detail === 0) return;
+
+        // Prevent parent pull-to-refresh / scroll containers from stealing diagonal drags on mobile WebViews
+        rail.addEventListener('touchstart', ev => {
+          if (buttons.some(b => !b.offsetWidth || !b.offsetHeight)) return;
+          ev.stopPropagation();
+        }, { passive: true });
+        rail.addEventListener('touchmove', ev => {
+          if (!drag) return;
           ev.preventDefault();
-          ev.stopImmediatePropagation();
-          suppressClick = false;
+          ev.stopPropagation();
+        }, { passive: false });
+
+        rail.addEventListener('lostpointercapture', () => {
+          // Do not abort drag on spurious WebKit capture loss while window pointerup/move are still live
+        });
+        window.addEventListener('blur', () => finish(null));
+        window.addEventListener('resize', () => finish(null));
+        document.addEventListener('visibilitychange', () => { if (document.hidden) finish(null); });
+        rail.addEventListener('click', ev => {
+          if (!ev.isTrusted || ev.detail === 0) return;
+          if (performance.now() < suppressClickUntil) {
+            ev.preventDefault();
+            ev.stopImmediatePropagation();
+          }
         }, true);
       }
 

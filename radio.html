@@ -638,16 +638,24 @@
     .glass-selector {
       position: relative;
       isolation: isolate;
-      touch-action: pan-y;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
       -webkit-touch-callout: none;
     }
     .glass-selector.liquid-pill:active { transform: none; }
-    .glass-selector > button { position: relative; z-index: 1; }
+    .glass-selector > button {
+      position: relative;
+      z-index: 1;
+      touch-action: none;
+      -webkit-tap-highlight-color: transparent;
+    }
     .glass-selector-lens {
       position: absolute;
       border-radius: 999px;
       pointer-events: none;
       opacity: 0;
+      will-change: transform, width, opacity;
     }
     .glass-selector-lens::before {
       content: '';
@@ -662,30 +670,34 @@
         0 4px 12px rgba(0,0,0,.22), 0 0 0 .6px rgba(0,0,0,.22);
       -webkit-backdrop-filter: saturate(185%) blur(7px);
       backdrop-filter: saturate(185%) blur(7px);
-      transition: transform .22s cubic-bezier(.2,1.6,.4,1);
+      transition: transform .18s cubic-bezier(.22,1.5,.36,1);
     }
-    .glass-selector.is-tracking .glass-selector-lens { opacity: 1; }
-    .glass-selector.is-tracking .glass-selector-lens::before { transform: scale(1.1,1.44); }
-    #bottom-tab-dock-pill.is-tracking .glass-selector-lens::before { transform: scale(1.13,1.29); }
+    .glass-selector.is-tracking .glass-selector-lens {
+      opacity: 1;
+      transition: none;
+    }
+    .glass-selector.is-tracking .glass-selector-lens::before { transform: scale(1.08,1.38); }
+    #bottom-tab-dock-pill.is-tracking .glass-selector-lens::before { transform: scale(1.1,1.24); }
     .glass-selector.is-settling .glass-selector-lens {
       opacity: 0;
-      transition: transform .22s cubic-bezier(.2,1.3,.3,1), opacity .14s .06s;
+      transition: transform .22s cubic-bezier(.22,1.28,.36,1), width .22s cubic-bezier(.22,1.28,.36,1), height .22s cubic-bezier(.22,1.28,.36,1), opacity .14s .06s;
     }
     .glass-selector.is-tracking > button,
     html #bottom-tab-dock #bottom-tab-dock-pill.is-tracking > .dock-nav-btn {
       background: transparent !important;
       box-shadow: none !important;
       color: rgba(255,255,255,.8) !important;
+      transition: transform .14s ease, color .12s ease !important;
     }
     .glass-selector.is-tracking > button.glass-preview,
     html #bottom-tab-dock #bottom-tab-dock-pill.is-tracking > .dock-nav-btn.glass-preview {
       color: #fff !important;
       text-shadow: 0 1px 4px rgba(0,0,0,.6);
-      transform: scale(1.1);
+      transform: scale(1.08);
     }
     @media (orientation: landscape) and (max-height: 520px) {
-      #bottom-tab-dock-pill.glass-selector { touch-action: pan-x; }
-      #bottom-tab-dock-pill.is-tracking .glass-selector-lens::before { transform: scale(1.44,1.17); }
+      #bottom-tab-dock-pill.glass-selector { touch-action: none; }
+      #bottom-tab-dock-pill.is-tracking .glass-selector-lens::before { transform: scale(1.36,1.14); }
     }
     @media (prefers-reduced-motion: reduce) {
       .glass-selector .glass-selector-lens::before, .glass-selector.is-settling .glass-selector-lens {
@@ -783,6 +795,11 @@
       border: 1px solid rgba(186, 230, 253, 0.58);
       box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.46), 0 10px 26px rgba(56, 189, 248, 0.24);
       color: #ffffff;
+    }
+    .queue-row-zipper-focus {
+      transform: scale(0.945) !important;
+      background: rgba(255, 255, 255, 0.14) !important;
+      border-color: rgba(186, 230, 253, 0.42) !important;
     }
     .sheet-primary-cta:hover {
       background: linear-gradient(135deg, rgba(125, 211, 252, 0.56), rgba(56, 189, 248, 0.44));
@@ -1671,6 +1688,87 @@
     .is-scrolled .collapsible-compact-bar button {
       pointer-events: auto;
     }
+    /* Zero-Reflow Scroll-Collapsing Floating Header for Current Playback Queue Sheet */
+    .queue-sheet-grip {
+      position: absolute;
+      top: 11px;
+      left: 0;
+      right: 0;
+      margin: 0 auto;
+      z-index: 30;
+    }
+    .queue-collapsible-expanded {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 20;
+      padding: 28px 20px 0;
+      background: linear-gradient(180deg, rgba(16, 22, 34, 0.72) 0%, rgba(16, 22, 34, 0.42) 78%, rgba(16, 22, 34, 0) 100%);
+      transition: opacity 0.22s ease, transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+      opacity: 1;
+      transform: translateY(0);
+      will-change: transform, opacity;
+    }
+    #sheet-queue.is-queue-scrolled .queue-collapsible-expanded {
+      opacity: 0;
+      transform: translateY(-20px);
+      pointer-events: none;
+    }
+    .queue-collapsible-compact {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 25;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 20px 20px 16px;
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(-8px);
+      transition: opacity 0.24s ease, transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+      background: linear-gradient(180deg, rgba(14, 19, 30, 0.82) 0%, rgba(14, 19, 30, 0.46) 58%, rgba(14, 19, 30, 0) 100%);
+      will-change: transform, opacity;
+    }
+    .queue-collapsible-compact::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      backdrop-filter: blur(20px) saturate(165%);
+      -webkit-backdrop-filter: blur(20px) saturate(165%);
+      mask-image: linear-gradient(180deg, rgba(0, 0, 0, 1) 46%, rgba(0, 0, 0, 0) 100%);
+      -webkit-mask-image: linear-gradient(180deg, rgba(0, 0, 0, 1) 46%, rgba(0, 0, 0, 0) 100%);
+      pointer-events: none;
+    }
+    .queue-collapsible-compact button {
+      pointer-events: none;
+    }
+    #sheet-queue.is-queue-scrolled .queue-collapsible-compact {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    #sheet-queue.is-queue-scrolled .queue-collapsible-compact button {
+      pointer-events: auto;
+    }
+    .queue-compact-close {
+      width: 28px !important;
+      height: 28px !important;
+    }
+    .queue-list-pad {
+      padding-top: 88px;
+      padding-bottom: 8px;
+    }
+    .queue-zipper-pad {
+      margin-top: 86px;
+      transition: margin-top 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    #sheet-queue.is-queue-scrolled .queue-zipper-pad {
+      margin-top: 56px;
+    }
     /* Clickable 3-Style Library Header Wordmark (Classic / Tilted-Star White Glass Serif / Pixel Gothic) */
     .lib-logo-btn {
       position: relative;
@@ -2378,12 +2476,12 @@
       top: 0;
       left: 0;
       right: 0;
-      height: 75%;
+      height: 76%;
       z-index: 2;
       overflow: hidden;
       background: transparent;
-      -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 76%, rgba(0, 0, 0, 0.72) 84%, rgba(0, 0, 0, 0.2) 92%, transparent 100%);
-      mask-image: linear-gradient(180deg, #000 0%, #000 76%, rgba(0, 0, 0, 0.72) 84%, rgba(0, 0, 0, 0.2) 92%, transparent 100%);
+      -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 66%, rgba(0, 0, 0, 0.86) 74%, rgba(0, 0, 0, 0.54) 82%, rgba(0, 0, 0, 0.22) 90%, rgba(0, 0, 0, 0.05) 96%, transparent 100%);
+      mask-image: linear-gradient(180deg, #000 0%, #000 66%, rgba(0, 0, 0, 0.86) 74%, rgba(0, 0, 0, 0.54) 82%, rgba(0, 0, 0, 0.22) 90%, rgba(0, 0, 0, 0.05) 96%, transparent 100%);
     }
     #np-motion-fluid-bg {
       position: absolute;
@@ -2471,13 +2569,20 @@
       will-change: transform;
       pointer-events: none;
     }
+    /* Share the fitted media height with the two edge extensions. */
+    #np-motion-parallax-stage.is-mode-square,
+    #np-motion-parallax-stage.is-mode-tall,
+    #np-motion-parallax-stage.is-mode-wide {
+      --motion-art-h: min(100vw / var(--motion-art-ratio, 1), 100% - var(--motion-art-top));
+    }
     #np-motion-parallax-stage.is-mode-square {
       --motion-art-top: calc(var(--safe-top, 44px) + clamp(20px, 3.2vh, 36px));
-      --motion-art-h: 100vw;
     }
     #np-motion-parallax-stage.is-mode-tall {
       --motion-art-top: calc(var(--safe-top, 44px) + clamp(10px, 1.8vh, 22px));
-      --motion-art-h: calc(100vw * 4 / 3);
+    }
+    #np-motion-parallax-stage.is-mode-wide {
+      --motion-art-top: calc(var(--safe-top, 44px) + clamp(68px, 11vh, 112px));
     }
     .np-motion-edge-ext {
       display: none;
@@ -2488,38 +2593,38 @@
       pointer-events: none;
     }
     #np-motion-parallax-stage.is-mode-square .np-motion-edge-ext,
-    #np-motion-parallax-stage.is-mode-tall .np-motion-edge-ext {
+    #np-motion-parallax-stage.is-mode-tall .np-motion-edge-ext,
+    #np-motion-parallax-stage.is-mode-wide .np-motion-edge-ext {
       display: block;
     }
+    /* Blend the exposed ends into the ambient layer on narrow artwork. */
     #np-motion-edge-top {
       top: 0;
-      height: calc(var(--motion-art-top, 0px) + 36px);
+      -webkit-mask-image: linear-gradient(to bottom, #000 56%, transparent);
+      mask-image: linear-gradient(to bottom, #000 56%, transparent);
+      height: calc(var(--motion-art-top, 0px) + min(64px, var(--motion-art-h, 100vw) * 0.25));
     }
     #np-motion-edge-bottom {
-      top: calc(var(--motion-art-top, 0px) + var(--motion-art-h, 100vw) - 36px);
+      -webkit-mask-image: linear-gradient(to bottom, transparent, #000 min(100%, 112px));
+      mask-image: linear-gradient(to bottom, transparent, #000 min(100%, 112px));
+      top: calc(var(--motion-art-top, 0px) + var(--motion-art-h, 100vw) - min(112px, var(--motion-art-h, 100vw) * 0.32));
       bottom: 0;
     }
-    #np-motion-edge-top-img {
-      position: absolute;
-      top: 0;
-      left: 0;
-      width: 100%;
-      height: 14px;
-      object-fit: cover;
-      object-position: center top;
-      transform-origin: center top;
-      transform: scaleY(14);
-    }
+    #np-motion-edge-top-img,
     #np-motion-edge-bottom-img {
       position: absolute;
-      bottom: 0;
-      left: 0;
-      width: 100%;
-      height: 14px;
+      inset: -24px;
+      width: calc(100% + 48px);
+      height: calc(100% + 48px);
       object-fit: cover;
+      filter: blur(42px) saturate(1.08);
+      transform: scale(1.18);
+    }
+    #np-motion-edge-top-img {
+      object-position: center top;
+    }
+    #np-motion-edge-bottom-img {
       object-position: center bottom;
-      transform-origin: center bottom;
-      transform: scaleY(24);
     }
     .np-motion-edge-ext > canvas {
       position: absolute;
@@ -2538,8 +2643,8 @@
       inset: 0;
       width: 100%;
       height: 100%;
-      object-fit: cover;
-      object-position: center 40%;
+      object-fit: contain;
+      object-position: center;
       transform-origin: center center;
       transition: opacity 0.48s cubic-bezier(0.22, 1, 0.36, 1);
       pointer-events: none;
@@ -2551,31 +2656,38 @@
     #np-motion-video.is-ready {
       opacity: 1;
     }
-    /* Portrait 1:1 square covers (static fallback & 1:1 motion videos):
-       zero-crop full-width artwork seamlessly welded to top & bottom edge-color extensions */
+    #np-motion-img.is-aspect-square,
+    #np-motion-video.is-aspect-square,
+    #np-motion-img.is-aspect-tall,
+    #np-motion-video.is-aspect-tall,
+    #np-motion-img.is-aspect-wide,
+    #np-motion-video.is-aspect-wide {
+      top: var(--motion-art-top);
+      bottom: auto;
+      height: var(--motion-art-h);
+      width: auto;
+      max-width: 100%;
+      margin: 0 auto;
+      aspect-ratio: var(--motion-art-ratio, 1);
+    }
     #np-motion-img.is-aspect-square,
     #np-motion-video.is-aspect-square {
-      top: calc(var(--safe-top, 44px) + clamp(20px, 3.2vh, 36px));
-      bottom: auto;
-      height: auto;
-      aspect-ratio: 1 / 1;
-      object-fit: cover;
-      object-position: center 50%;
-      -webkit-mask-image: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.65) 2.5%, #000 6%, #000 92%, rgba(0, 0, 0, 0.65) 96.5%, transparent 100%);
-      mask-image: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.65) 2.5%, #000 6%, #000 92%, rgba(0, 0, 0, 0.65) 96.5%, transparent 100%);
+      -webkit-mask-image: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.32) 3%, rgba(0, 0, 0, 0.78) 7.5%, #000 13%, #000 76%, rgba(0, 0, 0, 0.82) 84%, rgba(0, 0, 0, 0.44) 92%, rgba(0, 0, 0, 0.14) 97%, transparent 100%);
+      mask-image: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.32) 3%, rgba(0, 0, 0, 0.78) 7.5%, #000 13%, #000 76%, rgba(0, 0, 0, 0.82) 84%, rgba(0, 0, 0, 0.44) 92%, rgba(0, 0, 0, 0.14) 97%, transparent 100%);
     }
     /* Portrait 3:4 tall animated covers (e.g. Apple Music motionDetailTall):
-       zero-crop full-width below Dynamic Island, top & bottom welded to matching edge extensions */
+       zero-crop full-width below Dynamic Island, smoothly blended into ambient edge colors */
     #np-motion-img.is-aspect-tall,
     #np-motion-video.is-aspect-tall {
-      top: calc(var(--safe-top, 44px) + clamp(10px, 1.8vh, 22px));
-      bottom: auto;
-      height: auto;
-      aspect-ratio: 3 / 4;
-      object-fit: cover;
-      object-position: center 50%;
-      -webkit-mask-image: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.65) 2.5%, #000 6%, #000 92%, rgba(0, 0, 0, 0.65) 96.5%, transparent 100%);
-      mask-image: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.65) 2.5%, #000 6%, #000 92%, rgba(0, 0, 0, 0.65) 96.5%, transparent 100%);
+      -webkit-mask-image: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.4) 3%, rgba(0, 0, 0, 0.84) 7%, #000 11%, #000 76%, rgba(0, 0, 0, 0.78) 85%, rgba(0, 0, 0, 0.36) 93%, transparent 100%);
+      mask-image: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.4) 3%, rgba(0, 0, 0, 0.84) 7%, #000 11%, #000 76%, rgba(0, 0, 0, 0.78) 85%, rgba(0, 0, 0, 0.36) 93%, transparent 100%);
+    }
+    /* Portrait wide/landscape covers (e.g. 16:9 / 4:3 custom motion covers):
+       zero horizontal cropping, centered in upper stage with seamless top & bottom color extension */
+    #np-motion-img.is-aspect-wide,
+    #np-motion-video.is-aspect-wide {
+      -webkit-mask-image: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.32) 4%, rgba(0, 0, 0, 0.8) 9%, #000 15%, #000 78%, rgba(0, 0, 0, 0.8) 86%, rgba(0, 0, 0, 0.36) 94%, transparent 100%);
+      mask-image: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.32) 4%, rgba(0, 0, 0, 0.8) 9%, #000 15%, #000 78%, rgba(0, 0, 0, 0.8) 86%, rgba(0, 0, 0, 0.36) 94%, transparent 100%);
     }
     #np-motion-beat-glow {
       position: absolute;
@@ -2631,24 +2743,23 @@
         -webkit-mask-image: none;
         mask-image: none;
       }
-      #np-motion-parallax-stage {
-        inset: 0;
+      #np-motion-parallax-stage.is-mode-square,
+      #np-motion-parallax-stage.is-mode-tall,
+      #np-motion-parallax-stage.is-mode-wide {
+        --motion-art-h: min(58vw / var(--motion-art-ratio, 1), 100%);
+        --motion-art-top: calc((100% - var(--motion-art-h)) / 2);
       }
       .np-motion-edge-ext {
         display: none !important;
       }
       #np-motion-img.is-aspect-tall,
       #np-motion-img.is-aspect-square,
+      #np-motion-img.is-aspect-wide,
       #np-motion-video.is-aspect-tall,
-      #np-motion-video.is-aspect-square {
-        inset: 0;
-        top: 0;
-        bottom: 0;
-        height: 100%;
-        aspect-ratio: auto;
-        object-position: center 45%;
-        -webkit-mask-image: none;
-        mask-image: none;
+      #np-motion-video.is-aspect-square,
+      #np-motion-video.is-aspect-wide {
+        -webkit-mask-image: linear-gradient(180deg, transparent, #000 6%, #000 94%, transparent);
+        mask-image: linear-gradient(180deg, transparent, #000 6%, #000 94%, transparent);
       }
       #now-playing-modal.is-motion-poster #np-panel-cover {
         max-width: 100% !important;
@@ -5061,6 +5172,28 @@
       opacity: 1;
       pointer-events: auto;
     }
+    /* Crisp non-distorted 4-point star thumb for queue zipper rail (spring-driven in JS) */
+    .zipper-star-knob {
+      position: absolute;
+      left: 28px;
+      top: 50%;
+      width: 15px;
+      height: 15px;
+      transform: translate(-50%, -50%) scale(1);
+      pointer-events: none;
+      opacity: 0.92;
+      filter: drop-shadow(0 0 5px rgba(var(--fg-accent-glow-rgb, 147, 217, 252), 0.88)) drop-shadow(0 0 2px rgba(255, 255, 255, 0.95));
+      transition: opacity 0.16s ease, filter 0.35s ease;
+      will-change: left, top, transform;
+    }
+    .zipper-star-knob svg path {
+      fill: var(--fg-accent-ink, #e0f2fe) !important;
+      transition: fill 0.4s ease;
+    }
+    .zipper-star-knob.is-active {
+      opacity: 1;
+      filter: drop-shadow(0 0 10px rgba(var(--fg-accent-glow-rgb, 147, 217, 252), 1)) drop-shadow(0 0 3px #ffffff);
+    }
     .canvas-eq-badge {
       position: absolute;
       top: 6px;
@@ -5959,7 +6092,11 @@
       .liquid-sheet {
         max-height: 88vh !important;
         overflow-y: auto !important;
-        padding: 14px 18px calc(var(--safe-bottom) + 14px) !important;
+        padding: 14px 18px !important;
+      }
+      #sheet-queue {
+        padding: 0 !important;
+        overflow: hidden !important;
       }
       #sheet-canvas-subview {
         max-height: 86vh !important;
@@ -8091,11 +8228,11 @@
         <div id="np-motion-parallax-stage">
           <div id="np-motion-edge-top" class="np-motion-edge-ext" aria-hidden="true">
             <img id="np-motion-edge-top-img" src="" alt="" />
-            <canvas id="np-motion-edge-top-canvas" width="32" height="1"></canvas>
+            <canvas id="np-motion-edge-top-canvas" width="24" height="1"></canvas>
           </div>
           <div id="np-motion-edge-bottom" class="np-motion-edge-ext" aria-hidden="true">
             <img id="np-motion-edge-bottom-img" src="" alt="" />
-            <canvas id="np-motion-edge-bottom-canvas" width="32" height="1"></canvas>
+            <canvas id="np-motion-edge-bottom-canvas" width="24" height="1"></canvas>
           </div>
           <img id="np-motion-img" src="" alt="" />
           <video id="np-motion-video" class="hidden" autoplay loop muted playsinline webkit-playsinline preload="auto"></video>
@@ -8420,7 +8557,7 @@
   <div id="modal-backdrop" class="fixed inset-0 z-50 bg-black/38 backdrop-blur-[2px] opacity-0 pointer-events-none transition-opacity duration-250"></div>
 
   <!-- 1. Now Playing Top-Right Settings Drawer -->
-  <div id="sheet-np-settings" class="fixed left-3 right-3 bottom-3 z-50 liquid-sheet rounded-[34px] translate-y-[115%] transition-transform duration-300 max-w-xl mx-auto p-5 flex flex-col max-h-[85vh]" style="padding-bottom: calc(var(--safe-bottom) + 22px);">
+  <div id="sheet-np-settings" class="fixed left-3 right-3 bottom-3 z-50 liquid-sheet rounded-[34px] translate-y-[115%] transition-transform duration-300 max-w-xl mx-auto p-5 pb-3.5 flex flex-col max-h-[85vh]">
     <button type="button" class="sheet-grip mx-auto mb-3 shrink-0" aria-label="拖动面板，双击复位" title="拖动面板，双击复位"></button>
     <div class="flex items-center justify-between pb-3 border-b border-white/10 shrink-0">
       <h3 class="text-base font-bold text-white">播放设置与工具</h3>
@@ -8707,7 +8844,7 @@
   </div>
 
   <!-- 2. Track Action Sheet (··· Menu on any song) -->
-  <div id="sheet-track-actions" class="fixed left-3 right-3 bottom-3 z-50 liquid-sheet rounded-[34px] translate-y-[115%] transition-transform duration-300 max-w-xl mx-auto p-5 space-y-3" style="padding-bottom: calc(var(--safe-bottom) + 22px);">
+  <div id="sheet-track-actions" class="fixed left-3 right-3 bottom-3 z-50 liquid-sheet rounded-[34px] translate-y-[115%] transition-transform duration-300 max-w-xl mx-auto p-5 space-y-3">
     <button type="button" class="sheet-grip mx-auto" aria-label="拖动面板，双击复位" title="拖动面板，双击复位"></button>
     <div class="flex items-center gap-3 pb-2 border-b border-white/10">
       <img id="sheet-track-cover" src="" alt="" class="w-12 h-12 rounded-xl object-cover bg-white/10" />
@@ -8744,23 +8881,42 @@
   </div>
 
   <!-- 3. Current Playback Queue Drawer -->
-  <div id="sheet-queue" class="fixed left-3 right-3 bottom-3 z-50 liquid-sheet rounded-[34px] translate-y-[115%] transition-transform duration-300 max-w-xl mx-auto p-5 flex flex-col max-h-[75vh]" style="padding-bottom: calc(var(--safe-bottom) + 18px);">
-    <button type="button" class="sheet-grip mx-auto mb-3 shrink-0" aria-label="拖动面板，双击复位" title="拖动面板，双击复位"></button>
-    <div class="flex items-center justify-between pb-3 border-b border-white/10 shrink-0">
-      <div class="min-w-0 mr-2">
-        <h3 class="text-base font-bold text-white">当前播放列表</h3>
-        <p id="queue-count-label" class="truncate text-xs text-white/50">共 0 首</p>
-      </div>
-      <div class="flex items-center gap-2 shrink-0">
-        <button id="btn-queue-clear" type="button" class="fg-adaptive-orb sheet-clear" aria-label="清空待播列表">清空</button>
-        <button type="button" class="btn-close-sheets fg-adaptive-orb sheet-close" aria-label="关闭"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
+  <div id="sheet-queue" class="fixed left-3 right-3 bottom-3 z-50 liquid-sheet rounded-[34px] translate-y-[115%] transition-transform duration-300 max-w-xl mx-auto overflow-hidden flex flex-col max-h-[75vh]">
+    <button type="button" class="sheet-grip queue-sheet-grip" aria-label="拖动面板，双击复位" title="拖动面板，双击复位"></button>
+    <div id="queue-header-compact" class="queue-collapsible-compact">
+      <button id="btn-queue-compact-top" type="button" class="flex items-center gap-2 min-w-0 text-left active:scale-95 transition" title="展开顶栏并定位当前歌曲">
+        <span class="text-sm font-bold text-white truncate">当前播放列表</span>
+        <span id="queue-count-compact" class="text-[11px] font-medium text-white/55 tabular-nums shrink-0">0 首</span>
+      </button>
+      <button type="button" class="btn-close-sheets fg-adaptive-orb sheet-close queue-compact-close shrink-0" aria-label="关闭"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
+    </div>
+    <div id="queue-header-expanded" class="queue-collapsible-expanded">
+      <div class="flex items-center justify-between pb-3 border-b border-white/10">
+        <div class="min-w-0 mr-2">
+          <h3 class="text-base font-bold text-white">当前播放列表</h3>
+          <p id="queue-count-label" class="truncate text-xs text-white/50">共 0 首</p>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button id="btn-queue-clear" type="button" class="fg-adaptive-orb sheet-clear" aria-label="清空待播列表">清空</button>
+          <button type="button" class="btn-close-sheets fg-adaptive-orb sheet-close" aria-label="关闭"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
+        </div>
       </div>
     </div>
-    <div id="queue-list-container" class="relative flex-1 min-h-0 overflow-y-auto no-scrollbar py-2 space-y-1.5"></div>
+    <div class="relative flex-1 min-h-0 flex items-stretch gap-1 px-5 pb-3.5">
+      <div id="queue-list-container" class="queue-list-pad relative flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-1.5 pr-1"></div>
+      <div id="queue-zipper-rail" class="queue-zipper-pad w-9 shrink-0 relative touch-none select-none cursor-ns-resize flex items-center justify-center mb-2" aria-label="快速滑动播放列表">
+        <canvas id="queue-zipper-canvas" class="w-full h-full block pointer-events-none" aria-hidden="true"></canvas>
+        <span id="queue-zipper-knob" class="zipper-star-knob" aria-hidden="true">
+          <svg viewBox="0 0 24 24" class="w-full h-full">
+            <path d="M12 1.5C12 8.2 15.8 12 22.5 12C15.8 12 12 15.8 12 22.5C12 15.8 8.2 12 1.5 12C8.2 12 12 8.2 12 1.5Z" fill="#e0f2fe" />
+          </svg>
+        </span>
+      </div>
+    </div>
   </div>
 
   <!-- 4. Add Track to Playlist Sheet -->
-  <div id="sheet-pick-playlist" class="fixed left-3 right-3 bottom-3 z-50 liquid-sheet rounded-[34px] translate-y-[115%] transition-transform duration-300 max-w-xl mx-auto p-5 flex flex-col max-h-[70vh]" style="padding-bottom: calc(var(--safe-bottom) + 18px);">
+  <div id="sheet-pick-playlist" class="fixed left-3 right-3 bottom-3 z-50 liquid-sheet rounded-[34px] translate-y-[115%] transition-transform duration-300 max-w-xl mx-auto p-5 pb-3.5 flex flex-col max-h-[70vh]">
     <button type="button" class="sheet-grip mx-auto mb-3 shrink-0" aria-label="拖动面板，双击复位" title="拖动面板，双击复位"></button>
     <div class="flex items-center justify-between pb-3 border-b border-white/10 shrink-0">
       <h3 class="text-base font-bold text-white">添加到歌单</h3>
@@ -8931,7 +9087,7 @@
   </div>
 
   <!-- 12. Playlist Card Layout/Size/Shape Sheet -->
-  <div id="sheet-playlist-layout" class="fixed left-3 right-3 bottom-3 z-50 liquid-sheet rounded-[34px] translate-y-[115%] transition-transform duration-300 max-w-xl mx-auto p-5 space-y-4" style="padding-bottom: calc(var(--safe-bottom) + 22px);">
+  <div id="sheet-playlist-layout" class="fixed left-3 right-3 bottom-3 z-50 liquid-sheet rounded-[34px] translate-y-[115%] transition-transform duration-300 max-w-xl mx-auto p-5 space-y-4">
     <button type="button" class="sheet-grip mx-auto" aria-label="拖动面板，双击复位" title="拖动面板，双击复位"></button>
     <div class="flex items-center justify-between">
       <h3 class="text-base font-bold text-white">歌单卡片设置</h3>
@@ -8994,7 +9150,7 @@
   </div>
 
   <!-- 14A. iPhone Add Music Sheet (单曲/歌词 + FENG MUSIC) -->
-  <div id="sheet-add-music-ios" class="fixed left-3 right-3 bottom-3 z-50 liquid-sheet rounded-[34px] translate-y-[115%] transition-transform duration-300 max-w-xl mx-auto p-5 space-y-4" style="padding-bottom: calc(var(--safe-bottom) + 22px);">
+  <div id="sheet-add-music-ios" class="fixed left-3 right-3 bottom-3 z-50 liquid-sheet rounded-[34px] translate-y-[115%] transition-transform duration-300 max-w-xl mx-auto p-5 space-y-4">
     <button type="button" class="sheet-grip mx-auto" aria-label="拖动面板，双击复位" title="拖动面板，双击复位"></button>
     <div class="flex items-center justify-between">
       <div>
@@ -9028,7 +9184,7 @@
   </div>
 
   <!-- 14B. Android Add Music Sheet (扫描音乐 + 关联文件夹) -->
-  <div id="sheet-add-music-android" class="fixed left-3 right-3 bottom-3 z-50 liquid-sheet rounded-[34px] translate-y-[115%] transition-transform duration-300 max-w-xl mx-auto p-5 flex flex-col max-h-[82vh]" style="padding-bottom: calc(var(--safe-bottom) + 22px);">
+  <div id="sheet-add-music-android" class="fixed left-3 right-3 bottom-3 z-50 liquid-sheet rounded-[34px] translate-y-[115%] transition-transform duration-300 max-w-xl mx-auto p-5 pb-3.5 flex flex-col max-h-[82vh]">
     <button type="button" class="sheet-grip mx-auto mb-3 shrink-0" aria-label="拖动面板，双击复位" title="拖动面板，双击复位"></button>
     <div class="flex items-center justify-between pb-3 border-b border-white/10 shrink-0">
       <div>
@@ -9067,7 +9223,7 @@
   </div>
 
   <!-- 15. Shared Sort Mode Sheet (Library & Playlist) -->
-  <div id="sheet-sort-menu" class="fixed left-3 right-3 bottom-3 z-50 liquid-sheet rounded-[34px] translate-y-[115%] transition-transform duration-300 max-w-xl mx-auto p-5 space-y-3" style="padding-bottom: calc(var(--safe-bottom) + 22px);">
+  <div id="sheet-sort-menu" class="fixed left-3 right-3 bottom-3 z-50 liquid-sheet rounded-[34px] translate-y-[115%] transition-transform duration-300 max-w-xl mx-auto p-5 space-y-3">
     <button type="button" class="sheet-grip mx-auto" aria-label="拖动面板，双击复位" title="拖动面板，双击复位"></button>
     <div class="flex items-center justify-between pb-1">
       <h3 id="sort-sheet-title" class="text-base font-bold text-white">排序方式</h3>
@@ -9118,14 +9274,14 @@
   </div>
 
   <!-- 16. Canvas Mode Unified Floating Subview Sheet (Albums / Artists / Playlists / Stats / Settings) -->
-  <div id="sheet-canvas-subview" class="fixed left-3 right-3 bottom-3 z-50 liquid-sheet rounded-[34px] translate-y-[115%] transition-transform duration-300 max-w-xl mx-auto p-5 flex flex-col max-h-[80vh]" style="padding-bottom: calc(var(--safe-bottom) + 20px);">
+  <div id="sheet-canvas-subview" class="fixed left-3 right-3 bottom-3 z-50 liquid-sheet rounded-[34px] translate-y-[115%] transition-transform duration-300 max-w-xl mx-auto p-5 pb-3.5 flex flex-col max-h-[80vh]">
     <button type="button" class="sheet-grip mx-auto mb-3 shrink-0" aria-label="拖动面板，双击复位" title="拖动面板，双击复位"></button>
     <div id="canvas-subview-header" class="flex items-center justify-between gap-2 pb-3 border-b border-white/10 shrink-0"></div>
     <div id="canvas-subview-body" class="flex-1 overflow-y-auto no-scrollbar pt-3 space-y-2"></div>
   </div>
 
   <!-- 17. iPod Music Flow DIY Sheet (Wheel FX / Top Lyric Exit FX / Landscape Cover Style) -->
-  <div id="sheet-cf-diy" class="fixed left-3 right-3 bottom-3 z-50 liquid-sheet rounded-[34px] translate-y-[115%] transition-transform duration-300 max-w-xl mx-auto p-5 flex flex-col max-h-[82vh]" style="padding-bottom: calc(var(--safe-bottom) + 20px);" aria-label="iPod 音乐流 DIY 设置">
+  <div id="sheet-cf-diy" class="fixed left-3 right-3 bottom-3 z-50 liquid-sheet rounded-[34px] translate-y-[115%] transition-transform duration-300 max-w-xl mx-auto p-5 pb-3.5 flex flex-col max-h-[82vh]" aria-label="iPod 音乐流 DIY 设置">
     <button type="button" class="sheet-grip mx-auto mb-3 shrink-0" aria-label="拖动面板，双击复位" title="拖动面板，双击复位"></button>
     <div class="flex items-center justify-between gap-2 pb-3 border-b border-white/10 shrink-0">
       <div class="flex items-center gap-2 min-w-0">
@@ -9296,7 +9452,7 @@
   </div>
 
   <!-- 18. iPod Music Flow Quick Jump Index Sheet (A-Z Pinyin / Decade / Source) -->
-  <div id="sheet-cf-index" class="fixed left-3 right-3 bottom-3 z-50 liquid-sheet rounded-[34px] translate-y-[115%] transition-transform duration-300 max-w-xl mx-auto p-5 flex flex-col max-h-[76vh]" style="padding-bottom: calc(var(--safe-bottom) + 18px);" aria-label="大曲库快速跳转索引">
+  <div id="sheet-cf-index" class="fixed left-3 right-3 bottom-3 z-50 liquid-sheet rounded-[34px] translate-y-[115%] transition-transform duration-300 max-w-xl mx-auto p-5 pb-3.5 flex flex-col max-h-[76vh]" aria-label="大曲库快速跳转索引">
     <button type="button" class="sheet-grip mx-auto mb-3 shrink-0" aria-label="拖动面板，双击复位" title="拖动面板，双击复位"></button>
     <div class="flex items-center justify-between gap-2 pb-3 border-b border-white/10 shrink-0">
       <div class="min-w-0">
@@ -9313,7 +9469,7 @@
   </div>
 
   <!-- 19. Library Health Check & Batch Metadata / Source Repair Sheet (#9) -->
-  <div id="sheet-library-health" class="fixed left-3 right-3 bottom-3 z-50 liquid-sheet rounded-[34px] translate-y-[115%] transition-transform duration-300 max-w-xl mx-auto p-5 flex flex-col max-h-[84vh]" style="padding-bottom: calc(var(--safe-bottom) + 20px);" aria-label="曲库健康体检与元数据补全">
+  <div id="sheet-library-health" class="fixed left-3 right-3 bottom-3 z-50 liquid-sheet rounded-[34px] translate-y-[115%] transition-transform duration-300 max-w-xl mx-auto p-5 pb-3.5 flex flex-col max-h-[84vh]" aria-label="曲库健康体检与元数据补全">
     <button type="button" class="sheet-grip mx-auto mb-3 shrink-0" aria-label="拖动面板，双击复位" title="拖动面板，双击复位"></button>
     <div class="flex items-center justify-between gap-2 pb-3 border-b border-white/10 shrink-0">
       <div class="min-w-0">
@@ -9394,7 +9550,7 @@
   </div>
 
   <!-- 20. Lyric Annotation / Single-Track Listening Diary Sheet (#11) -->
-  <div id="sheet-lyric-note" class="fixed left-3 right-3 bottom-3 z-50 liquid-sheet rounded-[34px] translate-y-[115%] transition-transform duration-300 max-w-xl mx-auto p-5 flex flex-col max-h-[82vh]" style="padding-bottom: calc(var(--safe-bottom) + 20px);" aria-label="歌词批注与听歌日记">
+  <div id="sheet-lyric-note" class="fixed left-3 right-3 bottom-3 z-50 liquid-sheet rounded-[34px] translate-y-[115%] transition-transform duration-300 max-w-xl mx-auto p-5 pb-3.5 flex flex-col max-h-[82vh]" aria-label="歌词批注与听歌日记">
     <button type="button" class="sheet-grip mx-auto mb-3 shrink-0" aria-label="拖动面板，双击复位" title="拖动面板，双击复位"></button>
     <div class="flex items-center justify-between gap-2 pb-3 border-b border-white/10 shrink-0">
       <div class="min-w-0">
@@ -9438,7 +9594,7 @@
   </div>
 
   <!-- 21. Home Background Wallpaper Sub-Sheet -->
-  <div id="sheet-home-bg-settings" class="fixed left-3 right-3 bottom-3 z-50 liquid-sheet rounded-[34px] translate-y-[115%] transition-transform duration-300 max-w-xl mx-auto p-5 flex flex-col max-h-[82vh]" style="padding-bottom: calc(var(--safe-bottom) + 22px);" aria-label="主页背景设置">
+  <div id="sheet-home-bg-settings" class="fixed left-3 right-3 bottom-3 z-50 liquid-sheet rounded-[34px] translate-y-[115%] transition-transform duration-300 max-w-xl mx-auto p-5 pb-3.5 flex flex-col max-h-[82vh]" aria-label="主页背景设置">
     <button type="button" class="sheet-grip mx-auto mb-3 shrink-0" aria-label="拖动面板，双击复位" title="拖动面板，双击复位"></button>
     <div class="flex items-center justify-between gap-2 pb-3 border-b border-white/10 shrink-0">
       <div class="min-w-0">
@@ -9475,7 +9631,7 @@
   </div>
 
   <!-- 22. Now Playing Background Mode Sub-Sheet -->
-  <div id="sheet-player-bg-settings" class="fixed left-3 right-3 bottom-3 z-50 liquid-sheet rounded-[34px] translate-y-[115%] transition-transform duration-300 max-w-xl mx-auto p-5 flex flex-col max-h-[82vh]" style="padding-bottom: calc(var(--safe-bottom) + 22px);" aria-label="播放页背景设置">
+  <div id="sheet-player-bg-settings" class="fixed left-3 right-3 bottom-3 z-50 liquid-sheet rounded-[34px] translate-y-[115%] transition-transform duration-300 max-w-xl mx-auto p-5 pb-3.5 flex flex-col max-h-[82vh]" aria-label="播放页背景设置">
     <button type="button" class="sheet-grip mx-auto mb-3 shrink-0" aria-label="拖动面板，双击复位" title="拖动面板，双击复位"></button>
     <div class="flex items-center justify-between gap-2 pb-3 border-b border-white/10 shrink-0">
       <div class="min-w-0">
@@ -27586,6 +27742,8 @@
         });
       }
 
+      let _motionEdgeBuf1 = null;
+      let _motionEdgeBuf3 = null;
       function paintMotionEdgeCanvases(sourceEl, isVideo) {
         const topCv = $('np-motion-edge-top-canvas');
         const botCv = $('np-motion-edge-bottom-canvas');
@@ -27595,22 +27753,48 @@
         if (sw < 4 || sh < 4) return false;
         if (isVideo && sourceEl.readyState < 2) return false;
 
-        // Sample outermost ~2.6% edge strips (skip 1px border artifact on HD media) for clamp-to-edge bleed
+        // Sample outermost ~6% edge band into a unified 1x1 color base + 36% broad 3-zone tone
+        // (zero CORS needed, eliminates vertical barcode/hair streaks while preserving pure sky/white edges)
         const insetY = sh >= 64 ? 1 : 0;
-        const stripH = Math.max(2, Math.min(20, Math.round(sh * 0.026)));
+        const stripH = Math.max(4, Math.min(48, Math.round(sh * 0.06)));
         const topY = insetY;
         const botY = Math.max(0, sh - stripH - insetY);
 
         try {
+          if (!_motionEdgeBuf1) {
+            _motionEdgeBuf1 = document.createElement('canvas');
+            _motionEdgeBuf1.width = 1;
+            _motionEdgeBuf1.height = 1;
+          }
+          if (!_motionEdgeBuf3) {
+            _motionEdgeBuf3 = document.createElement('canvas');
+            _motionEdgeBuf3.width = 3;
+            _motionEdgeBuf3.height = 1;
+          }
+          const ctx1 = _motionEdgeBuf1.getContext('2d');
+          const ctx3 = _motionEdgeBuf3.getContext('2d');
           const tCtx = topCv.getContext('2d');
           const bCtx = botCv.getContext('2d');
-          if (!tCtx || !bCtx) return false;
-          tCtx.imageSmoothingEnabled = true;
-          bCtx.imageSmoothingEnabled = true;
-          tCtx.clearRect(0, 0, topCv.width, topCv.height);
-          bCtx.clearRect(0, 0, botCv.width, botCv.height);
-          tCtx.drawImage(sourceEl, 0, topY, sw, stripH, 0, 0, topCv.width, topCv.height);
-          bCtx.drawImage(sourceEl, 0, botY, sw, stripH, 0, 0, botCv.width, botCv.height);
+          if (!ctx1 || !ctx3 || !tCtx || !bCtx) return false;
+
+          const paintStrip = (dstCtx, dstCv, srcY) => {
+            ctx1.imageSmoothingEnabled = true;
+            ctx3.imageSmoothingEnabled = true;
+            dstCtx.imageSmoothingEnabled = true;
+            ctx1.clearRect(0, 0, 1, 1);
+            ctx3.clearRect(0, 0, 3, 1);
+            ctx1.drawImage(sourceEl, 0, srcY, sw, stripH, 0, 0, 1, 1);
+            ctx3.drawImage(sourceEl, 0, srcY, sw, stripH, 0, 0, 3, 1);
+            dstCtx.clearRect(0, 0, dstCv.width, dstCv.height);
+            dstCtx.globalAlpha = 1;
+            dstCtx.drawImage(_motionEdgeBuf1, 0, 0, 1, 1, 0, 0, dstCv.width, dstCv.height);
+            dstCtx.globalAlpha = 0.36;
+            dstCtx.drawImage(_motionEdgeBuf3, 0, 0, 3, 1, 0, 0, dstCv.width, dstCv.height);
+            dstCtx.globalAlpha = 1;
+          };
+
+          paintStrip(tCtx, topCv, topY);
+          paintStrip(bCtx, botCv, botY);
           topCv.classList.add('is-active');
           botCv.classList.add('is-active');
           motionPosterState.edgeCanvasSource = isVideo ? 'video' : 'img';
@@ -27626,50 +27810,60 @@
         const vid = $('np-motion-video');
         const isLandscape = window.innerWidth > window.innerHeight && window.innerHeight <= 520;
         const isTallPhone = !isLandscape && window.innerHeight > window.innerWidth * 1.45;
-        if (!isTallPhone) {
-          if (img) img.classList.remove('is-aspect-tall', 'is-aspect-square');
-          if (vid) vid.classList.remove('is-aspect-tall', 'is-aspect-square');
-          if (stage) stage.classList.remove('is-mode-tall', 'is-mode-square');
+        if (!isTallPhone && !isLandscape) {
+          if (img) img.classList.remove('is-aspect-tall', 'is-aspect-square', 'is-aspect-wide');
+          if (vid) vid.classList.remove('is-aspect-tall', 'is-aspect-square', 'is-aspect-wide');
+          if (stage) {
+            stage.classList.remove('is-mode-tall', 'is-mode-square', 'is-mode-wide');
+            stage.style.removeProperty('--motion-art-ratio');
+          }
           return;
         }
+        // Mode only selects the feathering and vertical placement.
+        const aspectMode = ratio => ratio >= 1.25 ? 'wide' : ratio >= 0.85 ? 'square' : 'tall';
         let imgMode = 'square';
+        let imgRatio = 1;
         if (img) {
           const iw = Number(img.naturalWidth) || 0;
           const ih = Number(img.naturalHeight) || 0;
           if (iw > 0 && ih > 0) {
-            const ratio = iw / ih;
-            if (ratio >= 0.85) imgMode = 'square';
-            else if (ratio >= 0.64) imgMode = 'tall';
-            else imgMode = '';
+            imgRatio = iw / ih;
+            imgMode = aspectMode(imgRatio);
           }
           img.classList.toggle('is-aspect-tall', imgMode === 'tall');
           img.classList.toggle('is-aspect-square', imgMode === 'square');
+          img.classList.toggle('is-aspect-wide', imgMode === 'wide');
         }
         let vidMode = '';
+        let vidRatio = 0;
         if (vid) {
           if (vid.classList.contains('hidden')) {
-            vid.classList.remove('is-aspect-tall', 'is-aspect-square');
+            vid.classList.remove('is-aspect-tall', 'is-aspect-square', 'is-aspect-wide');
           } else {
             const vw = Number(vid.videoWidth) || 0;
             const vh = Number(vid.videoHeight) || 0;
             if (vw > 0 && vh > 0) {
-              const ratio = vw / vh;
-              if (ratio >= 0.86) vidMode = 'square';
-              else if (ratio >= 0.64) vidMode = 'tall';
+              vidRatio = vw / vh;
+              vidMode = aspectMode(vidRatio);
             } else {
               const h = String(hintKind || motionPosterState.activeAspectHint || '').toLowerCase();
-              if (h === 'square' || h === '1:1') vidMode = 'square';
-              else if (h === 'tall' || h === '3:4') vidMode = 'tall';
+              if (h === 'wide' || h === '16:9') { vidMode = 'wide'; vidRatio = 16 / 9; }
+              else if (h === 'square' || h === '1:1') { vidMode = 'square'; vidRatio = 1; }
+              else if (h === 'tall' || h === '3:4') { vidMode = 'tall'; vidRatio = 0.75; }
             }
             vid.classList.toggle('is-aspect-tall', vidMode === 'tall');
             vid.classList.toggle('is-aspect-square', vidMode === 'square');
+            vid.classList.toggle('is-aspect-wide', vidMode === 'wide');
           }
         }
         if (stage) {
           const useVideo = Boolean(stage.classList.contains('has-video') && vid && !vid.classList.contains('hidden'));
           const activeMode = useVideo ? vidMode : imgMode;
+          const activeRatio = useVideo ? vidRatio : imgRatio;
           stage.classList.toggle('is-mode-tall', activeMode === 'tall');
           stage.classList.toggle('is-mode-square', activeMode === 'square');
+          stage.classList.toggle('is-mode-wide', activeMode === 'wide');
+          stage.style.setProperty('--motion-art-ratio', String(activeRatio || 1));
         }
       }
 
@@ -28868,7 +29062,7 @@
           vidEl.onplaying = null;
           vidEl.onresize = null;
           vidEl.onerror = null;
-          vidEl.classList.remove('is-ready', 'is-aspect-tall', 'is-aspect-square');
+          vidEl.classList.remove('is-ready', 'is-aspect-tall', 'is-aspect-square', 'is-aspect-wide');
           vidEl.classList.add('hidden');
           vidEl.removeAttribute('src');
           try { vidEl.load(); } catch {}
@@ -29009,7 +29203,7 @@
             vidEl.onplaying = null;
             vidEl.onresize = null;
             vidEl.onerror = null;
-            vidEl.classList.remove('is-ready', 'is-aspect-tall', 'is-aspect-square');
+            vidEl.classList.remove('is-ready', 'is-aspect-tall', 'is-aspect-square', 'is-aspect-wide');
             vidEl.classList.add('hidden');
             vidEl.removeAttribute('src');
             try { vidEl.load(); } catch {}
@@ -30875,6 +31069,7 @@
           const el = $(id);
           if (el) {
             if (el.classList.contains('sheet-moving')) el.dispatchEvent(new Event('sheet-reset'));
+            el.classList.remove('is-queue-scrolled');
             el.classList.add('translate-y-[115%]');
             el.classList.remove('translate-y-full');
           }
@@ -30893,6 +31088,7 @@
           if (el) el.classList.add('hidden');
         });
         resetDeleteConfirm();
+        if (queueZipperHandle && typeof queueZipperHandle.cancelDrag === 'function') queueZipperHandle.cancelDrag();
         if (typeof stopFortuneMotionPreview === 'function') stopFortuneMotionPreview();
         if (hasOnlineSources() && typeof OnlineBridge.onCloseAllSheets === 'function') OnlineBridge.onCloseAllSheets();
         if (state.activeView === 'library' && state.libViewMode === 'canvas' && typeof startSpineDotLoop === 'function') {
@@ -31454,9 +31650,364 @@
         syncVisualizerLoops();
       }
 
+      // Shared 1:1 DPR Canvas Elastic Zipper Rail (eliminates WebKit SVG tile tearing + adds physical spring rebound)
+      function attachElasticZipperRail(opts) {
+        const { rail, canvas, knob, list, rowSelector, getScrollFrac, scrubToFrac } = opts || {};
+        if (!rail || !canvas || !knob || !list) return null;
+
+        const padY = 12;
+        let curFrac = 0;
+        let curBulge = 0;
+        let bulgeVel = 0;
+        let targetBulge = 0;
+        let zipperActive = false;
+        let activePointerId = null;
+        let springRaf = 0;
+        let lastSpringTs = 0;
+        let lastClientY = 0;
+        let lastMoveTs = 0;
+        let lastFocusedRow = null;
+
+        const readScrollFrac = () => {
+          if (typeof getScrollFrac === 'function') {
+            const custom = Number(getScrollFrac());
+            if (Number.isFinite(custom)) return Math.max(0, Math.min(1, custom));
+          }
+          const maxScroll = Math.max(1, list.scrollHeight - list.clientHeight);
+          return Math.max(0, Math.min(1, list.scrollTop / maxScroll));
+        };
+
+        const paintZipper = (frac, bulgePx) => {
+          const W = Math.max(32, Math.round(rail.clientWidth || 36));
+          const H = rail.clientHeight;
+          if (!H) return;
+          const dpr = Math.min(window.devicePixelRatio || 1, 3);
+          const cw = Math.round(W * dpr);
+          const ch = Math.round(H * dpr);
+          if (canvas.width !== cw || canvas.height !== ch) {
+            canvas.width = cw;
+            canvas.height = ch;
+          }
+          const ctx = canvas.getContext('2d');
+          if (!ctx) return;
+
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          ctx.clearRect(0, 0, W, H);
+
+          const spanH = Math.max(1, H - padY * 2);
+          const safeFrac = Math.max(0, Math.min(1, Number(frac) || 0));
+          const activeY = padY + safeFrac * spanH;
+          const baseX = W - 8.5;
+          const sigma = Math.max(42, Math.min(68, spanH * 0.175));
+          const maxPull = Math.max(12, W - 14.5);
+          const clampedBulge = Math.max(-6, Math.min(maxPull + 3, bulgePx));
+
+          const xAt = (y) => {
+            const dy = (y - activeY) / sigma;
+            return baseX - clampedBulge * Math.exp(-0.5 * dy * dy);
+          };
+
+          const accRgb = (typeof cachedAuroraColors !== 'undefined' && cachedAuroraColors.accentGlowRgb)
+            ? cachedAuroraColors.accentGlowRgb
+            : [147, 217, 252];
+          const accStr = `${accRgb[0]}, ${accRgb[1]}, ${accRgb[2]}`;
+
+          // 1. Uniform real-pixel zipper teeth ticks along the curve (zero SVG stretch distortion)
+          const toothStep = 6.5;
+          ctx.lineCap = 'round';
+          ctx.lineWidth = 1.75;
+          for (let y = padY + 2; y <= H - padY - 2; y += toothStep) {
+            const x = xAt(y);
+            const prox = Math.exp(-0.5 * Math.pow((y - activeY) / (sigma * 0.85), 2));
+            const alpha = 0.22 + prox * (Math.abs(clampedBulge) > 0.6 ? 0.34 : 0.14);
+            const halfTick = 2.0 + prox * (Math.abs(clampedBulge) > 0.6 ? 1.15 : 0.35);
+            ctx.strokeStyle = `rgba(${accStr}, ${alpha.toFixed(3)})`;
+            ctx.beginPath();
+            ctx.moveTo(x - halfTick, y);
+            ctx.lineTo(x + halfTick, y);
+            ctx.stroke();
+          }
+
+          // 2. Soft luminous aura halo under the active elastic curve
+          const steps = Math.max(48, Math.min(120, Math.round(spanH / 3)));
+          if (Math.abs(clampedBulge) > 0.35) {
+            const glowAlpha = Math.min(0.32, (Math.abs(clampedBulge) / maxPull) * 0.30);
+            ctx.save();
+            ctx.strokeStyle = `rgba(${accStr}, ${glowAlpha.toFixed(3)})`;
+            ctx.lineWidth = 6.2;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            ctx.beginPath();
+            for (let i = 0; i <= steps; i++) {
+              const y = padY + (i / steps) * spanH;
+              const x = xAt(y);
+              if (i === 0) ctx.moveTo(x, y);
+              else ctx.lineTo(x, y);
+            }
+            ctx.stroke();
+            ctx.restore();
+          }
+
+          // 3. Continuous razor-sharp cover-adaptive spine
+          const spineGrad = ctx.createLinearGradient(0, padY, 0, H - padY);
+          const peakStop = Math.max(0.05, Math.min(0.95, safeFrac));
+          spineGrad.addColorStop(0, `rgba(${accStr}, 0.44)`);
+          spineGrad.addColorStop(peakStop, 'rgba(255, 255, 255, 0.96)');
+          spineGrad.addColorStop(1, `rgba(${accStr}, 0.44)`);
+          ctx.strokeStyle = spineGrad;
+          ctx.lineWidth = 2.15;
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          ctx.beginPath();
+          for (let i = 0; i <= steps; i++) {
+            const y = padY + (i / steps) * spanH;
+            const x = xAt(y);
+            if (i === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+
+          // 4. Pixel-locked 4-point star knob (scale & rotation synced directly to spring bulge)
+          const knobX = baseX - clampedBulge;
+          const pullNorm = Math.max(-0.25, Math.min(1.15, clampedBulge / maxPull));
+          const starScale = 1 + Math.max(-0.08, pullNorm * 0.34);
+          const starDeg = pullNorm * 45;
+          knob.style.left = `${knobX.toFixed(2)}px`;
+          knob.style.top = `${activeY.toFixed(2)}px`;
+          knob.style.transform = `translate(-50%, -50%) scale(${starScale.toFixed(3)}) rotate(${starDeg.toFixed(1)}deg)`;
+          knob.classList.toggle('is-active', Math.abs(clampedBulge) > 1.2 || zipperActive);
+        };
+
+        const runSpringLoop = () => {
+          if (springRaf) return;
+          lastSpringTs = performance.now();
+          const tick = (ts) => {
+            if (!rail.isConnected) {
+              springRaf = 0;
+              return;
+            }
+            const rawDt = Math.min(0.032, Math.max(0.004, (ts - lastSpringTs) / 1000));
+            lastSpringTs = ts;
+            if (!zipperActive) {
+              curFrac = readScrollFrac();
+            }
+            const k = zipperActive ? 340 : 240;
+            const c = zipperActive ? 25.5 : 13.8;
+            const subDt = rawDt * 0.5;
+            for (let s = 0; s < 2; s++) {
+              const force = -k * (curBulge - targetBulge) - c * bulgeVel;
+              bulgeVel += force * subDt;
+              curBulge += bulgeVel * subDt;
+            }
+            const settled = Math.abs(curBulge - targetBulge) < 0.08 && Math.abs(bulgeVel) < 0.45;
+            if (settled) {
+              curBulge = targetBulge;
+              bulgeVel = 0;
+            }
+            paintZipper(curFrac, curBulge);
+            if (settled) {
+              springRaf = 0;
+              return;
+            }
+            springRaf = requestAnimationFrame(tick);
+          };
+          springRaf = requestAnimationFrame(tick);
+        };
+
+        const syncFromScroll = () => {
+          curFrac = readScrollFrac();
+          paintZipper(curFrac, curBulge);
+        };
+
+        const clearFocusedRow = () => {
+          if (lastFocusedRow) {
+            lastFocusedRow.classList.remove('queue-row-zipper-focus');
+            lastFocusedRow = null;
+          }
+        };
+
+        const scrubAtClientY = (clientY) => {
+          const rect = rail.getBoundingClientRect();
+          if (!rect.height) return;
+          const W = Math.max(32, Math.round(rect.width || 36));
+          const basePull = Math.max(14, Math.min(22, W - 14.5));
+          const now = performance.now();
+          const dtMs = Math.max(8, now - (lastMoveTs || now));
+          const speedPx = lastMoveTs ? Math.abs(clientY - lastClientY) / dtMs : 0;
+          lastClientY = clientY;
+          lastMoveTs = now;
+
+          // Invert the same padded track used by paintZipper, including sheet scaling.
+          const y = (clientY - rect.top) * rail.clientHeight / rect.height;
+          const frac = Math.max(0, Math.min(1, (y - padY) / Math.max(1, rail.clientHeight - padY * 2)));
+          curFrac = frac;
+          targetBulge = Math.min(basePull + 2.5, basePull + Math.min(2.5, speedPx * 1.4));
+          runSpringLoop();
+
+          let targetRow = null;
+          if (typeof scrubToFrac === 'function') {
+            targetRow = scrubToFrac(frac) || null;
+          } else {
+            const maxScroll = Math.max(0, list.scrollHeight - list.clientHeight);
+            list.scrollTop = frac * maxScroll;
+            const rows = list.querySelectorAll(rowSelector);
+            if (rows.length) {
+              const targetIdx = Math.min(rows.length - 1, Math.max(0, Math.round(frac * (rows.length - 1))));
+              targetRow = rows[targetIdx] || null;
+            }
+          }
+          if (targetRow !== lastFocusedRow) {
+            clearFocusedRow();
+            if (targetRow) {
+              targetRow.classList.add('queue-row-zipper-focus');
+              lastFocusedRow = targetRow;
+            }
+          }
+        };
+
+        const onWindowMove = (e) => {
+          if (!zipperActive) return;
+          if (activePointerId !== null && e.pointerId != null && e.pointerId !== activePointerId) return;
+          scrubAtClientY(e.clientY);
+        };
+        const endZipper = (e) => {
+          if (!zipperActive) return;
+          if (e && e.pointerId != null && activePointerId !== null && e.pointerId !== activePointerId) return;
+          const pid = activePointerId;
+          zipperActive = false;
+          activePointerId = null;
+          window.removeEventListener('pointermove', onWindowMove, true);
+          window.removeEventListener('blur', endZipper);
+          window.removeEventListener('pointerup', endZipper);
+          window.removeEventListener('pointercancel', endZipper);
+          try {
+            if (pid !== null && typeof rail.hasPointerCapture === 'function' && rail.hasPointerCapture(pid)) {
+              rail.releasePointerCapture(pid);
+            }
+          } catch {}
+          clearFocusedRow();
+          curFrac = readScrollFrac();
+          targetBulge = 0;
+          bulgeVel = Math.min(bulgeVel, -32);
+          runSpringLoop();
+        };
+
+        on(rail, 'pointerdown', (e) => {
+          if (e.isPrimary === false || (e.button != null && e.button !== 0)) return;
+          if (zipperActive) endZipper(null);
+          zipperActive = true;
+          activePointerId = e.pointerId != null ? e.pointerId : null;
+          lastClientY = e.clientY;
+          lastMoveTs = performance.now();
+          try { if (activePointerId !== null) rail.setPointerCapture(activePointerId); } catch {}
+          // One listener handles both captured moves and WebViews without capture.
+          window.addEventListener('pointermove', onWindowMove, true);
+          window.addEventListener('blur', endZipper);
+          window.addEventListener('pointerup', endZipper);
+          window.addEventListener('pointercancel', endZipper);
+          const thumb = knob.getBoundingClientRect();
+          const onThumb = e.clientX >= thumb.left && e.clientX <= thumb.right &&
+            e.clientY >= thumb.top && e.clientY <= thumb.bottom;
+          if (onThumb) {
+            targetBulge = 18;
+            runSpringLoop();
+          } else {
+            scrubAtClientY(e.clientY);
+          }
+        });
+        on(rail, 'pointerup', endZipper);
+        on(rail, 'pointercancel', endZipper);
+        on(rail, 'lostpointercapture', endZipper);
+        on(list, 'scroll', () => {
+          if (!zipperActive) syncFromScroll();
+        }, { passive: true });
+
+        if (typeof ResizeObserver !== 'undefined') {
+          const ro = new ResizeObserver(() => {
+            if (rail.isConnected && rail.clientHeight > 0) syncFromScroll();
+          });
+          ro.observe(rail);
+        }
+
+        requestAnimationFrame(syncFromScroll);
+        return { syncFromScroll, cancelDrag: () => endZipper(null) };
+      }
+
+      let queueZipperHandle = null;
+      function setupQueueZipperRail() {
+        const rail = $('queue-zipper-rail');
+        const canvas = $('queue-zipper-canvas');
+        const list = $('queue-list-container');
+        const knob = $('queue-zipper-knob');
+        if (!rail || !canvas || !list || !knob) return;
+        if (!queueZipperHandle) {
+          queueZipperHandle = attachElasticZipperRail({
+            rail,
+            canvas,
+            knob,
+            list,
+            rowSelector: '.queue-row',
+            getScrollFrac: () => {
+              const total = _queueRenderItems.length;
+              if (total <= 1) return 0;
+              const winCount = Math.max(1, _queueWinEnd - _queueWinStart);
+              const maxWinScroll = Math.max(1, list.scrollHeight - list.clientHeight);
+              const winFrac = Math.max(0, Math.min(1, list.scrollTop / maxWinScroll));
+              if (winCount >= total) return winFrac;
+              const padTop = 88;
+              const bodyH = Math.max(winCount * 40, list.scrollHeight - padTop);
+              const avgRowH = Math.max(32, bodyH / winCount);
+              const visRows = Math.max(1, Math.min(total - 1, Math.max(0, list.clientHeight - padTop) / avgRowH));
+              const globalPos = _queueWinStart + winFrac * Math.max(0, winCount - visRows);
+              return Math.max(0, Math.min(1, globalPos / Math.max(1, total - visRows)));
+            },
+            scrubToFrac: (frac) => {
+              const total = _queueRenderItems.length;
+              if (!total) return null;
+              const targetIdx = Math.min(total - 1, Math.max(0, Math.round(frac * (total - 1))));
+              const needRewindow =
+                targetIdx < _queueWinStart ||
+                targetIdx >= _queueWinEnd ||
+                (_queueWinStart > 0 && targetIdx < _queueWinStart + 4) ||
+                (_queueWinEnd < total && targetIdx > _queueWinEnd - 5);
+              if (needRewindow) renderQueueWindow(list, targetIdx, 35);
+              const localIdx = targetIdx - _queueWinStart;
+              const targetWrap = list.children[localIdx] || null;
+              const maxScroll = Math.max(0, list.scrollHeight - list.clientHeight);
+              if (frac === 0 || frac === 1) {
+                list.scrollTop = frac * maxScroll;
+              } else if (targetWrap) {
+                const padTop = 88;
+                const usableH = Math.max(1, list.clientHeight - padTop - (targetWrap.offsetHeight || 52));
+                const desired = targetWrap.offsetTop - padTop - frac * usableH;
+                list.scrollTop = Math.max(0, Math.min(maxScroll, desired));
+              } else {
+                list.scrollTop = frac * maxScroll;
+              }
+              if (typeof list._queueLastScrollTop === 'number') {
+                list._queueLastScrollTop = list.scrollTop;
+                list._queueScrollAccum = 0;
+              }
+              return targetWrap ? (targetWrap.querySelector('.queue-row') || targetWrap) : null;
+            }
+          });
+        } else {
+          queueZipperHandle.syncFromScroll();
+          requestAnimationFrame(() => queueZipperHandle && queueZipperHandle.syncFromScroll());
+        }
+      }
+
       let _queueRenderItems = [];
       let _queueWinStart = 0;
       let _queueWinEnd = 0;
+
+      function renderQueueWindow(container, index, before = 25) {
+        const size = 90;
+        const lastStart = Math.max(0, _queueRenderItems.length - size);
+        _queueWinStart = Math.max(0, Math.min(index - before, lastStart));
+        _queueWinEnd = Math.min(_queueRenderItems.length, _queueWinStart + size);
+        container.innerHTML = _queueRenderItems.slice(_queueWinStart, _queueWinEnd).map(buildQueueRowHtml).join('');
+      }
 
       function buildQueueRowHtml(rawTrack) {
         const t = getTrackDisplay(rawTrack);
@@ -31567,7 +32118,37 @@
           setTimeout(() => { draggedJustNow = false; }, 220);
         };
 
-        // Seamless edge-scroll expansion (zero manual Load More button!)
+        // Seamless edge-scroll expansion + direction-aware scroll-collapsing header
+        container._queueLastScrollTop = 0;
+        container._queueScrollAccum = 0;
+        container._resetQueueHeaderScroll = (keepCollapsed = false) => {
+          container._queueLastScrollTop = container.scrollTop;
+          container._queueScrollAccum = 0;
+          if (!keepCollapsed) $('sheet-queue')?.classList.remove('is-queue-scrolled');
+        };
+        const compactTopBtn = $('btn-queue-compact-top');
+        if (compactTopBtn && !compactTopBtn._queueCompactBound) {
+          compactTopBtn._queueCompactBound = true;
+          on(compactTopBtn, 'click', () => {
+            $('sheet-queue')?.classList.remove('is-queue-scrolled');
+            container._queueScrollAccum = 0;
+            container._queueSuppressCollapseUntil = performance.now() + 650;
+            const index = _queueRenderItems.findIndex(item => item.id === state.currentTrackId);
+            const target = Math.max(0, index);
+            const outside = target < _queueWinStart || target >= _queueWinEnd;
+            if (outside) renderQueueWindow(container, target);
+            const row = container.children[target - _queueWinStart];
+            const top = index < 0 || !row ? 0 : Math.max(0, row.offsetTop - Math.max(92, container.clientHeight * 0.28));
+            // A newly mounted slice has no meaningful starting scroll position.
+            if (outside) {
+              container.scrollTop = top;
+              container._resetQueueHeaderScroll();
+              queueZipperHandle?.syncFromScroll();
+            } else {
+              container.scrollTo({ top, behavior: 'smooth' });
+            }
+          });
+        }
         container.addEventListener('scroll', () => {
           if (!_queueRenderItems.length) return;
           const EXPAND = 60;
@@ -31583,6 +32164,34 @@
             _queueWinStart = prevStart;
             container.insertAdjacentHTML('afterbegin', html);
             container.scrollTop += (container.scrollHeight - prevH);
+            container._queueLastScrollTop = container.scrollTop;
+            return;
+          }
+          const sheetEl = $('sheet-queue');
+          if (!sheetEl) return;
+          const st = Math.max(0, container.scrollTop);
+          const scrollable = container.scrollHeight - container.clientHeight > 48;
+          if (!scrollable || (_queueWinStart === 0 && st < 16)) {
+            sheetEl.classList.remove('is-queue-scrolled');
+            container._queueScrollAccum = 0;
+            container._queueLastScrollTop = st;
+            return;
+          }
+          const delta = st - (container._queueLastScrollTop || 0);
+          container._queueLastScrollTop = st;
+          if (Math.abs(delta) < 0.5) return;
+          if ((delta > 0 && container._queueScrollAccum < 0) || (delta < 0 && container._queueScrollAccum > 0)) {
+            container._queueScrollAccum = 0;
+          }
+          container._queueScrollAccum += delta;
+          if (container._queueScrollAccum >= 36 && st > 24) {
+            if (performance.now() >= (container._queueSuppressCollapseUntil || 0)) {
+              sheetEl.classList.add('is-queue-scrolled');
+            }
+            container._queueScrollAccum = 0;
+          } else if (container._queueScrollAccum <= -28) {
+            sheetEl.classList.remove('is-queue-scrolled');
+            container._queueScrollAccum = 0;
           }
         }, { passive: true });
 
@@ -31735,39 +32344,41 @@
           : '当前列表';
         const modePart = state.playMode === 'shuffle' ? '随机' : state.playMode === 'one' ? '单曲循环' : '';
         $('queue-count-label').textContent = [ctxLabel, modePart, `${validQueue.length} 首`].filter(Boolean).join(' · ');
+        const compactCountEl = $('queue-count-compact');
+        if (compactCountEl) compactCountEl.textContent = `${validQueue.length} 首`;
 
         const container = $('queue-list-container');
         if (!container) return;
         ensureQueueDelegation(container);
 
+        const zipperRail = $('queue-zipper-rail');
         if (!validQueue.length) {
           _queueRenderItems = [];
           _queueWinStart = 0;
           _queueWinEnd = 0;
+          if (zipperRail) zipperRail.classList.add('hidden');
+          if (typeof container._resetQueueHeaderScroll === 'function') container._resetQueueHeaderScroll(false);
           container.innerHTML = `<div class="text-xs text-white/45 text-center py-8">播放队列为空</div>`;
           return;
         }
+        if (zipperRail) zipperRail.classList.remove('hidden');
 
         _queueRenderItems = validQueue;
         // Windowed centered slice around current track -> instant <4ms open even with 2000 tracks!
         const curIdx = Math.max(0, validQueue.findIndex((t) => t.id === state.currentTrackId));
-        const BEFORE = 25;
-        const AFTER = 65;
-        _queueWinStart = Math.max(0, curIdx - BEFORE);
-        _queueWinEnd = Math.min(validQueue.length, _queueWinStart + BEFORE + AFTER);
-        if (_queueWinEnd - _queueWinStart < BEFORE + AFTER && _queueWinStart > 0) {
-          _queueWinStart = Math.max(0, _queueWinEnd - (BEFORE + AFTER));
-        }
-
-        container.innerHTML = validQueue.slice(_queueWinStart, _queueWinEnd).map(buildQueueRowHtml).join('');
+        renderQueueWindow(container, curIdx);
+        setupQueueZipperRail();
 
         if (opts && opts.scrollToCurrent) {
+          if (typeof container._resetQueueHeaderScroll === 'function') container._resetQueueHeaderScroll(false);
           requestAnimationFrame(() => {
             const activeRow = container.querySelector(`.queue-swipe-wrap[data-queue-id="${CSS.escape ? CSS.escape(state.currentTrackId || '') : (state.currentTrackId || '')}"]`);
             if (activeRow) {
-              const targetTop = Math.max(0, activeRow.offsetTop - container.clientHeight * 0.32);
+              const targetTop = Math.max(0, activeRow.offsetTop - Math.max(92, container.clientHeight * 0.28));
               container.scrollTop = targetTop;
             }
+            if (typeof container._resetQueueHeaderScroll === 'function') container._resetQueueHeaderScroll(false);
+            if (queueZipperHandle) queueZipperHandle.syncFromScroll();
           });
         }
       }
@@ -31784,6 +32395,7 @@
         if (!raw) return;
         state.actionTargetTrackId = trackId;
         resetDeleteConfirm();
+        if (queueZipperHandle && typeof queueZipperHandle.cancelDrag === 'function') queueZipperHandle.cancelDrag();
         const t = getTrackDisplay(raw);
         $('sheet-track-cover').src = t.cover;
         $('sheet-track-title').textContent = t.title;
@@ -33420,7 +34032,7 @@
       // =========================================================================
       // BIND ALL UI EVENTS
       // =========================================================================
-      // Preview under the finger, then run the existing click action once on release.
+      // Preview under the finger with 1:1 liquid-glass tracking, then activate once on release.
       function bindGlassSelector(selector) {
         const buttons = [...document.querySelectorAll(selector)];
         const rail = buttons[0]?.parentElement;
@@ -33431,80 +34043,218 @@
         rail.classList.add('glass-selector');
         rail.append(lens);
         let drag = null;
-        let suppressClick = false;
-        let releaseTimer;
-        const preview = (coord) => {
-          const { centers, vertical } = drag;
-          const pos = Math.max(centers[0], Math.min(centers[centers.length - 1], coord));
-          const index = centers.reduce((best, value, i) =>
-            Math.abs(value - pos) < Math.abs(centers[best] - pos) ? i : best, 0);
-          if (index !== drag.index) {
-            buttons[drag.index]?.classList.remove('glass-preview');
-            buttons[index].classList.add('glass-preview');
-            drag.index = index;
+        let suppressClickUntil = 0;
+        let releaseTimer = 0;
+        let moveRaf = 0;
+        let pendingCoord = null;
+
+        const rubberClamp = (val, min, max, over = 6) => {
+          if (val < min) {
+            const d = min - val;
+            return min - over * (1 - Math.exp(-d / (over * 2.2)));
           }
-          const delta = pos - centers[0];
-          lens.style.transform = vertical ? 'translate3d(0,' + delta + 'px,0)' : 'translate3d(' + delta + 'px,0,0)';
+          if (val > max) {
+            const d = val - max;
+            return max + over * (1 - Math.exp(-d / (over * 2.2)));
+          }
+          return val;
         };
+
+        const renderLensAt = (pos, isSettling = false) => {
+          if (!drag) return;
+          const { items, vertical } = drag;
+          const first = items[0];
+          const last = items[items.length - 1];
+          const minC = first.center;
+          const maxC = last.center;
+          const clamped = isSettling
+            ? Math.max(minC, Math.min(maxC, pos))
+            : rubberClamp(pos, minC, maxC, 6);
+
+          let bestIdx = 0;
+          let bestDist = Infinity;
+          for (let i = 0; i < items.length; i++) {
+            const d = Math.abs(items[i].center - pos);
+            if (d < bestDist) { bestDist = d; bestIdx = i; }
+          }
+          if (bestIdx !== drag.index) {
+            if (drag.index >= 0) buttons[drag.index]?.classList.remove('glass-preview');
+            buttons[bestIdx].classList.add('glass-preview');
+            if (drag.index >= 0 && drag.moved) {
+              try { if (navigator.vibrate) navigator.vibrate(4); } catch {}
+            }
+            drag.index = bestIdx;
+          }
+
+          // Smoothly interpolate lens dimension between neighboring buttons so unequal tabs align cleanly
+          const spanPos = Math.max(minC, Math.min(maxC, pos));
+          let lo = 0;
+          for (let i = 0; i < items.length - 1; i++) {
+            if (spanPos >= items[i].center) lo = i;
+          }
+          const hi = Math.min(items.length - 1, lo + 1);
+          const span = Math.max(1, items[hi].center - items[lo].center);
+          const t = hi === lo ? 0 : Math.max(0, Math.min(1, (spanPos - items[lo].center) / span));
+          const curW = items[lo].w + (items[hi].w - items[lo].w) * t;
+          const curH = items[lo].h + (items[hi].h - items[lo].h) * t;
+          const curHalf = (vertical ? curH : curW) / 2;
+          const firstHalf = (vertical ? first.h : first.w) / 2;
+          const delta = (clamped - curHalf) - (minC - firstHalf);
+
+          lens.style.width = curW.toFixed(1) + 'px';
+          lens.style.height = curH.toFixed(1) + 'px';
+          lens.style.transform = vertical
+            ? `translate3d(0,${delta.toFixed(2)}px,0)`
+            : `translate3d(${delta.toFixed(2)}px,0,0)`;
+        };
+
+        const flushMove = () => {
+          moveRaf = 0;
+          if (!drag || pendingCoord == null) return;
+          const coord = pendingCoord;
+          pendingCoord = null;
+          const travel = Math.abs(coord - drag.origin);
+          if (travel >= 4) drag.moved = true;
+          // Decay initial finger-grab offset smoothly over first 24px so movement begins on pixel 1 with zero jump
+          const decay = Math.max(0, 1 - travel / 24);
+          renderLensAt(coord - drag.grabOffset * decay, false);
+        };
+
+        const detachWinListeners = () => {
+          window.removeEventListener('pointermove', onPointerMove, true);
+          window.removeEventListener('pointerup', finish, true);
+          window.removeEventListener('pointercancel', finish, true);
+        };
+
         const finish = (ev) => {
-          if (!drag || (ev.pointerId != null && ev.pointerId !== drag.id)) return;
-          const commit = ev.type === 'pointerup';
-          if (commit && drag.moved) preview(drag.vertical ? ev.clientY : ev.clientX);
-          const { index, centers, moved } = drag;
-          const target = buttons[index];
-          suppressClick = moved || !commit;
+          if (!drag) return;
+          if (ev && ev.pointerId != null && ev.pointerId !== drag.id) return;
+          if (moveRaf) { cancelAnimationFrame(moveRaf); moveRaf = 0; }
+          detachWinListeners();
+          const pid = drag.id;
+          try {
+            if (typeof rail.hasPointerCapture === 'function' && rail.hasPointerCapture(pid)) {
+              rail.releasePointerCapture(pid);
+            }
+          } catch {}
+          const commit = Boolean(ev && ev.type === 'pointerup');
+          if (commit) {
+            const rawCoord = (ev && Number.isFinite(drag.vertical ? ev.clientY : ev.clientX))
+              ? (drag.vertical ? ev.clientY : ev.clientX)
+              : pendingCoord;
+            pendingCoord = null;
+            if (rawCoord != null) {
+              const travel = Math.abs(rawCoord - drag.origin);
+              if (travel >= 4) drag.moved = true;
+              if (drag.moved) {
+                const decay = Math.max(0, 1 - travel / 24);
+                renderLensAt(rawCoord - drag.grabOffset * decay, false);
+              }
+            }
+          }
+          const { index, items } = drag;
+          const target = buttons[index] || buttons[0];
           rail.classList.remove('is-tracking');
           rail.classList.add('is-settling');
-          preview(centers[index]);
-          target.classList.remove('glass-preview');
+          renderLensAt(items[index >= 0 ? index : 0].center, true);
+          if (target) target.classList.remove('glass-preview');
           drag = null;
+          pendingCoord = null;
+          clearTimeout(releaseTimer);
           releaseTimer = setTimeout(() => rail.classList.remove('is-settling'), 240);
-          if (commit && moved) target.click();
+          if (commit && target) {
+            suppressClickUntil = performance.now() + 360;
+            target.click();
+          } else {
+            suppressClickUntil = performance.now() + 220;
+          }
         };
+
+        const onPointerMove = (ev) => {
+          if (!drag || ev.pointerId !== drag.id) return;
+          const list = typeof ev.getCoalescedEvents === 'function' ? ev.getCoalescedEvents() : null;
+          const latest = list && list.length ? list[list.length - 1] : ev;
+          pendingCoord = drag.vertical ? latest.clientY : latest.clientX;
+          if (!moveRaf) moveRaf = requestAnimationFrame(flushMove);
+        };
+
         rail.addEventListener('pointerdown', ev => {
-          if (!ev.isPrimary || ev.button !== 0 || drag) return;
-          suppressClick = false;
-          const start = ev.target.closest('button');
-          if (!start || !buttons.includes(start)) return;
+          if (!ev.isPrimary || (ev.button != null && ev.button !== 0)) return;
+          if (drag) finish(null);
+          if (buttons.some(b => !b.offsetWidth || !b.offsetHeight)) return;
           const first = buttons[0];
-          if (buttons.some(b => !b.offsetWidth)) return;
-          // A cancelled or released pointer can disappear before capture on WebKit.
-          // Keep the normal click path available if the gesture cannot start.
-          try {
-            start.setPointerCapture(ev.pointerId);
-            if (start.hasPointerCapture && !start.hasPointerCapture(ev.pointerId)) return;
-          } catch { return; }
-          const vertical = buttons[1].offsetTop > first.offsetTop + first.offsetHeight / 2;
-          const centers = buttons.map(btn => {
+          const vertical = buttons.length > 1 && buttons[1].offsetTop > first.offsetTop + first.offsetHeight / 2;
+          const items = buttons.map(btn => {
             const r = btn.getBoundingClientRect();
-            return vertical ? r.top + r.height / 2 : r.left + r.width / 2;
+            return {
+              center: vertical ? r.top + r.height / 2 : r.left + r.width / 2,
+              w: btn.offsetWidth,
+              h: btn.offsetHeight
+            };
           });
           const origin = vertical ? ev.clientY : ev.clientX;
+          const hitBtn = ev.target && typeof ev.target.closest === 'function' ? ev.target.closest('button') : null;
+          let startIdx = hitBtn ? buttons.indexOf(hitBtn) : -1;
+          if (startIdx < 0) {
+            // Landed on inner padding/gap of the pill -> resolve nearest button so zero touches are lost
+            let bestDist = Infinity;
+            for (let i = 0; i < items.length; i++) {
+              const d = Math.abs(items[i].center - origin);
+              if (d < bestDist) { bestDist = d; startIdx = i; }
+            }
+          }
+          if (startIdx < 0) return;
+
+          // Capture on rail when supported, but NEVER bail if WebKit declines; window listeners guarantee continuity
+          try { rail.setPointerCapture(ev.pointerId); } catch {}
           clearTimeout(releaseTimer);
           rail.classList.remove('is-settling');
           Object.assign(lens.style, {
-            left: first.offsetLeft + 'px', top: first.offsetTop + 'px',
-            width: first.offsetWidth + 'px', height: first.offsetHeight + 'px'
+            left: first.offsetLeft + 'px',
+            top: first.offsetTop + 'px',
+            width: items[startIdx].w + 'px',
+            height: items[startIdx].h + 'px'
           });
-          drag = { id: ev.pointerId, vertical, centers, origin, moved: false, index: -1 };
+          drag = {
+            id: ev.pointerId,
+            vertical,
+            items,
+            origin,
+            grabOffset: origin - items[startIdx].center,
+            moved: false,
+            index: -1
+          };
+          pendingCoord = null;
           rail.classList.add('is-tracking');
-          preview(centers[buttons.indexOf(start)]);
+          renderLensAt(items[startIdx].center, false);
+          window.addEventListener('pointermove', onPointerMove, true);
+          window.addEventListener('pointerup', finish, true);
+          window.addEventListener('pointercancel', finish, true);
         });
-        rail.addEventListener('pointermove', ev => {
-          if (!drag || ev.pointerId !== drag.id) return;
-          const coord = drag.vertical ? ev.clientY : ev.clientX;
-          if (!drag.moved && Math.abs(coord - drag.origin) < 5) return;
-          drag.moved = true;
-          preview(coord);
-        });
-        for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) rail.addEventListener(type, finish);
-        window.addEventListener('blur', finish);
-        window.addEventListener('resize', finish);
-        rail.addEventListener('click', ev => {
-          if (!suppressClick || !ev.isTrusted || ev.detail === 0) return;
+
+        // Prevent parent pull-to-refresh / scroll containers from stealing diagonal drags on mobile WebViews
+        rail.addEventListener('touchstart', ev => {
+          if (buttons.some(b => !b.offsetWidth || !b.offsetHeight)) return;
+          ev.stopPropagation();
+        }, { passive: true });
+        rail.addEventListener('touchmove', ev => {
+          if (!drag) return;
           ev.preventDefault();
-          ev.stopImmediatePropagation();
-          suppressClick = false;
+          ev.stopPropagation();
+        }, { passive: false });
+
+        rail.addEventListener('lostpointercapture', () => {
+          // Do not abort drag on spurious WebKit capture loss while window pointerup/move are still live
+        });
+        window.addEventListener('blur', () => finish(null));
+        window.addEventListener('resize', () => finish(null));
+        document.addEventListener('visibilitychange', () => { if (document.hidden) finish(null); });
+        rail.addEventListener('click', ev => {
+          if (!ev.isTrusted || ev.detail === 0) return;
+          if (performance.now() < suppressClickUntil) {
+            ev.preventDefault();
+            ev.stopImmediatePropagation();
+          }
         }, true);
       }
 

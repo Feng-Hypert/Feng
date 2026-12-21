@@ -241,7 +241,11 @@
       .liquid-sheet {
         max-height: 88vh !important;
         overflow-y: auto !important;
-        padding: 14px 18px calc(var(--safe-bottom) + 14px) !important;
+        padding: 14px 18px !important;
+      }
+      #sheet-queue {
+        padding: 0 !important;
+        overflow: hidden !important;
       }
       #sheet-canvas-subview {
         max-height: 86vh !important;

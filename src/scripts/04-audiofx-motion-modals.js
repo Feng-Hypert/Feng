@@ -94,6 +94,8 @@
         });
       }
 
+      let _motionEdgeBuf1 = null;
+      let _motionEdgeBuf3 = null;
       function paintMotionEdgeCanvases(sourceEl, isVideo) {
         const topCv = $('np-motion-edge-top-canvas');
         const botCv = $('np-motion-edge-bottom-canvas');
@@ -103,22 +105,48 @@
         if (sw < 4 || sh < 4) return false;
         if (isVideo && sourceEl.readyState < 2) return false;
 
-        // Sample outermost ~2.6% edge strips (skip 1px border artifact on HD media) for clamp-to-edge bleed
+        // Sample outermost ~6% edge band into a unified 1x1 color base + 36% broad 3-zone tone
+        // (zero CORS needed, eliminates vertical barcode/hair streaks while preserving pure sky/white edges)
         const insetY = sh >= 64 ? 1 : 0;
-        const stripH = Math.max(2, Math.min(20, Math.round(sh * 0.026)));
+        const stripH = Math.max(4, Math.min(48, Math.round(sh * 0.06)));
         const topY = insetY;
         const botY = Math.max(0, sh - stripH - insetY);
 
         try {
+          if (!_motionEdgeBuf1) {
+            _motionEdgeBuf1 = document.createElement('canvas');
+            _motionEdgeBuf1.width = 1;
+            _motionEdgeBuf1.height = 1;
+          }
+          if (!_motionEdgeBuf3) {
+            _motionEdgeBuf3 = document.createElement('canvas');
+            _motionEdgeBuf3.width = 3;
+            _motionEdgeBuf3.height = 1;
+          }
+          const ctx1 = _motionEdgeBuf1.getContext('2d');
+          const ctx3 = _motionEdgeBuf3.getContext('2d');
           const tCtx = topCv.getContext('2d');
           const bCtx = botCv.getContext('2d');
-          if (!tCtx || !bCtx) return false;
-          tCtx.imageSmoothingEnabled = true;
-          bCtx.imageSmoothingEnabled = true;
-          tCtx.clearRect(0, 0, topCv.width, topCv.height);
-          bCtx.clearRect(0, 0, botCv.width, botCv.height);
-          tCtx.drawImage(sourceEl, 0, topY, sw, stripH, 0, 0, topCv.width, topCv.height);
-          bCtx.drawImage(sourceEl, 0, botY, sw, stripH, 0, 0, botCv.width, botCv.height);
+          if (!ctx1 || !ctx3 || !tCtx || !bCtx) return false;
+
+          const paintStrip = (dstCtx, dstCv, srcY) => {
+            ctx1.imageSmoothingEnabled = true;
+            ctx3.imageSmoothingEnabled = true;
+            dstCtx.imageSmoothingEnabled = true;
+            ctx1.clearRect(0, 0, 1, 1);
+            ctx3.clearRect(0, 0, 3, 1);
+            ctx1.drawImage(sourceEl, 0, srcY, sw, stripH, 0, 0, 1, 1);
+            ctx3.drawImage(sourceEl, 0, srcY, sw, stripH, 0, 0, 3, 1);
+            dstCtx.clearRect(0, 0, dstCv.width, dstCv.height);
+            dstCtx.globalAlpha = 1;
+            dstCtx.drawImage(_motionEdgeBuf1, 0, 0, 1, 1, 0, 0, dstCv.width, dstCv.height);
+            dstCtx.globalAlpha = 0.36;
+            dstCtx.drawImage(_motionEdgeBuf3, 0, 0, 3, 1, 0, 0, dstCv.width, dstCv.height);
+            dstCtx.globalAlpha = 1;
+          };
+
+          paintStrip(tCtx, topCv, topY);
+          paintStrip(bCtx, botCv, botY);
           topCv.classList.add('is-active');
           botCv.classList.add('is-active');
           motionPosterState.edgeCanvasSource = isVideo ? 'video' : 'img';
@@ -134,50 +162,60 @@
         const vid = $('np-motion-video');
         const isLandscape = window.innerWidth > window.innerHeight && window.innerHeight <= 520;
         const isTallPhone = !isLandscape && window.innerHeight > window.innerWidth * 1.45;
-        if (!isTallPhone) {
-          if (img) img.classList.remove('is-aspect-tall', 'is-aspect-square');
-          if (vid) vid.classList.remove('is-aspect-tall', 'is-aspect-square');
-          if (stage) stage.classList.remove('is-mode-tall', 'is-mode-square');
+        if (!isTallPhone && !isLandscape) {
+          if (img) img.classList.remove('is-aspect-tall', 'is-aspect-square', 'is-aspect-wide');
+          if (vid) vid.classList.remove('is-aspect-tall', 'is-aspect-square', 'is-aspect-wide');
+          if (stage) {
+            stage.classList.remove('is-mode-tall', 'is-mode-square', 'is-mode-wide');
+            stage.style.removeProperty('--motion-art-ratio');
+          }
           return;
         }
+        // Mode only selects the feathering and vertical placement.
+        const aspectMode = ratio => ratio >= 1.25 ? 'wide' : ratio >= 0.85 ? 'square' : 'tall';
         let imgMode = 'square';
+        let imgRatio = 1;
         if (img) {
           const iw = Number(img.naturalWidth) || 0;
           const ih = Number(img.naturalHeight) || 0;
           if (iw > 0 && ih > 0) {
-            const ratio = iw / ih;
-            if (ratio >= 0.85) imgMode = 'square';
-            else if (ratio >= 0.64) imgMode = 'tall';
-            else imgMode = '';
+            imgRatio = iw / ih;
+            imgMode = aspectMode(imgRatio);
           }
           img.classList.toggle('is-aspect-tall', imgMode === 'tall');
           img.classList.toggle('is-aspect-square', imgMode === 'square');
+          img.classList.toggle('is-aspect-wide', imgMode === 'wide');
         }
         let vidMode = '';
+        let vidRatio = 0;
         if (vid) {
           if (vid.classList.contains('hidden')) {
-            vid.classList.remove('is-aspect-tall', 'is-aspect-square');
+            vid.classList.remove('is-aspect-tall', 'is-aspect-square', 'is-aspect-wide');
           } else {
             const vw = Number(vid.videoWidth) || 0;
             const vh = Number(vid.videoHeight) || 0;
             if (vw > 0 && vh > 0) {
-              const ratio = vw / vh;
-              if (ratio >= 0.86) vidMode = 'square';
-              else if (ratio >= 0.64) vidMode = 'tall';
+              vidRatio = vw / vh;
+              vidMode = aspectMode(vidRatio);
             } else {
               const h = String(hintKind || motionPosterState.activeAspectHint || '').toLowerCase();
-              if (h === 'square' || h === '1:1') vidMode = 'square';
-              else if (h === 'tall' || h === '3:4') vidMode = 'tall';
+              if (h === 'wide' || h === '16:9') { vidMode = 'wide'; vidRatio = 16 / 9; }
+              else if (h === 'square' || h === '1:1') { vidMode = 'square'; vidRatio = 1; }
+              else if (h === 'tall' || h === '3:4') { vidMode = 'tall'; vidRatio = 0.75; }
             }
             vid.classList.toggle('is-aspect-tall', vidMode === 'tall');
             vid.classList.toggle('is-aspect-square', vidMode === 'square');
+            vid.classList.toggle('is-aspect-wide', vidMode === 'wide');
           }
         }
         if (stage) {
           const useVideo = Boolean(stage.classList.contains('has-video') && vid && !vid.classList.contains('hidden'));
           const activeMode = useVideo ? vidMode : imgMode;
+          const activeRatio = useVideo ? vidRatio : imgRatio;
           stage.classList.toggle('is-mode-tall', activeMode === 'tall');
           stage.classList.toggle('is-mode-square', activeMode === 'square');
+          stage.classList.toggle('is-mode-wide', activeMode === 'wide');
+          stage.style.setProperty('--motion-art-ratio', String(activeRatio || 1));
         }
       }
 
@@ -1376,7 +1414,7 @@
           vidEl.onplaying = null;
           vidEl.onresize = null;
           vidEl.onerror = null;
-          vidEl.classList.remove('is-ready', 'is-aspect-tall', 'is-aspect-square');
+          vidEl.classList.remove('is-ready', 'is-aspect-tall', 'is-aspect-square', 'is-aspect-wide');
           vidEl.classList.add('hidden');
           vidEl.removeAttribute('src');
           try { vidEl.load(); } catch {}
@@ -1517,7 +1555,7 @@
             vidEl.onplaying = null;
             vidEl.onresize = null;
             vidEl.onerror = null;
-            vidEl.classList.remove('is-ready', 'is-aspect-tall', 'is-aspect-square');
+            vidEl.classList.remove('is-ready', 'is-aspect-tall', 'is-aspect-square', 'is-aspect-wide');
             vidEl.classList.add('hidden');
             vidEl.removeAttribute('src');
             try { vidEl.load(); } catch {}
@@ -3383,6 +3421,7 @@
           const el = $(id);
           if (el) {
             if (el.classList.contains('sheet-moving')) el.dispatchEvent(new Event('sheet-reset'));
+            el.classList.remove('is-queue-scrolled');
             el.classList.add('translate-y-[115%]');
             el.classList.remove('translate-y-full');
           }
@@ -3401,6 +3440,7 @@
           if (el) el.classList.add('hidden');
         });
         resetDeleteConfirm();
+        if (queueZipperHandle && typeof queueZipperHandle.cancelDrag === 'function') queueZipperHandle.cancelDrag();
         if (typeof stopFortuneMotionPreview === 'function') stopFortuneMotionPreview();
         if (hasOnlineSources() && typeof OnlineBridge.onCloseAllSheets === 'function') OnlineBridge.onCloseAllSheets();
         if (state.activeView === 'library' && state.libViewMode === 'canvas' && typeof startSpineDotLoop === 'function') {
@@ -3962,9 +4002,364 @@
         syncVisualizerLoops();
       }
 
+      // Shared 1:1 DPR Canvas Elastic Zipper Rail (eliminates WebKit SVG tile tearing + adds physical spring rebound)
+      function attachElasticZipperRail(opts) {
+        const { rail, canvas, knob, list, rowSelector, getScrollFrac, scrubToFrac } = opts || {};
+        if (!rail || !canvas || !knob || !list) return null;
+
+        const padY = 12;
+        let curFrac = 0;
+        let curBulge = 0;
+        let bulgeVel = 0;
+        let targetBulge = 0;
+        let zipperActive = false;
+        let activePointerId = null;
+        let springRaf = 0;
+        let lastSpringTs = 0;
+        let lastClientY = 0;
+        let lastMoveTs = 0;
+        let lastFocusedRow = null;
+
+        const readScrollFrac = () => {
+          if (typeof getScrollFrac === 'function') {
+            const custom = Number(getScrollFrac());
+            if (Number.isFinite(custom)) return Math.max(0, Math.min(1, custom));
+          }
+          const maxScroll = Math.max(1, list.scrollHeight - list.clientHeight);
+          return Math.max(0, Math.min(1, list.scrollTop / maxScroll));
+        };
+
+        const paintZipper = (frac, bulgePx) => {
+          const W = Math.max(32, Math.round(rail.clientWidth || 36));
+          const H = rail.clientHeight;
+          if (!H) return;
+          const dpr = Math.min(window.devicePixelRatio || 1, 3);
+          const cw = Math.round(W * dpr);
+          const ch = Math.round(H * dpr);
+          if (canvas.width !== cw || canvas.height !== ch) {
+            canvas.width = cw;
+            canvas.height = ch;
+          }
+          const ctx = canvas.getContext('2d');
+          if (!ctx) return;
+
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          ctx.clearRect(0, 0, W, H);
+
+          const spanH = Math.max(1, H - padY * 2);
+          const safeFrac = Math.max(0, Math.min(1, Number(frac) || 0));
+          const activeY = padY + safeFrac * spanH;
+          const baseX = W - 8.5;
+          const sigma = Math.max(42, Math.min(68, spanH * 0.175));
+          const maxPull = Math.max(12, W - 14.5);
+          const clampedBulge = Math.max(-6, Math.min(maxPull + 3, bulgePx));
+
+          const xAt = (y) => {
+            const dy = (y - activeY) / sigma;
+            return baseX - clampedBulge * Math.exp(-0.5 * dy * dy);
+          };
+
+          const accRgb = (typeof cachedAuroraColors !== 'undefined' && cachedAuroraColors.accentGlowRgb)
+            ? cachedAuroraColors.accentGlowRgb
+            : [147, 217, 252];
+          const accStr = `${accRgb[0]}, ${accRgb[1]}, ${accRgb[2]}`;
+
+          // 1. Uniform real-pixel zipper teeth ticks along the curve (zero SVG stretch distortion)
+          const toothStep = 6.5;
+          ctx.lineCap = 'round';
+          ctx.lineWidth = 1.75;
+          for (let y = padY + 2; y <= H - padY - 2; y += toothStep) {
+            const x = xAt(y);
+            const prox = Math.exp(-0.5 * Math.pow((y - activeY) / (sigma * 0.85), 2));
+            const alpha = 0.22 + prox * (Math.abs(clampedBulge) > 0.6 ? 0.34 : 0.14);
+            const halfTick = 2.0 + prox * (Math.abs(clampedBulge) > 0.6 ? 1.15 : 0.35);
+            ctx.strokeStyle = `rgba(${accStr}, ${alpha.toFixed(3)})`;
+            ctx.beginPath();
+            ctx.moveTo(x - halfTick, y);
+            ctx.lineTo(x + halfTick, y);
+            ctx.stroke();
+          }
+
+          // 2. Soft luminous aura halo under the active elastic curve
+          const steps = Math.max(48, Math.min(120, Math.round(spanH / 3)));
+          if (Math.abs(clampedBulge) > 0.35) {
+            const glowAlpha = Math.min(0.32, (Math.abs(clampedBulge) / maxPull) * 0.30);
+            ctx.save();
+            ctx.strokeStyle = `rgba(${accStr}, ${glowAlpha.toFixed(3)})`;
+            ctx.lineWidth = 6.2;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            ctx.beginPath();
+            for (let i = 0; i <= steps; i++) {
+              const y = padY + (i / steps) * spanH;
+              const x = xAt(y);
+              if (i === 0) ctx.moveTo(x, y);
+              else ctx.lineTo(x, y);
+            }
+            ctx.stroke();
+            ctx.restore();
+          }
+
+          // 3. Continuous razor-sharp cover-adaptive spine
+          const spineGrad = ctx.createLinearGradient(0, padY, 0, H - padY);
+          const peakStop = Math.max(0.05, Math.min(0.95, safeFrac));
+          spineGrad.addColorStop(0, `rgba(${accStr}, 0.44)`);
+          spineGrad.addColorStop(peakStop, 'rgba(255, 255, 255, 0.96)');
+          spineGrad.addColorStop(1, `rgba(${accStr}, 0.44)`);
+          ctx.strokeStyle = spineGrad;
+          ctx.lineWidth = 2.15;
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          ctx.beginPath();
+          for (let i = 0; i <= steps; i++) {
+            const y = padY + (i / steps) * spanH;
+            const x = xAt(y);
+            if (i === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+
+          // 4. Pixel-locked 4-point star knob (scale & rotation synced directly to spring bulge)
+          const knobX = baseX - clampedBulge;
+          const pullNorm = Math.max(-0.25, Math.min(1.15, clampedBulge / maxPull));
+          const starScale = 1 + Math.max(-0.08, pullNorm * 0.34);
+          const starDeg = pullNorm * 45;
+          knob.style.left = `${knobX.toFixed(2)}px`;
+          knob.style.top = `${activeY.toFixed(2)}px`;
+          knob.style.transform = `translate(-50%, -50%) scale(${starScale.toFixed(3)}) rotate(${starDeg.toFixed(1)}deg)`;
+          knob.classList.toggle('is-active', Math.abs(clampedBulge) > 1.2 || zipperActive);
+        };
+
+        const runSpringLoop = () => {
+          if (springRaf) return;
+          lastSpringTs = performance.now();
+          const tick = (ts) => {
+            if (!rail.isConnected) {
+              springRaf = 0;
+              return;
+            }
+            const rawDt = Math.min(0.032, Math.max(0.004, (ts - lastSpringTs) / 1000));
+            lastSpringTs = ts;
+            if (!zipperActive) {
+              curFrac = readScrollFrac();
+            }
+            const k = zipperActive ? 340 : 240;
+            const c = zipperActive ? 25.5 : 13.8;
+            const subDt = rawDt * 0.5;
+            for (let s = 0; s < 2; s++) {
+              const force = -k * (curBulge - targetBulge) - c * bulgeVel;
+              bulgeVel += force * subDt;
+              curBulge += bulgeVel * subDt;
+            }
+            const settled = Math.abs(curBulge - targetBulge) < 0.08 && Math.abs(bulgeVel) < 0.45;
+            if (settled) {
+              curBulge = targetBulge;
+              bulgeVel = 0;
+            }
+            paintZipper(curFrac, curBulge);
+            if (settled) {
+              springRaf = 0;
+              return;
+            }
+            springRaf = requestAnimationFrame(tick);
+          };
+          springRaf = requestAnimationFrame(tick);
+        };
+
+        const syncFromScroll = () => {
+          curFrac = readScrollFrac();
+          paintZipper(curFrac, curBulge);
+        };
+
+        const clearFocusedRow = () => {
+          if (lastFocusedRow) {
+            lastFocusedRow.classList.remove('queue-row-zipper-focus');
+            lastFocusedRow = null;
+          }
+        };
+
+        const scrubAtClientY = (clientY) => {
+          const rect = rail.getBoundingClientRect();
+          if (!rect.height) return;
+          const W = Math.max(32, Math.round(rect.width || 36));
+          const basePull = Math.max(14, Math.min(22, W - 14.5));
+          const now = performance.now();
+          const dtMs = Math.max(8, now - (lastMoveTs || now));
+          const speedPx = lastMoveTs ? Math.abs(clientY - lastClientY) / dtMs : 0;
+          lastClientY = clientY;
+          lastMoveTs = now;
+
+          // Invert the same padded track used by paintZipper, including sheet scaling.
+          const y = (clientY - rect.top) * rail.clientHeight / rect.height;
+          const frac = Math.max(0, Math.min(1, (y - padY) / Math.max(1, rail.clientHeight - padY * 2)));
+          curFrac = frac;
+          targetBulge = Math.min(basePull + 2.5, basePull + Math.min(2.5, speedPx * 1.4));
+          runSpringLoop();
+
+          let targetRow = null;
+          if (typeof scrubToFrac === 'function') {
+            targetRow = scrubToFrac(frac) || null;
+          } else {
+            const maxScroll = Math.max(0, list.scrollHeight - list.clientHeight);
+            list.scrollTop = frac * maxScroll;
+            const rows = list.querySelectorAll(rowSelector);
+            if (rows.length) {
+              const targetIdx = Math.min(rows.length - 1, Math.max(0, Math.round(frac * (rows.length - 1))));
+              targetRow = rows[targetIdx] || null;
+            }
+          }
+          if (targetRow !== lastFocusedRow) {
+            clearFocusedRow();
+            if (targetRow) {
+              targetRow.classList.add('queue-row-zipper-focus');
+              lastFocusedRow = targetRow;
+            }
+          }
+        };
+
+        const onWindowMove = (e) => {
+          if (!zipperActive) return;
+          if (activePointerId !== null && e.pointerId != null && e.pointerId !== activePointerId) return;
+          scrubAtClientY(e.clientY);
+        };
+        const endZipper = (e) => {
+          if (!zipperActive) return;
+          if (e && e.pointerId != null && activePointerId !== null && e.pointerId !== activePointerId) return;
+          const pid = activePointerId;
+          zipperActive = false;
+          activePointerId = null;
+          window.removeEventListener('pointermove', onWindowMove, true);
+          window.removeEventListener('blur', endZipper);
+          window.removeEventListener('pointerup', endZipper);
+          window.removeEventListener('pointercancel', endZipper);
+          try {
+            if (pid !== null && typeof rail.hasPointerCapture === 'function' && rail.hasPointerCapture(pid)) {
+              rail.releasePointerCapture(pid);
+            }
+          } catch {}
+          clearFocusedRow();
+          curFrac = readScrollFrac();
+          targetBulge = 0;
+          bulgeVel = Math.min(bulgeVel, -32);
+          runSpringLoop();
+        };
+
+        on(rail, 'pointerdown', (e) => {
+          if (e.isPrimary === false || (e.button != null && e.button !== 0)) return;
+          if (zipperActive) endZipper(null);
+          zipperActive = true;
+          activePointerId = e.pointerId != null ? e.pointerId : null;
+          lastClientY = e.clientY;
+          lastMoveTs = performance.now();
+          try { if (activePointerId !== null) rail.setPointerCapture(activePointerId); } catch {}
+          // One listener handles both captured moves and WebViews without capture.
+          window.addEventListener('pointermove', onWindowMove, true);
+          window.addEventListener('blur', endZipper);
+          window.addEventListener('pointerup', endZipper);
+          window.addEventListener('pointercancel', endZipper);
+          const thumb = knob.getBoundingClientRect();
+          const onThumb = e.clientX >= thumb.left && e.clientX <= thumb.right &&
+            e.clientY >= thumb.top && e.clientY <= thumb.bottom;
+          if (onThumb) {
+            targetBulge = 18;
+            runSpringLoop();
+          } else {
+            scrubAtClientY(e.clientY);
+          }
+        });
+        on(rail, 'pointerup', endZipper);
+        on(rail, 'pointercancel', endZipper);
+        on(rail, 'lostpointercapture', endZipper);
+        on(list, 'scroll', () => {
+          if (!zipperActive) syncFromScroll();
+        }, { passive: true });
+
+        if (typeof ResizeObserver !== 'undefined') {
+          const ro = new ResizeObserver(() => {
+            if (rail.isConnected && rail.clientHeight > 0) syncFromScroll();
+          });
+          ro.observe(rail);
+        }
+
+        requestAnimationFrame(syncFromScroll);
+        return { syncFromScroll, cancelDrag: () => endZipper(null) };
+      }
+
+      let queueZipperHandle = null;
+      function setupQueueZipperRail() {
+        const rail = $('queue-zipper-rail');
+        const canvas = $('queue-zipper-canvas');
+        const list = $('queue-list-container');
+        const knob = $('queue-zipper-knob');
+        if (!rail || !canvas || !list || !knob) return;
+        if (!queueZipperHandle) {
+          queueZipperHandle = attachElasticZipperRail({
+            rail,
+            canvas,
+            knob,
+            list,
+            rowSelector: '.queue-row',
+            getScrollFrac: () => {
+              const total = _queueRenderItems.length;
+              if (total <= 1) return 0;
+              const winCount = Math.max(1, _queueWinEnd - _queueWinStart);
+              const maxWinScroll = Math.max(1, list.scrollHeight - list.clientHeight);
+              const winFrac = Math.max(0, Math.min(1, list.scrollTop / maxWinScroll));
+              if (winCount >= total) return winFrac;
+              const padTop = 88;
+              const bodyH = Math.max(winCount * 40, list.scrollHeight - padTop);
+              const avgRowH = Math.max(32, bodyH / winCount);
+              const visRows = Math.max(1, Math.min(total - 1, Math.max(0, list.clientHeight - padTop) / avgRowH));
+              const globalPos = _queueWinStart + winFrac * Math.max(0, winCount - visRows);
+              return Math.max(0, Math.min(1, globalPos / Math.max(1, total - visRows)));
+            },
+            scrubToFrac: (frac) => {
+              const total = _queueRenderItems.length;
+              if (!total) return null;
+              const targetIdx = Math.min(total - 1, Math.max(0, Math.round(frac * (total - 1))));
+              const needRewindow =
+                targetIdx < _queueWinStart ||
+                targetIdx >= _queueWinEnd ||
+                (_queueWinStart > 0 && targetIdx < _queueWinStart + 4) ||
+                (_queueWinEnd < total && targetIdx > _queueWinEnd - 5);
+              if (needRewindow) renderQueueWindow(list, targetIdx, 35);
+              const localIdx = targetIdx - _queueWinStart;
+              const targetWrap = list.children[localIdx] || null;
+              const maxScroll = Math.max(0, list.scrollHeight - list.clientHeight);
+              if (frac === 0 || frac === 1) {
+                list.scrollTop = frac * maxScroll;
+              } else if (targetWrap) {
+                const padTop = 88;
+                const usableH = Math.max(1, list.clientHeight - padTop - (targetWrap.offsetHeight || 52));
+                const desired = targetWrap.offsetTop - padTop - frac * usableH;
+                list.scrollTop = Math.max(0, Math.min(maxScroll, desired));
+              } else {
+                list.scrollTop = frac * maxScroll;
+              }
+              if (typeof list._queueLastScrollTop === 'number') {
+                list._queueLastScrollTop = list.scrollTop;
+                list._queueScrollAccum = 0;
+              }
+              return targetWrap ? (targetWrap.querySelector('.queue-row') || targetWrap) : null;
+            }
+          });
+        } else {
+          queueZipperHandle.syncFromScroll();
+          requestAnimationFrame(() => queueZipperHandle && queueZipperHandle.syncFromScroll());
+        }
+      }
+
       let _queueRenderItems = [];
       let _queueWinStart = 0;
       let _queueWinEnd = 0;
+
+      function renderQueueWindow(container, index, before = 25) {
+        const size = 90;
+        const lastStart = Math.max(0, _queueRenderItems.length - size);
+        _queueWinStart = Math.max(0, Math.min(index - before, lastStart));
+        _queueWinEnd = Math.min(_queueRenderItems.length, _queueWinStart + size);
+        container.innerHTML = _queueRenderItems.slice(_queueWinStart, _queueWinEnd).map(buildQueueRowHtml).join('');
+      }
 
       function buildQueueRowHtml(rawTrack) {
         const t = getTrackDisplay(rawTrack);
@@ -4075,7 +4470,37 @@
           setTimeout(() => { draggedJustNow = false; }, 220);
         };
 
-        // Seamless edge-scroll expansion (zero manual Load More button!)
+        // Seamless edge-scroll expansion + direction-aware scroll-collapsing header
+        container._queueLastScrollTop = 0;
+        container._queueScrollAccum = 0;
+        container._resetQueueHeaderScroll = (keepCollapsed = false) => {
+          container._queueLastScrollTop = container.scrollTop;
+          container._queueScrollAccum = 0;
+          if (!keepCollapsed) $('sheet-queue')?.classList.remove('is-queue-scrolled');
+        };
+        const compactTopBtn = $('btn-queue-compact-top');
+        if (compactTopBtn && !compactTopBtn._queueCompactBound) {
+          compactTopBtn._queueCompactBound = true;
+          on(compactTopBtn, 'click', () => {
+            $('sheet-queue')?.classList.remove('is-queue-scrolled');
+            container._queueScrollAccum = 0;
+            container._queueSuppressCollapseUntil = performance.now() + 650;
+            const index = _queueRenderItems.findIndex(item => item.id === state.currentTrackId);
+            const target = Math.max(0, index);
+            const outside = target < _queueWinStart || target >= _queueWinEnd;
+            if (outside) renderQueueWindow(container, target);
+            const row = container.children[target - _queueWinStart];
+            const top = index < 0 || !row ? 0 : Math.max(0, row.offsetTop - Math.max(92, container.clientHeight * 0.28));
+            // A newly mounted slice has no meaningful starting scroll position.
+            if (outside) {
+              container.scrollTop = top;
+              container._resetQueueHeaderScroll();
+              queueZipperHandle?.syncFromScroll();
+            } else {
+              container.scrollTo({ top, behavior: 'smooth' });
+            }
+          });
+        }
         container.addEventListener('scroll', () => {
           if (!_queueRenderItems.length) return;
           const EXPAND = 60;
@@ -4091,6 +4516,34 @@
             _queueWinStart = prevStart;
             container.insertAdjacentHTML('afterbegin', html);
             container.scrollTop += (container.scrollHeight - prevH);
+            container._queueLastScrollTop = container.scrollTop;
+            return;
+          }
+          const sheetEl = $('sheet-queue');
+          if (!sheetEl) return;
+          const st = Math.max(0, container.scrollTop);
+          const scrollable = container.scrollHeight - container.clientHeight > 48;
+          if (!scrollable || (_queueWinStart === 0 && st < 16)) {
+            sheetEl.classList.remove('is-queue-scrolled');
+            container._queueScrollAccum = 0;
+            container._queueLastScrollTop = st;
+            return;
+          }
+          const delta = st - (container._queueLastScrollTop || 0);
+          container._queueLastScrollTop = st;
+          if (Math.abs(delta) < 0.5) return;
+          if ((delta > 0 && container._queueScrollAccum < 0) || (delta < 0 && container._queueScrollAccum > 0)) {
+            container._queueScrollAccum = 0;
+          }
+          container._queueScrollAccum += delta;
+          if (container._queueScrollAccum >= 36 && st > 24) {
+            if (performance.now() >= (container._queueSuppressCollapseUntil || 0)) {
+              sheetEl.classList.add('is-queue-scrolled');
+            }
+            container._queueScrollAccum = 0;
+          } else if (container._queueScrollAccum <= -28) {
+            sheetEl.classList.remove('is-queue-scrolled');
+            container._queueScrollAccum = 0;
           }
         }, { passive: true });
 
@@ -4243,39 +4696,41 @@
           : '当前列表';
         const modePart = state.playMode === 'shuffle' ? '随机' : state.playMode === 'one' ? '单曲循环' : '';
         $('queue-count-label').textContent = [ctxLabel, modePart, `${validQueue.length} 首`].filter(Boolean).join(' · ');
+        const compactCountEl = $('queue-count-compact');
+        if (compactCountEl) compactCountEl.textContent = `${validQueue.length} 首`;
 
         const container = $('queue-list-container');
         if (!container) return;
         ensureQueueDelegation(container);
 
+        const zipperRail = $('queue-zipper-rail');
         if (!validQueue.length) {
           _queueRenderItems = [];
           _queueWinStart = 0;
           _queueWinEnd = 0;
+          if (zipperRail) zipperRail.classList.add('hidden');
+          if (typeof container._resetQueueHeaderScroll === 'function') container._resetQueueHeaderScroll(false);
           container.innerHTML = `<div class="text-xs text-white/45 text-center py-8">播放队列为空</div>`;
           return;
         }
+        if (zipperRail) zipperRail.classList.remove('hidden');
 
         _queueRenderItems = validQueue;
         // Windowed centered slice around current track -> instant <4ms open even with 2000 tracks!
         const curIdx = Math.max(0, validQueue.findIndex((t) => t.id === state.currentTrackId));
-        const BEFORE = 25;
-        const AFTER = 65;
-        _queueWinStart = Math.max(0, curIdx - BEFORE);
-        _queueWinEnd = Math.min(validQueue.length, _queueWinStart + BEFORE + AFTER);
-        if (_queueWinEnd - _queueWinStart < BEFORE + AFTER && _queueWinStart > 0) {
-          _queueWinStart = Math.max(0, _queueWinEnd - (BEFORE + AFTER));
-        }
-
-        container.innerHTML = validQueue.slice(_queueWinStart, _queueWinEnd).map(buildQueueRowHtml).join('');
+        renderQueueWindow(container, curIdx);
+        setupQueueZipperRail();
 
         if (opts && opts.scrollToCurrent) {
+          if (typeof container._resetQueueHeaderScroll === 'function') container._resetQueueHeaderScroll(false);
           requestAnimationFrame(() => {
             const activeRow = container.querySelector(`.queue-swipe-wrap[data-queue-id="${CSS.escape ? CSS.escape(state.currentTrackId || '') : (state.currentTrackId || '')}"]`);
             if (activeRow) {
-              const targetTop = Math.max(0, activeRow.offsetTop - container.clientHeight * 0.32);
+              const targetTop = Math.max(0, activeRow.offsetTop - Math.max(92, container.clientHeight * 0.28));
               container.scrollTop = targetTop;
             }
+            if (typeof container._resetQueueHeaderScroll === 'function') container._resetQueueHeaderScroll(false);
+            if (queueZipperHandle) queueZipperHandle.syncFromScroll();
           });
         }
       }
@@ -4292,6 +4747,7 @@
         if (!raw) return;
         state.actionTargetTrackId = trackId;
         resetDeleteConfirm();
+        if (queueZipperHandle && typeof queueZipperHandle.cancelDrag === 'function') queueZipperHandle.cancelDrag();
         const t = getTrackDisplay(raw);
         $('sheet-track-cover').src = t.cover;
         $('sheet-track-title').textContent = t.title;

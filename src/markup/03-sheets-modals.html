@@ -1,7 +1,7 @@
   <div id="modal-backdrop" class="fixed inset-0 z-50 bg-black/38 backdrop-blur-[2px] opacity-0 pointer-events-none transition-opacity duration-250"></div>
 
   <!-- 1. Now Playing Top-Right Settings Drawer -->
-  <div id="sheet-np-settings" class="fixed left-3 right-3 bottom-3 z-50 liquid-sheet rounded-[34px] translate-y-[115%] transition-transform duration-300 max-w-xl mx-auto p-5 flex flex-col max-h-[85vh]" style="padding-bottom: calc(var(--safe-bottom) + 22px);">
+  <div id="sheet-np-settings" class="fixed left-3 right-3 bottom-3 z-50 liquid-sheet rounded-[34px] translate-y-[115%] transition-transform duration-300 max-w-xl mx-auto p-5 pb-3.5 flex flex-col max-h-[85vh]">
     <button type="button" class="sheet-grip mx-auto mb-3 shrink-0" aria-label="拖动面板，双击复位" title="拖动面板，双击复位"></button>
     <div class="flex items-center justify-between pb-3 border-b border-white/10 shrink-0">
       <h3 class="text-base font-bold text-white">播放设置与工具</h3>
@@ -288,7 +288,7 @@
   </div>
 
   <!-- 2. Track Action Sheet (··· Menu on any song) -->
-  <div id="sheet-track-actions" class="fixed left-3 right-3 bottom-3 z-50 liquid-sheet rounded-[34px] translate-y-[115%] transition-transform duration-300 max-w-xl mx-auto p-5 space-y-3" style="padding-bottom: calc(var(--safe-bottom) + 22px);">
+  <div id="sheet-track-actions" class="fixed left-3 right-3 bottom-3 z-50 liquid-sheet rounded-[34px] translate-y-[115%] transition-transform duration-300 max-w-xl mx-auto p-5 space-y-3">
     <button type="button" class="sheet-grip mx-auto" aria-label="拖动面板，双击复位" title="拖动面板，双击复位"></button>
     <div class="flex items-center gap-3 pb-2 border-b border-white/10">
       <img id="sheet-track-cover" src="" alt="" class="w-12 h-12 rounded-xl object-cover bg-white/10" />
@@ -325,23 +325,42 @@
   </div>
 
   <!-- 3. Current Playback Queue Drawer -->
-  <div id="sheet-queue" class="fixed left-3 right-3 bottom-3 z-50 liquid-sheet rounded-[34px] translate-y-[115%] transition-transform duration-300 max-w-xl mx-auto p-5 flex flex-col max-h-[75vh]" style="padding-bottom: calc(var(--safe-bottom) + 18px);">
-    <button type="button" class="sheet-grip mx-auto mb-3 shrink-0" aria-label="拖动面板，双击复位" title="拖动面板，双击复位"></button>
-    <div class="flex items-center justify-between pb-3 border-b border-white/10 shrink-0">
-      <div class="min-w-0 mr-2">
-        <h3 class="text-base font-bold text-white">当前播放列表</h3>
-        <p id="queue-count-label" class="truncate text-xs text-white/50">共 0 首</p>
-      </div>
-      <div class="flex items-center gap-2 shrink-0">
-        <button id="btn-queue-clear" type="button" class="fg-adaptive-orb sheet-clear" aria-label="清空待播列表">清空</button>
-        <button type="button" class="btn-close-sheets fg-adaptive-orb sheet-close" aria-label="关闭"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
+  <div id="sheet-queue" class="fixed left-3 right-3 bottom-3 z-50 liquid-sheet rounded-[34px] translate-y-[115%] transition-transform duration-300 max-w-xl mx-auto overflow-hidden flex flex-col max-h-[75vh]">
+    <button type="button" class="sheet-grip queue-sheet-grip" aria-label="拖动面板，双击复位" title="拖动面板，双击复位"></button>
+    <div id="queue-header-compact" class="queue-collapsible-compact">
+      <button id="btn-queue-compact-top" type="button" class="flex items-center gap-2 min-w-0 text-left active:scale-95 transition" title="展开顶栏并定位当前歌曲">
+        <span class="text-sm font-bold text-white truncate">当前播放列表</span>
+        <span id="queue-count-compact" class="text-[11px] font-medium text-white/55 tabular-nums shrink-0">0 首</span>
+      </button>
+      <button type="button" class="btn-close-sheets fg-adaptive-orb sheet-close queue-compact-close shrink-0" aria-label="关闭"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
+    </div>
+    <div id="queue-header-expanded" class="queue-collapsible-expanded">
+      <div class="flex items-center justify-between pb-3 border-b border-white/10">
+        <div class="min-w-0 mr-2">
+          <h3 class="text-base font-bold text-white">当前播放列表</h3>
+          <p id="queue-count-label" class="truncate text-xs text-white/50">共 0 首</p>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button id="btn-queue-clear" type="button" class="fg-adaptive-orb sheet-clear" aria-label="清空待播列表">清空</button>
+          <button type="button" class="btn-close-sheets fg-adaptive-orb sheet-close" aria-label="关闭"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
+        </div>
       </div>
     </div>
-    <div id="queue-list-container" class="relative flex-1 min-h-0 overflow-y-auto no-scrollbar py-2 space-y-1.5"></div>
+    <div class="relative flex-1 min-h-0 flex items-stretch gap-1 px-5 pb-3.5">
+      <div id="queue-list-container" class="queue-list-pad relative flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-1.5 pr-1"></div>
+      <div id="queue-zipper-rail" class="queue-zipper-pad w-9 shrink-0 relative touch-none select-none cursor-ns-resize flex items-center justify-center mb-2" aria-label="快速滑动播放列表">
+        <canvas id="queue-zipper-canvas" class="w-full h-full block pointer-events-none" aria-hidden="true"></canvas>
+        <span id="queue-zipper-knob" class="zipper-star-knob" aria-hidden="true">
+          <svg viewBox="0 0 24 24" class="w-full h-full">
+            <path d="M12 1.5C12 8.2 15.8 12 22.5 12C15.8 12 12 15.8 12 22.5C12 15.8 8.2 12 1.5 12C8.2 12 12 8.2 12 1.5Z" fill="#e0f2fe" />
+          </svg>
+        </span>
+      </div>
+    </div>
   </div>
 
   <!-- 4. Add Track to Playlist Sheet -->
-  <div id="sheet-pick-playlist" class="fixed left-3 right-3 bottom-3 z-50 liquid-sheet rounded-[34px] translate-y-[115%] transition-transform duration-300 max-w-xl mx-auto p-5 flex flex-col max-h-[70vh]" style="padding-bottom: calc(var(--safe-bottom) + 18px);">
+  <div id="sheet-pick-playlist" class="fixed left-3 right-3 bottom-3 z-50 liquid-sheet rounded-[34px] translate-y-[115%] transition-transform duration-300 max-w-xl mx-auto p-5 pb-3.5 flex flex-col max-h-[70vh]">
     <button type="button" class="sheet-grip mx-auto mb-3 shrink-0" aria-label="拖动面板，双击复位" title="拖动面板，双击复位"></button>
     <div class="flex items-center justify-between pb-3 border-b border-white/10 shrink-0">
       <h3 class="text-base font-bold text-white">添加到歌单</h3>
@@ -512,7 +531,7 @@
   </div>
 
   <!-- 12. Playlist Card Layout/Size/Shape Sheet -->
-  <div id="sheet-playlist-layout" class="fixed left-3 right-3 bottom-3 z-50 liquid-sheet rounded-[34px] translate-y-[115%] transition-transform duration-300 max-w-xl mx-auto p-5 space-y-4" style="padding-bottom: calc(var(--safe-bottom) + 22px);">
+  <div id="sheet-playlist-layout" class="fixed left-3 right-3 bottom-3 z-50 liquid-sheet rounded-[34px] translate-y-[115%] transition-transform duration-300 max-w-xl mx-auto p-5 space-y-4">
     <button type="button" class="sheet-grip mx-auto" aria-label="拖动面板，双击复位" title="拖动面板，双击复位"></button>
     <div class="flex items-center justify-between">
       <h3 class="text-base font-bold text-white">歌单卡片设置</h3>
@@ -575,7 +594,7 @@
   </div>
 
   <!-- 14A. iPhone Add Music Sheet (单曲/歌词 + FENG MUSIC) -->
-  <div id="sheet-add-music-ios" class="fixed left-3 right-3 bottom-3 z-50 liquid-sheet rounded-[34px] translate-y-[115%] transition-transform duration-300 max-w-xl mx-auto p-5 space-y-4" style="padding-bottom: calc(var(--safe-bottom) + 22px);">
+  <div id="sheet-add-music-ios" class="fixed left-3 right-3 bottom-3 z-50 liquid-sheet rounded-[34px] translate-y-[115%] transition-transform duration-300 max-w-xl mx-auto p-5 space-y-4">
     <button type="button" class="sheet-grip mx-auto" aria-label="拖动面板，双击复位" title="拖动面板，双击复位"></button>
     <div class="flex items-center justify-between">
       <div>
@@ -609,7 +628,7 @@
   </div>
 
   <!-- 14B. Android Add Music Sheet (扫描音乐 + 关联文件夹) -->
-  <div id="sheet-add-music-android" class="fixed left-3 right-3 bottom-3 z-50 liquid-sheet rounded-[34px] translate-y-[115%] transition-transform duration-300 max-w-xl mx-auto p-5 flex flex-col max-h-[82vh]" style="padding-bottom: calc(var(--safe-bottom) + 22px);">
+  <div id="sheet-add-music-android" class="fixed left-3 right-3 bottom-3 z-50 liquid-sheet rounded-[34px] translate-y-[115%] transition-transform duration-300 max-w-xl mx-auto p-5 pb-3.5 flex flex-col max-h-[82vh]">
     <button type="button" class="sheet-grip mx-auto mb-3 shrink-0" aria-label="拖动面板，双击复位" title="拖动面板，双击复位"></button>
     <div class="flex items-center justify-between pb-3 border-b border-white/10 shrink-0">
       <div>
@@ -648,7 +667,7 @@
   </div>
 
   <!-- 15. Shared Sort Mode Sheet (Library & Playlist) -->
-  <div id="sheet-sort-menu" class="fixed left-3 right-3 bottom-3 z-50 liquid-sheet rounded-[34px] translate-y-[115%] transition-transform duration-300 max-w-xl mx-auto p-5 space-y-3" style="padding-bottom: calc(var(--safe-bottom) + 22px);">
+  <div id="sheet-sort-menu" class="fixed left-3 right-3 bottom-3 z-50 liquid-sheet rounded-[34px] translate-y-[115%] transition-transform duration-300 max-w-xl mx-auto p-5 space-y-3">
     <button type="button" class="sheet-grip mx-auto" aria-label="拖动面板，双击复位" title="拖动面板，双击复位"></button>
     <div class="flex items-center justify-between pb-1">
       <h3 id="sort-sheet-title" class="text-base font-bold text-white">排序方式</h3>
@@ -699,14 +718,14 @@
   </div>
 
   <!-- 16. Canvas Mode Unified Floating Subview Sheet (Albums / Artists / Playlists / Stats / Settings) -->
-  <div id="sheet-canvas-subview" class="fixed left-3 right-3 bottom-3 z-50 liquid-sheet rounded-[34px] translate-y-[115%] transition-transform duration-300 max-w-xl mx-auto p-5 flex flex-col max-h-[80vh]" style="padding-bottom: calc(var(--safe-bottom) + 20px);">
+  <div id="sheet-canvas-subview" class="fixed left-3 right-3 bottom-3 z-50 liquid-sheet rounded-[34px] translate-y-[115%] transition-transform duration-300 max-w-xl mx-auto p-5 pb-3.5 flex flex-col max-h-[80vh]">
     <button type="button" class="sheet-grip mx-auto mb-3 shrink-0" aria-label="拖动面板，双击复位" title="拖动面板，双击复位"></button>
     <div id="canvas-subview-header" class="flex items-center justify-between gap-2 pb-3 border-b border-white/10 shrink-0"></div>
     <div id="canvas-subview-body" class="flex-1 overflow-y-auto no-scrollbar pt-3 space-y-2"></div>
   </div>
 
   <!-- 17. iPod Music Flow DIY Sheet (Wheel FX / Top Lyric Exit FX / Landscape Cover Style) -->
-  <div id="sheet-cf-diy" class="fixed left-3 right-3 bottom-3 z-50 liquid-sheet rounded-[34px] translate-y-[115%] transition-transform duration-300 max-w-xl mx-auto p-5 flex flex-col max-h-[82vh]" style="padding-bottom: calc(var(--safe-bottom) + 20px);" aria-label="iPod 音乐流 DIY 设置">
+  <div id="sheet-cf-diy" class="fixed left-3 right-3 bottom-3 z-50 liquid-sheet rounded-[34px] translate-y-[115%] transition-transform duration-300 max-w-xl mx-auto p-5 pb-3.5 flex flex-col max-h-[82vh]" aria-label="iPod 音乐流 DIY 设置">
     <button type="button" class="sheet-grip mx-auto mb-3 shrink-0" aria-label="拖动面板，双击复位" title="拖动面板，双击复位"></button>
     <div class="flex items-center justify-between gap-2 pb-3 border-b border-white/10 shrink-0">
       <div class="flex items-center gap-2 min-w-0">
@@ -877,7 +896,7 @@
   </div>
 
   <!-- 18. iPod Music Flow Quick Jump Index Sheet (A-Z Pinyin / Decade / Source) -->
-  <div id="sheet-cf-index" class="fixed left-3 right-3 bottom-3 z-50 liquid-sheet rounded-[34px] translate-y-[115%] transition-transform duration-300 max-w-xl mx-auto p-5 flex flex-col max-h-[76vh]" style="padding-bottom: calc(var(--safe-bottom) + 18px);" aria-label="大曲库快速跳转索引">
+  <div id="sheet-cf-index" class="fixed left-3 right-3 bottom-3 z-50 liquid-sheet rounded-[34px] translate-y-[115%] transition-transform duration-300 max-w-xl mx-auto p-5 pb-3.5 flex flex-col max-h-[76vh]" aria-label="大曲库快速跳转索引">
     <button type="button" class="sheet-grip mx-auto mb-3 shrink-0" aria-label="拖动面板，双击复位" title="拖动面板，双击复位"></button>
     <div class="flex items-center justify-between gap-2 pb-3 border-b border-white/10 shrink-0">
       <div class="min-w-0">
@@ -894,7 +913,7 @@
   </div>
 
   <!-- 19. Library Health Check & Batch Metadata / Source Repair Sheet (#9) -->
-  <div id="sheet-library-health" class="fixed left-3 right-3 bottom-3 z-50 liquid-sheet rounded-[34px] translate-y-[115%] transition-transform duration-300 max-w-xl mx-auto p-5 flex flex-col max-h-[84vh]" style="padding-bottom: calc(var(--safe-bottom) + 20px);" aria-label="曲库健康体检与元数据补全">
+  <div id="sheet-library-health" class="fixed left-3 right-3 bottom-3 z-50 liquid-sheet rounded-[34px] translate-y-[115%] transition-transform duration-300 max-w-xl mx-auto p-5 pb-3.5 flex flex-col max-h-[84vh]" aria-label="曲库健康体检与元数据补全">
     <button type="button" class="sheet-grip mx-auto mb-3 shrink-0" aria-label="拖动面板，双击复位" title="拖动面板，双击复位"></button>
     <div class="flex items-center justify-between gap-2 pb-3 border-b border-white/10 shrink-0">
       <div class="min-w-0">
@@ -975,7 +994,7 @@
   </div>
 
   <!-- 20. Lyric Annotation / Single-Track Listening Diary Sheet (#11) -->
-  <div id="sheet-lyric-note" class="fixed left-3 right-3 bottom-3 z-50 liquid-sheet rounded-[34px] translate-y-[115%] transition-transform duration-300 max-w-xl mx-auto p-5 flex flex-col max-h-[82vh]" style="padding-bottom: calc(var(--safe-bottom) + 20px);" aria-label="歌词批注与听歌日记">
+  <div id="sheet-lyric-note" class="fixed left-3 right-3 bottom-3 z-50 liquid-sheet rounded-[34px] translate-y-[115%] transition-transform duration-300 max-w-xl mx-auto p-5 pb-3.5 flex flex-col max-h-[82vh]" aria-label="歌词批注与听歌日记">
     <button type="button" class="sheet-grip mx-auto mb-3 shrink-0" aria-label="拖动面板，双击复位" title="拖动面板，双击复位"></button>
     <div class="flex items-center justify-between gap-2 pb-3 border-b border-white/10 shrink-0">
       <div class="min-w-0">
@@ -1019,7 +1038,7 @@
   </div>
 
   <!-- 21. Home Background Wallpaper Sub-Sheet -->
-  <div id="sheet-home-bg-settings" class="fixed left-3 right-3 bottom-3 z-50 liquid-sheet rounded-[34px] translate-y-[115%] transition-transform duration-300 max-w-xl mx-auto p-5 flex flex-col max-h-[82vh]" style="padding-bottom: calc(var(--safe-bottom) + 22px);" aria-label="主页背景设置">
+  <div id="sheet-home-bg-settings" class="fixed left-3 right-3 bottom-3 z-50 liquid-sheet rounded-[34px] translate-y-[115%] transition-transform duration-300 max-w-xl mx-auto p-5 pb-3.5 flex flex-col max-h-[82vh]" aria-label="主页背景设置">
     <button type="button" class="sheet-grip mx-auto mb-3 shrink-0" aria-label="拖动面板，双击复位" title="拖动面板，双击复位"></button>
     <div class="flex items-center justify-between gap-2 pb-3 border-b border-white/10 shrink-0">
       <div class="min-w-0">
@@ -1056,7 +1075,7 @@
   </div>
 
   <!-- 22. Now Playing Background Mode Sub-Sheet -->
-  <div id="sheet-player-bg-settings" class="fixed left-3 right-3 bottom-3 z-50 liquid-sheet rounded-[34px] translate-y-[115%] transition-transform duration-300 max-w-xl mx-auto p-5 flex flex-col max-h-[82vh]" style="padding-bottom: calc(var(--safe-bottom) + 22px);" aria-label="播放页背景设置">
+  <div id="sheet-player-bg-settings" class="fixed left-3 right-3 bottom-3 z-50 liquid-sheet rounded-[34px] translate-y-[115%] transition-transform duration-300 max-w-xl mx-auto p-5 pb-3.5 flex flex-col max-h-[82vh]" aria-label="播放页背景设置">
     <button type="button" class="sheet-grip mx-auto mb-3 shrink-0" aria-label="拖动面板，双击复位" title="拖动面板，双击复位"></button>
     <div class="flex items-center justify-between gap-2 pb-3 border-b border-white/10 shrink-0">
       <div class="min-w-0">
