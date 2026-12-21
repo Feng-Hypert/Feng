@@ -519,32 +519,34 @@
       <button type="button" class="btn-close-sheets fg-adaptive-orb sheet-close" aria-label="关闭"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
     </div>
 
-    <div class="space-y-2">
-      <div class="text-xs text-white/70">摆放方式</div>
-      <div class="grid grid-cols-2 gap-2">
-        <button data-pl-layout="grid" class="pl-layout-btn py-2.5 rounded-xl text-xs font-medium bg-white/20 text-white">网格排列</button>
-        <button data-pl-layout="list" class="pl-layout-btn py-2.5 rounded-xl text-xs font-medium bg-white/8 text-white/75">列表排列</button>
+    <div id="playlist-layout-options" class="space-y-4 overflow-y-auto no-scrollbar min-h-0">
+      <div class="space-y-2">
+        <div class="text-xs text-white/70">摆放方式</div>
+        <div class="grid grid-cols-2 gap-2">
+          <button data-pl-layout="grid" class="pl-layout-btn py-2.5 rounded-xl text-xs font-medium bg-white/20 text-white">网格排列</button>
+          <button data-pl-layout="list" class="pl-layout-btn py-2.5 rounded-xl text-xs font-medium bg-white/8 text-white/75">列表排列</button>
+        </div>
       </div>
-    </div>
 
-    <div class="space-y-2">
-      <div class="text-xs text-white/70">卡片大小</div>
-      <div class="grid grid-cols-3 gap-2">
-        <button data-pl-size="sm" class="pl-size-btn py-2.5 rounded-xl text-xs font-medium bg-white/8 text-white/75">小巧</button>
-        <button data-pl-size="md" class="pl-size-btn py-2.5 rounded-xl text-xs font-medium bg-white/20 text-white">适中</button>
-        <button data-pl-size="lg" class="pl-size-btn py-2.5 rounded-xl text-xs font-medium bg-white/8 text-white/75">大卡片</button>
+      <div class="space-y-2">
+        <div class="text-xs text-white/70">卡片大小</div>
+        <div class="grid grid-cols-3 gap-2">
+          <button data-pl-size="sm" class="pl-size-btn py-2.5 rounded-xl text-xs font-medium bg-white/8 text-white/75">小巧</button>
+          <button data-pl-size="md" class="pl-size-btn py-2.5 rounded-xl text-xs font-medium bg-white/20 text-white">适中</button>
+          <button data-pl-size="lg" class="pl-size-btn py-2.5 rounded-xl text-xs font-medium bg-white/8 text-white/75">大卡片</button>
+        </div>
       </div>
-    </div>
 
-    <div class="space-y-2">
-      <div class="text-xs text-white/70">卡片形状</div>
-      <div class="grid grid-cols-3 gap-2">
-        <button data-pl-shape="rounded" class="pl-shape-btn py-2.5 rounded-xl text-xs font-medium bg-white/20 text-white">圆角矩形</button>
-        <button data-pl-shape="square" class="pl-shape-btn py-2.5 rounded-xl text-xs font-medium bg-white/8 text-white/75">直角方形</button>
-        <button data-pl-shape="circle" class="pl-shape-btn py-2.5 rounded-xl text-xs font-medium bg-white/8 text-white/75">圆形封面</button>
+      <div class="space-y-2">
+        <div class="text-xs text-white/70">卡片形状</div>
+        <div class="grid grid-cols-3 gap-2">
+          <button data-pl-shape="rounded" class="pl-shape-btn py-2.5 rounded-xl text-xs font-medium bg-white/20 text-white">圆角矩形</button>
+          <button data-pl-shape="square" class="pl-shape-btn py-2.5 rounded-xl text-xs font-medium bg-white/8 text-white/75">直角方形</button>
+          <button data-pl-shape="circle" class="pl-shape-btn py-2.5 rounded-xl text-xs font-medium bg-white/8 text-white/75">圆形封面</button>
+        </div>
       </div>
+      <p class="text-[11px] text-white/45 text-center pt-1">提示：长按任意歌单卡片可修改名称与自定义封面</p>
     </div>
-    <p class="text-[11px] text-white/45 text-center pt-1">提示：长按任意歌单卡片可修改名称与自定义封面</p>
   </div>
 
   <!-- 13. Edit Playlist Name & Custom Cover Modal (Long-Press) -->

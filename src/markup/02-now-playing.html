@@ -23,10 +23,6 @@
       </div>
       <div id="np-motion-media-box">
         <img id="np-motion-fill-bg" src="" alt="" />
-        <div id="np-motion-parallax-stage">
-          <img id="np-motion-img" src="" alt="" />
-          <video id="np-motion-video" class="hidden" autoplay loop muted playsinline webkit-playsinline preload="auto"></video>
-        </div>
         <div id="np-motion-beat-glow"></div>
         <div id="np-motion-top-scrim"></div>
       </div>
@@ -80,6 +76,10 @@
       <!-- Interactive Apple Music-Style 3D Cover Showcase Area -->
       <div id="np-cover-swipe-zone" class="flex-1 flex flex-col items-center justify-center min-h-0 py-2">
         <div id="np-cover-3d-stage" class="cover-3d-stage relative flex items-center justify-center cursor-pointer select-none">
+          <div id="np-motion-parallax-stage" aria-hidden="true">
+            <img id="np-motion-img" src="" alt="" />
+            <video id="np-motion-video" class="hidden" autoplay loop muted playsinline webkit-playsinline preload="auto"></video>
+          </div>
           <!-- Apple Music Ambient Album Color-Bleed Backglow -->
           <img id="np-cover-ambient-glow" src="" alt="" aria-hidden="true" class="cover-ambient-glow absolute inset-0 w-full h-full rounded-[36px] object-cover pointer-events-none" />
 

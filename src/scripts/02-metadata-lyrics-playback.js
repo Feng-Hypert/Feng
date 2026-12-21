@@ -1946,6 +1946,8 @@
           const ws = el._ws;
           const we = el._we;
           const p = effectiveTime <= ws ? 0 : effectiveTime >= we ? 1 : (effectiveTime - ws) / Math.max(0.025, we - ws);
+          if (el._lastProgress === p) continue;
+          el._lastProgress = p;
           el.style.setProperty('--wp', p.toFixed(3));
           el.classList.toggle('is-lit', p > 0.08 && p < 0.99);
         }
@@ -1961,7 +1963,7 @@
             cancelAnimationFrame(_npWordSweepRaf);
             _npWordSweepRaf = 0;
           }
-          if (hasWords && _npWordSweepEls.length) {
+          if (isNpOpen && currentNpTabName === 'lyrics' && hasWords && _npWordSweepEls.length) {
             const offset = state.lyricOffsets[state.currentTrackId] || 0;
             paintActiveLyricWordSweep(getPrecisePlaybackTime() + offset);
           }
@@ -1986,6 +1988,13 @@
 
       function renderLyricsList() {
         const container = $('lyrics-scroll-container');
+        // The old nodes and their animation frames belong to the previous rendering.
+        if (lyricScrollAnimRaf) cancelAnimationFrame(lyricScrollAnimRaf);
+        lyricScrollAnimRaf = 0;
+        if (_npWordSweepRaf) cancelAnimationFrame(_npWordSweepRaf);
+        _npWordSweepRaf = 0;
+        _npWordSweepEls = [];
+        _npWordSweepLineIdx = -1;
         applyLyricStyleUI();
         syncLyricTransToggleUI();
         const rawTrack = state.tracks.find((t) => t.id === state.currentTrackId);
@@ -2035,7 +2044,7 @@
           .join('');
 
         cachedLyricLineEls = Array.from(container.querySelectorAll('.lyric-line'));
-        lastLyricPaintedRange = { min: 0, max: cachedLyricLineEls.length - 1 };
+        lastLyricPaintedRange = { min: 0, max: -1 };
 
         // Event delegation on container (tap to seek, 500ms long-press to open #11 Lyric Note diary)
         if (!container.__fengDelegatedClick) {
@@ -2146,18 +2155,19 @@
         const offset = state.lyricOffsets[state.currentTrackId] || 0;
         const effectiveTime = (audio.currentTime || 0) + offset;
 
-        let activeIdx = -1;
-        for (let i = 0; i < state.parsedLyrics.length; i++) {
-          if (effectiveTime >= state.parsedLyrics[i].time) {
-            activeIdx = i;
-          } else {
-            break;
-          }
+        // Parsed lines are time-ordered. For equal timestamps use the last matching line.
+        let lo = 0, hi = state.parsedLyrics.length;
+        while (lo < hi) {
+          const mid = (lo + hi) >>> 1;
+          if (state.parsedLyrics[mid].time <= effectiveTime) lo = mid + 1;
+          else hi = mid;
         }
+        const activeIdx = lo - 1;
+        const showLines = currentNpTabName === 'lyrics' && isNowPlayingOpen();
 
         if (typeof syncCoverFlowWordExitFx === 'function') syncCoverFlowWordExitFx(effectiveTime, Boolean(forceScroll));
         if (activeIdx === state.activeLyricIdx && !forceScroll) {
-          if (_npWordSweepEls.length) paintActiveLyricWordSweep(effectiveTime);
+          if (showLines && _npWordSweepEls.length && !_npWordSweepRaf) paintActiveLyricWordSweep(effectiveTime);
           return;
         }
         const prevIdx = state.activeLyricIdx;
@@ -2181,6 +2191,8 @@
           });
         }
 
+        // Keep the mini card, native lyrics and notes current, but paint the list only on its tab.
+        if (!showLines) return;
         const isBounceMode = (state.diy.lyricStyle || 'focus') === 'bounce';
         const container = $('lyrics-scroll-container');
         const lineEls = cachedLyricLineEls.length ? cachedLyricLineEls : Array.from(container.querySelectorAll('.lyric-line'));
@@ -2192,11 +2204,14 @@
         const baseCenter = activeIdx >= 0 ? activeIdx : 0;
         const newMin = Math.max(0, baseCenter - 7);
         const newMax = Math.min(lineEls.length - 1, baseCenter + 7);
-        const touchMin = forceScroll ? 0 : Math.min(newMin, lastLyricPaintedRange.min, prevIdx >= 0 ? Math.max(0, prevIdx - 7) : newMin);
-        const touchMax = forceScroll ? (lineEls.length - 1) : Math.max(newMax, lastLyricPaintedRange.max, prevIdx >= 0 ? Math.min(lineEls.length - 1, prevIdx + 7) : newMax);
+        // A seek can jump thousands of lines. Visit the old and new neighborhoods only.
+        const previous = lastLyricPaintedRange;
         lastLyricPaintedRange = { min: newMin, max: newMax };
-
-        for (let idx = touchMin; idx <= touchMax; idx++) {
+        const first = previous.max < 0 ? newMin : Math.min(newMin, previous.min);
+        const last = Math.max(previous.max, newMax);
+        for (let idx = first; idx <= last; idx++) {
+          if (idx > previous.max && idx < newMin) idx = newMin;
+          else if (idx > newMax && idx < previous.min) idx = previous.min;
           const el = lineEls[idx];
           if (!el) continue;
           const rel = activeIdx >= 0 ? idx - activeIdx : idx;
@@ -2214,21 +2229,24 @@
             el.style.setProperty('--lyric-stagger-y', '0px');
           }
 
-          const rx = Math.max(-34, Math.min(34, -rel * 11.5));
-          const tz = dist === 0 ? 46 : dist === 1 ? -18 : dist === 2 ? -50 : -Math.min(96, 54 + (dist - 2) * 18);
-          const sc = dist === 0 ? 1.06 : dist === 1 ? 0.965 : dist === 2 ? 0.915 : 0.86;
-          const op = dist === 0 ? 1 : dist === 1 ? 0.58 : dist === 2 ? 0.34 : 0.16;
-          const bl = dist === 0 ? 0 : dist === 1 ? 0.35 : dist === 2 ? 0.95 : 1.65;
-          el.style.setProperty('--lyric-3d-rx', `${rx}deg`);
-          el.style.setProperty('--lyric-3d-tz', `${tz}px`);
-          el.style.setProperty('--lyric-3d-sc', String(sc));
-          el.style.setProperty('--lyric-3d-op', String(op));
-          el.style.setProperty('--lyric-3d-blur', `${bl}px`);
+          if (state.diy.lyric3d) {
+            const rx = Math.max(-34, Math.min(34, -rel * 11.5));
+            const tz = dist === 0 ? 46 : dist === 1 ? -18 : dist === 2 ? -50 : -Math.min(96, 54 + (dist - 2) * 18);
+            const sc = dist === 0 ? 1.06 : dist === 1 ? 0.965 : dist === 2 ? 0.915 : 0.86;
+            const op = dist === 0 ? 1 : dist === 1 ? 0.58 : dist === 2 ? 0.34 : 0.16;
+            const bl = dist === 0 ? 0 : dist === 1 ? 0.35 : dist === 2 ? 0.95 : 1.65;
+            el.style.setProperty('--lyric-3d-rx', `${rx}deg`);
+            el.style.setProperty('--lyric-3d-tz', `${tz}px`);
+            el.style.setProperty('--lyric-3d-sc', String(sc));
+            el.style.setProperty('--lyric-3d-op', String(op));
+            el.style.setProperty('--lyric-3d-blur', `${bl}px`);
+          }
 
-          el.classList.remove('lyric-active', 'lyric-near', 'lyric-far');
+          el.classList.toggle('lyric-active', idx === activeIdx);
+          el.classList.toggle('lyric-near', idx !== activeIdx && dist <= 2);
+          el.classList.toggle('lyric-far', dist > 2);
           const item = state.parsedLyrics[idx];
           if (idx === activeIdx) {
-            el.classList.add('lyric-active');
             const hasWordTimings = Boolean(!isBounceMode && Array.isArray(item?.words) && item.words.length);
             el.classList.toggle('has-word-sync', hasWordTimings);
             if (isBounceMode && (prevIdx !== activeIdx || forceScroll)) {
@@ -2252,12 +2270,10 @@
               _npWordSweepLineIdx = -1;
             }
           } else {
-            el.classList.remove('has-word-sync');
+            el.classList.toggle('has-word-sync', false);
             if (el.querySelector('.lyric-char') || el.querySelector('.lyric-w')) {
               el.innerHTML = buildLyricInnerHtml(item, false, false);
             }
-            if (dist <= 2) el.classList.add('lyric-near');
-            else el.classList.add('lyric-far');
           }
         }
         if (activeIdx < 0) {
@@ -3370,6 +3386,7 @@
       // 4-TAB DOCK & NATIVE iOS UITabBar LIQUID GLASS DOCK BRIDGE
       // =========================================================================
       let lastDockWasHidden = false;
+      let lastDockProgressTarget = 'mini';
       function syncNativeDockState() {
         enforceNativeBridgeVisibility();
         const npOpen = !nowPlayingModal.classList.contains('translate-y-full');
@@ -3396,6 +3413,17 @@
         const collapsed = Boolean(state.dockCollapsed && canCollapse);
         document.documentElement.classList.toggle('dock-hidden', hidden);
         document.documentElement.classList.toggle('dock-collapsed', collapsed);
+
+        // Paused audio won't send another timeupdate when a hidden progress indicator returns.
+        const progressTarget = anyMultiSelect ? 'hidden'
+          : canvasImmersive ? state.libViewMode
+          : isLandscapeSideDock && collapsed ? 'ring' : 'mini';
+        if (progressTarget !== lastDockProgressTarget) {
+          lastDockProgressTarget = progressTarget;
+          if (!anyMultiSelect && !npOpen && !state.isSeeking) {
+            window.__fengSyncProgressVisualNow?.();
+          }
+        }
         const activeDockTab = ['library', 'playlists', 'stats', 'diy'].includes(state.activeView) ? state.activeView : 'library';
         document.querySelectorAll('#bottom-tab-dock .dock-nav-btn').forEach((btn) => {
           btn.classList.toggle('is-active-tab', btn.dataset.nav === activeDockTab);

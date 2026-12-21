@@ -548,6 +548,26 @@
       pointer-events: none;
       transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 0.36s !important;
     }
+    /* Prime the full viewport rather than a strip just beyond the bottom edge.
+       Non-zero opacity keeps the layer eligible for rasterization. */
+    #now-playing-modal.np-priming {
+      transition: none !important;
+      opacity: 0.006;
+      will-change: transform;
+    }
+    #now-playing-modal.np-priming:not(.translate-y-full) {
+      transform: translate3d(0, 0, 0);
+    }
+    #now-playing-modal.np-priming #np-motion-backdrop {
+      transition: none;
+    }
+    #now-playing-modal.np-entering {
+      animation: npAndroidEnter 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    @keyframes npAndroidEnter {
+      from { transform: translate3d(0, 100%, 0); }
+      to { transform: translate3d(0, 0, 0); }
+    }
     #now-playing-modal.translate-y-full *,
     #eq-fullscreen-modal.translate-y-full * {
       animation-play-state: paused !important;
@@ -612,6 +632,65 @@
     }
     .liquid-pill:active {
       transform: scale(0.95);
+    }
+
+    /* The resting tab remains native to the rail. Lift a translucent lens while touching it. */
+    .glass-selector {
+      position: relative;
+      isolation: isolate;
+      touch-action: pan-y;
+      -webkit-touch-callout: none;
+    }
+    .glass-selector.liquid-pill:active { transform: none; }
+    .glass-selector > button { position: relative; z-index: 1; }
+    .glass-selector-lens {
+      position: absolute;
+      border-radius: 999px;
+      pointer-events: none;
+      opacity: 0;
+    }
+    .glass-selector-lens::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      background:
+        radial-gradient(ellipse at 50% 115%, rgba(var(--fg-accent-glow-rgb), .72), transparent 65%),
+        linear-gradient(155deg, rgba(255,255,255,.56), rgba(255,255,255,.10) 45%, rgba(200,233,255,.28));
+      box-shadow: inset 0 1px 1px #fff, inset 0 -1.4px 1px rgba(255,255,255,.8),
+        inset 2px 0 3px rgba(118,230,255,.75), inset -2px 0 3px rgba(255,174,204,.55),
+        0 4px 12px rgba(0,0,0,.22), 0 0 0 .6px rgba(0,0,0,.22);
+      -webkit-backdrop-filter: saturate(185%) blur(7px);
+      backdrop-filter: saturate(185%) blur(7px);
+      transition: transform .22s cubic-bezier(.2,1.6,.4,1);
+    }
+    .glass-selector.is-tracking .glass-selector-lens { opacity: 1; }
+    .glass-selector.is-tracking .glass-selector-lens::before { transform: scale(1.1,1.44); }
+    #bottom-tab-dock-pill.is-tracking .glass-selector-lens::before { transform: scale(1.13,1.29); }
+    .glass-selector.is-settling .glass-selector-lens {
+      opacity: 0;
+      transition: transform .22s cubic-bezier(.2,1.3,.3,1), opacity .14s .06s;
+    }
+    .glass-selector.is-tracking > button,
+    html #bottom-tab-dock #bottom-tab-dock-pill.is-tracking > .dock-nav-btn {
+      background: transparent !important;
+      box-shadow: none !important;
+      color: rgba(255,255,255,.8) !important;
+    }
+    .glass-selector.is-tracking > button.glass-preview,
+    html #bottom-tab-dock #bottom-tab-dock-pill.is-tracking > .dock-nav-btn.glass-preview {
+      color: #fff !important;
+      text-shadow: 0 1px 4px rgba(0,0,0,.6);
+      transform: scale(1.1);
+    }
+    @media (orientation: landscape) and (max-height: 520px) {
+      #bottom-tab-dock-pill.glass-selector { touch-action: pan-x; }
+      #bottom-tab-dock-pill.is-tracking .glass-selector-lens::before { transform: scale(1.44,1.17); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .glass-selector .glass-selector-lens::before, .glass-selector.is-settling .glass-selector-lens {
+        transition: none;
+      }
     }
 
     /* Floating Liquid Glass Capsule Mini-Player Dock */
@@ -1755,6 +1834,14 @@
     }
 
     /* Playlist Swipe-Left Delete Card */
+    #sheet-playlist-layout {
+      display: flex;
+      flex-direction: column;
+      max-height: calc(100% - var(--safe-top, 0px) - 28px);
+    }
+    #sheet-playlist-layout > :nth-child(2) { flex-shrink: 0; }
+    #playlist-layout-options, #playlist-recovery-list { overscroll-behavior: contain; }
+
     .pl-swipe-wrap {
       position: relative;
       overflow: hidden;
@@ -2361,68 +2448,42 @@
       0% { transform: translate3d(0, 0, 0) scale(0.95); }
       100% { transform: translate3d(-8vw, 9vh, 0) scale(1.14); }
     }
+    /* Only the ambient wash bleeds beyond the viewport. The artwork lives
+       inside the flexible space between the safe-area header and controls. */
     #np-motion-fill-bg {
-      display: none;
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      filter: blur(26px) saturate(1.15);
+      transform: scale(1.16);
+      opacity: .63;
     }
     #np-motion-parallax-stage {
+      display: none;
       position: absolute;
-      inset: -16px;
-      transform-origin: center center;
-      transform: translate3d(0, 0, 0) scale(1.03);
-      will-change: transform;
-    }
-    #np-motion-img {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      object-position: center 42%;
-      transition: filter 0.45s ease, transform 0.45s ease;
-    }
-    #np-motion-parallax-stage.has-shifted-video #np-motion-img {
-      object-position: center top;
-      filter: blur(28px) saturate(1.08);
-      transform: scale(1.16);
-      transform-origin: center top;
-    }
-    #np-motion-video {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      object-position: center 50%;
-      transform-origin: center center;
-      opacity: 0;
-      transition: opacity 0.58s cubic-bezier(0.22, 1, 0.36, 1);
+      inset: 0 -10px;
       pointer-events: none;
     }
-    /* Portrait 3:4 tall animated covers (e.g. Apple Music motionDetailTall):
-       avoid object-fit:cover zero-slack vertical pinning near the Dynamic Island */
-    #np-motion-video.is-aspect-tall {
-      top: calc(var(--safe-top, 44px) + clamp(24px, 4.4vh, 42px));
-      bottom: auto;
-      height: auto;
-      min-height: 56%;
-      object-fit: cover;
-      object-position: center 50%;
-      -webkit-mask-image: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.58) 5%, #000 10%, #000 84%, rgba(0, 0, 0, 0.42) 94%, transparent 100%);
-      mask-image: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.58) 5%, #000 10%, #000 84%, rgba(0, 0, 0, 0.42) 94%, transparent 100%);
+    #now-playing-modal.is-motion-poster #np-motion-parallax-stage {
+      display: block;
+      will-change: transform;
     }
-    /* Portrait 1:1 square animated covers: zero side-crop & optically centered between top bar and title */
-    #np-motion-video.is-aspect-square {
-      top: calc(var(--safe-top, 44px) + clamp(46px, 7.6vh, 72px));
-      bottom: auto;
-      height: auto;
-      object-fit: cover;
-      object-position: center 50%;
-      -webkit-mask-image: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.62) 5%, #000 11%, #000 84%, rgba(0, 0, 0, 0.36) 94%, transparent 100%);
-      mask-image: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.62) 5%, #000 11%, #000 84%, rgba(0, 0, 0, 0.36) 94%, transparent 100%);
+    #now-playing-modal.is-motion-poster:not(.is-lyrics-tab) #np-particles-canvas {
+      z-index: 11;
     }
-    #np-motion-video.is-ready {
-      opacity: 1;
+    #np-motion-img, #np-motion-video {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      object-position: center;
+      transition: opacity .42s ease;
     }
+    #np-motion-video, #np-motion-parallax-stage.has-video #np-motion-img { opacity: 0; }
+    #np-motion-video.is-ready { opacity: 1; }
     #np-motion-beat-glow {
       position: absolute;
       inset: 0;
@@ -2451,7 +2512,8 @@
     #now-playing-modal.is-motion-poster #np-cover-3d-card {
       width: 100%;
       height: 100%;
-      min-height: 36vh;
+      min-height: 0;
+      flex: 1 1 auto;
       transform: none !important;
     }
     #now-playing-modal.is-motion-poster #np-cover-swipe-zone {
@@ -2468,21 +2530,7 @@
         -webkit-mask-image: linear-gradient(90deg, #000 0%, #000 64%, rgba(0, 0, 0, 0.45) 86%, transparent 100%);
         mask-image: linear-gradient(90deg, #000 0%, #000 64%, rgba(0, 0, 0, 0.45) 86%, transparent 100%);
       }
-      #np-motion-parallax-stage.has-shifted-video #np-motion-img {
-        object-position: center 42%;
-        filter: none;
-        transform: none;
-      }
-      #np-motion-video.is-aspect-tall,
-      #np-motion-video.is-aspect-square {
-        inset: 0;
-        top: 0;
-        bottom: 0;
-        height: 100%;
-        min-height: 0;
-        -webkit-mask-image: none;
-        mask-image: none;
-      }
+      #np-motion-parallax-stage { inset: 0 6px; }
       #now-playing-modal.is-motion-poster #np-panel-cover {
         max-width: 100% !important;
         width: 100% !important;
@@ -5044,15 +5092,9 @@
       border-radius: 9999px;
       padding: 1.25px;
       background: conic-gradient(
-        from 0deg,
-        rgba(56, 189, 248, 0.03) 0deg,
-        rgba(56, 189, 248, 0.08) 115deg,
-        rgba(56, 189, 248, 0.44) 172deg,
-        rgba(94, 234, 212, 0.50) 205deg,
-        rgba(255, 255, 255, 0.40) 225deg,
-        rgba(129, 140, 248, 0.34) 260deg,
-        rgba(56, 189, 248, 0.04) 315deg,
-        rgba(56, 189, 248, 0.03) 360deg
+        transparent 10%, rgba(var(--fg-accent-glow-rgb), .24) 35%,
+        var(--fg-accent-solid) 48%, white 52%, var(--fg-accent-solid) 56%,
+        transparent 71%, rgba(255,255,255,.4) 87%, transparent 98%
       );
       -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
       -webkit-mask-composite: xor;
@@ -5061,7 +5103,30 @@
       pointer-events: none;
       animation: canvasRimOrbit 4.8s linear infinite;
       animation-delay: var(--rim-delay, 0s);
-      opacity: 0.56;
+      opacity: .94;
+    }
+    .cf-dock-btn:nth-last-child(2) { --rim-delay: -1.6s; }
+    .cf-dock-btn:last-child { --rim-delay: -3.2s; }
+    #btn-canvas-np::before { inset: 0; }
+    #canvas-spine-transport > button { overflow: hidden; }
+    #canvas-spine-transport > button::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(115deg, transparent 26%, rgba(255,255,255,.36), transparent 72%);
+      pointer-events: none;
+      animation: spineGlint 4.8s ease-in-out infinite;
+    }
+    #btn-canvas-playpause::after { animation-delay: .18s; }
+    #btn-canvas-next::after { animation-delay: .36s; }
+    @keyframes spineGlint {
+      0%, 58% { transform: translateX(-110%); }
+      86%, 100% { transform: translateX(110%); }
+    }
+    body.is-np-open .canvas-spine-glow-ring::before,
+    body.is-np-open #canvas-spine-transport > button::after { animation-play-state: paused; }
+    @media (prefers-reduced-motion: reduce) {
+      .canvas-spine-glow-ring::before, #canvas-spine-transport > button::after { animation: none; }
     }
     @keyframes canvasRimOrbit {
       0% { transform: rotate(0deg); }
@@ -6718,7 +6783,7 @@
 
           <div class="flex-1 min-h-[4px]"></div>
 
-          <div id="canvas-spine-transport" class="relative w-[36px] h-[96px] rounded-full bg-white/[0.08] py-1 flex flex-col items-center justify-between shrink-0" aria-label="快捷播放控制">
+          <div id="canvas-spine-transport" class="fg-adaptive-orb relative w-[36px] h-[96px] rounded-full bg-white/[0.08] py-1 flex flex-col items-center justify-between shrink-0" aria-label="快捷播放控制">
             <svg id="canvas-transport-progress-svg" class="pointer-events-none absolute inset-0 w-full h-full overflow-visible" viewBox="0 0 36 96" aria-hidden="true">
               <defs>
                 <linearGradient id="canvasTransportProgGrad" x1="0" y1="0" x2="0" y2="1">
@@ -6743,19 +6808,19 @@
             </button>
           </div>
 
-          <button id="btn-canvas-np" title="打开正在播放" aria-label="打开正在播放">
+          <button id="btn-canvas-np" class="canvas-spine-glow-ring" title="打开正在播放" aria-label="打开正在播放">
             <img id="canvas-np-cover" src="/icon-512.png" alt="" class="w-full h-full object-cover opacity-45" />
           </button>
-          <button id="btn-canvas-search" class="canvas-spine-icon-btn canvas-spine-glow-ring" style="--rim-delay: 0s;" title="搜索" aria-label="搜索">
+          <button id="btn-canvas-search" class="canvas-spine-icon-btn fg-adaptive-orb canvas-spine-glow-ring" style="--rim-delay: 0s;" title="搜索" aria-label="搜索">
             <svg class="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="M20 20l-3.5-3.5"/></svg>
           </button>
-          <button id="btn-canvas-playlists" class="canvas-spine-icon-btn canvas-spine-glow-ring" style="--rim-delay: -1.2s;" title="歌单" aria-label="歌单">
+          <button id="btn-canvas-playlists" class="canvas-spine-icon-btn fg-adaptive-orb canvas-spine-glow-ring" style="--rim-delay: -1.2s;" title="歌单" aria-label="歌单">
             <svg class="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h10M4 18h7m9-4v6m0 0l-2-2m2 2l2-2"/></svg>
           </button>
-          <button id="btn-canvas-diy" class="canvas-spine-icon-btn canvas-spine-glow-ring" style="--rim-delay: -2.4s;" title="外观与设置" aria-label="外观与设置">
+          <button id="btn-canvas-diy" class="canvas-spine-icon-btn fg-adaptive-orb canvas-spine-glow-ring" style="--rim-delay: -2.4s;" title="外观与设置" aria-label="外观与设置">
             <svg class="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><circle cx="12" cy="12" r="3"/></svg>
           </button>
-          <button id="btn-canvas-view-sort" class="canvas-spine-icon-btn canvas-spine-glow-ring fg-accent-text" style="--rim-delay: -3.6s;" title="视图模式与排序" aria-label="视图模式与排序">
+          <button id="btn-canvas-view-sort" class="canvas-spine-icon-btn fg-adaptive-orb canvas-spine-glow-ring fg-accent-text" style="--rim-delay: -3.6s;" title="视图模式与排序" aria-label="视图模式与排序">
             <svg class="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.6"/><rect x="14" y="3" width="7" height="7" rx="1.6"/><rect x="3" y="14" width="7" height="7" rx="1.6"/><path d="M14 15.5h7M14 19.5h4.5"/></svg>
           </button>
         </div>
@@ -7086,13 +7151,13 @@
                 <div id="cf-np-artist" class="text-[10.5px] text-white/55 truncate">点此打开播放页</div>
               </div>
             </div>
-            <button id="btn-cf-dock-view-sort" class="cf-dock-btn" title="视图模式与排序" aria-label="视图模式与排序">
+            <button id="btn-cf-dock-view-sort" class="cf-dock-btn fg-adaptive-orb canvas-spine-glow-ring" title="视图模式与排序" aria-label="视图模式与排序">
               <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.6"/><rect x="14" y="3" width="7" height="7" rx="1.6"/><rect x="3" y="14" width="7" height="7" rx="1.6"/><path d="M14 15.5h7M14 19.5h4.5"/></svg>
             </button>
-            <button id="btn-cf-dock-playlists" class="cf-dock-btn" title="歌单" aria-label="歌单">
+            <button id="btn-cf-dock-playlists" class="cf-dock-btn fg-adaptive-orb canvas-spine-glow-ring" title="歌单" aria-label="歌单">
               <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h10M4 18h7m9-4v6m0 0l-2-2m2 2l2-2"/></svg>
             </button>
-            <button id="btn-cf-dock-diy" class="cf-dock-btn" title="设置" aria-label="设置">
+            <button id="btn-cf-dock-diy" class="cf-dock-btn fg-adaptive-orb canvas-spine-glow-ring" title="设置" aria-label="设置">
               <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><circle cx="12" cy="12" r="3"/></svg>
             </button>
           </div>
@@ -7904,10 +7969,6 @@
       </div>
       <div id="np-motion-media-box">
         <img id="np-motion-fill-bg" src="" alt="" />
-        <div id="np-motion-parallax-stage">
-          <img id="np-motion-img" src="" alt="" />
-          <video id="np-motion-video" class="hidden" autoplay loop muted playsinline webkit-playsinline preload="auto"></video>
-        </div>
         <div id="np-motion-beat-glow"></div>
         <div id="np-motion-top-scrim"></div>
       </div>
@@ -7961,6 +8022,10 @@
       <!-- Interactive Apple Music-Style 3D Cover Showcase Area -->
       <div id="np-cover-swipe-zone" class="flex-1 flex flex-col items-center justify-center min-h-0 py-2">
         <div id="np-cover-3d-stage" class="cover-3d-stage relative flex items-center justify-center cursor-pointer select-none">
+          <div id="np-motion-parallax-stage" aria-hidden="true">
+            <img id="np-motion-img" src="" alt="" />
+            <video id="np-motion-video" class="hidden" autoplay loop muted playsinline webkit-playsinline preload="auto"></video>
+          </div>
           <!-- Apple Music Ambient Album Color-Bleed Backglow -->
           <img id="np-cover-ambient-glow" src="" alt="" aria-hidden="true" class="cover-ambient-glow absolute inset-0 w-full h-full rounded-[36px] object-cover pointer-events-none" />
 
@@ -8746,32 +8811,34 @@
       <button type="button" class="btn-close-sheets fg-adaptive-orb sheet-close" aria-label="关闭"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
     </div>
 
-    <div class="space-y-2">
-      <div class="text-xs text-white/70">摆放方式</div>
-      <div class="grid grid-cols-2 gap-2">
-        <button data-pl-layout="grid" class="pl-layout-btn py-2.5 rounded-xl text-xs font-medium bg-white/20 text-white">网格排列</button>
-        <button data-pl-layout="list" class="pl-layout-btn py-2.5 rounded-xl text-xs font-medium bg-white/8 text-white/75">列表排列</button>
+    <div id="playlist-layout-options" class="space-y-4 overflow-y-auto no-scrollbar min-h-0">
+      <div class="space-y-2">
+        <div class="text-xs text-white/70">摆放方式</div>
+        <div class="grid grid-cols-2 gap-2">
+          <button data-pl-layout="grid" class="pl-layout-btn py-2.5 rounded-xl text-xs font-medium bg-white/20 text-white">网格排列</button>
+          <button data-pl-layout="list" class="pl-layout-btn py-2.5 rounded-xl text-xs font-medium bg-white/8 text-white/75">列表排列</button>
+        </div>
       </div>
-    </div>
 
-    <div class="space-y-2">
-      <div class="text-xs text-white/70">卡片大小</div>
-      <div class="grid grid-cols-3 gap-2">
-        <button data-pl-size="sm" class="pl-size-btn py-2.5 rounded-xl text-xs font-medium bg-white/8 text-white/75">小巧</button>
-        <button data-pl-size="md" class="pl-size-btn py-2.5 rounded-xl text-xs font-medium bg-white/20 text-white">适中</button>
-        <button data-pl-size="lg" class="pl-size-btn py-2.5 rounded-xl text-xs font-medium bg-white/8 text-white/75">大卡片</button>
+      <div class="space-y-2">
+        <div class="text-xs text-white/70">卡片大小</div>
+        <div class="grid grid-cols-3 gap-2">
+          <button data-pl-size="sm" class="pl-size-btn py-2.5 rounded-xl text-xs font-medium bg-white/8 text-white/75">小巧</button>
+          <button data-pl-size="md" class="pl-size-btn py-2.5 rounded-xl text-xs font-medium bg-white/20 text-white">适中</button>
+          <button data-pl-size="lg" class="pl-size-btn py-2.5 rounded-xl text-xs font-medium bg-white/8 text-white/75">大卡片</button>
+        </div>
       </div>
-    </div>
 
-    <div class="space-y-2">
-      <div class="text-xs text-white/70">卡片形状</div>
-      <div class="grid grid-cols-3 gap-2">
-        <button data-pl-shape="rounded" class="pl-shape-btn py-2.5 rounded-xl text-xs font-medium bg-white/20 text-white">圆角矩形</button>
-        <button data-pl-shape="square" class="pl-shape-btn py-2.5 rounded-xl text-xs font-medium bg-white/8 text-white/75">直角方形</button>
-        <button data-pl-shape="circle" class="pl-shape-btn py-2.5 rounded-xl text-xs font-medium bg-white/8 text-white/75">圆形封面</button>
+      <div class="space-y-2">
+        <div class="text-xs text-white/70">卡片形状</div>
+        <div class="grid grid-cols-3 gap-2">
+          <button data-pl-shape="rounded" class="pl-shape-btn py-2.5 rounded-xl text-xs font-medium bg-white/20 text-white">圆角矩形</button>
+          <button data-pl-shape="square" class="pl-shape-btn py-2.5 rounded-xl text-xs font-medium bg-white/8 text-white/75">直角方形</button>
+          <button data-pl-shape="circle" class="pl-shape-btn py-2.5 rounded-xl text-xs font-medium bg-white/8 text-white/75">圆形封面</button>
+        </div>
       </div>
+      <p class="text-[11px] text-white/45 text-center pt-1">提示：长按任意歌单卡片可修改名称与自定义封面</p>
     </div>
-    <p class="text-[11px] text-white/45 text-center pt-1">提示：长按任意歌单卡片可修改名称与自定义封面</p>
   </div>
 
   <!-- 13. Edit Playlist Name & Custom Cover Modal (Long-Press) -->
@@ -12686,6 +12753,8 @@
           const ws = el._ws;
           const we = el._we;
           const p = effectiveTime <= ws ? 0 : effectiveTime >= we ? 1 : (effectiveTime - ws) / Math.max(0.025, we - ws);
+          if (el._lastProgress === p) continue;
+          el._lastProgress = p;
           el.style.setProperty('--wp', p.toFixed(3));
           el.classList.toggle('is-lit', p > 0.08 && p < 0.99);
         }
@@ -12701,7 +12770,7 @@
             cancelAnimationFrame(_npWordSweepRaf);
             _npWordSweepRaf = 0;
           }
-          if (hasWords && _npWordSweepEls.length) {
+          if (isNpOpen && currentNpTabName === 'lyrics' && hasWords && _npWordSweepEls.length) {
             const offset = state.lyricOffsets[state.currentTrackId] || 0;
             paintActiveLyricWordSweep(getPrecisePlaybackTime() + offset);
           }
@@ -12726,6 +12795,13 @@
 
       function renderLyricsList() {
         const container = $('lyrics-scroll-container');
+        // The old nodes and their animation frames belong to the previous rendering.
+        if (lyricScrollAnimRaf) cancelAnimationFrame(lyricScrollAnimRaf);
+        lyricScrollAnimRaf = 0;
+        if (_npWordSweepRaf) cancelAnimationFrame(_npWordSweepRaf);
+        _npWordSweepRaf = 0;
+        _npWordSweepEls = [];
+        _npWordSweepLineIdx = -1;
         applyLyricStyleUI();
         syncLyricTransToggleUI();
         const rawTrack = state.tracks.find((t) => t.id === state.currentTrackId);
@@ -12775,7 +12851,7 @@
           .join('');
 
         cachedLyricLineEls = Array.from(container.querySelectorAll('.lyric-line'));
-        lastLyricPaintedRange = { min: 0, max: cachedLyricLineEls.length - 1 };
+        lastLyricPaintedRange = { min: 0, max: -1 };
 
         // Event delegation on container (tap to seek, 500ms long-press to open #11 Lyric Note diary)
         if (!container.__fengDelegatedClick) {
@@ -12886,18 +12962,19 @@
         const offset = state.lyricOffsets[state.currentTrackId] || 0;
         const effectiveTime = (audio.currentTime || 0) + offset;
 
-        let activeIdx = -1;
-        for (let i = 0; i < state.parsedLyrics.length; i++) {
-          if (effectiveTime >= state.parsedLyrics[i].time) {
-            activeIdx = i;
-          } else {
-            break;
-          }
+        // Parsed lines are time-ordered. For equal timestamps use the last matching line.
+        let lo = 0, hi = state.parsedLyrics.length;
+        while (lo < hi) {
+          const mid = (lo + hi) >>> 1;
+          if (state.parsedLyrics[mid].time <= effectiveTime) lo = mid + 1;
+          else hi = mid;
         }
+        const activeIdx = lo - 1;
+        const showLines = currentNpTabName === 'lyrics' && isNowPlayingOpen();
 
         if (typeof syncCoverFlowWordExitFx === 'function') syncCoverFlowWordExitFx(effectiveTime, Boolean(forceScroll));
         if (activeIdx === state.activeLyricIdx && !forceScroll) {
-          if (_npWordSweepEls.length) paintActiveLyricWordSweep(effectiveTime);
+          if (showLines && _npWordSweepEls.length && !_npWordSweepRaf) paintActiveLyricWordSweep(effectiveTime);
           return;
         }
         const prevIdx = state.activeLyricIdx;
@@ -12921,6 +12998,8 @@
           });
         }
 
+        // Keep the mini card, native lyrics and notes current, but paint the list only on its tab.
+        if (!showLines) return;
         const isBounceMode = (state.diy.lyricStyle || 'focus') === 'bounce';
         const container = $('lyrics-scroll-container');
         const lineEls = cachedLyricLineEls.length ? cachedLyricLineEls : Array.from(container.querySelectorAll('.lyric-line'));
@@ -12932,11 +13011,14 @@
         const baseCenter = activeIdx >= 0 ? activeIdx : 0;
         const newMin = Math.max(0, baseCenter - 7);
         const newMax = Math.min(lineEls.length - 1, baseCenter + 7);
-        const touchMin = forceScroll ? 0 : Math.min(newMin, lastLyricPaintedRange.min, prevIdx >= 0 ? Math.max(0, prevIdx - 7) : newMin);
-        const touchMax = forceScroll ? (lineEls.length - 1) : Math.max(newMax, lastLyricPaintedRange.max, prevIdx >= 0 ? Math.min(lineEls.length - 1, prevIdx + 7) : newMax);
+        // A seek can jump thousands of lines. Visit the old and new neighborhoods only.
+        const previous = lastLyricPaintedRange;
         lastLyricPaintedRange = { min: newMin, max: newMax };
-
-        for (let idx = touchMin; idx <= touchMax; idx++) {
+        const first = previous.max < 0 ? newMin : Math.min(newMin, previous.min);
+        const last = Math.max(previous.max, newMax);
+        for (let idx = first; idx <= last; idx++) {
+          if (idx > previous.max && idx < newMin) idx = newMin;
+          else if (idx > newMax && idx < previous.min) idx = previous.min;
           const el = lineEls[idx];
           if (!el) continue;
           const rel = activeIdx >= 0 ? idx - activeIdx : idx;
@@ -12954,21 +13036,24 @@
             el.style.setProperty('--lyric-stagger-y', '0px');
           }
 
-          const rx = Math.max(-34, Math.min(34, -rel * 11.5));
-          const tz = dist === 0 ? 46 : dist === 1 ? -18 : dist === 2 ? -50 : -Math.min(96, 54 + (dist - 2) * 18);
-          const sc = dist === 0 ? 1.06 : dist === 1 ? 0.965 : dist === 2 ? 0.915 : 0.86;
-          const op = dist === 0 ? 1 : dist === 1 ? 0.58 : dist === 2 ? 0.34 : 0.16;
-          const bl = dist === 0 ? 0 : dist === 1 ? 0.35 : dist === 2 ? 0.95 : 1.65;
-          el.style.setProperty('--lyric-3d-rx', `${rx}deg`);
-          el.style.setProperty('--lyric-3d-tz', `${tz}px`);
-          el.style.setProperty('--lyric-3d-sc', String(sc));
-          el.style.setProperty('--lyric-3d-op', String(op));
-          el.style.setProperty('--lyric-3d-blur', `${bl}px`);
+          if (state.diy.lyric3d) {
+            const rx = Math.max(-34, Math.min(34, -rel * 11.5));
+            const tz = dist === 0 ? 46 : dist === 1 ? -18 : dist === 2 ? -50 : -Math.min(96, 54 + (dist - 2) * 18);
+            const sc = dist === 0 ? 1.06 : dist === 1 ? 0.965 : dist === 2 ? 0.915 : 0.86;
+            const op = dist === 0 ? 1 : dist === 1 ? 0.58 : dist === 2 ? 0.34 : 0.16;
+            const bl = dist === 0 ? 0 : dist === 1 ? 0.35 : dist === 2 ? 0.95 : 1.65;
+            el.style.setProperty('--lyric-3d-rx', `${rx}deg`);
+            el.style.setProperty('--lyric-3d-tz', `${tz}px`);
+            el.style.setProperty('--lyric-3d-sc', String(sc));
+            el.style.setProperty('--lyric-3d-op', String(op));
+            el.style.setProperty('--lyric-3d-blur', `${bl}px`);
+          }
 
-          el.classList.remove('lyric-active', 'lyric-near', 'lyric-far');
+          el.classList.toggle('lyric-active', idx === activeIdx);
+          el.classList.toggle('lyric-near', idx !== activeIdx && dist <= 2);
+          el.classList.toggle('lyric-far', dist > 2);
           const item = state.parsedLyrics[idx];
           if (idx === activeIdx) {
-            el.classList.add('lyric-active');
             const hasWordTimings = Boolean(!isBounceMode && Array.isArray(item?.words) && item.words.length);
             el.classList.toggle('has-word-sync', hasWordTimings);
             if (isBounceMode && (prevIdx !== activeIdx || forceScroll)) {
@@ -12992,12 +13077,10 @@
               _npWordSweepLineIdx = -1;
             }
           } else {
-            el.classList.remove('has-word-sync');
+            el.classList.toggle('has-word-sync', false);
             if (el.querySelector('.lyric-char') || el.querySelector('.lyric-w')) {
               el.innerHTML = buildLyricInnerHtml(item, false, false);
             }
-            if (dist <= 2) el.classList.add('lyric-near');
-            else el.classList.add('lyric-far');
           }
         }
         if (activeIdx < 0) {
@@ -14110,6 +14193,7 @@
       // 4-TAB DOCK & NATIVE iOS UITabBar LIQUID GLASS DOCK BRIDGE
       // =========================================================================
       let lastDockWasHidden = false;
+      let lastDockProgressTarget = 'mini';
       function syncNativeDockState() {
         enforceNativeBridgeVisibility();
         const npOpen = !nowPlayingModal.classList.contains('translate-y-full');
@@ -14136,6 +14220,17 @@
         const collapsed = Boolean(state.dockCollapsed && canCollapse);
         document.documentElement.classList.toggle('dock-hidden', hidden);
         document.documentElement.classList.toggle('dock-collapsed', collapsed);
+
+        // Paused audio won't send another timeupdate when a hidden progress indicator returns.
+        const progressTarget = anyMultiSelect ? 'hidden'
+          : canvasImmersive ? state.libViewMode
+          : isLandscapeSideDock && collapsed ? 'ring' : 'mini';
+        if (progressTarget !== lastDockProgressTarget) {
+          lastDockProgressTarget = progressTarget;
+          if (!anyMultiSelect && !npOpen && !state.isSeeking) {
+            window.__fengSyncProgressVisualNow?.();
+          }
+        }
         const activeDockTab = ['library', 'playlists', 'stats', 'diy'].includes(state.activeView) ? state.activeView : 'library';
         document.querySelectorAll('#bottom-tab-dock .dock-nav-btn').forEach((btn) => {
           btn.classList.toggle('is-active-tab', btn.dataset.nav === activeDockTab);
@@ -15210,7 +15305,7 @@
         else renderLibrary();
       }
 
-      function syncMultiSelectBar() {
+      function syncMultiSelectBar(knownTotal) {
         const bar = $('library-multiselect-bar');
         const msBtn = $('btn-lib-multiselect');
         const orderBar = $('library-custom-order-bar');
@@ -15237,10 +15332,11 @@
           msBtn.classList.toggle('text-zinc-950', state.multiSelectMode);
           msBtn.classList.toggle('text-sky-200', !state.multiSelectMode);
         }
+        if (!state.multiSelectMode) return;
         const countEl = $('ms-selected-count');
         const allBtn = $('btn-ms-select-all');
         if (state.libTab === 'albums' || state.libTab === 'artists') {
-          const total = getActiveGroupList().length;
+          const total = knownTotal ?? getActiveGroupList().length;
           const unit = state.libTab === 'albums' ? '张专辑' : '位歌手';
           if (countEl) countEl.textContent = `已选 ${state.selectedGroupKeys.size} ${unit}`;
           if (allBtn) {
@@ -15248,7 +15344,7 @@
             allBtn.textContent = allSelected ? '取消全选' : '全选';
           }
         } else {
-          const activeTotal = getActiveLibraryTracks().length;
+          const activeTotal = knownTotal ?? getActiveLibraryTracks().length;
           if (countEl) countEl.textContent = `已选 ${state.selectedTrackIds.size} 首`;
           if (allBtn) {
             const allSelected = activeTotal > 0 && state.selectedTrackIds.size === activeTotal;
@@ -15591,7 +15687,7 @@
           return;
         }
 
-        syncMultiSelectBar();
+        syncMultiSelectBar(tracks.length);
         syncSortButtonsUI();
         const isReordering = state.libCustomEditing && state.sortMode === 'custom' && !state.multiSelectMode;
         if (!isReordering) {
@@ -15764,8 +15860,9 @@
         });
       }
 
+      const groupCollator = new Intl.Collator('zh-Hans-CN', { numeric: true, sensitivity: 'base' });
       function compareAlphaAZ(a, b) {
-        return String(a || '').localeCompare(String(b || ''), 'zh-Hans-CN', { numeric: true, sensitivity: 'base' });
+        return groupCollator.compare(String(a || ''), String(b || ''));
       }
 
       function ensureCustomGroupOrder(type, names) {
@@ -15865,10 +15962,45 @@
           : '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path stroke-linecap="round" stroke-linejoin="round" d="M12 2.8l2.85 5.77 6.37.93-4.61 4.49 1.09 6.35L12 17.34l-5.7 3 1.09-6.35L2.78 9.5l6.37-.93L12 2.8z"/></svg>';
       }
 
+      // Keep the grid, scroll position and decoded covers intact when toggling a card.
+      function bindGroupGrid(grid, type) {
+        if (grid._groupClickBound) return;
+        grid._groupClickBound = true;
+        on(grid, 'click', (e) => {
+          const card = e.target.closest('.' + type + '-card');
+          if (!card || !grid.contains(card)) return;
+          const name = card.dataset[type + 'Name'];
+          if (e.target.closest('button')) {
+            if (e.target.closest('.btn-fav-' + type)) {
+              e.stopPropagation();
+              toggleGroupFavorite(type, name);
+            }
+            return;
+          }
+          const check = card.querySelector('.group-selection-check');
+          if (!check || !state.multiSelectMode) {
+            if (!state.libCustomEditing) openGroupDetail(type, name);
+            return;
+          }
+          const checked = !state.selectedGroupKeys.has(name);
+          if (checked) state.selectedGroupKeys.add(name);
+          else state.selectedGroupKeys.delete(name);
+          const favorites = type === 'album' ? state.favoriteAlbums : state.favoriteArtists;
+          card.classList.toggle('fav-gold-ring', !checked && favorites.includes(name));
+          for (const cls of ['ring-2', 'ring-sky-400', 'bg-sky-500/20']) card.classList.toggle(cls, checked);
+          for (const cls of ['bg-sky-400', 'border-sky-400', 'text-zinc-950']) check.classList.toggle(cls, checked);
+          for (const cls of ['border-white/50', 'bg-black/45', 'text-transparent']) check.classList.toggle(cls, !checked);
+          state.msDeleteConfirm = false;
+          const delBtn = $('btn-ms-delete');
+          if (delBtn) delBtn.textContent = '删除';
+          syncMultiSelectBar(grid.childElementCount);
+        });
+      }
+
       function renderAlbums() {
         syncSortButtonsUI();
-        syncMultiSelectBar();
         const albums = getSortedAlbums();
+        syncMultiSelectBar(albums.length);
         const favSet = new Set(state.favoriteAlbums);
         const isMs = state.multiSelectMode && state.libTab === 'albums';
         const isCustom = state.libCustomEditing && !isMs && state.libTab === 'albums';
@@ -15887,7 +16019,7 @@
             <div data-album-name="${escapeHtml(alb.name)}" class="album-card relative clear-liquid-card rounded-3xl p-3 space-y-2.5 cursor-pointer active:scale-[0.98] transition ${isChecked ? 'ring-2 ring-sky-400 bg-sky-500/20' : isFav ? 'fav-gold-ring' : ''}">
               ${
                 isMs
-                  ? `<div class="absolute top-4 left-4 z-10 w-6 h-6 rounded-full border-2 flex items-center justify-center shadow transition ${isChecked ? 'bg-sky-400 border-sky-400 text-zinc-950' : 'border-white/50 bg-black/45 text-transparent'}">
+                  ? `<div class="group-selection-check absolute top-4 left-4 z-10 w-6 h-6 rounded-full border-2 flex items-center justify-center shadow transition ${isChecked ? 'bg-sky-400 border-sky-400 text-zinc-950' : 'border-white/50 bg-black/45 text-transparent'}">
                       <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
                     </div>`
                   : ''
@@ -15914,30 +16046,7 @@
           })
           .join('');
 
-        grid.querySelectorAll('.album-card').forEach((card) => {
-          on(card, 'click', (e) => {
-            if (e.target.closest('button')) return;
-            const name = card.dataset.albumName;
-            if (isMs) {
-              if (state.selectedGroupKeys.has(name)) state.selectedGroupKeys.delete(name);
-              else state.selectedGroupKeys.add(name);
-              state.msDeleteConfirm = false;
-              const delBtn = $('btn-ms-delete');
-              if (delBtn) delBtn.textContent = '删除';
-              syncMultiSelectBar();
-              renderAlbums();
-              return;
-            }
-            if (isCustom) return;
-            openGroupDetail('album', name);
-          });
-        });
-        grid.querySelectorAll('.btn-fav-album').forEach((btn) => {
-          on(btn, 'click', (e) => {
-            e.stopPropagation();
-            toggleGroupFavorite('album', btn.dataset.favAlbum);
-          });
-        });
+        bindGroupGrid(grid, 'album');
         if (isCustom) {
           showToast('长按任意专辑卡片即可拖动排序');
           attachLongPressDragReorder({
@@ -15955,8 +16064,8 @@
 
       function renderArtists() {
         syncSortButtonsUI();
-        syncMultiSelectBar();
         const artists = getSortedArtists();
+        syncMultiSelectBar(artists.length);
         const favSet = new Set(state.favoriteArtists);
         const isMs = state.multiSelectMode && state.libTab === 'artists';
         const isCustom = state.libCustomEditing && !isMs && state.libTab === 'artists';
@@ -15975,7 +16084,7 @@
             <div data-artist-name="${escapeHtml(art.name)}" class="artist-card relative clear-liquid-card rounded-3xl p-3.5 text-center space-y-2.5 cursor-pointer active:scale-[0.98] transition ${isChecked ? 'ring-2 ring-sky-400 bg-sky-500/20' : isFav ? 'fav-gold-ring' : ''}">
               ${
                 isMs
-                  ? `<div class="absolute top-3 left-3 z-10 w-6 h-6 rounded-full border-2 flex items-center justify-center shadow transition ${isChecked ? 'bg-sky-400 border-sky-400 text-zinc-950' : 'border-white/50 bg-black/45 text-transparent'}">
+                  ? `<div class="group-selection-check absolute top-3 left-3 z-10 w-6 h-6 rounded-full border-2 flex items-center justify-center shadow transition ${isChecked ? 'bg-sky-400 border-sky-400 text-zinc-950' : 'border-white/50 bg-black/45 text-transparent'}">
                       <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
                     </div>`
                   : ''
@@ -16001,30 +16110,7 @@
           })
           .join('');
 
-        grid.querySelectorAll('.artist-card').forEach((card) => {
-          on(card, 'click', (e) => {
-            if (e.target.closest('button')) return;
-            const name = card.dataset.artistName;
-            if (isMs) {
-              if (state.selectedGroupKeys.has(name)) state.selectedGroupKeys.delete(name);
-              else state.selectedGroupKeys.add(name);
-              state.msDeleteConfirm = false;
-              const delBtn = $('btn-ms-delete');
-              if (delBtn) delBtn.textContent = '删除';
-              syncMultiSelectBar();
-              renderArtists();
-              return;
-            }
-            if (isCustom) return;
-            openGroupDetail('artist', name);
-          });
-        });
-        grid.querySelectorAll('.btn-fav-artist').forEach((btn) => {
-          on(btn, 'click', (e) => {
-            e.stopPropagation();
-            toggleGroupFavorite('artist', btn.dataset.favArtist);
-          });
-        });
+        bindGroupGrid(grid, 'artist');
         if (isCustom) {
           showToast('长按任意歌手卡片即可拖动排序');
           attachLongPressDragReorder({
@@ -17075,6 +17161,7 @@
                 closeAllBottomSheets();
                 if (isCloudPlaylistObj(plObj) && !plObj._loaded && typeof OnlineBridge.ensurePlaylistLoaded === 'function') {
                   await OnlineBridge.ensurePlaylistLoaded(plObj);
+                  if (!findPlaylistById(plObj.id)) return;
                 }
                 if (state.libViewMode === 'coverflow') {
                   state.cfPlaylistId = plId;
@@ -23255,6 +23342,7 @@
         const plObj = findPlaylistById(plId);
         if (isCloudPlaylistObj(plObj) && !plObj._loaded && typeof OnlineBridge.ensurePlaylistLoaded === 'function') {
           await OnlineBridge.ensurePlaylistLoaded(plObj);
+          if (!findPlaylistById(plObj.id)) return;
         }
         state.cfPlaylistId = plId;
         state.cfTab = 'songs';
@@ -23302,6 +23390,7 @@
           const plObj = findPlaylistById(item.playlistId);
           if (isCloudPlaylistObj(plObj) && !plObj._loaded && typeof OnlineBridge.ensurePlaylistLoaded === 'function') {
             await OnlineBridge.ensurePlaylistLoaded(plObj);
+            if (!findPlaylistById(plObj.id)) return;
           }
           const validIds = (plObj?.trackIds || []).filter((id) => state.tracks.some((t) => t.id === id));
           if (!validIds.length) return showToast('歌单内暂无可播放歌曲');
@@ -26136,18 +26225,18 @@
               : '';
             const trackCountNum = isCloudPl && !pl._loaded ? (pl.kgCount || validTracks.length) : validTracks.length;
 
-            const wrapSwipe = (innerCard) => isCloudPl ? innerCard : `
-              <div data-swipe-pl="${pl.id}" class="pl-swipe-wrap${layout === 'list' ? ' is-list-swipe' : ''}">
+            const wrapSwipe = (innerCard) => `
+              <div data-swipe-pl="${escapeHtml(pl.id)}" class="pl-swipe-wrap${layout === 'list' ? ' is-list-swipe' : ''}">
                 <div class="pl-swipe-actions">
-                  <button data-swipe-cancel="${pl.id}" class="btn-pl-swipe-cancel px-3 py-1.5 rounded-full bg-white/15 hover:bg-white/25 text-xs font-medium text-white whitespace-nowrap">取消</button>
-                  <button data-swipe-delete="${pl.id}" class="btn-pl-swipe-delete px-3.5 py-1.5 rounded-full bg-rose-500 hover:bg-rose-400 text-xs font-semibold text-white shadow-lg whitespace-nowrap">确认删除</button>
+                  <button data-swipe-cancel="${escapeHtml(pl.id)}" class="btn-pl-swipe-cancel px-3 py-1.5 rounded-full bg-white/15 hover:bg-white/25 text-xs font-medium text-white whitespace-nowrap">取消</button>
+                  <button data-swipe-delete="${escapeHtml(pl.id)}" class="btn-pl-swipe-delete px-3.5 py-1.5 rounded-full bg-rose-500 hover:bg-rose-400 text-xs font-semibold text-white shadow-lg whitespace-nowrap">${isCloudPl ? '从本机删除' : '确认删除'}</button>
                 </div>
                 ${innerCard}
               </div>`;
 
             if (layout === 'list') {
               return wrapSwipe(`
-                <div data-playlist-id="${pl.id}" class="playlist-card liquid-panel rounded-3xl p-3 flex items-center justify-between gap-2.5 cursor-pointer active:scale-[0.985] transition select-none">
+                <div data-playlist-id="${escapeHtml(pl.id)}" class="playlist-card liquid-panel rounded-3xl p-3 flex items-center justify-between gap-2.5 cursor-pointer active:scale-[0.985] transition select-none">
                   <div class="flex items-center gap-3 min-w-0 flex-1">
                     ${renderCover(listImgSize)}
                     <div class="min-w-0 flex-1">
@@ -26159,10 +26248,10 @@
                     </div>
                   </div>
                   <div class="flex items-center gap-1.5 shrink-0">
-                    <button data-pl-shuffle="${pl.id}" class="btn-pl-card-shuffle liquid-pill w-8 h-8 rounded-full flex items-center justify-center text-white/85 hover:text-white active:scale-90 transition" aria-label="随机播放">
+                    <button data-pl-shuffle="${escapeHtml(pl.id)}" class="btn-pl-card-shuffle liquid-pill w-8 h-8 rounded-full flex items-center justify-center text-white/85 hover:text-white active:scale-90 transition" aria-label="随机播放">
                       <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path stroke-linecap="round" stroke-linejoin="round" d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>
                     </button>
-                    <button data-pl-play="${pl.id}" class="btn-pl-card-play liquid-pill w-8 h-8 rounded-full flex items-center justify-center text-white hover:text-sky-200 active:scale-90 transition" aria-label="顺序播放">
+                    <button data-pl-play="${escapeHtml(pl.id)}" class="btn-pl-card-play liquid-pill w-8 h-8 rounded-full flex items-center justify-center text-white hover:text-sky-200 active:scale-90 transition" aria-label="顺序播放">
                       <svg class="w-3.5 h-3.5 translate-x-[0.5px]" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
                     </button>
                     <svg class="w-4 h-4 text-white/35 ml-0.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
@@ -26172,17 +26261,17 @@
 
             if (size === 'sm') {
               return wrapSwipe(`
-                <div data-playlist-id="${pl.id}" class="playlist-card liquid-panel rounded-3xl p-2 space-y-1.5 cursor-pointer active:scale-[0.98] transition select-none">
+                <div data-playlist-id="${escapeHtml(pl.id)}" class="playlist-card liquid-panel rounded-3xl p-2 space-y-1.5 cursor-pointer active:scale-[0.98] transition select-none">
                   ${renderCover('w-full aspect-square')}
                   <div class="px-0.5 text-center">
                     <div class="text-[11px] font-bold text-white truncate">${escapeHtml(pl.name)}</div>
                     <div class="flex items-center justify-center gap-1 mt-0.5">${plBadgeHtml}<span class="text-[10px] text-white/55 whitespace-nowrap tabular-nums">${trackCountNum} 首</span></div>
                   </div>
                   <div class="flex items-center justify-center gap-1.5 pt-0.5">
-                    <button data-pl-shuffle="${pl.id}" class="btn-pl-card-shuffle liquid-pill w-6 h-6 rounded-full flex items-center justify-center text-white/85 hover:text-white active:scale-90 transition" aria-label="随机播放">
+                    <button data-pl-shuffle="${escapeHtml(pl.id)}" class="btn-pl-card-shuffle liquid-pill w-6 h-6 rounded-full flex items-center justify-center text-white/85 hover:text-white active:scale-90 transition" aria-label="随机播放">
                       <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path stroke-linecap="round" stroke-linejoin="round" d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>
                     </button>
-                    <button data-pl-play="${pl.id}" class="btn-pl-card-play liquid-pill w-6 h-6 rounded-full flex items-center justify-center text-white hover:text-sky-200 active:scale-90 transition" aria-label="顺序播放">
+                    <button data-pl-play="${escapeHtml(pl.id)}" class="btn-pl-card-play liquid-pill w-6 h-6 rounded-full flex items-center justify-center text-white hover:text-sky-200 active:scale-90 transition" aria-label="顺序播放">
                       <svg class="w-3 h-3 translate-x-[0.5px]" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
                     </button>
                   </div>
@@ -26192,7 +26281,7 @@
             const mdBtnCls = size === 'lg' ? 'w-8 h-8' : 'w-7 h-7';
             const mdIconCls = size === 'lg' ? 'w-3.5 h-3.5' : 'w-3 h-3';
             return wrapSwipe(`
-              <div data-playlist-id="${pl.id}" class="playlist-card liquid-panel rounded-[26px] p-2.5 space-y-2 cursor-pointer active:scale-[0.98] transition select-none">
+              <div data-playlist-id="${escapeHtml(pl.id)}" class="playlist-card liquid-panel rounded-[26px] p-2.5 space-y-2 cursor-pointer active:scale-[0.98] transition select-none">
                 <div class="relative">${renderCover('w-full aspect-square shadow-md shadow-black/25')}</div>
                 <div class="px-1 space-y-1.5">
                   <div class="${size === 'lg' ? 'text-sm' : 'text-[13px]'} font-bold text-white truncate leading-snug">${escapeHtml(pl.name)}</div>
@@ -26202,10 +26291,10 @@
                       <span class="text-[11px] text-white/60 whitespace-nowrap tabular-nums truncate">${trackCountNum} 首</span>
                     </div>
                     <div class="flex items-center gap-1 shrink-0">
-                      <button data-pl-shuffle="${pl.id}" class="btn-pl-card-shuffle liquid-pill ${mdBtnCls} rounded-full flex items-center justify-center text-white/85 hover:text-white active:scale-90 transition" aria-label="随机播放">
+                      <button data-pl-shuffle="${escapeHtml(pl.id)}" class="btn-pl-card-shuffle liquid-pill ${mdBtnCls} rounded-full flex items-center justify-center text-white/85 hover:text-white active:scale-90 transition" aria-label="随机播放">
                         <svg class="${mdIconCls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path stroke-linecap="round" stroke-linejoin="round" d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>
                       </button>
-                      <button data-pl-play="${pl.id}" class="btn-pl-card-play liquid-pill ${mdBtnCls} rounded-full flex items-center justify-center text-white hover:text-sky-200 active:scale-90 transition" aria-label="顺序播放">
+                      <button data-pl-play="${escapeHtml(pl.id)}" class="btn-pl-card-play liquid-pill ${mdBtnCls} rounded-full flex items-center justify-center text-white hover:text-sky-200 active:scale-90 transition" aria-label="顺序播放">
                         <svg class="${mdIconCls} translate-x-[0.5px]" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
                       </button>
                     </div>
@@ -26222,6 +26311,7 @@
             if (!pl) return;
             if (isCloudPlaylistObj(pl) && !pl._loaded && typeof OnlineBridge.ensurePlaylistLoaded === 'function') {
               await OnlineBridge.ensurePlaylistLoaded(pl);
+              if (!findPlaylistById(pl.id)) return;
             }
             const validIds = (pl.trackIds || []).filter((id) => state.tracks.some((t) => t.id === id));
             if (!validIds.length) return showToast('歌单内暂无可播放歌曲');
@@ -26239,6 +26329,7 @@
             if (!pl) return;
             if (isCloudPlaylistObj(pl) && !pl._loaded && typeof OnlineBridge.ensurePlaylistLoaded === 'function') {
               await OnlineBridge.ensurePlaylistLoaded(pl);
+              if (!findPlaylistById(pl.id)) return;
             }
             const validIds = (pl.trackIds || []).filter((id) => state.tracks.some((t) => t.id === id));
             if (!validIds.length) return showToast('歌单内暂无可播放歌曲');
@@ -26249,6 +26340,10 @@
           });
         });
 
+        const cloudRemovals = new Map();
+        for (const pl of activePlaylists) {
+          if (isCloudPlaylistObj(pl)) cloudRemovals.set(String(pl.id), OnlineBridge.prepareCloudPlaylistRemoval(pl));
+        }
         grid.querySelectorAll('.playlist-card').forEach((card) => {
           const plId = card.dataset.playlistId;
           let pressTimer = null;
@@ -26263,6 +26358,13 @@
           let swipedJustNow = false;
           const wrapEl = card.closest('.pl-swipe-wrap');
           const actionsEl = wrapEl ? wrapEl.querySelector('.pl-swipe-actions') : null;
+
+          const showCardActions = () => {
+            if (!card.isConnected) return;
+            if (!cloudRemovals.has(plId)) return openEditPlaylistModal(plId);
+            grid.querySelectorAll('.pl-swipe-wrap.is-swiped').forEach(w => w.classList.remove('is-swiped'));
+            wrapEl.classList.add('is-swiped');
+          };
 
           const cancelPress = () => {
             clearTimeout(pressTimer);
@@ -26296,7 +26398,7 @@
             pressTimer = setTimeout(() => {
               longPressed = true;
               touchActive = false;
-              openEditPlaylistModal(plId);
+              showCardActions();
             }, 480);
           }, { passive: true });
 
@@ -26375,7 +26477,7 @@
             longPressed = false;
             pressTimer = setTimeout(() => {
               longPressed = true;
-              openEditPlaylistModal(plId);
+              showCardActions();
             }, 480);
           });
           on(card, 'mouseup', cancelPress);
@@ -26384,7 +26486,7 @@
           on(card, 'contextmenu', (e) => {
             e.preventDefault();
             cancelPress();
-            openEditPlaylistModal(plId);
+            showCardActions();
           });
 
           on(card, 'click', () => {
@@ -26412,6 +26514,8 @@
           on(btn, 'click', async (e) => {
             e.stopPropagation();
             const targetId = btn.dataset.swipeDelete;
+            const removeCloud = cloudRemovals.get(targetId);
+            if (removeCloud) return removeCloud();
             const idx = state.playlists.findIndex((p) => p.id === targetId);
             if (idx === -1) return;
             const name = state.playlists[idx].name;
@@ -27298,7 +27402,6 @@
         activeFallbackUrl: '',
         activeTrackId: '',
         activeTrackSig: '',
-        activeAspectHint: '',
         hasCustomVideo: false,
         pendingScope: 'track', // 'track' | 'album'
         pendingTrackId: null,
@@ -27321,36 +27424,6 @@
         const vid = $('np-motion-video');
         if (vid && !vid.paused) {
           try { vid.pause(); } catch {}
-        }
-      }
-
-      function applyMotionVideoAspectClass(vidEl, hintKind = '') {
-        const vid = vidEl || $('np-motion-video');
-        const stage = $('np-motion-parallax-stage');
-        if (!vid) return;
-        const isLandscape = window.innerWidth > window.innerHeight && window.innerHeight <= 520;
-        const isTallPhone = !isLandscape && window.innerHeight > window.innerWidth * 1.45;
-        if (vid.classList.contains('hidden') || !isTallPhone) {
-          vid.classList.remove('is-aspect-tall', 'is-aspect-square');
-          if (stage) stage.classList.remove('has-shifted-video');
-          return;
-        }
-        const vw = Number(vid.videoWidth) || 0;
-        const vh = Number(vid.videoHeight) || 0;
-        let mode = '';
-        if (vw > 0 && vh > 0) {
-          const ratio = vw / vh;
-          if (ratio >= 0.88 && ratio <= 1.25) mode = 'square';
-          else if (ratio >= 0.64 && ratio < 0.88) mode = 'tall';
-        } else {
-          const h = String(hintKind || motionPosterState.activeAspectHint || '').toLowerCase();
-          if (h === 'square' || h === '1:1') mode = 'square';
-          else if (h === 'tall' || h === '3:4') mode = 'tall';
-        }
-        vid.classList.toggle('is-aspect-tall', mode === 'tall');
-        vid.classList.toggle('is-aspect-square', mode === 'square');
-        if (stage) {
-          stage.classList.toggle('has-shifted-video', Boolean(mode) && vid.classList.contains('is-ready'));
         }
       }
 
@@ -27407,7 +27480,7 @@
         motionLive.lastPaintTs = 0;
         const stage = $('np-motion-parallax-stage');
         const glowEl = $('np-motion-beat-glow');
-        if (stage) stage.style.transform = 'translate3d(0px, 0px, 0) scale(1.03)';
+        if (stage) stage.style.transform = '';
         if (glowEl) glowEl.style.opacity = '0.14';
       }
 
@@ -27474,7 +27547,7 @@
 
           const b = motionLive.smoothBeat;
           if (stageEl) {
-            const scale = 1.03 + b * 0.024;
+            const scale = 0.98 + Math.min(1, b) * 0.02;
             stageEl.style.transform = `translate3d(${motionLive.smoothPx.toFixed(1)}px, ${motionLive.smoothPy.toFixed(1)}px, 0) scale(${scale.toFixed(4)})`;
           }
           if (glowEl) {
@@ -27537,21 +27610,31 @@
         return s;
       }
 
-      function setMotionPosterImages(rawUrl) {
-        const fallback = rawUrl || DEFAULT_APP_COVER;
-        const hdUrl = upgradeCoverUrlForMotion(fallback);
+      function setMotionPosterImages(rawUrl, preferredUrl = '') {
         const imgEl = $('np-motion-img');
         const fillEl = $('np-motion-fill-bg');
-        if (fillEl && fillEl.getAttribute('src')) fillEl.removeAttribute('src');
-        if (imgEl) {
-          imgEl.onerror = () => {
-            if (imgEl.src !== fallback) {
-              imgEl.onerror = null;
-              imgEl.src = fallback;
-            }
+        if (!imgEl) return;
+        const fallback = rawUrl || DEFAULT_APP_COVER;
+        const sources = [...new Set([preferredUrl || upgradeCoverUrlForMotion(fallback), fallback, DEFAULT_APP_COVER])];
+        const load = index => {
+          const src = sources[index];
+          const same = imgEl.getAttribute('src') === src;
+          if (!same) fillEl?.removeAttribute('src');
+          const syncFill = () => {
+            if (!fillEl || !imgEl.complete || !imgEl.naturalWidth || imgEl.getAttribute('src') !== src) return;
+            if (fillEl.getAttribute('src') !== src) fillEl.src = src;
           };
-          imgEl.src = hdUrl;
-        }
+          imgEl.onload = syncFill;
+          imgEl.onerror = () => {
+            if (imgEl.getAttribute('src') !== src || !imgEl.complete || imgEl.naturalWidth) return;
+            fillEl?.removeAttribute('src');
+            if (index + 1 < sources.length) load(index + 1);
+          };
+          // A cached WebView image can be complete without another load event.
+          if (!same || (imgEl.complete && !imgEl.naturalWidth)) imgEl.src = src;
+          syncFill();
+        };
+        load(0);
       }
 
       // ==================== MULTI-PLATFORM DYNAMIC COVER ENGINE (APPLE > KUGOU > SPOTIFY) ====================
@@ -28474,7 +28557,7 @@
           vidEl.onloadeddata = null;
           vidEl.onplaying = null;
           vidEl.onerror = null;
-          vidEl.classList.remove('is-ready', 'is-aspect-tall', 'is-aspect-square');
+          vidEl.classList.remove('is-ready');
           vidEl.classList.add('hidden');
           vidEl.removeAttribute('src');
           try { vidEl.load(); } catch {}
@@ -28483,8 +28566,7 @@
           motionPosterState.activeFallbackUrl = '';
           motionPosterState.activeTrackId = rawTrack?.id || '';
           motionPosterState.activeTrackSig = trackSig;
-          motionPosterState.activeAspectHint = '';
-          applyMotionVideoAspectClass(vidEl, '');
+          $('np-motion-parallax-stage').classList.remove('has-video');
           imgEl.classList.remove('hidden');
           motionPosterState.hasCustomVideo = false;
           updateMotionBindStatusUI(statusMsg, canClear);
@@ -28492,45 +28574,30 @@
           if (typeof syncCoverFlowMotionCover === 'function') syncCoverFlowMotionCover();
         };
 
-        const showMediaSource = (url, isVideo, statusMsg, canClear, fallbackUrl = '', squareUrl = '', aspectHint = '') => {
+        const showMediaSource = (url, isVideo, statusMsg, canClear, fallbackUrl = '', squareUrl = '') => {
           if (seq !== motionPosterState.requestSeq) return;
           if (isVideo) {
-            // Avoid restarting the exact same already-loaded video on unrelated DIY slider updates
-            if (motionPosterState.activeVideoUrl === url && !vidEl.classList.contains('hidden')) {
-              motionPosterState.activeTrackId = rawTrack?.id || '';
-              motionPosterState.activeSquareUrl = squareUrl || url;
-              motionPosterState.activeFallbackUrl = fallbackUrl || '';
-              if (aspectHint) motionPosterState.activeAspectHint = aspectHint;
-              applyMotionVideoAspectClass(vidEl, motionPosterState.activeAspectHint);
-              updateMotionBindStatusUI(statusMsg, canClear);
-              syncMotionPosterPlayState(Boolean(state.isPlaying));
-              if (typeof syncCoverFlowMotionCover === 'function') syncCoverFlowMotionCover();
-              return;
-            }
+            // Reuse the decoder, but rebind callbacks to the latest request even
+            // when a settings change arrives before the first frame.
+            const reuse = motionPosterState.activeVideoUrl === url && !vidEl.classList.contains('hidden') && !vidEl.error;
             imgEl.classList.remove('hidden');
             vidEl.muted = true;
             vidEl.defaultMuted = true;
             vidEl.playsInline = true;
             vidEl.loop = true;
-            vidEl.classList.remove('is-ready');
             vidEl.classList.remove('hidden');
             motionPosterState.activeVideoUrl = url;
             motionPosterState.activeSquareUrl = squareUrl || url;
             motionPosterState.activeFallbackUrl = fallbackUrl || '';
             motionPosterState.activeTrackId = rawTrack?.id || '';
             motionPosterState.activeTrackSig = trackSig;
-            motionPosterState.activeAspectHint = aspectHint || '';
             motionPosterState.hasCustomVideo = true;
-            applyMotionVideoAspectClass(vidEl, aspectHint);
-
-            const markReady = () => {
-              if (seq !== motionPosterState.requestSeq) return;
-              vidEl.classList.add('is-ready');
-              applyMotionVideoAspectClass(vidEl, motionPosterState.activeAspectHint);
+            const setReady = ready => {
+              vidEl.classList.toggle('is-ready', ready);
+              $('np-motion-parallax-stage').classList.toggle('has-video', ready);
             };
-            vidEl.onloadedmetadata = () => {
-              if (seq !== motionPosterState.requestSeq) return;
-              applyMotionVideoAspectClass(vidEl, motionPosterState.activeAspectHint);
+            const markReady = () => {
+              if (seq === motionPosterState.requestSeq && vidEl.readyState >= 2) setReady(true);
             };
             vidEl.onloadeddata = markReady;
             vidEl.onplaying = markReady;
@@ -28541,6 +28608,7 @@
                 fallbackUrl = '';
                 motionPosterState.activeVideoUrl = nextUrl;
                 motionPosterState.activeSquareUrl = nextUrl;
+                setReady(false);
                 vidEl.src = nextUrl;
                 vidEl.load();
                 if (state.isPlaying && state.diy.coverStyle === 'motion') vidEl.play().catch(() => {});
@@ -28548,8 +28616,13 @@
               }
               showStaticMotion('当前使用流体主色封面渲染', false);
             };
-            vidEl.src = url;
-            vidEl.load();
+            if (reuse) {
+              markReady();
+            } else {
+              setReady(false);
+              vidEl.src = url;
+              vidEl.load();
+            }
             updateMotionBindStatusUI(statusMsg, canClear);
             syncMotionPosterPlayState(Boolean(state.isPlaying));
             if (typeof syncCoverFlowMotionCover === 'function') syncCoverFlowMotionCover();
@@ -28559,7 +28632,7 @@
             vidEl.onloadeddata = null;
             vidEl.onplaying = null;
             vidEl.onerror = null;
-            vidEl.classList.remove('is-ready', 'is-aspect-tall', 'is-aspect-square');
+            vidEl.classList.remove('is-ready');
             vidEl.classList.add('hidden');
             vidEl.removeAttribute('src');
             try { vidEl.load(); } catch {}
@@ -28568,9 +28641,8 @@
             motionPosterState.activeFallbackUrl = '';
             motionPosterState.activeTrackId = rawTrack?.id || '';
             motionPosterState.activeTrackSig = trackSig;
-            motionPosterState.activeAspectHint = '';
-            applyMotionVideoAspectClass(vidEl, '');
-            imgEl.src = url;
+            $('np-motion-parallax-stage').classList.remove('has-video');
+            setMotionPosterImages(fallbackCover, url);
             imgEl.classList.remove('hidden');
             motionPosterState.hasCustomVideo = false;
             updateMotionBindStatusUI(statusMsg, canClear);
@@ -28649,14 +28721,13 @@
               playback.label || '官方动态封面',
               false,
               playback.fallbackUrl || '',
-              playback.mp4Square || playback.primaryUrl,
-              playback.kind || playback.aspectLabel || ''
+              playback.mp4Square || playback.primaryUrl
             );
             return;
           }
         }
 
-        // 4. Fallback: Full-bleed HD static cover + Apple Music-style fluid mesh color backdrop
+        // 4. Fallback: Full-frame HD static cover + Apple Music-style fluid mesh color backdrop
         pushNativeLockScreenAnimatedArtwork(rawTrack?.id || '', '', '', '');
         showStaticMotion('当前使用流体主色封面渲染', false);
       }
@@ -28688,10 +28759,6 @@
       function bindMotionPosterEventsOnce() {
         if (motionPosterState.bound) return;
         motionPosterState.bound = true;
-
-        const syncAspectOnViewportChange = () => applyMotionVideoAspectClass($('np-motion-video'), motionPosterState.activeAspectHint);
-        window.addEventListener('resize', syncAspectOnViewportChange, { passive: true });
-        window.addEventListener('orientationchange', syncAspectOnViewportChange, { passive: true });
 
         on('btn-np-auto-apple-motion', async () => {
           state.diy.autoAppleMotion = state.diy.autoAppleMotion === false;
@@ -30472,13 +30539,78 @@
         syncNativeDockState();
       }
 
+      // Android can expose unpainted tiles if a hidden, full-screen WebView layer
+      // starts sliding in on the same frame that it becomes visible.
+      let playerOpenSeq = 0;
+      let playerPaintTimer = 0;
+      let playerPaintFrame = 0;
+
+      function cancelPlayerPaint() {
+        ++playerOpenSeq;
+        clearTimeout(playerPaintTimer);
+        cancelAnimationFrame(playerPaintFrame);
+        playerPaintTimer = playerPaintFrame = 0;
+      }
+
+      function finishPlayerEntry(event) {
+        if (event && (event.target !== nowPlayingModal || event.animationName !== 'npAndroidEnter')) return;
+        if (!nowPlayingModal.classList.contains('np-entering')) return;
+        clearTimeout(playerPaintTimer);
+        playerPaintTimer = 0;
+        nowPlayingModal.classList.remove('np-entering');
+      }
+      nowPlayingModal.addEventListener('animationend', finishPlayerEntry);
+      nowPlayingModal.addEventListener('animationcancel', finishPlayerEntry);
+
+      window.__fengPlayerPaintReady = (seq) => {
+        if (seq !== playerOpenSeq || !nowPlayingModal.classList.contains('np-priming')) return;
+        cancelPlayerPaint();
+        nowPlayingModal.classList.remove('np-priming');
+        if (isNowPlayingOpen()) {
+          nowPlayingModal.classList.add('np-entering');
+          // Cancellation before the first frame may emit neither animation event.
+          playerPaintTimer = setTimeout(finishPlayerEntry, 550);
+        }
+      };
+
+      function prepareAndroidPlayer() {
+        cancelPlayerPaint();
+        const seq = playerOpenSeq;
+        const reveal = () => window.__fengPlayerPaintReady(seq);
+        nowPlayingModal.classList.remove('np-entering');
+        nowPlayingModal.classList.add('np-priming');
+        // Bound the wait even on old WebViews, failed artwork or a lost callback.
+        playerPaintTimer = setTimeout(reveal, 180);
+        const ready = () => {
+          if (seq !== playerOpenSeq) return;
+          playerPaintFrame = requestAnimationFrame(() => {
+            try {
+              if (typeof window.FengAndroidBridge?.awaitPlayerPaint === 'function') {
+                window.FengAndroidBridge.awaitPlayerPaint(seq);
+                return;
+              }
+            } catch {}
+            playerPaintFrame = requestAnimationFrame(reveal);
+          });
+        };
+        const style = state.diy.coverStyle || 'rounded';
+        const art = $(style === 'motion' ? 'np-motion-img' : 'np-cover-img-' + style);
+        if (art?.getAttribute('src') && typeof art.decode === 'function') {
+          art.decode().then(ready, ready);
+        } else ready();
+      }
+
       function openNowPlaying() {
+        if (nowPlayingModal.classList.contains('translate-y-full') && hasAndroidFolderBridge()) {
+          prepareAndroidPlayer();
+        }
         nowPlayingModal.classList.remove('translate-y-full');
         document.body.classList.add('is-np-open');
         setNowPlayingTab('cover');
+        // A restored or paused native player may not emit another timeupdate until playback resumes.
+        syncActiveLyric(true);
         if (typeof window.__fengSyncProgressVisualNow === 'function') window.__fengSyncProgressVisualNow();
         syncNativeDockState();
-        syncVisualizerLoops();
         if (typeof stopCoverFlowWheelFx === 'function') stopCoverFlowWheelFx();
         if (typeof stopCoverFlowLyricFx === 'function') stopCoverFlowLyricFx();
         if (typeof stopRibbonCruiseLoop === 'function') stopRibbonCruiseLoop();
@@ -30496,7 +30628,16 @@
 
       function closeNowPlaying() {
         closeNpTopLeftFan();
+        cancelPlayerPaint();
+        if (lyricScrollAnimRaf) cancelAnimationFrame(lyricScrollAnimRaf);
+        lyricScrollAnimRaf = 0;
+        nowPlayingModal.classList.remove('np-entering');
         nowPlayingModal.classList.add('translate-y-full');
+        if (nowPlayingModal.classList.contains('np-priming')) {
+          playerPaintFrame = requestAnimationFrame(() => {
+            if (!isNowPlayingOpen()) nowPlayingModal.classList.remove('np-priming');
+          });
+        }
         document.body.classList.remove('is-np-open');
         $('np-lyric-note-bubble')?.classList.remove('is-visible');
         state.stageLyricsForceList = false;
@@ -30918,18 +31059,22 @@
         }
         const npMod = $('now-playing-modal');
         if (npMod) npMod.classList.toggle('is-lyrics-tab', nextTab === 'lyrics');
-        if (typeof syncMotionPosterLiveLoop === 'function') syncMotionPosterLiveLoop();
         if (nextTab === 'lyrics') {
           syncActiveLyric(true);
+        } else if (lyricScrollAnimRaf) {
+          cancelAnimationFrame(lyricScrollAnimRaf);
+          lyricScrollAnimRaf = 0;
         }
         syncLandscapeStageMode();
+        syncVisualizerLoops();
       }
 
       let _queueRenderItems = [];
       let _queueWinStart = 0;
       let _queueWinEnd = 0;
 
-      function buildQueueRowHtml(t) {
+      function buildQueueRowHtml(rawTrack) {
+        const t = getTrackDisplay(rawTrack);
         const active = t.id === state.currentTrackId;
         const safeId = escapeHtml(t.id);
         return `
@@ -31193,7 +31338,7 @@
         }
         const displayIds = getEffectiveQueueOrder();
         const trackMap = new Map(state.tracks.map((t) => [t.id, t]));
-        const validQueue = displayIds.map((id) => trackMap.get(id)).filter(Boolean).map(getTrackDisplay);
+        const validQueue = displayIds.map((id) => trackMap.get(id)).filter(Boolean);
         const ctxLabel = state.queueContext?.label
           ? (state.queueContext.type === 'playlist'
               ? `歌单「${state.queueContext.label}」`
@@ -32890,7 +33035,98 @@
       // =========================================================================
       // BIND ALL UI EVENTS
       // =========================================================================
+      // Preview under the finger, then run the existing click action once on release.
+      function bindGlassSelector(selector) {
+        const buttons = [...document.querySelectorAll(selector)];
+        const rail = buttons[0]?.parentElement;
+        if (!rail || !window.PointerEvent) return;
+        const lens = document.createElement('i');
+        lens.className = 'glass-selector-lens';
+        lens.setAttribute('aria-hidden', 'true');
+        rail.classList.add('glass-selector');
+        rail.append(lens);
+        let drag = null;
+        let suppressClick = false;
+        let releaseTimer;
+        const preview = (coord) => {
+          const { centers, vertical } = drag;
+          const pos = Math.max(centers[0], Math.min(centers[centers.length - 1], coord));
+          const index = centers.reduce((best, value, i) =>
+            Math.abs(value - pos) < Math.abs(centers[best] - pos) ? i : best, 0);
+          if (index !== drag.index) {
+            buttons[drag.index]?.classList.remove('glass-preview');
+            buttons[index].classList.add('glass-preview');
+            drag.index = index;
+          }
+          const delta = pos - centers[0];
+          lens.style.transform = vertical ? 'translate3d(0,' + delta + 'px,0)' : 'translate3d(' + delta + 'px,0,0)';
+        };
+        const finish = (ev) => {
+          if (!drag || (ev.pointerId != null && ev.pointerId !== drag.id)) return;
+          const commit = ev.type === 'pointerup';
+          if (commit && drag.moved) preview(drag.vertical ? ev.clientY : ev.clientX);
+          const { index, centers, moved } = drag;
+          const target = buttons[index];
+          suppressClick = moved || !commit;
+          rail.classList.remove('is-tracking');
+          rail.classList.add('is-settling');
+          preview(centers[index]);
+          target.classList.remove('glass-preview');
+          drag = null;
+          releaseTimer = setTimeout(() => rail.classList.remove('is-settling'), 240);
+          if (commit && moved) target.click();
+        };
+        rail.addEventListener('pointerdown', ev => {
+          if (!ev.isPrimary || ev.button !== 0 || drag) return;
+          suppressClick = false;
+          const start = ev.target.closest('button');
+          if (!start || !buttons.includes(start)) return;
+          const first = buttons[0];
+          if (buttons.some(b => !b.offsetWidth)) return;
+          // A cancelled or released pointer can disappear before capture on WebKit.
+          // Keep the normal click path available if the gesture cannot start.
+          try {
+            start.setPointerCapture(ev.pointerId);
+            if (start.hasPointerCapture && !start.hasPointerCapture(ev.pointerId)) return;
+          } catch { return; }
+          const vertical = buttons[1].offsetTop > first.offsetTop + first.offsetHeight / 2;
+          const centers = buttons.map(btn => {
+            const r = btn.getBoundingClientRect();
+            return vertical ? r.top + r.height / 2 : r.left + r.width / 2;
+          });
+          const origin = vertical ? ev.clientY : ev.clientX;
+          clearTimeout(releaseTimer);
+          rail.classList.remove('is-settling');
+          Object.assign(lens.style, {
+            left: first.offsetLeft + 'px', top: first.offsetTop + 'px',
+            width: first.offsetWidth + 'px', height: first.offsetHeight + 'px'
+          });
+          drag = { id: ev.pointerId, vertical, centers, origin, moved: false, index: -1 };
+          rail.classList.add('is-tracking');
+          preview(centers[buttons.indexOf(start)]);
+        });
+        rail.addEventListener('pointermove', ev => {
+          if (!drag || ev.pointerId !== drag.id) return;
+          const coord = drag.vertical ? ev.clientY : ev.clientX;
+          if (!drag.moved && Math.abs(coord - drag.origin) < 5) return;
+          drag.moved = true;
+          preview(coord);
+        });
+        for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) rail.addEventListener(type, finish);
+        window.addEventListener('blur', finish);
+        window.addEventListener('resize', finish);
+        rail.addEventListener('click', ev => {
+          if (!suppressClick || !ev.isTrusted || ev.detail === 0) return;
+          ev.preventDefault();
+          ev.stopImmediatePropagation();
+          suppressClick = false;
+        }, true);
+      }
+
       function bindEvents() {
+        bindGlassSelector('.lib-tab-btn');
+        bindGlassSelector('.stats-tab-btn');
+        bindGlassSelector('.dock-nav-btn');
         bindSheetGrips();
         enforceNativeBridgeVisibility();
         document.querySelectorAll('.dock-nav-btn').forEach((btn) => {
@@ -33940,6 +34176,7 @@
           const r = Math.min(26, Math.floor(h / 2) - 1);
           const arcR = Math.max(4, r - inset);
           const d = `M ${inset},${r} A ${arcR},${arcR} 0 0 1 ${r},${inset} L ${w - r},${inset} A ${arcR},${arcR} 0 0 1 ${w - inset},${r}`;
+          if (fill.getAttribute('d') === d && Number(fill.dataset.totalLen) > 0) return;
           track.setAttribute('d', d);
           if (glow) glow.setAttribute('d', d);
           fill.setAttribute('d', d);
@@ -33974,7 +34211,8 @@
           new ResizeObserver(syncMiniRimPath).observe($('mini-player-bar'));
         }
         const miniWrapEl = $('mini-player-wrapper');
-        if (miniWrapEl) {
+        // ResizeObserver already follows animated changes to the bar's dimensions.
+        if (miniWrapEl && typeof ResizeObserver !== 'function') {
           let miniRimRaf = 0;
           const pumpMiniRim = () => {
             syncMiniRimPath();
@@ -33999,20 +34237,20 @@
           });
         }
 
-        const setProgressVisual = (pct, secText = null, forceAll = false) => {
+        const setProgressVisual = (pct, secText = null) => {
           const clamped = Math.max(0, Math.min(100, pct));
-          const npOpen = forceAll || isNowPlayingOpen();
-          const stageOpen = forceAll || document.documentElement.classList.contains('np-stage-active');
+          const npOpen = isNowPlayingOpen();
+          const stageOpen = document.documentElement.classList.contains('np-stage-active');
           const inCanvasOrCf = state.activeView === 'library' && (state.libViewMode === 'canvas' || state.libViewMode === 'coverflow');
           const docEl = document.documentElement;
           const isLandscapeShort = window.innerWidth > window.innerHeight && window.innerHeight <= 520;
           const miniHiddenByLandscapeCollapse = isLandscapeShort && docEl.classList.contains('dock-collapsed');
           const miniHiddenByOverlay = docEl.classList.contains('canvas-immersive') || docEl.classList.contains('multiselect-active');
-          if (forceAll || (!npOpen && (inCanvasOrCf || miniHiddenByLandscapeCollapse))) {
+          if (!npOpen && (inCanvasOrCf || miniHiddenByLandscapeCollapse)) {
             updateCanvasTransportProgress(clamped);
           }
           // Skip SVG path & getPointAtLength() layout work whenever the mini-player bar is hidden!
-          const miniVisible = forceAll || (!npOpen && !inCanvasOrCf && !miniHiddenByLandscapeCollapse && !miniHiddenByOverlay);
+          const miniVisible = (!npOpen && !inCanvasOrCf && !miniHiddenByLandscapeCollapse && !miniHiddenByOverlay);
           if (miniVisible) {
             const miniFill = $('mini-progress-fill');
             const miniGlow = $('mini-progress-glow');
@@ -34053,7 +34291,7 @@
             $('np-progress-fill').style.width = `${clamped}%`;
             $('np-progress-thumb').style.left = `${clamped}%`;
             $('np-seek-tooltip').style.left = `${clamped}%`;
-            if (secText !== null) $('np-seek-tooltip').textContent = secText;
+            if (secText !== null && $('np-seek-tooltip').textContent !== secText) $('np-seek-tooltip').textContent = secText;
           }
           if (stageOpen) {
             const stFill = $('stage-progress-fill');
@@ -34063,7 +34301,7 @@
             if (stThumb) stThumb.style.left = `${clamped}%`;
             if (stTip) {
               stTip.style.left = `${clamped}%`;
-              if (secText !== null) stTip.textContent = secText;
+              if (secText !== null && stTip.textContent !== secText) stTip.textContent = secText;
             }
           }
         };
@@ -34074,6 +34312,7 @@
           const curFmt = formatTime(cur);
           const durFmt = dur > 0 ? formatTime(dur) : ($('np-time-duration')?.textContent || '00:00');
           $('np-time-current').textContent = curFmt;
+          if (dur > 0) $('np-time-duration').textContent = durFmt;
           const stCur = $('stage-time-current');
           if (stCur) stCur.textContent = curFmt;
           const stDur = $('stage-time-duration');
@@ -34081,7 +34320,7 @@
           const sliderVal = dur > 0 ? Math.round(pct * 10) : 0;
           $('np-progress-slider').value = sliderVal;
           if ($('stage-progress-slider')) $('stage-progress-slider').value = sliderVal;
-          setProgressVisual(pct, curFmt, true);
+          setProgressVisual(pct, curFmt);
         };
         const stageProgressWrap = $('stage-progress-wrap');
         const stageProgressSlider = $('stage-progress-slider');
@@ -36537,6 +36776,7 @@
         // Playlist Card Layout / Size / Shape Controls
         on('btn-playlist-layout-settings', () => {
           applyPlaylistLayoutUI();
+          OnlineBridge.preparePlaylistRecovery?.();
           openBottomSheet('sheet-playlist-layout');
         });
         document.querySelectorAll('.pl-layout-btn').forEach((btn) => {
@@ -36663,7 +36903,11 @@
       // =========================================================================
       // BOOTSTRAP APPLICATION
       // =========================================================================
+      let lastViewportLandscape = null;
+      let viewportSyncFrame = 0;
       function syncFullScreenViewport() {
+        viewportSyncFrame = 0;
+        const landscape = window.innerWidth > window.innerHeight;
         const isStandalone =
           window.navigator.standalone === true ||
           (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
@@ -36676,7 +36920,12 @@
         } else {
           document.documentElement.style.setProperty('--app-full-height', `${window.innerHeight}px`);
         }
-        if (typeof applyDiySettings === 'function') applyDiySettings();
+        // Only the portrait/landscape wallpaper choice depends on orientation.
+        // Insets and keyboard resizes still refresh all viewport-dependent geometry.
+        if (landscape !== lastViewportLandscape) {
+          lastViewportLandscape = landscape;
+          applyDiySettings();
+        }
         if (typeof syncLandscapeStageMode === 'function') syncLandscapeStageMode();
         if (typeof syncNativeDockState === 'function') syncNativeDockState();
         if (typeof refreshCanvasViewportMetrics === 'function') {
@@ -36692,8 +36941,11 @@
 
       async function bootstrap() {
         syncFullScreenViewport();
-        window.addEventListener('resize', syncFullScreenViewport);
-        window.addEventListener('orientationchange', () => setTimeout(syncFullScreenViewport, 120));
+        const scheduleViewportSync = () => {
+          if (!viewportSyncFrame) viewportSyncFrame = requestAnimationFrame(syncFullScreenViewport);
+        };
+        window.addEventListener('resize', scheduleViewportSync);
+        window.addEventListener('orientationchange', () => setTimeout(scheduleViewportSync, 120));
 
         const runningNative = isCapacitorNative() || hasNativeFolderPicker();
         if (!runningNative && 'serviceWorker' in navigator && /^https?:$/i.test(location.protocol)) {

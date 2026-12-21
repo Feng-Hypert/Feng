@@ -151,7 +151,7 @@
 
           <div class="flex-1 min-h-[4px]"></div>
 
-          <div id="canvas-spine-transport" class="relative w-[36px] h-[96px] rounded-full bg-white/[0.08] py-1 flex flex-col items-center justify-between shrink-0" aria-label="快捷播放控制">
+          <div id="canvas-spine-transport" class="fg-adaptive-orb relative w-[36px] h-[96px] rounded-full bg-white/[0.08] py-1 flex flex-col items-center justify-between shrink-0" aria-label="快捷播放控制">
             <svg id="canvas-transport-progress-svg" class="pointer-events-none absolute inset-0 w-full h-full overflow-visible" viewBox="0 0 36 96" aria-hidden="true">
               <defs>
                 <linearGradient id="canvasTransportProgGrad" x1="0" y1="0" x2="0" y2="1">
@@ -176,19 +176,19 @@
             </button>
           </div>
 
-          <button id="btn-canvas-np" title="打开正在播放" aria-label="打开正在播放">
+          <button id="btn-canvas-np" class="canvas-spine-glow-ring" title="打开正在播放" aria-label="打开正在播放">
             <img id="canvas-np-cover" src="/icon-512.png" alt="" class="w-full h-full object-cover opacity-45" />
           </button>
-          <button id="btn-canvas-search" class="canvas-spine-icon-btn canvas-spine-glow-ring" style="--rim-delay: 0s;" title="搜索" aria-label="搜索">
+          <button id="btn-canvas-search" class="canvas-spine-icon-btn fg-adaptive-orb canvas-spine-glow-ring" style="--rim-delay: 0s;" title="搜索" aria-label="搜索">
             <svg class="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="M20 20l-3.5-3.5"/></svg>
           </button>
-          <button id="btn-canvas-playlists" class="canvas-spine-icon-btn canvas-spine-glow-ring" style="--rim-delay: -1.2s;" title="歌单" aria-label="歌单">
+          <button id="btn-canvas-playlists" class="canvas-spine-icon-btn fg-adaptive-orb canvas-spine-glow-ring" style="--rim-delay: -1.2s;" title="歌单" aria-label="歌单">
             <svg class="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h10M4 18h7m9-4v6m0 0l-2-2m2 2l2-2"/></svg>
           </button>
-          <button id="btn-canvas-diy" class="canvas-spine-icon-btn canvas-spine-glow-ring" style="--rim-delay: -2.4s;" title="外观与设置" aria-label="外观与设置">
+          <button id="btn-canvas-diy" class="canvas-spine-icon-btn fg-adaptive-orb canvas-spine-glow-ring" style="--rim-delay: -2.4s;" title="外观与设置" aria-label="外观与设置">
             <svg class="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><circle cx="12" cy="12" r="3"/></svg>
           </button>
-          <button id="btn-canvas-view-sort" class="canvas-spine-icon-btn canvas-spine-glow-ring fg-accent-text" style="--rim-delay: -3.6s;" title="视图模式与排序" aria-label="视图模式与排序">
+          <button id="btn-canvas-view-sort" class="canvas-spine-icon-btn fg-adaptive-orb canvas-spine-glow-ring fg-accent-text" style="--rim-delay: -3.6s;" title="视图模式与排序" aria-label="视图模式与排序">
             <svg class="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.6"/><rect x="14" y="3" width="7" height="7" rx="1.6"/><rect x="3" y="14" width="7" height="7" rx="1.6"/><path d="M14 15.5h7M14 19.5h4.5"/></svg>
           </button>
         </div>
@@ -519,13 +519,13 @@
                 <div id="cf-np-artist" class="text-[10.5px] text-white/55 truncate">点此打开播放页</div>
               </div>
             </div>
-            <button id="btn-cf-dock-view-sort" class="cf-dock-btn" title="视图模式与排序" aria-label="视图模式与排序">
+            <button id="btn-cf-dock-view-sort" class="cf-dock-btn fg-adaptive-orb canvas-spine-glow-ring" title="视图模式与排序" aria-label="视图模式与排序">
               <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.6"/><rect x="14" y="3" width="7" height="7" rx="1.6"/><rect x="3" y="14" width="7" height="7" rx="1.6"/><path d="M14 15.5h7M14 19.5h4.5"/></svg>
             </button>
-            <button id="btn-cf-dock-playlists" class="cf-dock-btn" title="歌单" aria-label="歌单">
+            <button id="btn-cf-dock-playlists" class="cf-dock-btn fg-adaptive-orb canvas-spine-glow-ring" title="歌单" aria-label="歌单">
               <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h10M4 18h7m9-4v6m0 0l-2-2m2 2l2-2"/></svg>
             </button>
-            <button id="btn-cf-dock-diy" class="cf-dock-btn" title="设置" aria-label="设置">
+            <button id="btn-cf-dock-diy" class="cf-dock-btn fg-adaptive-orb canvas-spine-glow-ring" title="设置" aria-label="设置">
               <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><circle cx="12" cy="12" r="3"/></svg>
             </button>
           </div>

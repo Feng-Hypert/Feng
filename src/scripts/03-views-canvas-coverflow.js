@@ -600,7 +600,7 @@
         else renderLibrary();
       }
 
-      function syncMultiSelectBar() {
+      function syncMultiSelectBar(knownTotal) {
         const bar = $('library-multiselect-bar');
         const msBtn = $('btn-lib-multiselect');
         const orderBar = $('library-custom-order-bar');
@@ -627,10 +627,11 @@
           msBtn.classList.toggle('text-zinc-950', state.multiSelectMode);
           msBtn.classList.toggle('text-sky-200', !state.multiSelectMode);
         }
+        if (!state.multiSelectMode) return;
         const countEl = $('ms-selected-count');
         const allBtn = $('btn-ms-select-all');
         if (state.libTab === 'albums' || state.libTab === 'artists') {
-          const total = getActiveGroupList().length;
+          const total = knownTotal ?? getActiveGroupList().length;
           const unit = state.libTab === 'albums' ? '张专辑' : '位歌手';
           if (countEl) countEl.textContent = `已选 ${state.selectedGroupKeys.size} ${unit}`;
           if (allBtn) {
@@ -638,7 +639,7 @@
             allBtn.textContent = allSelected ? '取消全选' : '全选';
           }
         } else {
-          const activeTotal = getActiveLibraryTracks().length;
+          const activeTotal = knownTotal ?? getActiveLibraryTracks().length;
           if (countEl) countEl.textContent = `已选 ${state.selectedTrackIds.size} 首`;
           if (allBtn) {
             const allSelected = activeTotal > 0 && state.selectedTrackIds.size === activeTotal;
@@ -981,7 +982,7 @@
           return;
         }
 
-        syncMultiSelectBar();
+        syncMultiSelectBar(tracks.length);
         syncSortButtonsUI();
         const isReordering = state.libCustomEditing && state.sortMode === 'custom' && !state.multiSelectMode;
         if (!isReordering) {
@@ -1154,8 +1155,9 @@
         });
       }
 
+      const groupCollator = new Intl.Collator('zh-Hans-CN', { numeric: true, sensitivity: 'base' });
       function compareAlphaAZ(a, b) {
-        return String(a || '').localeCompare(String(b || ''), 'zh-Hans-CN', { numeric: true, sensitivity: 'base' });
+        return groupCollator.compare(String(a || ''), String(b || ''));
       }
 
       function ensureCustomGroupOrder(type, names) {
@@ -1255,10 +1257,45 @@
           : '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path stroke-linecap="round" stroke-linejoin="round" d="M12 2.8l2.85 5.77 6.37.93-4.61 4.49 1.09 6.35L12 17.34l-5.7 3 1.09-6.35L2.78 9.5l6.37-.93L12 2.8z"/></svg>';
       }
 
+      // Keep the grid, scroll position and decoded covers intact when toggling a card.
+      function bindGroupGrid(grid, type) {
+        if (grid._groupClickBound) return;
+        grid._groupClickBound = true;
+        on(grid, 'click', (e) => {
+          const card = e.target.closest('.' + type + '-card');
+          if (!card || !grid.contains(card)) return;
+          const name = card.dataset[type + 'Name'];
+          if (e.target.closest('button')) {
+            if (e.target.closest('.btn-fav-' + type)) {
+              e.stopPropagation();
+              toggleGroupFavorite(type, name);
+            }
+            return;
+          }
+          const check = card.querySelector('.group-selection-check');
+          if (!check || !state.multiSelectMode) {
+            if (!state.libCustomEditing) openGroupDetail(type, name);
+            return;
+          }
+          const checked = !state.selectedGroupKeys.has(name);
+          if (checked) state.selectedGroupKeys.add(name);
+          else state.selectedGroupKeys.delete(name);
+          const favorites = type === 'album' ? state.favoriteAlbums : state.favoriteArtists;
+          card.classList.toggle('fav-gold-ring', !checked && favorites.includes(name));
+          for (const cls of ['ring-2', 'ring-sky-400', 'bg-sky-500/20']) card.classList.toggle(cls, checked);
+          for (const cls of ['bg-sky-400', 'border-sky-400', 'text-zinc-950']) check.classList.toggle(cls, checked);
+          for (const cls of ['border-white/50', 'bg-black/45', 'text-transparent']) check.classList.toggle(cls, !checked);
+          state.msDeleteConfirm = false;
+          const delBtn = $('btn-ms-delete');
+          if (delBtn) delBtn.textContent = '删除';
+          syncMultiSelectBar(grid.childElementCount);
+        });
+      }
+
       function renderAlbums() {
         syncSortButtonsUI();
-        syncMultiSelectBar();
         const albums = getSortedAlbums();
+        syncMultiSelectBar(albums.length);
         const favSet = new Set(state.favoriteAlbums);
         const isMs = state.multiSelectMode && state.libTab === 'albums';
         const isCustom = state.libCustomEditing && !isMs && state.libTab === 'albums';
@@ -1277,7 +1314,7 @@
             <div data-album-name="${escapeHtml(alb.name)}" class="album-card relative clear-liquid-card rounded-3xl p-3 space-y-2.5 cursor-pointer active:scale-[0.98] transition ${isChecked ? 'ring-2 ring-sky-400 bg-sky-500/20' : isFav ? 'fav-gold-ring' : ''}">
               ${
                 isMs
-                  ? `<div class="absolute top-4 left-4 z-10 w-6 h-6 rounded-full border-2 flex items-center justify-center shadow transition ${isChecked ? 'bg-sky-400 border-sky-400 text-zinc-950' : 'border-white/50 bg-black/45 text-transparent'}">
+                  ? `<div class="group-selection-check absolute top-4 left-4 z-10 w-6 h-6 rounded-full border-2 flex items-center justify-center shadow transition ${isChecked ? 'bg-sky-400 border-sky-400 text-zinc-950' : 'border-white/50 bg-black/45 text-transparent'}">
                       <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
                     </div>`
                   : ''
@@ -1304,30 +1341,7 @@
           })
           .join('');
 
-        grid.querySelectorAll('.album-card').forEach((card) => {
-          on(card, 'click', (e) => {
-            if (e.target.closest('button')) return;
-            const name = card.dataset.albumName;
-            if (isMs) {
-              if (state.selectedGroupKeys.has(name)) state.selectedGroupKeys.delete(name);
-              else state.selectedGroupKeys.add(name);
-              state.msDeleteConfirm = false;
-              const delBtn = $('btn-ms-delete');
-              if (delBtn) delBtn.textContent = '删除';
-              syncMultiSelectBar();
-              renderAlbums();
-              return;
-            }
-            if (isCustom) return;
-            openGroupDetail('album', name);
-          });
-        });
-        grid.querySelectorAll('.btn-fav-album').forEach((btn) => {
-          on(btn, 'click', (e) => {
-            e.stopPropagation();
-            toggleGroupFavorite('album', btn.dataset.favAlbum);
-          });
-        });
+        bindGroupGrid(grid, 'album');
         if (isCustom) {
           showToast('长按任意专辑卡片即可拖动排序');
           attachLongPressDragReorder({
@@ -1345,8 +1359,8 @@
 
       function renderArtists() {
         syncSortButtonsUI();
-        syncMultiSelectBar();
         const artists = getSortedArtists();
+        syncMultiSelectBar(artists.length);
         const favSet = new Set(state.favoriteArtists);
         const isMs = state.multiSelectMode && state.libTab === 'artists';
         const isCustom = state.libCustomEditing && !isMs && state.libTab === 'artists';
@@ -1365,7 +1379,7 @@
             <div data-artist-name="${escapeHtml(art.name)}" class="artist-card relative clear-liquid-card rounded-3xl p-3.5 text-center space-y-2.5 cursor-pointer active:scale-[0.98] transition ${isChecked ? 'ring-2 ring-sky-400 bg-sky-500/20' : isFav ? 'fav-gold-ring' : ''}">
               ${
                 isMs
-                  ? `<div class="absolute top-3 left-3 z-10 w-6 h-6 rounded-full border-2 flex items-center justify-center shadow transition ${isChecked ? 'bg-sky-400 border-sky-400 text-zinc-950' : 'border-white/50 bg-black/45 text-transparent'}">
+                  ? `<div class="group-selection-check absolute top-3 left-3 z-10 w-6 h-6 rounded-full border-2 flex items-center justify-center shadow transition ${isChecked ? 'bg-sky-400 border-sky-400 text-zinc-950' : 'border-white/50 bg-black/45 text-transparent'}">
                       <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
                     </div>`
                   : ''
@@ -1391,30 +1405,7 @@
           })
           .join('');
 
-        grid.querySelectorAll('.artist-card').forEach((card) => {
-          on(card, 'click', (e) => {
-            if (e.target.closest('button')) return;
-            const name = card.dataset.artistName;
-            if (isMs) {
-              if (state.selectedGroupKeys.has(name)) state.selectedGroupKeys.delete(name);
-              else state.selectedGroupKeys.add(name);
-              state.msDeleteConfirm = false;
-              const delBtn = $('btn-ms-delete');
-              if (delBtn) delBtn.textContent = '删除';
-              syncMultiSelectBar();
-              renderArtists();
-              return;
-            }
-            if (isCustom) return;
-            openGroupDetail('artist', name);
-          });
-        });
-        grid.querySelectorAll('.btn-fav-artist').forEach((btn) => {
-          on(btn, 'click', (e) => {
-            e.stopPropagation();
-            toggleGroupFavorite('artist', btn.dataset.favArtist);
-          });
-        });
+        bindGroupGrid(grid, 'artist');
         if (isCustom) {
           showToast('长按任意歌手卡片即可拖动排序');
           attachLongPressDragReorder({
@@ -2465,6 +2456,7 @@
                 closeAllBottomSheets();
                 if (isCloudPlaylistObj(plObj) && !plObj._loaded && typeof OnlineBridge.ensurePlaylistLoaded === 'function') {
                   await OnlineBridge.ensurePlaylistLoaded(plObj);
+                  if (!findPlaylistById(plObj.id)) return;
                 }
                 if (state.libViewMode === 'coverflow') {
                   state.cfPlaylistId = plId;
@@ -8645,6 +8637,7 @@
         const plObj = findPlaylistById(plId);
         if (isCloudPlaylistObj(plObj) && !plObj._loaded && typeof OnlineBridge.ensurePlaylistLoaded === 'function') {
           await OnlineBridge.ensurePlaylistLoaded(plObj);
+          if (!findPlaylistById(plObj.id)) return;
         }
         state.cfPlaylistId = plId;
         state.cfTab = 'songs';
@@ -8692,6 +8685,7 @@
           const plObj = findPlaylistById(item.playlistId);
           if (isCloudPlaylistObj(plObj) && !plObj._loaded && typeof OnlineBridge.ensurePlaylistLoaded === 'function') {
             await OnlineBridge.ensurePlaylistLoaded(plObj);
+            if (!findPlaylistById(plObj.id)) return;
           }
           const validIds = (plObj?.trackIds || []).filter((id) => state.tracks.some((t) => t.id === id));
           if (!validIds.length) return showToast('歌单内暂无可播放歌曲');
@@ -11526,18 +11520,18 @@
               : '';
             const trackCountNum = isCloudPl && !pl._loaded ? (pl.kgCount || validTracks.length) : validTracks.length;
 
-            const wrapSwipe = (innerCard) => isCloudPl ? innerCard : `
-              <div data-swipe-pl="${pl.id}" class="pl-swipe-wrap${layout === 'list' ? ' is-list-swipe' : ''}">
+            const wrapSwipe = (innerCard) => `
+              <div data-swipe-pl="${escapeHtml(pl.id)}" class="pl-swipe-wrap${layout === 'list' ? ' is-list-swipe' : ''}">
                 <div class="pl-swipe-actions">
-                  <button data-swipe-cancel="${pl.id}" class="btn-pl-swipe-cancel px-3 py-1.5 rounded-full bg-white/15 hover:bg-white/25 text-xs font-medium text-white whitespace-nowrap">取消</button>
-                  <button data-swipe-delete="${pl.id}" class="btn-pl-swipe-delete px-3.5 py-1.5 rounded-full bg-rose-500 hover:bg-rose-400 text-xs font-semibold text-white shadow-lg whitespace-nowrap">确认删除</button>
+                  <button data-swipe-cancel="${escapeHtml(pl.id)}" class="btn-pl-swipe-cancel px-3 py-1.5 rounded-full bg-white/15 hover:bg-white/25 text-xs font-medium text-white whitespace-nowrap">取消</button>
+                  <button data-swipe-delete="${escapeHtml(pl.id)}" class="btn-pl-swipe-delete px-3.5 py-1.5 rounded-full bg-rose-500 hover:bg-rose-400 text-xs font-semibold text-white shadow-lg whitespace-nowrap">${isCloudPl ? '从本机删除' : '确认删除'}</button>
                 </div>
                 ${innerCard}
               </div>`;
 
             if (layout === 'list') {
               return wrapSwipe(`
-                <div data-playlist-id="${pl.id}" class="playlist-card liquid-panel rounded-3xl p-3 flex items-center justify-between gap-2.5 cursor-pointer active:scale-[0.985] transition select-none">
+                <div data-playlist-id="${escapeHtml(pl.id)}" class="playlist-card liquid-panel rounded-3xl p-3 flex items-center justify-between gap-2.5 cursor-pointer active:scale-[0.985] transition select-none">
                   <div class="flex items-center gap-3 min-w-0 flex-1">
                     ${renderCover(listImgSize)}
                     <div class="min-w-0 flex-1">
@@ -11549,10 +11543,10 @@
                     </div>
                   </div>
                   <div class="flex items-center gap-1.5 shrink-0">
-                    <button data-pl-shuffle="${pl.id}" class="btn-pl-card-shuffle liquid-pill w-8 h-8 rounded-full flex items-center justify-center text-white/85 hover:text-white active:scale-90 transition" aria-label="随机播放">
+                    <button data-pl-shuffle="${escapeHtml(pl.id)}" class="btn-pl-card-shuffle liquid-pill w-8 h-8 rounded-full flex items-center justify-center text-white/85 hover:text-white active:scale-90 transition" aria-label="随机播放">
                       <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path stroke-linecap="round" stroke-linejoin="round" d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>
                     </button>
-                    <button data-pl-play="${pl.id}" class="btn-pl-card-play liquid-pill w-8 h-8 rounded-full flex items-center justify-center text-white hover:text-sky-200 active:scale-90 transition" aria-label="顺序播放">
+                    <button data-pl-play="${escapeHtml(pl.id)}" class="btn-pl-card-play liquid-pill w-8 h-8 rounded-full flex items-center justify-center text-white hover:text-sky-200 active:scale-90 transition" aria-label="顺序播放">
                       <svg class="w-3.5 h-3.5 translate-x-[0.5px]" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
                     </button>
                     <svg class="w-4 h-4 text-white/35 ml-0.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
@@ -11562,17 +11556,17 @@
 
             if (size === 'sm') {
               return wrapSwipe(`
-                <div data-playlist-id="${pl.id}" class="playlist-card liquid-panel rounded-3xl p-2 space-y-1.5 cursor-pointer active:scale-[0.98] transition select-none">
+                <div data-playlist-id="${escapeHtml(pl.id)}" class="playlist-card liquid-panel rounded-3xl p-2 space-y-1.5 cursor-pointer active:scale-[0.98] transition select-none">
                   ${renderCover('w-full aspect-square')}
                   <div class="px-0.5 text-center">
                     <div class="text-[11px] font-bold text-white truncate">${escapeHtml(pl.name)}</div>
                     <div class="flex items-center justify-center gap-1 mt-0.5">${plBadgeHtml}<span class="text-[10px] text-white/55 whitespace-nowrap tabular-nums">${trackCountNum} 首</span></div>
                   </div>
                   <div class="flex items-center justify-center gap-1.5 pt-0.5">
-                    <button data-pl-shuffle="${pl.id}" class="btn-pl-card-shuffle liquid-pill w-6 h-6 rounded-full flex items-center justify-center text-white/85 hover:text-white active:scale-90 transition" aria-label="随机播放">
+                    <button data-pl-shuffle="${escapeHtml(pl.id)}" class="btn-pl-card-shuffle liquid-pill w-6 h-6 rounded-full flex items-center justify-center text-white/85 hover:text-white active:scale-90 transition" aria-label="随机播放">
                       <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path stroke-linecap="round" stroke-linejoin="round" d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>
                     </button>
-                    <button data-pl-play="${pl.id}" class="btn-pl-card-play liquid-pill w-6 h-6 rounded-full flex items-center justify-center text-white hover:text-sky-200 active:scale-90 transition" aria-label="顺序播放">
+                    <button data-pl-play="${escapeHtml(pl.id)}" class="btn-pl-card-play liquid-pill w-6 h-6 rounded-full flex items-center justify-center text-white hover:text-sky-200 active:scale-90 transition" aria-label="顺序播放">
                       <svg class="w-3 h-3 translate-x-[0.5px]" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
                     </button>
                   </div>
@@ -11582,7 +11576,7 @@
             const mdBtnCls = size === 'lg' ? 'w-8 h-8' : 'w-7 h-7';
             const mdIconCls = size === 'lg' ? 'w-3.5 h-3.5' : 'w-3 h-3';
             return wrapSwipe(`
-              <div data-playlist-id="${pl.id}" class="playlist-card liquid-panel rounded-[26px] p-2.5 space-y-2 cursor-pointer active:scale-[0.98] transition select-none">
+              <div data-playlist-id="${escapeHtml(pl.id)}" class="playlist-card liquid-panel rounded-[26px] p-2.5 space-y-2 cursor-pointer active:scale-[0.98] transition select-none">
                 <div class="relative">${renderCover('w-full aspect-square shadow-md shadow-black/25')}</div>
                 <div class="px-1 space-y-1.5">
                   <div class="${size === 'lg' ? 'text-sm' : 'text-[13px]'} font-bold text-white truncate leading-snug">${escapeHtml(pl.name)}</div>
@@ -11592,10 +11586,10 @@
                       <span class="text-[11px] text-white/60 whitespace-nowrap tabular-nums truncate">${trackCountNum} 首</span>
                     </div>
                     <div class="flex items-center gap-1 shrink-0">
-                      <button data-pl-shuffle="${pl.id}" class="btn-pl-card-shuffle liquid-pill ${mdBtnCls} rounded-full flex items-center justify-center text-white/85 hover:text-white active:scale-90 transition" aria-label="随机播放">
+                      <button data-pl-shuffle="${escapeHtml(pl.id)}" class="btn-pl-card-shuffle liquid-pill ${mdBtnCls} rounded-full flex items-center justify-center text-white/85 hover:text-white active:scale-90 transition" aria-label="随机播放">
                         <svg class="${mdIconCls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path stroke-linecap="round" stroke-linejoin="round" d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>
                       </button>
-                      <button data-pl-play="${pl.id}" class="btn-pl-card-play liquid-pill ${mdBtnCls} rounded-full flex items-center justify-center text-white hover:text-sky-200 active:scale-90 transition" aria-label="顺序播放">
+                      <button data-pl-play="${escapeHtml(pl.id)}" class="btn-pl-card-play liquid-pill ${mdBtnCls} rounded-full flex items-center justify-center text-white hover:text-sky-200 active:scale-90 transition" aria-label="顺序播放">
                         <svg class="${mdIconCls} translate-x-[0.5px]" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
                       </button>
                     </div>
@@ -11612,6 +11606,7 @@
             if (!pl) return;
             if (isCloudPlaylistObj(pl) && !pl._loaded && typeof OnlineBridge.ensurePlaylistLoaded === 'function') {
               await OnlineBridge.ensurePlaylistLoaded(pl);
+              if (!findPlaylistById(pl.id)) return;
             }
             const validIds = (pl.trackIds || []).filter((id) => state.tracks.some((t) => t.id === id));
             if (!validIds.length) return showToast('歌单内暂无可播放歌曲');
@@ -11629,6 +11624,7 @@
             if (!pl) return;
             if (isCloudPlaylistObj(pl) && !pl._loaded && typeof OnlineBridge.ensurePlaylistLoaded === 'function') {
               await OnlineBridge.ensurePlaylistLoaded(pl);
+              if (!findPlaylistById(pl.id)) return;
             }
             const validIds = (pl.trackIds || []).filter((id) => state.tracks.some((t) => t.id === id));
             if (!validIds.length) return showToast('歌单内暂无可播放歌曲');
@@ -11639,6 +11635,10 @@
           });
         });
 
+        const cloudRemovals = new Map();
+        for (const pl of activePlaylists) {
+          if (isCloudPlaylistObj(pl)) cloudRemovals.set(String(pl.id), OnlineBridge.prepareCloudPlaylistRemoval(pl));
+        }
         grid.querySelectorAll('.playlist-card').forEach((card) => {
           const plId = card.dataset.playlistId;
           let pressTimer = null;
@@ -11653,6 +11653,13 @@
           let swipedJustNow = false;
           const wrapEl = card.closest('.pl-swipe-wrap');
           const actionsEl = wrapEl ? wrapEl.querySelector('.pl-swipe-actions') : null;
+
+          const showCardActions = () => {
+            if (!card.isConnected) return;
+            if (!cloudRemovals.has(plId)) return openEditPlaylistModal(plId);
+            grid.querySelectorAll('.pl-swipe-wrap.is-swiped').forEach(w => w.classList.remove('is-swiped'));
+            wrapEl.classList.add('is-swiped');
+          };
 
           const cancelPress = () => {
             clearTimeout(pressTimer);
@@ -11686,7 +11693,7 @@
             pressTimer = setTimeout(() => {
               longPressed = true;
               touchActive = false;
-              openEditPlaylistModal(plId);
+              showCardActions();
             }, 480);
           }, { passive: true });
 
@@ -11765,7 +11772,7 @@
             longPressed = false;
             pressTimer = setTimeout(() => {
               longPressed = true;
-              openEditPlaylistModal(plId);
+              showCardActions();
             }, 480);
           });
           on(card, 'mouseup', cancelPress);
@@ -11774,7 +11781,7 @@
           on(card, 'contextmenu', (e) => {
             e.preventDefault();
             cancelPress();
-            openEditPlaylistModal(plId);
+            showCardActions();
           });
 
           on(card, 'click', () => {
@@ -11802,6 +11809,8 @@
           on(btn, 'click', async (e) => {
             e.stopPropagation();
             const targetId = btn.dataset.swipeDelete;
+            const removeCloud = cloudRemovals.get(targetId);
+            if (removeCloud) return removeCloud();
             const idx = state.playlists.findIndex((p) => p.id === targetId);
             if (idx === -1) return;
             const name = state.playlists[idx].name;

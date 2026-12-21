@@ -37,7 +37,6 @@
         activeFallbackUrl: '',
         activeTrackId: '',
         activeTrackSig: '',
-        activeAspectHint: '',
         hasCustomVideo: false,
         pendingScope: 'track', // 'track' | 'album'
         pendingTrackId: null,
@@ -60,36 +59,6 @@
         const vid = $('np-motion-video');
         if (vid && !vid.paused) {
           try { vid.pause(); } catch {}
-        }
-      }
-
-      function applyMotionVideoAspectClass(vidEl, hintKind = '') {
-        const vid = vidEl || $('np-motion-video');
-        const stage = $('np-motion-parallax-stage');
-        if (!vid) return;
-        const isLandscape = window.innerWidth > window.innerHeight && window.innerHeight <= 520;
-        const isTallPhone = !isLandscape && window.innerHeight > window.innerWidth * 1.45;
-        if (vid.classList.contains('hidden') || !isTallPhone) {
-          vid.classList.remove('is-aspect-tall', 'is-aspect-square');
-          if (stage) stage.classList.remove('has-shifted-video');
-          return;
-        }
-        const vw = Number(vid.videoWidth) || 0;
-        const vh = Number(vid.videoHeight) || 0;
-        let mode = '';
-        if (vw > 0 && vh > 0) {
-          const ratio = vw / vh;
-          if (ratio >= 0.88 && ratio <= 1.25) mode = 'square';
-          else if (ratio >= 0.64 && ratio < 0.88) mode = 'tall';
-        } else {
-          const h = String(hintKind || motionPosterState.activeAspectHint || '').toLowerCase();
-          if (h === 'square' || h === '1:1') mode = 'square';
-          else if (h === 'tall' || h === '3:4') mode = 'tall';
-        }
-        vid.classList.toggle('is-aspect-tall', mode === 'tall');
-        vid.classList.toggle('is-aspect-square', mode === 'square');
-        if (stage) {
-          stage.classList.toggle('has-shifted-video', Boolean(mode) && vid.classList.contains('is-ready'));
         }
       }
 
@@ -146,7 +115,7 @@
         motionLive.lastPaintTs = 0;
         const stage = $('np-motion-parallax-stage');
         const glowEl = $('np-motion-beat-glow');
-        if (stage) stage.style.transform = 'translate3d(0px, 0px, 0) scale(1.03)';
+        if (stage) stage.style.transform = '';
         if (glowEl) glowEl.style.opacity = '0.14';
       }
 
@@ -213,7 +182,7 @@
 
           const b = motionLive.smoothBeat;
           if (stageEl) {
-            const scale = 1.03 + b * 0.024;
+            const scale = 0.98 + Math.min(1, b) * 0.02;
             stageEl.style.transform = `translate3d(${motionLive.smoothPx.toFixed(1)}px, ${motionLive.smoothPy.toFixed(1)}px, 0) scale(${scale.toFixed(4)})`;
           }
           if (glowEl) {
@@ -276,21 +245,31 @@
         return s;
       }
 
-      function setMotionPosterImages(rawUrl) {
-        const fallback = rawUrl || DEFAULT_APP_COVER;
-        const hdUrl = upgradeCoverUrlForMotion(fallback);
+      function setMotionPosterImages(rawUrl, preferredUrl = '') {
         const imgEl = $('np-motion-img');
         const fillEl = $('np-motion-fill-bg');
-        if (fillEl && fillEl.getAttribute('src')) fillEl.removeAttribute('src');
-        if (imgEl) {
-          imgEl.onerror = () => {
-            if (imgEl.src !== fallback) {
-              imgEl.onerror = null;
-              imgEl.src = fallback;
-            }
+        if (!imgEl) return;
+        const fallback = rawUrl || DEFAULT_APP_COVER;
+        const sources = [...new Set([preferredUrl || upgradeCoverUrlForMotion(fallback), fallback, DEFAULT_APP_COVER])];
+        const load = index => {
+          const src = sources[index];
+          const same = imgEl.getAttribute('src') === src;
+          if (!same) fillEl?.removeAttribute('src');
+          const syncFill = () => {
+            if (!fillEl || !imgEl.complete || !imgEl.naturalWidth || imgEl.getAttribute('src') !== src) return;
+            if (fillEl.getAttribute('src') !== src) fillEl.src = src;
           };
-          imgEl.src = hdUrl;
-        }
+          imgEl.onload = syncFill;
+          imgEl.onerror = () => {
+            if (imgEl.getAttribute('src') !== src || !imgEl.complete || imgEl.naturalWidth) return;
+            fillEl?.removeAttribute('src');
+            if (index + 1 < sources.length) load(index + 1);
+          };
+          // A cached WebView image can be complete without another load event.
+          if (!same || (imgEl.complete && !imgEl.naturalWidth)) imgEl.src = src;
+          syncFill();
+        };
+        load(0);
       }
 
       // ==================== MULTI-PLATFORM DYNAMIC COVER ENGINE (APPLE > KUGOU > SPOTIFY) ====================
@@ -1213,7 +1192,7 @@
           vidEl.onloadeddata = null;
           vidEl.onplaying = null;
           vidEl.onerror = null;
-          vidEl.classList.remove('is-ready', 'is-aspect-tall', 'is-aspect-square');
+          vidEl.classList.remove('is-ready');
           vidEl.classList.add('hidden');
           vidEl.removeAttribute('src');
           try { vidEl.load(); } catch {}
@@ -1222,8 +1201,7 @@
           motionPosterState.activeFallbackUrl = '';
           motionPosterState.activeTrackId = rawTrack?.id || '';
           motionPosterState.activeTrackSig = trackSig;
-          motionPosterState.activeAspectHint = '';
-          applyMotionVideoAspectClass(vidEl, '');
+          $('np-motion-parallax-stage').classList.remove('has-video');
           imgEl.classList.remove('hidden');
           motionPosterState.hasCustomVideo = false;
           updateMotionBindStatusUI(statusMsg, canClear);
@@ -1231,45 +1209,30 @@
           if (typeof syncCoverFlowMotionCover === 'function') syncCoverFlowMotionCover();
         };
 
-        const showMediaSource = (url, isVideo, statusMsg, canClear, fallbackUrl = '', squareUrl = '', aspectHint = '') => {
+        const showMediaSource = (url, isVideo, statusMsg, canClear, fallbackUrl = '', squareUrl = '') => {
           if (seq !== motionPosterState.requestSeq) return;
           if (isVideo) {
-            // Avoid restarting the exact same already-loaded video on unrelated DIY slider updates
-            if (motionPosterState.activeVideoUrl === url && !vidEl.classList.contains('hidden')) {
-              motionPosterState.activeTrackId = rawTrack?.id || '';
-              motionPosterState.activeSquareUrl = squareUrl || url;
-              motionPosterState.activeFallbackUrl = fallbackUrl || '';
-              if (aspectHint) motionPosterState.activeAspectHint = aspectHint;
-              applyMotionVideoAspectClass(vidEl, motionPosterState.activeAspectHint);
-              updateMotionBindStatusUI(statusMsg, canClear);
-              syncMotionPosterPlayState(Boolean(state.isPlaying));
-              if (typeof syncCoverFlowMotionCover === 'function') syncCoverFlowMotionCover();
-              return;
-            }
+            // Reuse the decoder, but rebind callbacks to the latest request even
+            // when a settings change arrives before the first frame.
+            const reuse = motionPosterState.activeVideoUrl === url && !vidEl.classList.contains('hidden') && !vidEl.error;
             imgEl.classList.remove('hidden');
             vidEl.muted = true;
             vidEl.defaultMuted = true;
             vidEl.playsInline = true;
             vidEl.loop = true;
-            vidEl.classList.remove('is-ready');
             vidEl.classList.remove('hidden');
             motionPosterState.activeVideoUrl = url;
             motionPosterState.activeSquareUrl = squareUrl || url;
             motionPosterState.activeFallbackUrl = fallbackUrl || '';
             motionPosterState.activeTrackId = rawTrack?.id || '';
             motionPosterState.activeTrackSig = trackSig;
-            motionPosterState.activeAspectHint = aspectHint || '';
             motionPosterState.hasCustomVideo = true;
-            applyMotionVideoAspectClass(vidEl, aspectHint);
-
-            const markReady = () => {
-              if (seq !== motionPosterState.requestSeq) return;
-              vidEl.classList.add('is-ready');
-              applyMotionVideoAspectClass(vidEl, motionPosterState.activeAspectHint);
+            const setReady = ready => {
+              vidEl.classList.toggle('is-ready', ready);
+              $('np-motion-parallax-stage').classList.toggle('has-video', ready);
             };
-            vidEl.onloadedmetadata = () => {
-              if (seq !== motionPosterState.requestSeq) return;
-              applyMotionVideoAspectClass(vidEl, motionPosterState.activeAspectHint);
+            const markReady = () => {
+              if (seq === motionPosterState.requestSeq && vidEl.readyState >= 2) setReady(true);
             };
             vidEl.onloadeddata = markReady;
             vidEl.onplaying = markReady;
@@ -1280,6 +1243,7 @@
                 fallbackUrl = '';
                 motionPosterState.activeVideoUrl = nextUrl;
                 motionPosterState.activeSquareUrl = nextUrl;
+                setReady(false);
                 vidEl.src = nextUrl;
                 vidEl.load();
                 if (state.isPlaying && state.diy.coverStyle === 'motion') vidEl.play().catch(() => {});
@@ -1287,8 +1251,13 @@
               }
               showStaticMotion('当前使用流体主色封面渲染', false);
             };
-            vidEl.src = url;
-            vidEl.load();
+            if (reuse) {
+              markReady();
+            } else {
+              setReady(false);
+              vidEl.src = url;
+              vidEl.load();
+            }
             updateMotionBindStatusUI(statusMsg, canClear);
             syncMotionPosterPlayState(Boolean(state.isPlaying));
             if (typeof syncCoverFlowMotionCover === 'function') syncCoverFlowMotionCover();
@@ -1298,7 +1267,7 @@
             vidEl.onloadeddata = null;
             vidEl.onplaying = null;
             vidEl.onerror = null;
-            vidEl.classList.remove('is-ready', 'is-aspect-tall', 'is-aspect-square');
+            vidEl.classList.remove('is-ready');
             vidEl.classList.add('hidden');
             vidEl.removeAttribute('src');
             try { vidEl.load(); } catch {}
@@ -1307,9 +1276,8 @@
             motionPosterState.activeFallbackUrl = '';
             motionPosterState.activeTrackId = rawTrack?.id || '';
             motionPosterState.activeTrackSig = trackSig;
-            motionPosterState.activeAspectHint = '';
-            applyMotionVideoAspectClass(vidEl, '');
-            imgEl.src = url;
+            $('np-motion-parallax-stage').classList.remove('has-video');
+            setMotionPosterImages(fallbackCover, url);
             imgEl.classList.remove('hidden');
             motionPosterState.hasCustomVideo = false;
             updateMotionBindStatusUI(statusMsg, canClear);
@@ -1388,14 +1356,13 @@
               playback.label || '官方动态封面',
               false,
               playback.fallbackUrl || '',
-              playback.mp4Square || playback.primaryUrl,
-              playback.kind || playback.aspectLabel || ''
+              playback.mp4Square || playback.primaryUrl
             );
             return;
           }
         }
 
-        // 4. Fallback: Full-bleed HD static cover + Apple Music-style fluid mesh color backdrop
+        // 4. Fallback: Full-frame HD static cover + Apple Music-style fluid mesh color backdrop
         pushNativeLockScreenAnimatedArtwork(rawTrack?.id || '', '', '', '');
         showStaticMotion('当前使用流体主色封面渲染', false);
       }
@@ -1427,10 +1394,6 @@
       function bindMotionPosterEventsOnce() {
         if (motionPosterState.bound) return;
         motionPosterState.bound = true;
-
-        const syncAspectOnViewportChange = () => applyMotionVideoAspectClass($('np-motion-video'), motionPosterState.activeAspectHint);
-        window.addEventListener('resize', syncAspectOnViewportChange, { passive: true });
-        window.addEventListener('orientationchange', syncAspectOnViewportChange, { passive: true });
 
         on('btn-np-auto-apple-motion', async () => {
           state.diy.autoAppleMotion = state.diy.autoAppleMotion === false;
@@ -3211,13 +3174,78 @@
         syncNativeDockState();
       }
 
+      // Android can expose unpainted tiles if a hidden, full-screen WebView layer
+      // starts sliding in on the same frame that it becomes visible.
+      let playerOpenSeq = 0;
+      let playerPaintTimer = 0;
+      let playerPaintFrame = 0;
+
+      function cancelPlayerPaint() {
+        ++playerOpenSeq;
+        clearTimeout(playerPaintTimer);
+        cancelAnimationFrame(playerPaintFrame);
+        playerPaintTimer = playerPaintFrame = 0;
+      }
+
+      function finishPlayerEntry(event) {
+        if (event && (event.target !== nowPlayingModal || event.animationName !== 'npAndroidEnter')) return;
+        if (!nowPlayingModal.classList.contains('np-entering')) return;
+        clearTimeout(playerPaintTimer);
+        playerPaintTimer = 0;
+        nowPlayingModal.classList.remove('np-entering');
+      }
+      nowPlayingModal.addEventListener('animationend', finishPlayerEntry);
+      nowPlayingModal.addEventListener('animationcancel', finishPlayerEntry);
+
+      window.__fengPlayerPaintReady = (seq) => {
+        if (seq !== playerOpenSeq || !nowPlayingModal.classList.contains('np-priming')) return;
+        cancelPlayerPaint();
+        nowPlayingModal.classList.remove('np-priming');
+        if (isNowPlayingOpen()) {
+          nowPlayingModal.classList.add('np-entering');
+          // Cancellation before the first frame may emit neither animation event.
+          playerPaintTimer = setTimeout(finishPlayerEntry, 550);
+        }
+      };
+
+      function prepareAndroidPlayer() {
+        cancelPlayerPaint();
+        const seq = playerOpenSeq;
+        const reveal = () => window.__fengPlayerPaintReady(seq);
+        nowPlayingModal.classList.remove('np-entering');
+        nowPlayingModal.classList.add('np-priming');
+        // Bound the wait even on old WebViews, failed artwork or a lost callback.
+        playerPaintTimer = setTimeout(reveal, 180);
+        const ready = () => {
+          if (seq !== playerOpenSeq) return;
+          playerPaintFrame = requestAnimationFrame(() => {
+            try {
+              if (typeof window.FengAndroidBridge?.awaitPlayerPaint === 'function') {
+                window.FengAndroidBridge.awaitPlayerPaint(seq);
+                return;
+              }
+            } catch {}
+            playerPaintFrame = requestAnimationFrame(reveal);
+          });
+        };
+        const style = state.diy.coverStyle || 'rounded';
+        const art = $(style === 'motion' ? 'np-motion-img' : 'np-cover-img-' + style);
+        if (art?.getAttribute('src') && typeof art.decode === 'function') {
+          art.decode().then(ready, ready);
+        } else ready();
+      }
+
       function openNowPlaying() {
+        if (nowPlayingModal.classList.contains('translate-y-full') && hasAndroidFolderBridge()) {
+          prepareAndroidPlayer();
+        }
         nowPlayingModal.classList.remove('translate-y-full');
         document.body.classList.add('is-np-open');
         setNowPlayingTab('cover');
+        // A restored or paused native player may not emit another timeupdate until playback resumes.
+        syncActiveLyric(true);
         if (typeof window.__fengSyncProgressVisualNow === 'function') window.__fengSyncProgressVisualNow();
         syncNativeDockState();
-        syncVisualizerLoops();
         if (typeof stopCoverFlowWheelFx === 'function') stopCoverFlowWheelFx();
         if (typeof stopCoverFlowLyricFx === 'function') stopCoverFlowLyricFx();
         if (typeof stopRibbonCruiseLoop === 'function') stopRibbonCruiseLoop();
@@ -3235,7 +3263,16 @@
 
       function closeNowPlaying() {
         closeNpTopLeftFan();
+        cancelPlayerPaint();
+        if (lyricScrollAnimRaf) cancelAnimationFrame(lyricScrollAnimRaf);
+        lyricScrollAnimRaf = 0;
+        nowPlayingModal.classList.remove('np-entering');
         nowPlayingModal.classList.add('translate-y-full');
+        if (nowPlayingModal.classList.contains('np-priming')) {
+          playerPaintFrame = requestAnimationFrame(() => {
+            if (!isNowPlayingOpen()) nowPlayingModal.classList.remove('np-priming');
+          });
+        }
         document.body.classList.remove('is-np-open');
         $('np-lyric-note-bubble')?.classList.remove('is-visible');
         state.stageLyricsForceList = false;
@@ -3657,18 +3694,22 @@
         }
         const npMod = $('now-playing-modal');
         if (npMod) npMod.classList.toggle('is-lyrics-tab', nextTab === 'lyrics');
-        if (typeof syncMotionPosterLiveLoop === 'function') syncMotionPosterLiveLoop();
         if (nextTab === 'lyrics') {
           syncActiveLyric(true);
+        } else if (lyricScrollAnimRaf) {
+          cancelAnimationFrame(lyricScrollAnimRaf);
+          lyricScrollAnimRaf = 0;
         }
         syncLandscapeStageMode();
+        syncVisualizerLoops();
       }
 
       let _queueRenderItems = [];
       let _queueWinStart = 0;
       let _queueWinEnd = 0;
 
-      function buildQueueRowHtml(t) {
+      function buildQueueRowHtml(rawTrack) {
+        const t = getTrackDisplay(rawTrack);
         const active = t.id === state.currentTrackId;
         const safeId = escapeHtml(t.id);
         return `
@@ -3932,7 +3973,7 @@
         }
         const displayIds = getEffectiveQueueOrder();
         const trackMap = new Map(state.tracks.map((t) => [t.id, t]));
-        const validQueue = displayIds.map((id) => trackMap.get(id)).filter(Boolean).map(getTrackDisplay);
+        const validQueue = displayIds.map((id) => trackMap.get(id)).filter(Boolean);
         const ctxLabel = state.queueContext?.label
           ? (state.queueContext.type === 'playlist'
               ? `歌单「${state.queueContext.label}」`

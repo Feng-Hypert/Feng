@@ -2527,15 +2527,9 @@
       border-radius: 9999px;
       padding: 1.25px;
       background: conic-gradient(
-        from 0deg,
-        rgba(56, 189, 248, 0.03) 0deg,
-        rgba(56, 189, 248, 0.08) 115deg,
-        rgba(56, 189, 248, 0.44) 172deg,
-        rgba(94, 234, 212, 0.50) 205deg,
-        rgba(255, 255, 255, 0.40) 225deg,
-        rgba(129, 140, 248, 0.34) 260deg,
-        rgba(56, 189, 248, 0.04) 315deg,
-        rgba(56, 189, 248, 0.03) 360deg
+        transparent 10%, rgba(var(--fg-accent-glow-rgb), .24) 35%,
+        var(--fg-accent-solid) 48%, white 52%, var(--fg-accent-solid) 56%,
+        transparent 71%, rgba(255,255,255,.4) 87%, transparent 98%
       );
       -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
       -webkit-mask-composite: xor;
@@ -2544,7 +2538,30 @@
       pointer-events: none;
       animation: canvasRimOrbit 4.8s linear infinite;
       animation-delay: var(--rim-delay, 0s);
-      opacity: 0.56;
+      opacity: .94;
+    }
+    .cf-dock-btn:nth-last-child(2) { --rim-delay: -1.6s; }
+    .cf-dock-btn:last-child { --rim-delay: -3.2s; }
+    #btn-canvas-np::before { inset: 0; }
+    #canvas-spine-transport > button { overflow: hidden; }
+    #canvas-spine-transport > button::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(115deg, transparent 26%, rgba(255,255,255,.36), transparent 72%);
+      pointer-events: none;
+      animation: spineGlint 4.8s ease-in-out infinite;
+    }
+    #btn-canvas-playpause::after { animation-delay: .18s; }
+    #btn-canvas-next::after { animation-delay: .36s; }
+    @keyframes spineGlint {
+      0%, 58% { transform: translateX(-110%); }
+      86%, 100% { transform: translateX(110%); }
+    }
+    body.is-np-open .canvas-spine-glow-ring::before,
+    body.is-np-open #canvas-spine-transport > button::after { animation-play-state: paused; }
+    @media (prefers-reduced-motion: reduce) {
+      .canvas-spine-glow-ring::before, #canvas-spine-transport > button::after { animation: none; }
     }
     @keyframes canvasRimOrbit {
       0% { transform: rotate(0deg); }

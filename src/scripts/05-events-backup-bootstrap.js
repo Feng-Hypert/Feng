@@ -1,7 +1,98 @@
       // =========================================================================
       // BIND ALL UI EVENTS
       // =========================================================================
+      // Preview under the finger, then run the existing click action once on release.
+      function bindGlassSelector(selector) {
+        const buttons = [...document.querySelectorAll(selector)];
+        const rail = buttons[0]?.parentElement;
+        if (!rail || !window.PointerEvent) return;
+        const lens = document.createElement('i');
+        lens.className = 'glass-selector-lens';
+        lens.setAttribute('aria-hidden', 'true');
+        rail.classList.add('glass-selector');
+        rail.append(lens);
+        let drag = null;
+        let suppressClick = false;
+        let releaseTimer;
+        const preview = (coord) => {
+          const { centers, vertical } = drag;
+          const pos = Math.max(centers[0], Math.min(centers[centers.length - 1], coord));
+          const index = centers.reduce((best, value, i) =>
+            Math.abs(value - pos) < Math.abs(centers[best] - pos) ? i : best, 0);
+          if (index !== drag.index) {
+            buttons[drag.index]?.classList.remove('glass-preview');
+            buttons[index].classList.add('glass-preview');
+            drag.index = index;
+          }
+          const delta = pos - centers[0];
+          lens.style.transform = vertical ? 'translate3d(0,' + delta + 'px,0)' : 'translate3d(' + delta + 'px,0,0)';
+        };
+        const finish = (ev) => {
+          if (!drag || (ev.pointerId != null && ev.pointerId !== drag.id)) return;
+          const commit = ev.type === 'pointerup';
+          if (commit && drag.moved) preview(drag.vertical ? ev.clientY : ev.clientX);
+          const { index, centers, moved } = drag;
+          const target = buttons[index];
+          suppressClick = moved || !commit;
+          rail.classList.remove('is-tracking');
+          rail.classList.add('is-settling');
+          preview(centers[index]);
+          target.classList.remove('glass-preview');
+          drag = null;
+          releaseTimer = setTimeout(() => rail.classList.remove('is-settling'), 240);
+          if (commit && moved) target.click();
+        };
+        rail.addEventListener('pointerdown', ev => {
+          if (!ev.isPrimary || ev.button !== 0 || drag) return;
+          suppressClick = false;
+          const start = ev.target.closest('button');
+          if (!start || !buttons.includes(start)) return;
+          const first = buttons[0];
+          if (buttons.some(b => !b.offsetWidth)) return;
+          // A cancelled or released pointer can disappear before capture on WebKit.
+          // Keep the normal click path available if the gesture cannot start.
+          try {
+            start.setPointerCapture(ev.pointerId);
+            if (start.hasPointerCapture && !start.hasPointerCapture(ev.pointerId)) return;
+          } catch { return; }
+          const vertical = buttons[1].offsetTop > first.offsetTop + first.offsetHeight / 2;
+          const centers = buttons.map(btn => {
+            const r = btn.getBoundingClientRect();
+            return vertical ? r.top + r.height / 2 : r.left + r.width / 2;
+          });
+          const origin = vertical ? ev.clientY : ev.clientX;
+          clearTimeout(releaseTimer);
+          rail.classList.remove('is-settling');
+          Object.assign(lens.style, {
+            left: first.offsetLeft + 'px', top: first.offsetTop + 'px',
+            width: first.offsetWidth + 'px', height: first.offsetHeight + 'px'
+          });
+          drag = { id: ev.pointerId, vertical, centers, origin, moved: false, index: -1 };
+          rail.classList.add('is-tracking');
+          preview(centers[buttons.indexOf(start)]);
+        });
+        rail.addEventListener('pointermove', ev => {
+          if (!drag || ev.pointerId !== drag.id) return;
+          const coord = drag.vertical ? ev.clientY : ev.clientX;
+          if (!drag.moved && Math.abs(coord - drag.origin) < 5) return;
+          drag.moved = true;
+          preview(coord);
+        });
+        for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) rail.addEventListener(type, finish);
+        window.addEventListener('blur', finish);
+        window.addEventListener('resize', finish);
+        rail.addEventListener('click', ev => {
+          if (!suppressClick || !ev.isTrusted || ev.detail === 0) return;
+          ev.preventDefault();
+          ev.stopImmediatePropagation();
+          suppressClick = false;
+        }, true);
+      }
+
       function bindEvents() {
+        bindGlassSelector('.lib-tab-btn');
+        bindGlassSelector('.stats-tab-btn');
+        bindGlassSelector('.dock-nav-btn');
         bindSheetGrips();
         enforceNativeBridgeVisibility();
         document.querySelectorAll('.dock-nav-btn').forEach((btn) => {
@@ -1051,6 +1142,7 @@
           const r = Math.min(26, Math.floor(h / 2) - 1);
           const arcR = Math.max(4, r - inset);
           const d = `M ${inset},${r} A ${arcR},${arcR} 0 0 1 ${r},${inset} L ${w - r},${inset} A ${arcR},${arcR} 0 0 1 ${w - inset},${r}`;
+          if (fill.getAttribute('d') === d && Number(fill.dataset.totalLen) > 0) return;
           track.setAttribute('d', d);
           if (glow) glow.setAttribute('d', d);
           fill.setAttribute('d', d);
@@ -1085,7 +1177,8 @@
           new ResizeObserver(syncMiniRimPath).observe($('mini-player-bar'));
         }
         const miniWrapEl = $('mini-player-wrapper');
-        if (miniWrapEl) {
+        // ResizeObserver already follows animated changes to the bar's dimensions.
+        if (miniWrapEl && typeof ResizeObserver !== 'function') {
           let miniRimRaf = 0;
           const pumpMiniRim = () => {
             syncMiniRimPath();
@@ -1110,20 +1203,20 @@
           });
         }
 
-        const setProgressVisual = (pct, secText = null, forceAll = false) => {
+        const setProgressVisual = (pct, secText = null) => {
           const clamped = Math.max(0, Math.min(100, pct));
-          const npOpen = forceAll || isNowPlayingOpen();
-          const stageOpen = forceAll || document.documentElement.classList.contains('np-stage-active');
+          const npOpen = isNowPlayingOpen();
+          const stageOpen = document.documentElement.classList.contains('np-stage-active');
           const inCanvasOrCf = state.activeView === 'library' && (state.libViewMode === 'canvas' || state.libViewMode === 'coverflow');
           const docEl = document.documentElement;
           const isLandscapeShort = window.innerWidth > window.innerHeight && window.innerHeight <= 520;
           const miniHiddenByLandscapeCollapse = isLandscapeShort && docEl.classList.contains('dock-collapsed');
           const miniHiddenByOverlay = docEl.classList.contains('canvas-immersive') || docEl.classList.contains('multiselect-active');
-          if (forceAll || (!npOpen && (inCanvasOrCf || miniHiddenByLandscapeCollapse))) {
+          if (!npOpen && (inCanvasOrCf || miniHiddenByLandscapeCollapse)) {
             updateCanvasTransportProgress(clamped);
           }
           // Skip SVG path & getPointAtLength() layout work whenever the mini-player bar is hidden!
-          const miniVisible = forceAll || (!npOpen && !inCanvasOrCf && !miniHiddenByLandscapeCollapse && !miniHiddenByOverlay);
+          const miniVisible = (!npOpen && !inCanvasOrCf && !miniHiddenByLandscapeCollapse && !miniHiddenByOverlay);
           if (miniVisible) {
             const miniFill = $('mini-progress-fill');
             const miniGlow = $('mini-progress-glow');
@@ -1164,7 +1257,7 @@
             $('np-progress-fill').style.width = `${clamped}%`;
             $('np-progress-thumb').style.left = `${clamped}%`;
             $('np-seek-tooltip').style.left = `${clamped}%`;
-            if (secText !== null) $('np-seek-tooltip').textContent = secText;
+            if (secText !== null && $('np-seek-tooltip').textContent !== secText) $('np-seek-tooltip').textContent = secText;
           }
           if (stageOpen) {
             const stFill = $('stage-progress-fill');
@@ -1174,7 +1267,7 @@
             if (stThumb) stThumb.style.left = `${clamped}%`;
             if (stTip) {
               stTip.style.left = `${clamped}%`;
-              if (secText !== null) stTip.textContent = secText;
+              if (secText !== null && stTip.textContent !== secText) stTip.textContent = secText;
             }
           }
         };
@@ -1185,6 +1278,7 @@
           const curFmt = formatTime(cur);
           const durFmt = dur > 0 ? formatTime(dur) : ($('np-time-duration')?.textContent || '00:00');
           $('np-time-current').textContent = curFmt;
+          if (dur > 0) $('np-time-duration').textContent = durFmt;
           const stCur = $('stage-time-current');
           if (stCur) stCur.textContent = curFmt;
           const stDur = $('stage-time-duration');
@@ -1192,7 +1286,7 @@
           const sliderVal = dur > 0 ? Math.round(pct * 10) : 0;
           $('np-progress-slider').value = sliderVal;
           if ($('stage-progress-slider')) $('stage-progress-slider').value = sliderVal;
-          setProgressVisual(pct, curFmt, true);
+          setProgressVisual(pct, curFmt);
         };
         const stageProgressWrap = $('stage-progress-wrap');
         const stageProgressSlider = $('stage-progress-slider');
@@ -3648,6 +3742,7 @@
         // Playlist Card Layout / Size / Shape Controls
         on('btn-playlist-layout-settings', () => {
           applyPlaylistLayoutUI();
+          OnlineBridge.preparePlaylistRecovery?.();
           openBottomSheet('sheet-playlist-layout');
         });
         document.querySelectorAll('.pl-layout-btn').forEach((btn) => {
@@ -3774,7 +3869,11 @@
       // =========================================================================
       // BOOTSTRAP APPLICATION
       // =========================================================================
+      let lastViewportLandscape = null;
+      let viewportSyncFrame = 0;
       function syncFullScreenViewport() {
+        viewportSyncFrame = 0;
+        const landscape = window.innerWidth > window.innerHeight;
         const isStandalone =
           window.navigator.standalone === true ||
           (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
@@ -3787,7 +3886,12 @@
         } else {
           document.documentElement.style.setProperty('--app-full-height', `${window.innerHeight}px`);
         }
-        if (typeof applyDiySettings === 'function') applyDiySettings();
+        // Only the portrait/landscape wallpaper choice depends on orientation.
+        // Insets and keyboard resizes still refresh all viewport-dependent geometry.
+        if (landscape !== lastViewportLandscape) {
+          lastViewportLandscape = landscape;
+          applyDiySettings();
+        }
         if (typeof syncLandscapeStageMode === 'function') syncLandscapeStageMode();
         if (typeof syncNativeDockState === 'function') syncNativeDockState();
         if (typeof refreshCanvasViewportMetrics === 'function') {
@@ -3803,8 +3907,11 @@
 
       async function bootstrap() {
         syncFullScreenViewport();
-        window.addEventListener('resize', syncFullScreenViewport);
-        window.addEventListener('orientationchange', () => setTimeout(syncFullScreenViewport, 120));
+        const scheduleViewportSync = () => {
+          if (!viewportSyncFrame) viewportSyncFrame = requestAnimationFrame(syncFullScreenViewport);
+        };
+        window.addEventListener('resize', scheduleViewportSync);
+        window.addEventListener('orientationchange', () => setTimeout(scheduleViewportSync, 120));
 
         const runningNative = isCapacitorNative() || hasNativeFolderPicker();
         if (!runningNative && 'serviceWorker' in navigator && /^https?:$/i.test(location.protocol)) {

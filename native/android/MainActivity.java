@@ -1631,6 +1631,28 @@ public class MainActivity extends BridgeActivity {
             });
         }
 
+        // Let WebView commit the player's DOM and decoded artwork before the slide.
+        // Only the numeric request ID crosses back to JavaScript.
+        @JavascriptInterface
+        public void awaitPlayerPaint(int sequence) {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return;
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed() || getBridge() == null) return;
+                WebView view = getBridge().getWebView();
+                if (view == null || !view.isAttachedToWindow()) return;
+                view.postVisualStateCallback(sequence, new WebView.VisualStateCallback() {
+                    @Override
+                    public void onComplete(long requestId) {
+                        view.postOnAnimation(() -> {
+                            if (!isDestroyed() && view.isAttachedToWindow()) {
+                                view.evaluateJavascript("window.__fengPlayerPaintReady && window.__fengPlayerPaintReady(" + requestId + ")", null);
+                            }
+                        });
+                    }
+                });
+            });
+        }
+
         @JavascriptInterface
         public void setStatusBarHidden(boolean hidden) {
             runOnUiThread(() -> {
