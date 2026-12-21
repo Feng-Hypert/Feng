@@ -37,6 +37,7 @@
         activeFallbackUrl: '',
         activeTrackId: '',
         activeTrackSig: '',
+        activeAspectHint: '',
         hasCustomVideo: false,
         pendingScope: 'track', // 'track' | 'album'
         pendingTrackId: null,
@@ -59,6 +60,51 @@
         const vid = $('np-motion-video');
         if (vid && !vid.paused) {
           try { vid.pause(); } catch {}
+        }
+      }
+
+      function applyMotionMediaAspectClass(hintKind = '') {
+        const img = $('np-motion-img');
+        const vid = $('np-motion-video');
+        const isLandscape = window.innerWidth > window.innerHeight && window.innerHeight <= 520;
+        const isTallPhone = !isLandscape && window.innerHeight > window.innerWidth * 1.45;
+        if (!isTallPhone) {
+          if (img) img.classList.remove('is-aspect-tall', 'is-aspect-square');
+          if (vid) vid.classList.remove('is-aspect-tall', 'is-aspect-square');
+          return;
+        }
+        if (img) {
+          const iw = Number(img.naturalWidth) || 0;
+          const ih = Number(img.naturalHeight) || 0;
+          let imgMode = 'square';
+          if (iw > 0 && ih > 0) {
+            const ratio = iw / ih;
+            if (ratio >= 0.85) imgMode = 'square';
+            else if (ratio >= 0.64) imgMode = 'tall';
+            else imgMode = '';
+          }
+          img.classList.toggle('is-aspect-tall', imgMode === 'tall');
+          img.classList.toggle('is-aspect-square', imgMode === 'square');
+        }
+        if (vid) {
+          if (vid.classList.contains('hidden')) {
+            vid.classList.remove('is-aspect-tall', 'is-aspect-square');
+          } else {
+            const vw = Number(vid.videoWidth) || 0;
+            const vh = Number(vid.videoHeight) || 0;
+            let vidMode = '';
+            if (vw > 0 && vh > 0) {
+              const ratio = vw / vh;
+              if (ratio >= 0.86) vidMode = 'square';
+              else if (ratio >= 0.64) vidMode = 'tall';
+            } else {
+              const h = String(hintKind || motionPosterState.activeAspectHint || '').toLowerCase();
+              if (h === 'square' || h === '1:1') vidMode = 'square';
+              else if (h === 'tall' || h === '3:4') vidMode = 'tall';
+            }
+            vid.classList.toggle('is-aspect-tall', vidMode === 'tall');
+            vid.classList.toggle('is-aspect-square', vidMode === 'square');
+          }
         }
       }
 
@@ -90,8 +136,8 @@
           motionLive.gyroBaseGamma += (e.gamma - motionLive.gyroBaseGamma) * 0.008;
           const dGamma = Math.max(-22, Math.min(22, e.gamma - motionLive.gyroBaseGamma));
           const dBeta = Math.max(-22, Math.min(22, e.beta - motionLive.gyroBaseBeta));
-          motionLive.gyroTargetX = (dGamma / 22) * -6.5;
-          motionLive.gyroTargetY = (dBeta / 22) * -5.5;
+          motionLive.gyroTargetX = (dGamma / 22) * -4.5;
+          motionLive.gyroTargetY = (dBeta / 22) * -3.5;
           motionLive.gyroActive = true;
         }, { passive: true });
       }
@@ -115,7 +161,7 @@
         motionLive.lastPaintTs = 0;
         const stage = $('np-motion-parallax-stage');
         const glowEl = $('np-motion-beat-glow');
-        if (stage) stage.style.transform = '';
+        if (stage) stage.style.transform = 'translate3d(0px, 0px, 0) scale(1.015)';
         if (glowEl) glowEl.style.opacity = '0.14';
       }
 
@@ -174,15 +220,15 @@
           let ty = motionLive.gyroTargetY;
           if (!motionLive.gyroActive) {
             const t = ts * 0.00055;
-            tx = Math.sin(t * 1.1) * 3.5;
-            ty = Math.cos(t * 0.85) * 2.8;
+            tx = Math.sin(t * 1.1) * 3.0;
+            ty = Math.cos(t * 0.85) * 2.4;
           }
           motionLive.smoothPx += (tx - motionLive.smoothPx) * 0.12;
           motionLive.smoothPy += (ty - motionLive.smoothPy) * 0.12;
 
           const b = motionLive.smoothBeat;
           if (stageEl) {
-            const scale = 0.98 + Math.min(1, b) * 0.02;
+            const scale = 1.028 + Math.min(1, b) * 0.02;
             stageEl.style.transform = `translate3d(${motionLive.smoothPx.toFixed(1)}px, ${motionLive.smoothPy.toFixed(1)}px, 0) scale(${scale.toFixed(4)})`;
           }
           if (glowEl) {
@@ -256,8 +302,9 @@
           const same = imgEl.getAttribute('src') === src;
           if (!same) fillEl?.removeAttribute('src');
           const syncFill = () => {
-            if (!fillEl || !imgEl.complete || !imgEl.naturalWidth || imgEl.getAttribute('src') !== src) return;
-            if (fillEl.getAttribute('src') !== src) fillEl.src = src;
+            if (!imgEl.complete || !imgEl.naturalWidth || imgEl.getAttribute('src') !== src) return;
+            applyMotionMediaAspectClass();
+            if (fillEl && fillEl.getAttribute('src') !== src) fillEl.src = src;
           };
           imgEl.onload = syncFill;
           imgEl.onerror = () => {
@@ -267,6 +314,7 @@
           };
           // A cached WebView image can be complete without another load event.
           if (!same || (imgEl.complete && !imgEl.naturalWidth)) imgEl.src = src;
+          applyMotionMediaAspectClass();
           syncFill();
         };
         load(0);
@@ -1191,8 +1239,9 @@
           vidEl.onloadedmetadata = null;
           vidEl.onloadeddata = null;
           vidEl.onplaying = null;
+          vidEl.onresize = null;
           vidEl.onerror = null;
-          vidEl.classList.remove('is-ready');
+          vidEl.classList.remove('is-ready', 'is-aspect-tall', 'is-aspect-square');
           vidEl.classList.add('hidden');
           vidEl.removeAttribute('src');
           try { vidEl.load(); } catch {}
@@ -1201,7 +1250,9 @@
           motionPosterState.activeFallbackUrl = '';
           motionPosterState.activeTrackId = rawTrack?.id || '';
           motionPosterState.activeTrackSig = trackSig;
+          motionPosterState.activeAspectHint = '';
           $('np-motion-parallax-stage').classList.remove('has-video');
+          applyMotionMediaAspectClass('');
           imgEl.classList.remove('hidden');
           motionPosterState.hasCustomVideo = false;
           updateMotionBindStatusUI(statusMsg, canClear);
@@ -1209,7 +1260,7 @@
           if (typeof syncCoverFlowMotionCover === 'function') syncCoverFlowMotionCover();
         };
 
-        const showMediaSource = (url, isVideo, statusMsg, canClear, fallbackUrl = '', squareUrl = '') => {
+        const showMediaSource = (url, isVideo, statusMsg, canClear, fallbackUrl = '', squareUrl = '', aspectHint = '') => {
           if (seq !== motionPosterState.requestSeq) return;
           if (isVideo) {
             // Reuse the decoder, but rebind callbacks to the latest request even
@@ -1226,13 +1277,24 @@
             motionPosterState.activeFallbackUrl = fallbackUrl || '';
             motionPosterState.activeTrackId = rawTrack?.id || '';
             motionPosterState.activeTrackSig = trackSig;
+            motionPosterState.activeAspectHint = aspectHint || (reuse ? motionPosterState.activeAspectHint : '');
             motionPosterState.hasCustomVideo = true;
+            applyMotionMediaAspectClass(motionPosterState.activeAspectHint);
             const setReady = ready => {
               vidEl.classList.toggle('is-ready', ready);
               $('np-motion-parallax-stage').classList.toggle('has-video', ready);
             };
             const markReady = () => {
-              if (seq === motionPosterState.requestSeq && vidEl.readyState >= 2) setReady(true);
+              if (seq === motionPosterState.requestSeq && vidEl.readyState >= 2) {
+                applyMotionMediaAspectClass(motionPosterState.activeAspectHint);
+                setReady(true);
+              }
+            };
+            vidEl.onloadedmetadata = () => {
+              if (seq === motionPosterState.requestSeq) applyMotionMediaAspectClass(motionPosterState.activeAspectHint);
+            };
+            vidEl.onresize = () => {
+              if (seq === motionPosterState.requestSeq) applyMotionMediaAspectClass(motionPosterState.activeAspectHint);
             };
             vidEl.onloadeddata = markReady;
             vidEl.onplaying = markReady;
@@ -1266,8 +1328,9 @@
             vidEl.onloadedmetadata = null;
             vidEl.onloadeddata = null;
             vidEl.onplaying = null;
+            vidEl.onresize = null;
             vidEl.onerror = null;
-            vidEl.classList.remove('is-ready');
+            vidEl.classList.remove('is-ready', 'is-aspect-tall', 'is-aspect-square');
             vidEl.classList.add('hidden');
             vidEl.removeAttribute('src');
             try { vidEl.load(); } catch {}
@@ -1276,6 +1339,7 @@
             motionPosterState.activeFallbackUrl = '';
             motionPosterState.activeTrackId = rawTrack?.id || '';
             motionPosterState.activeTrackSig = trackSig;
+            motionPosterState.activeAspectHint = '';
             $('np-motion-parallax-stage').classList.remove('has-video');
             setMotionPosterImages(fallbackCover, url);
             imgEl.classList.remove('hidden');
@@ -1356,7 +1420,8 @@
               playback.label || '官方动态封面',
               false,
               playback.fallbackUrl || '',
-              playback.mp4Square || playback.primaryUrl
+              playback.mp4Square || playback.primaryUrl,
+              playback.kind || playback.aspectLabel || ''
             );
             return;
           }
@@ -1394,6 +1459,10 @@
       function bindMotionPosterEventsOnce() {
         if (motionPosterState.bound) return;
         motionPosterState.bound = true;
+
+        const syncAspectOnViewportChange = () => applyMotionMediaAspectClass(motionPosterState.activeAspectHint);
+        window.addEventListener('resize', syncAspectOnViewportChange, { passive: true });
+        window.addEventListener('orientationchange', syncAspectOnViewportChange, { passive: true });
 
         on('btn-np-auto-apple-motion', async () => {
           state.diy.autoAppleMotion = state.diy.autoAppleMotion === false;
