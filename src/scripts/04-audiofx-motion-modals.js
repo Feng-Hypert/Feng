@@ -38,6 +38,7 @@
         activeTrackId: '',
         activeTrackSig: '',
         activeAspectHint: '',
+        edgeCanvasSource: 'none',
         hasCustomVideo: false,
         pendingScope: 'track', // 'track' | 'album'
         pendingTrackId: null,
@@ -63,7 +64,72 @@
         }
       }
 
+      function setMotionEdgeFallbackImages(src, fallback = '') {
+        ['np-motion-edge-top-img', 'np-motion-edge-bottom-img'].forEach((id) => {
+          const el = $(id);
+          if (!el) return;
+          if (!src) {
+            el.onerror = null;
+            el.removeAttribute('src');
+            return;
+          }
+          el.onerror = () => {
+            if (fallback && el.getAttribute('src') !== fallback) {
+              el.onerror = null;
+              el.src = fallback;
+            }
+          };
+          if (el.getAttribute('src') !== src) el.src = src;
+        });
+      }
+
+      function clearMotionEdgeCanvases() {
+        motionPosterState.edgeCanvasSource = 'none';
+        ['np-motion-edge-top-canvas', 'np-motion-edge-bottom-canvas'].forEach((id) => {
+          const cv = $(id);
+          if (!cv) return;
+          cv.classList.remove('is-active');
+          const ctx = cv.getContext('2d');
+          if (ctx) ctx.clearRect(0, 0, cv.width, cv.height);
+        });
+      }
+
+      function paintMotionEdgeCanvases(sourceEl, isVideo) {
+        const topCv = $('np-motion-edge-top-canvas');
+        const botCv = $('np-motion-edge-bottom-canvas');
+        if (!topCv || !botCv || !sourceEl) return false;
+        const sw = isVideo ? (Number(sourceEl.videoWidth) || 0) : (Number(sourceEl.naturalWidth) || 0);
+        const sh = isVideo ? (Number(sourceEl.videoHeight) || 0) : (Number(sourceEl.naturalHeight) || 0);
+        if (sw < 4 || sh < 4) return false;
+        if (isVideo && sourceEl.readyState < 2) return false;
+
+        // Sample outermost ~2.6% edge strips (skip 1px border artifact on HD media) for clamp-to-edge bleed
+        const insetY = sh >= 64 ? 1 : 0;
+        const stripH = Math.max(2, Math.min(20, Math.round(sh * 0.026)));
+        const topY = insetY;
+        const botY = Math.max(0, sh - stripH - insetY);
+
+        try {
+          const tCtx = topCv.getContext('2d');
+          const bCtx = botCv.getContext('2d');
+          if (!tCtx || !bCtx) return false;
+          tCtx.imageSmoothingEnabled = true;
+          bCtx.imageSmoothingEnabled = true;
+          tCtx.clearRect(0, 0, topCv.width, topCv.height);
+          bCtx.clearRect(0, 0, botCv.width, botCv.height);
+          tCtx.drawImage(sourceEl, 0, topY, sw, stripH, 0, 0, topCv.width, topCv.height);
+          bCtx.drawImage(sourceEl, 0, botY, sw, stripH, 0, 0, botCv.width, botCv.height);
+          topCv.classList.add('is-active');
+          botCv.classList.add('is-active');
+          motionPosterState.edgeCanvasSource = isVideo ? 'video' : 'img';
+          return true;
+        } catch {
+          return false;
+        }
+      }
+
       function applyMotionMediaAspectClass(hintKind = '') {
+        const stage = $('np-motion-parallax-stage');
         const img = $('np-motion-img');
         const vid = $('np-motion-video');
         const isLandscape = window.innerWidth > window.innerHeight && window.innerHeight <= 520;
@@ -71,12 +137,13 @@
         if (!isTallPhone) {
           if (img) img.classList.remove('is-aspect-tall', 'is-aspect-square');
           if (vid) vid.classList.remove('is-aspect-tall', 'is-aspect-square');
+          if (stage) stage.classList.remove('is-mode-tall', 'is-mode-square');
           return;
         }
+        let imgMode = 'square';
         if (img) {
           const iw = Number(img.naturalWidth) || 0;
           const ih = Number(img.naturalHeight) || 0;
-          let imgMode = 'square';
           if (iw > 0 && ih > 0) {
             const ratio = iw / ih;
             if (ratio >= 0.85) imgMode = 'square';
@@ -86,13 +153,13 @@
           img.classList.toggle('is-aspect-tall', imgMode === 'tall');
           img.classList.toggle('is-aspect-square', imgMode === 'square');
         }
+        let vidMode = '';
         if (vid) {
           if (vid.classList.contains('hidden')) {
             vid.classList.remove('is-aspect-tall', 'is-aspect-square');
           } else {
             const vw = Number(vid.videoWidth) || 0;
             const vh = Number(vid.videoHeight) || 0;
-            let vidMode = '';
             if (vw > 0 && vh > 0) {
               const ratio = vw / vh;
               if (ratio >= 0.86) vidMode = 'square';
@@ -105,6 +172,12 @@
             vid.classList.toggle('is-aspect-tall', vidMode === 'tall');
             vid.classList.toggle('is-aspect-square', vidMode === 'square');
           }
+        }
+        if (stage) {
+          const useVideo = Boolean(stage.classList.contains('has-video') && vid && !vid.classList.contains('hidden'));
+          const activeMode = useVideo ? vidMode : imgMode;
+          stage.classList.toggle('is-mode-tall', activeMode === 'tall');
+          stage.classList.toggle('is-mode-square', activeMode === 'square');
         }
       }
 
@@ -194,6 +267,7 @@
         const stageEl = $('np-motion-parallax-stage');
         const glowEl = $('np-motion-beat-glow');
         motionLive.lastPaintTs = 0;
+        motionLive.lastEdgePaintTs = 0;
 
         const tick = (ts) => {
           const mod = $('now-playing-modal');
@@ -233,6 +307,15 @@
           }
           if (glowEl) {
             glowEl.style.opacity = (0.14 + b * 0.28).toFixed(3);
+          }
+
+          // Keep live video top/bottom edge extensions synchronized at ~2fps (~0.05ms per 32x1 draw)
+          if (stageEl && stageEl.classList.contains('has-video') && (!motionLive.lastEdgePaintTs || ts - motionLive.lastEdgePaintTs >= 500)) {
+            const liveVid = $('np-motion-video');
+            if (liveVid && liveVid.classList.contains('is-ready') && liveVid.readyState >= 2 && liveVid.currentTime > 0.02) {
+              motionLive.lastEdgePaintTs = ts;
+              paintMotionEdgeCanvases(liveVid, true);
+            }
           }
 
           motionLive.rafId = requestAnimationFrame(tick);
@@ -300,11 +383,21 @@
         const load = index => {
           const src = sources[index];
           const same = imgEl.getAttribute('src') === src;
-          if (!same) fillEl?.removeAttribute('src');
+          if (!same) {
+            fillEl?.removeAttribute('src');
+            if (!$('np-motion-parallax-stage')?.classList.contains('has-video')) {
+              setMotionEdgeFallbackImages('');
+              clearMotionEdgeCanvases();
+            }
+          }
           const syncFill = () => {
             if (!imgEl.complete || !imgEl.naturalWidth || imgEl.getAttribute('src') !== src) return;
             applyMotionMediaAspectClass();
             if (fillEl && fillEl.getAttribute('src') !== src) fillEl.src = src;
+            if (!$('np-motion-parallax-stage')?.classList.contains('has-video')) {
+              setMotionEdgeFallbackImages(src, fallback);
+              paintMotionEdgeCanvases(imgEl, false);
+            }
           };
           imgEl.onload = syncFill;
           imgEl.onerror = () => {
@@ -674,6 +767,43 @@
         return { sf, res };
       }
 
+      function extractAppleAlbumCoverFromHtml(albumHtml) {
+        const html = String(albumHtml || '');
+        const ogM = html.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i)
+          || html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image["']/i);
+        const raw = ogM ? ogM[1] : '';
+        if (raw && /mzstatic\.com/i.test(raw)) {
+          return raw.replace(/\/\d+x\d+[^/.]*\./i, '/600x600bb.');
+        }
+        const mzM = html.match(/https:\/\/is\d+-ssl\.mzstatic\.com\/image\/thumb\/[^"'\\<>\s]+\/\d+x\d+[^"'\\<>\s]*\.(?:jpg|jpeg|png|webp)/i);
+        if (mzM) return mzM[0].replace(/\/\d+x\d+[^/.]*\./i, '/600x600bb.');
+        return '';
+      }
+
+      async function backfillAppleMotionArtworkUrl(albumId) {
+        const cleanId = String(albumId || '').trim();
+        if (!/^\d+$/.test(cleanId)) return '';
+        try {
+          const res = await appleMotionHttpGet(`https://itunes.apple.com/lookup?id=${encodeURIComponent(cleanId)}`, 6000);
+          if (!res.ok || !res.text) return '';
+          const parsed = JSON.parse(res.text);
+          const rawArt = String(parsed?.results?.[0]?.artworkUrl100 || '').trim();
+          if (!rawArt || !/mzstatic\.com/i.test(rawArt)) return '';
+          const hdArt = rawArt.replace(/\/\d+x\d+bb\./i, '/600x600bb.');
+          let updated = false;
+          appleMotionState.cache.forEach((v) => {
+            if (v && v.provider === 'apple' && String(v.albumId || '') === cleanId && !v.artworkUrl) {
+              v.artworkUrl = hdArt;
+              updated = true;
+            }
+          });
+          if (updated) scheduleSaveAppleMotionCache();
+          return hdArt;
+        } catch {
+          return '';
+        }
+      }
+
       async function searchAppleMotionByQuery(query, meta, seenAlbumIds) {
         if (!query || query.length < 2) return null;
         const { sf, res } = await fetchAppleSearchWithAutoStorefront(query);
@@ -708,6 +838,7 @@
               provider: 'apple',
               ts: Date.now(),
               albumId: aid,
+              artworkUrl: extractAppleAlbumCoverFromHtml(albRes.text),
               tallM3u8: tall ? tall.m3u8 : '',
               tallMp4: tall ? tall.mp4 : '',
               squareM3u8: square ? square.m3u8 : '',
@@ -973,6 +1104,8 @@
           return pb ? {
             ...pb,
             provider: 'apple',
+            albumId: cached.albumId || '',
+            artworkUrl: cached.artworkUrl || '',
             artworkId: `apple_${cached.albumId || cacheKey}`,
             mp4Tall: cached.tallMp4 || '',
             mp4Square: cached.squareMp4 || '',
@@ -1091,6 +1224,8 @@
                 return {
                   ...pb,
                   provider: 'apple',
+                  albumId: appleRes.albumId || '',
+                  artworkUrl: appleRes.artworkUrl || '',
                   artworkId: `apple_${appleRes.albumId || cacheKey}`,
                   mp4Tall: appleRes.tallMp4 || '',
                   mp4Square: appleRes.squareMp4 || '',
@@ -1254,13 +1389,17 @@
           $('np-motion-parallax-stage').classList.remove('has-video');
           applyMotionMediaAspectClass('');
           imgEl.classList.remove('hidden');
+          const activeImgSrc = imgEl.getAttribute('src') || fallbackCover;
+          setMotionEdgeFallbackImages(activeImgSrc, fallbackCover);
+          if (imgEl.complete && imgEl.naturalWidth > 0) paintMotionEdgeCanvases(imgEl, false);
+          else clearMotionEdgeCanvases();
           motionPosterState.hasCustomVideo = false;
           updateMotionBindStatusUI(statusMsg, canClear);
           syncMotionPosterPlayState(Boolean(state.isPlaying));
           if (typeof syncCoverFlowMotionCover === 'function') syncCoverFlowMotionCover();
         };
 
-        const showMediaSource = (url, isVideo, statusMsg, canClear, fallbackUrl = '', squareUrl = '', aspectHint = '') => {
+        const showMediaSource = (url, isVideo, statusMsg, canClear, fallbackUrl = '', squareUrl = '', aspectHint = '', matchedArtUrl = '', appleAlbumId = '') => {
           if (seq !== motionPosterState.requestSeq) return;
           if (isVideo) {
             // Reuse the decoder, but rebind callbacks to the latest request even
@@ -1279,14 +1418,56 @@
             motionPosterState.activeTrackSig = trackSig;
             motionPosterState.activeAspectHint = aspectHint || (reuse ? motionPosterState.activeAspectHint : '');
             motionPosterState.hasCustomVideo = true;
-            applyMotionMediaAspectClass(motionPosterState.activeAspectHint);
+            const applyEdgeFallbackArt = (artUrl) => {
+              if (!artUrl || seq !== motionPosterState.requestSeq) return;
+              if (motionPosterState.edgeCanvasSource !== 'video') clearMotionEdgeCanvases();
+              setMotionEdgeFallbackImages(artUrl, fallbackCover);
+              const fillEl = $('np-motion-fill-bg');
+              if (fillEl && fillEl.getAttribute('src') !== artUrl) fillEl.src = artUrl;
+            };
+            if (matchedArtUrl) {
+              applyEdgeFallbackArt(matchedArtUrl);
+            } else if (appleAlbumId) {
+              backfillAppleMotionArtworkUrl(appleAlbumId).then((artUrl) => {
+                if (artUrl) applyEdgeFallbackArt(artUrl);
+              }).catch(() => {});
+            }
+            const paintVideoEdges = () => {
+              if (seq !== motionPosterState.requestSeq) return;
+              if (vidEl.readyState >= 2 && vidEl.videoWidth > 0) {
+                paintMotionEdgeCanvases(vidEl, true);
+              }
+            };
+            const scheduleVideoFrameEdgePaint = () => {
+              if (vidEl.paused && vidEl.readyState >= 2) {
+                paintVideoEdges();
+                return;
+              }
+              if (typeof vidEl.requestVideoFrameCallback === 'function') {
+                try {
+                  vidEl.requestVideoFrameCallback(() => paintVideoEdges());
+                  return;
+                } catch {}
+              }
+              if (vidEl.currentTime > 0.02 || vidEl.readyState >= 2) paintVideoEdges();
+            };
             const setReady = ready => {
               vidEl.classList.toggle('is-ready', ready);
               $('np-motion-parallax-stage').classList.toggle('has-video', ready);
+              applyMotionMediaAspectClass(motionPosterState.activeAspectHint);
+              if (ready) {
+                if (motionPosterState.edgeCanvasSource !== 'video') {
+                  clearMotionEdgeCanvases();
+                  if (matchedArtUrl) applyEdgeFallbackArt(matchedArtUrl);
+                }
+                scheduleVideoFrameEdgePaint();
+              } else if (motionPosterState.edgeCanvasSource === 'video') {
+                clearMotionEdgeCanvases();
+              }
             };
+            applyMotionMediaAspectClass(motionPosterState.activeAspectHint);
             const markReady = () => {
               if (seq === motionPosterState.requestSeq && vidEl.readyState >= 2) {
-                applyMotionMediaAspectClass(motionPosterState.activeAspectHint);
                 setReady(true);
               }
             };
@@ -1294,10 +1475,16 @@
               if (seq === motionPosterState.requestSeq) applyMotionMediaAspectClass(motionPosterState.activeAspectHint);
             };
             vidEl.onresize = () => {
-              if (seq === motionPosterState.requestSeq) applyMotionMediaAspectClass(motionPosterState.activeAspectHint);
+              if (seq === motionPosterState.requestSeq) {
+                applyMotionMediaAspectClass(motionPosterState.activeAspectHint);
+                scheduleVideoFrameEdgePaint();
+              }
             };
             vidEl.onloadeddata = markReady;
-            vidEl.onplaying = markReady;
+            vidEl.onplaying = () => {
+              markReady();
+              scheduleVideoFrameEdgePaint();
+            };
             vidEl.onerror = () => {
               if (seq !== motionPosterState.requestSeq) return;
               if (fallbackUrl && vidEl.src !== fallbackUrl) {
@@ -1421,7 +1608,9 @@
               false,
               playback.fallbackUrl || '',
               playback.mp4Square || playback.primaryUrl,
-              playback.kind || playback.aspectLabel || ''
+              playback.kind || playback.aspectLabel || '',
+              playback.artworkUrl || '',
+              playback.albumId || ''
             );
             return;
           }

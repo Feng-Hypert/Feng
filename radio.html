@@ -2378,12 +2378,12 @@
       top: 0;
       left: 0;
       right: 0;
-      height: 76%;
+      height: 75%;
       z-index: 2;
       overflow: hidden;
       background: transparent;
-      -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 62%, rgba(0, 0, 0, 0.74) 76%, rgba(0, 0, 0, 0.22) 90%, transparent 100%);
-      mask-image: linear-gradient(180deg, #000 0%, #000 62%, rgba(0, 0, 0, 0.74) 76%, rgba(0, 0, 0, 0.22) 90%, transparent 100%);
+      -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 76%, rgba(0, 0, 0, 0.72) 84%, rgba(0, 0, 0, 0.2) 92%, transparent 100%);
+      mask-image: linear-gradient(180deg, #000 0%, #000 76%, rgba(0, 0, 0, 0.72) 84%, rgba(0, 0, 0, 0.2) 92%, transparent 100%);
     }
     #np-motion-fluid-bg {
       position: absolute;
@@ -2448,7 +2448,7 @@
       0% { transform: translate3d(0, 0, 0) scale(0.95); }
       100% { transform: translate3d(-8vw, 9vh, 0) scale(1.14); }
     }
-    /* Soft color-matched ambient wash behind the safe-area header and feathered cover edges */
+    /* Soft ambient safety wash behind edge-extension layers before media paints */
     #np-motion-fill-bg {
       position: absolute;
       inset: 0;
@@ -2456,11 +2456,11 @@
       height: 100%;
       object-fit: cover;
       object-position: center 42%;
-      filter: blur(34px) saturate(1.18) brightness(0.8);
+      filter: blur(34px) saturate(1.12);
       transform: scale(1.18);
-      opacity: 0.76;
-      -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 32%, rgba(0, 0, 0, 0.52) 60%, transparent 94%);
-      mask-image: linear-gradient(180deg, #000 0%, #000 32%, rgba(0, 0, 0, 0.52) 60%, transparent 94%);
+      opacity: 0.48;
+      -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 40%, rgba(0, 0, 0, 0.52) 70%, transparent 100%);
+      mask-image: linear-gradient(180deg, #000 0%, #000 40%, rgba(0, 0, 0, 0.52) 70%, transparent 100%);
       pointer-events: none;
     }
     #np-motion-parallax-stage {
@@ -2470,6 +2470,67 @@
       transform: translate3d(0px, 0px, 0) scale(1.015);
       will-change: transform;
       pointer-events: none;
+    }
+    #np-motion-parallax-stage.is-mode-square {
+      --motion-art-top: calc(var(--safe-top, 44px) + clamp(20px, 3.2vh, 36px));
+      --motion-art-h: 100vw;
+    }
+    #np-motion-parallax-stage.is-mode-tall {
+      --motion-art-top: calc(var(--safe-top, 44px) + clamp(10px, 1.8vh, 22px));
+      --motion-art-h: calc(100vw * 4 / 3);
+    }
+    .np-motion-edge-ext {
+      display: none;
+      position: absolute;
+      left: 0;
+      right: 0;
+      overflow: hidden;
+      pointer-events: none;
+    }
+    #np-motion-parallax-stage.is-mode-square .np-motion-edge-ext,
+    #np-motion-parallax-stage.is-mode-tall .np-motion-edge-ext {
+      display: block;
+    }
+    #np-motion-edge-top {
+      top: 0;
+      height: calc(var(--motion-art-top, 0px) + 36px);
+    }
+    #np-motion-edge-bottom {
+      top: calc(var(--motion-art-top, 0px) + var(--motion-art-h, 100vw) - 36px);
+      bottom: 0;
+    }
+    #np-motion-edge-top-img {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 14px;
+      object-fit: cover;
+      object-position: center top;
+      transform-origin: center top;
+      transform: scaleY(14);
+    }
+    #np-motion-edge-bottom-img {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      width: 100%;
+      height: 14px;
+      object-fit: cover;
+      object-position: center bottom;
+      transform-origin: center bottom;
+      transform: scaleY(24);
+    }
+    .np-motion-edge-ext > canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      opacity: 0;
+      transition: opacity 0.32s ease;
+    }
+    .np-motion-edge-ext > canvas.is-active {
+      opacity: 1;
     }
     #np-motion-img,
     #np-motion-video {
@@ -2491,7 +2552,7 @@
       opacity: 1;
     }
     /* Portrait 1:1 square covers (static fallback & 1:1 motion videos):
-       full-width edge-to-edge below top bar with seamless top & bottom atmospheric feathering */
+       zero-crop full-width artwork seamlessly welded to top & bottom edge-color extensions */
     #np-motion-img.is-aspect-square,
     #np-motion-video.is-aspect-square {
       top: calc(var(--safe-top, 44px) + clamp(20px, 3.2vh, 36px));
@@ -2500,11 +2561,11 @@
       aspect-ratio: 1 / 1;
       object-fit: cover;
       object-position: center 50%;
-      -webkit-mask-image: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.52) 4%, rgba(0, 0, 0, 0.9) 9%, #000 14%, #000 66%, rgba(0, 0, 0, 0.74) 77%, rgba(0, 0, 0, 0.28) 89%, transparent 100%);
-      mask-image: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.52) 4%, rgba(0, 0, 0, 0.9) 9%, #000 14%, #000 66%, rgba(0, 0, 0, 0.74) 77%, rgba(0, 0, 0, 0.28) 89%, transparent 100%);
+      -webkit-mask-image: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.65) 2.5%, #000 6%, #000 92%, rgba(0, 0, 0, 0.65) 96.5%, transparent 100%);
+      mask-image: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.65) 2.5%, #000 6%, #000 92%, rgba(0, 0, 0, 0.65) 96.5%, transparent 100%);
     }
     /* Portrait 3:4 tall animated covers (e.g. Apple Music motionDetailTall):
-       full-width edge-to-edge, safely below the Dynamic Island with smooth top & bottom feathering */
+       zero-crop full-width below Dynamic Island, top & bottom welded to matching edge extensions */
     #np-motion-img.is-aspect-tall,
     #np-motion-video.is-aspect-tall {
       top: calc(var(--safe-top, 44px) + clamp(10px, 1.8vh, 22px));
@@ -2513,8 +2574,8 @@
       aspect-ratio: 3 / 4;
       object-fit: cover;
       object-position: center 50%;
-      -webkit-mask-image: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.56) 3.5%, rgba(0, 0, 0, 0.92) 8%, #000 12%, #000 72%, rgba(0, 0, 0, 0.72) 82%, rgba(0, 0, 0, 0.26) 92%, transparent 100%);
-      mask-image: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.56) 3.5%, rgba(0, 0, 0, 0.92) 8%, #000 12%, #000 72%, rgba(0, 0, 0, 0.72) 82%, rgba(0, 0, 0, 0.26) 92%, transparent 100%);
+      -webkit-mask-image: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.65) 2.5%, #000 6%, #000 92%, rgba(0, 0, 0, 0.65) 96.5%, transparent 100%);
+      mask-image: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.65) 2.5%, #000 6%, #000 92%, rgba(0, 0, 0, 0.65) 96.5%, transparent 100%);
     }
     #np-motion-beat-glow {
       position: absolute;
@@ -2529,9 +2590,13 @@
       top: 0;
       left: 0;
       right: 0;
-      height: calc(var(--safe-top, 0px) + 52px);
-      background: linear-gradient(180deg, rgba(0, 0, 0, 0.24) 0%, rgba(0, 0, 0, 0.06) 65%, transparent 100%);
+      height: calc(var(--safe-top, 44px) + 12px);
+      background: linear-gradient(180deg, rgba(0, 0, 0, 0.14) 0%, rgba(0, 0, 0, 0.04) 58%, transparent 100%);
       pointer-events: none;
+    }
+    #now-playing-modal.is-motion-poster #np-title,
+    #now-playing-modal.is-motion-poster #np-artist {
+      text-shadow: 0 1px 10px rgba(0, 0, 0, 0.42);
     }
     #now-playing-modal.is-motion-poster #np-cover-ambient-glow,
     #now-playing-modal.is-motion-poster #np-cover-glint,
@@ -2568,6 +2633,9 @@
       }
       #np-motion-parallax-stage {
         inset: 0;
+      }
+      .np-motion-edge-ext {
+        display: none !important;
       }
       #np-motion-img.is-aspect-tall,
       #np-motion-img.is-aspect-square,
@@ -8021,6 +8089,14 @@
       <div id="np-motion-media-box">
         <img id="np-motion-fill-bg" src="" alt="" />
         <div id="np-motion-parallax-stage">
+          <div id="np-motion-edge-top" class="np-motion-edge-ext" aria-hidden="true">
+            <img id="np-motion-edge-top-img" src="" alt="" />
+            <canvas id="np-motion-edge-top-canvas" width="32" height="1"></canvas>
+          </div>
+          <div id="np-motion-edge-bottom" class="np-motion-edge-ext" aria-hidden="true">
+            <img id="np-motion-edge-bottom-img" src="" alt="" />
+            <canvas id="np-motion-edge-bottom-canvas" width="32" height="1"></canvas>
+          </div>
           <img id="np-motion-img" src="" alt="" />
           <video id="np-motion-video" class="hidden" autoplay loop muted playsinline webkit-playsinline preload="auto"></video>
         </div>
@@ -27454,6 +27530,7 @@
         activeTrackId: '',
         activeTrackSig: '',
         activeAspectHint: '',
+        edgeCanvasSource: 'none',
         hasCustomVideo: false,
         pendingScope: 'track', // 'track' | 'album'
         pendingTrackId: null,
@@ -27479,7 +27556,72 @@
         }
       }
 
+      function setMotionEdgeFallbackImages(src, fallback = '') {
+        ['np-motion-edge-top-img', 'np-motion-edge-bottom-img'].forEach((id) => {
+          const el = $(id);
+          if (!el) return;
+          if (!src) {
+            el.onerror = null;
+            el.removeAttribute('src');
+            return;
+          }
+          el.onerror = () => {
+            if (fallback && el.getAttribute('src') !== fallback) {
+              el.onerror = null;
+              el.src = fallback;
+            }
+          };
+          if (el.getAttribute('src') !== src) el.src = src;
+        });
+      }
+
+      function clearMotionEdgeCanvases() {
+        motionPosterState.edgeCanvasSource = 'none';
+        ['np-motion-edge-top-canvas', 'np-motion-edge-bottom-canvas'].forEach((id) => {
+          const cv = $(id);
+          if (!cv) return;
+          cv.classList.remove('is-active');
+          const ctx = cv.getContext('2d');
+          if (ctx) ctx.clearRect(0, 0, cv.width, cv.height);
+        });
+      }
+
+      function paintMotionEdgeCanvases(sourceEl, isVideo) {
+        const topCv = $('np-motion-edge-top-canvas');
+        const botCv = $('np-motion-edge-bottom-canvas');
+        if (!topCv || !botCv || !sourceEl) return false;
+        const sw = isVideo ? (Number(sourceEl.videoWidth) || 0) : (Number(sourceEl.naturalWidth) || 0);
+        const sh = isVideo ? (Number(sourceEl.videoHeight) || 0) : (Number(sourceEl.naturalHeight) || 0);
+        if (sw < 4 || sh < 4) return false;
+        if (isVideo && sourceEl.readyState < 2) return false;
+
+        // Sample outermost ~2.6% edge strips (skip 1px border artifact on HD media) for clamp-to-edge bleed
+        const insetY = sh >= 64 ? 1 : 0;
+        const stripH = Math.max(2, Math.min(20, Math.round(sh * 0.026)));
+        const topY = insetY;
+        const botY = Math.max(0, sh - stripH - insetY);
+
+        try {
+          const tCtx = topCv.getContext('2d');
+          const bCtx = botCv.getContext('2d');
+          if (!tCtx || !bCtx) return false;
+          tCtx.imageSmoothingEnabled = true;
+          bCtx.imageSmoothingEnabled = true;
+          tCtx.clearRect(0, 0, topCv.width, topCv.height);
+          bCtx.clearRect(0, 0, botCv.width, botCv.height);
+          tCtx.drawImage(sourceEl, 0, topY, sw, stripH, 0, 0, topCv.width, topCv.height);
+          bCtx.drawImage(sourceEl, 0, botY, sw, stripH, 0, 0, botCv.width, botCv.height);
+          topCv.classList.add('is-active');
+          botCv.classList.add('is-active');
+          motionPosterState.edgeCanvasSource = isVideo ? 'video' : 'img';
+          return true;
+        } catch {
+          return false;
+        }
+      }
+
       function applyMotionMediaAspectClass(hintKind = '') {
+        const stage = $('np-motion-parallax-stage');
         const img = $('np-motion-img');
         const vid = $('np-motion-video');
         const isLandscape = window.innerWidth > window.innerHeight && window.innerHeight <= 520;
@@ -27487,12 +27629,13 @@
         if (!isTallPhone) {
           if (img) img.classList.remove('is-aspect-tall', 'is-aspect-square');
           if (vid) vid.classList.remove('is-aspect-tall', 'is-aspect-square');
+          if (stage) stage.classList.remove('is-mode-tall', 'is-mode-square');
           return;
         }
+        let imgMode = 'square';
         if (img) {
           const iw = Number(img.naturalWidth) || 0;
           const ih = Number(img.naturalHeight) || 0;
-          let imgMode = 'square';
           if (iw > 0 && ih > 0) {
             const ratio = iw / ih;
             if (ratio >= 0.85) imgMode = 'square';
@@ -27502,13 +27645,13 @@
           img.classList.toggle('is-aspect-tall', imgMode === 'tall');
           img.classList.toggle('is-aspect-square', imgMode === 'square');
         }
+        let vidMode = '';
         if (vid) {
           if (vid.classList.contains('hidden')) {
             vid.classList.remove('is-aspect-tall', 'is-aspect-square');
           } else {
             const vw = Number(vid.videoWidth) || 0;
             const vh = Number(vid.videoHeight) || 0;
-            let vidMode = '';
             if (vw > 0 && vh > 0) {
               const ratio = vw / vh;
               if (ratio >= 0.86) vidMode = 'square';
@@ -27521,6 +27664,12 @@
             vid.classList.toggle('is-aspect-tall', vidMode === 'tall');
             vid.classList.toggle('is-aspect-square', vidMode === 'square');
           }
+        }
+        if (stage) {
+          const useVideo = Boolean(stage.classList.contains('has-video') && vid && !vid.classList.contains('hidden'));
+          const activeMode = useVideo ? vidMode : imgMode;
+          stage.classList.toggle('is-mode-tall', activeMode === 'tall');
+          stage.classList.toggle('is-mode-square', activeMode === 'square');
         }
       }
 
@@ -27610,6 +27759,7 @@
         const stageEl = $('np-motion-parallax-stage');
         const glowEl = $('np-motion-beat-glow');
         motionLive.lastPaintTs = 0;
+        motionLive.lastEdgePaintTs = 0;
 
         const tick = (ts) => {
           const mod = $('now-playing-modal');
@@ -27649,6 +27799,15 @@
           }
           if (glowEl) {
             glowEl.style.opacity = (0.14 + b * 0.28).toFixed(3);
+          }
+
+          // Keep live video top/bottom edge extensions synchronized at ~2fps (~0.05ms per 32x1 draw)
+          if (stageEl && stageEl.classList.contains('has-video') && (!motionLive.lastEdgePaintTs || ts - motionLive.lastEdgePaintTs >= 500)) {
+            const liveVid = $('np-motion-video');
+            if (liveVid && liveVid.classList.contains('is-ready') && liveVid.readyState >= 2 && liveVid.currentTime > 0.02) {
+              motionLive.lastEdgePaintTs = ts;
+              paintMotionEdgeCanvases(liveVid, true);
+            }
           }
 
           motionLive.rafId = requestAnimationFrame(tick);
@@ -27716,11 +27875,21 @@
         const load = index => {
           const src = sources[index];
           const same = imgEl.getAttribute('src') === src;
-          if (!same) fillEl?.removeAttribute('src');
+          if (!same) {
+            fillEl?.removeAttribute('src');
+            if (!$('np-motion-parallax-stage')?.classList.contains('has-video')) {
+              setMotionEdgeFallbackImages('');
+              clearMotionEdgeCanvases();
+            }
+          }
           const syncFill = () => {
             if (!imgEl.complete || !imgEl.naturalWidth || imgEl.getAttribute('src') !== src) return;
             applyMotionMediaAspectClass();
             if (fillEl && fillEl.getAttribute('src') !== src) fillEl.src = src;
+            if (!$('np-motion-parallax-stage')?.classList.contains('has-video')) {
+              setMotionEdgeFallbackImages(src, fallback);
+              paintMotionEdgeCanvases(imgEl, false);
+            }
           };
           imgEl.onload = syncFill;
           imgEl.onerror = () => {
@@ -28090,6 +28259,43 @@
         return { sf, res };
       }
 
+      function extractAppleAlbumCoverFromHtml(albumHtml) {
+        const html = String(albumHtml || '');
+        const ogM = html.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i)
+          || html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image["']/i);
+        const raw = ogM ? ogM[1] : '';
+        if (raw && /mzstatic\.com/i.test(raw)) {
+          return raw.replace(/\/\d+x\d+[^/.]*\./i, '/600x600bb.');
+        }
+        const mzM = html.match(/https:\/\/is\d+-ssl\.mzstatic\.com\/image\/thumb\/[^"'\\<>\s]+\/\d+x\d+[^"'\\<>\s]*\.(?:jpg|jpeg|png|webp)/i);
+        if (mzM) return mzM[0].replace(/\/\d+x\d+[^/.]*\./i, '/600x600bb.');
+        return '';
+      }
+
+      async function backfillAppleMotionArtworkUrl(albumId) {
+        const cleanId = String(albumId || '').trim();
+        if (!/^\d+$/.test(cleanId)) return '';
+        try {
+          const res = await appleMotionHttpGet(`https://itunes.apple.com/lookup?id=${encodeURIComponent(cleanId)}`, 6000);
+          if (!res.ok || !res.text) return '';
+          const parsed = JSON.parse(res.text);
+          const rawArt = String(parsed?.results?.[0]?.artworkUrl100 || '').trim();
+          if (!rawArt || !/mzstatic\.com/i.test(rawArt)) return '';
+          const hdArt = rawArt.replace(/\/\d+x\d+bb\./i, '/600x600bb.');
+          let updated = false;
+          appleMotionState.cache.forEach((v) => {
+            if (v && v.provider === 'apple' && String(v.albumId || '') === cleanId && !v.artworkUrl) {
+              v.artworkUrl = hdArt;
+              updated = true;
+            }
+          });
+          if (updated) scheduleSaveAppleMotionCache();
+          return hdArt;
+        } catch {
+          return '';
+        }
+      }
+
       async function searchAppleMotionByQuery(query, meta, seenAlbumIds) {
         if (!query || query.length < 2) return null;
         const { sf, res } = await fetchAppleSearchWithAutoStorefront(query);
@@ -28124,6 +28330,7 @@
               provider: 'apple',
               ts: Date.now(),
               albumId: aid,
+              artworkUrl: extractAppleAlbumCoverFromHtml(albRes.text),
               tallM3u8: tall ? tall.m3u8 : '',
               tallMp4: tall ? tall.mp4 : '',
               squareM3u8: square ? square.m3u8 : '',
@@ -28389,6 +28596,8 @@
           return pb ? {
             ...pb,
             provider: 'apple',
+            albumId: cached.albumId || '',
+            artworkUrl: cached.artworkUrl || '',
             artworkId: `apple_${cached.albumId || cacheKey}`,
             mp4Tall: cached.tallMp4 || '',
             mp4Square: cached.squareMp4 || '',
@@ -28507,6 +28716,8 @@
                 return {
                   ...pb,
                   provider: 'apple',
+                  albumId: appleRes.albumId || '',
+                  artworkUrl: appleRes.artworkUrl || '',
                   artworkId: `apple_${appleRes.albumId || cacheKey}`,
                   mp4Tall: appleRes.tallMp4 || '',
                   mp4Square: appleRes.squareMp4 || '',
@@ -28670,13 +28881,17 @@
           $('np-motion-parallax-stage').classList.remove('has-video');
           applyMotionMediaAspectClass('');
           imgEl.classList.remove('hidden');
+          const activeImgSrc = imgEl.getAttribute('src') || fallbackCover;
+          setMotionEdgeFallbackImages(activeImgSrc, fallbackCover);
+          if (imgEl.complete && imgEl.naturalWidth > 0) paintMotionEdgeCanvases(imgEl, false);
+          else clearMotionEdgeCanvases();
           motionPosterState.hasCustomVideo = false;
           updateMotionBindStatusUI(statusMsg, canClear);
           syncMotionPosterPlayState(Boolean(state.isPlaying));
           if (typeof syncCoverFlowMotionCover === 'function') syncCoverFlowMotionCover();
         };
 
-        const showMediaSource = (url, isVideo, statusMsg, canClear, fallbackUrl = '', squareUrl = '', aspectHint = '') => {
+        const showMediaSource = (url, isVideo, statusMsg, canClear, fallbackUrl = '', squareUrl = '', aspectHint = '', matchedArtUrl = '', appleAlbumId = '') => {
           if (seq !== motionPosterState.requestSeq) return;
           if (isVideo) {
             // Reuse the decoder, but rebind callbacks to the latest request even
@@ -28695,14 +28910,56 @@
             motionPosterState.activeTrackSig = trackSig;
             motionPosterState.activeAspectHint = aspectHint || (reuse ? motionPosterState.activeAspectHint : '');
             motionPosterState.hasCustomVideo = true;
-            applyMotionMediaAspectClass(motionPosterState.activeAspectHint);
+            const applyEdgeFallbackArt = (artUrl) => {
+              if (!artUrl || seq !== motionPosterState.requestSeq) return;
+              if (motionPosterState.edgeCanvasSource !== 'video') clearMotionEdgeCanvases();
+              setMotionEdgeFallbackImages(artUrl, fallbackCover);
+              const fillEl = $('np-motion-fill-bg');
+              if (fillEl && fillEl.getAttribute('src') !== artUrl) fillEl.src = artUrl;
+            };
+            if (matchedArtUrl) {
+              applyEdgeFallbackArt(matchedArtUrl);
+            } else if (appleAlbumId) {
+              backfillAppleMotionArtworkUrl(appleAlbumId).then((artUrl) => {
+                if (artUrl) applyEdgeFallbackArt(artUrl);
+              }).catch(() => {});
+            }
+            const paintVideoEdges = () => {
+              if (seq !== motionPosterState.requestSeq) return;
+              if (vidEl.readyState >= 2 && vidEl.videoWidth > 0) {
+                paintMotionEdgeCanvases(vidEl, true);
+              }
+            };
+            const scheduleVideoFrameEdgePaint = () => {
+              if (vidEl.paused && vidEl.readyState >= 2) {
+                paintVideoEdges();
+                return;
+              }
+              if (typeof vidEl.requestVideoFrameCallback === 'function') {
+                try {
+                  vidEl.requestVideoFrameCallback(() => paintVideoEdges());
+                  return;
+                } catch {}
+              }
+              if (vidEl.currentTime > 0.02 || vidEl.readyState >= 2) paintVideoEdges();
+            };
             const setReady = ready => {
               vidEl.classList.toggle('is-ready', ready);
               $('np-motion-parallax-stage').classList.toggle('has-video', ready);
+              applyMotionMediaAspectClass(motionPosterState.activeAspectHint);
+              if (ready) {
+                if (motionPosterState.edgeCanvasSource !== 'video') {
+                  clearMotionEdgeCanvases();
+                  if (matchedArtUrl) applyEdgeFallbackArt(matchedArtUrl);
+                }
+                scheduleVideoFrameEdgePaint();
+              } else if (motionPosterState.edgeCanvasSource === 'video') {
+                clearMotionEdgeCanvases();
+              }
             };
+            applyMotionMediaAspectClass(motionPosterState.activeAspectHint);
             const markReady = () => {
               if (seq === motionPosterState.requestSeq && vidEl.readyState >= 2) {
-                applyMotionMediaAspectClass(motionPosterState.activeAspectHint);
                 setReady(true);
               }
             };
@@ -28710,10 +28967,16 @@
               if (seq === motionPosterState.requestSeq) applyMotionMediaAspectClass(motionPosterState.activeAspectHint);
             };
             vidEl.onresize = () => {
-              if (seq === motionPosterState.requestSeq) applyMotionMediaAspectClass(motionPosterState.activeAspectHint);
+              if (seq === motionPosterState.requestSeq) {
+                applyMotionMediaAspectClass(motionPosterState.activeAspectHint);
+                scheduleVideoFrameEdgePaint();
+              }
             };
             vidEl.onloadeddata = markReady;
-            vidEl.onplaying = markReady;
+            vidEl.onplaying = () => {
+              markReady();
+              scheduleVideoFrameEdgePaint();
+            };
             vidEl.onerror = () => {
               if (seq !== motionPosterState.requestSeq) return;
               if (fallbackUrl && vidEl.src !== fallbackUrl) {
@@ -28837,7 +29100,9 @@
               false,
               playback.fallbackUrl || '',
               playback.mp4Square || playback.primaryUrl,
-              playback.kind || playback.aspectLabel || ''
+              playback.kind || playback.aspectLabel || '',
+              playback.artworkUrl || '',
+              playback.albumId || ''
             );
             return;
           }
