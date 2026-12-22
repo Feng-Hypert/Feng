@@ -52,6 +52,12 @@
       box-shadow: 0 4px 12px rgba(0, 0, 0, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.36);
       transition: background 0.45s ease, border-color 0.45s ease, color 0.45s ease;
     }
+    .fg-accent-pill.is-liquid-glass {
+      color: rgba(255, 255, 255, 0.96);
+      background: linear-gradient(155deg, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0.08) 52%, rgba(20, 24, 34, 0.28) 100%);
+      border-color: rgba(255, 255, 255, 0.36);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.22), inset 0 1px 0.5px rgba(255, 255, 255, 0.52);
+    }
     .fg-accent-pill.is-classic-ice {
       color: #bae6fd;
       background: rgba(56, 189, 248, 0.16);
@@ -101,6 +107,67 @@
       border-color: rgba(var(--fg-accent-glow-rgb, 147, 217, 252), 0.56) !important;
       box-shadow: 0 0 0 1px rgba(var(--fg-accent-glow-rgb, 147, 217, 252), 0.36), 0 8px 22px rgba(0, 0, 0, 0.24) !important;
       transition: background 0.45s ease, border-color 0.45s ease, box-shadow 0.45s ease;
+    }
+
+    /* Preferred Clear Liquid Glass Global Accent Mode (iOS 26 Neutral Specular Crystal Glass) */
+    html.fg-accent-mode-glass .fg-accent-pill {
+      color: rgba(255, 255, 255, 0.96);
+      background: linear-gradient(155deg, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0.08) 52%, rgba(20, 24, 34, 0.26) 100%);
+      border-color: rgba(255, 255, 255, 0.36);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.22), inset 0 1px 0.5px rgba(255, 255, 255, 0.50);
+    }
+    html.fg-accent-mode-glass .fg-adaptive-orb {
+      color: rgba(255, 255, 255, 0.96) !important;
+      background: linear-gradient(
+        155deg,
+        rgba(255, 255, 255, 0.24) 0%,
+        rgba(255, 255, 255, 0.09) 46%,
+        rgba(14, 18, 28, 0.34) 100%
+      ) !important;
+      border: 1px solid rgba(255, 255, 255, 0.32) !important;
+      border-top-color: rgba(255, 255, 255, 0.56) !important;
+      box-shadow:
+        0 8px 22px rgba(0, 0, 0, 0.30),
+        inset 0 1px 1px rgba(255, 255, 255, 0.52),
+        inset 0 -1px 1px rgba(0, 0, 0, 0.22) !important;
+    }
+    html.fg-accent-mode-glass .lib-fan-item {
+      color: rgba(255, 255, 255, 0.96);
+      background: linear-gradient(
+        155deg,
+        rgba(255, 255, 255, 0.26) 0%,
+        rgba(255, 255, 255, 0.10) 46%,
+        rgba(14, 18, 28, 0.42) 100%
+      );
+      border-color: rgba(255, 255, 255, 0.36);
+      border-top-color: rgba(255, 255, 255, 0.58);
+      box-shadow:
+        0 10px 24px rgba(0, 0, 0, 0.38),
+        inset 0 1px 1px rgba(255, 255, 255, 0.54);
+    }
+    html.fg-accent-mode-glass .lib-fan-item-fortune {
+      background: linear-gradient(
+        155deg,
+        rgba(255, 255, 255, 0.34) 0%,
+        rgba(255, 255, 255, 0.14) 50%,
+        rgba(20, 24, 36, 0.46) 100%
+      );
+      border-color: rgba(255, 255, 255, 0.50);
+    }
+    html.fg-accent-mode-glass #bottom-tab-dock .dock-nav-btn.is-active-tab {
+      background: linear-gradient(155deg, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0.10) 100%) !important;
+      color: #ffffff !important;
+      box-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.52), 0 4px 14px rgba(0, 0, 0, 0.20);
+    }
+    html.fg-accent-mode-glass .is-cur-track-card {
+      background: linear-gradient(
+        145deg,
+        rgba(255, 255, 255, 0.20) 0%,
+        rgba(255, 255, 255, 0.08) 54%,
+        rgba(16, 20, 30, 0.30) 100%
+      ) !important;
+      border-color: rgba(255, 255, 255, 0.44) !important;
+      box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.40), 0 8px 22px rgba(0, 0, 0, 0.24) !important;
     }
 
     /* Library List Mode Top-Left 4-Action Liquid Glass Radial Fan */
@@ -303,6 +370,80 @@
       transform: translateZ(0);
       backface-visibility: hidden;
       -webkit-backface-visibility: hidden;
+    }
+    /* Android Chromium Skia/Vulkan black-tile immunity:
+       Eliminate backdrop-filter readbacks over masked/blurred motion backdrops & nested sheet backdrop-filters,
+       and cap Gaussian blur & orb VRAM so Adreno/Mali scratch RT allocation never drops 512x512 tiles to black. */
+    body.is-native-android #now-playing-modal .liquid-panel,
+    body.is-native-android #now-playing-modal .liquid-pill,
+    body.is-native-android #now-playing-modal .np-top-adaptive-btn,
+    body.is-native-android #now-playing-modal .np-fan-item,
+    body.is-native-android #now-playing-modal #np-mini-lyric-box,
+    body.is-native-android #now-playing-modal #np-tap-hud,
+    body.is-native-android #now-playing-modal #np-lyric-note-bubble,
+    body.is-native-android #np-landscape-stage .stage-bottom-bar,
+    body.is-native-android #np-landscape-stage .stage-mini-ctrl,
+    body.is-native-android .liquid-sheet .fg-adaptive-orb,
+    body.is-native-android .liquid-sheet .liquid-pill,
+    body.is-native-android .liquid-sheet .liquid-panel {
+      backdrop-filter: none !important;
+      -webkit-backdrop-filter: none !important;
+    }
+    body.is-native-android .liquid-sheet {
+      isolation: isolate;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+    }
+    body.is-native-android #now-playing-modal #np-mini-lyric-box {
+      background: linear-gradient(165deg, rgba(255, 255, 255, 0.11) 0%, rgba(12, 16, 26, 0.62) 55%, rgba(16, 20, 32, 0.56) 100%) !important;
+    }
+    body.is-native-android #now-playing-modal #btn-np-quick-playlist {
+      background: linear-gradient(160deg, rgba(255, 255, 255, 0.18) 0%, rgba(16, 20, 30, 0.56) 100%) !important;
+    }
+    body.is-native-android #now-playing-modal .np-top-adaptive-btn {
+      transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1) !important;
+    }
+    html.fg-accent-mode-glass body.is-native-android #now-playing-modal .np-top-adaptive-btn,
+    html.fg-accent-mode-glass body.is-native-android #now-playing-modal .np-fan-item {
+      background: linear-gradient(155deg, rgba(255, 255, 255, 0.24) 0%, rgba(26, 32, 46, 0.62) 52%, rgba(12, 16, 24, 0.72) 100%) !important;
+    }
+    body.is-native-android #np-motion-backdrop {
+      isolation: isolate;
+      contain: paint;
+    }
+    body.is-native-android #np-panel-cover {
+      transform: translateZ(0);
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+    }
+    body.is-native-android #np-motion-fill-bg {
+      filter: blur(18px) saturate(1.10);
+    }
+    body.is-native-android #np-motion-edge-top-img,
+    body.is-native-android #np-motion-edge-bottom-img {
+      filter: blur(20px) saturate(1.06);
+    }
+    body.is-native-android #np-motion-fluid-bg .np-motion-orb {
+      will-change: auto;
+    }
+    body.is-native-android #np-motion-fluid-bg .np-motion-orb-1 {
+      width: 88vw;
+      height: 88vw;
+      left: -18vw;
+      bottom: -14vh;
+    }
+    body.is-native-android #np-motion-fluid-bg .np-motion-orb-2 {
+      width: 84vw;
+      height: 84vw;
+      right: -18vw;
+      bottom: -6vh;
+    }
+    body.is-native-android #np-motion-fluid-bg .np-motion-orb-3 {
+      width: 80vw;
+      height: 80vw;
+    }
+    body.is-native-android #np-motion-beat-glow {
+      will-change: auto;
     }
 
     /* Bottom Edge Scrim Mask (softens scrolling cards beneath Mini-Player & Dock on iOS & Android) */
@@ -1668,7 +1809,7 @@
     .is-scrolled .collapsible-compact-bar button {
       pointer-events: auto;
     }
-    /* Zero-Reflow Scroll-Collapsing Floating Header for Current Playback Queue Sheet */
+    /* Zero-Overlap Scroll-Collapsing Floating Header for Current Playback Queue Sheet */
     .queue-sheet-grip {
       position: absolute;
       top: 11px;
@@ -1684,7 +1825,6 @@
       right: 0;
       z-index: 20;
       padding: 28px 20px 0;
-      background: linear-gradient(180deg, rgba(16, 22, 34, 0.72) 0%, rgba(16, 22, 34, 0.42) 78%, rgba(16, 22, 34, 0) 100%);
       transition: opacity 0.22s ease, transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
       opacity: 1;
       transform: translateY(0);
@@ -1692,7 +1832,7 @@
     }
     #sheet-queue.is-queue-scrolled .queue-collapsible-expanded {
       opacity: 0;
-      transform: translateY(-20px);
+      transform: translateY(-18px);
       pointer-events: none;
     }
     .queue-collapsible-compact {
@@ -1705,24 +1845,13 @@
       align-items: center;
       justify-content: space-between;
       gap: 10px;
-      padding: 20px 20px 16px;
+      padding: 18px 20px 10px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
       opacity: 0;
       pointer-events: none;
       transform: translateY(-8px);
       transition: opacity 0.24s ease, transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
-      background: linear-gradient(180deg, rgba(14, 19, 30, 0.82) 0%, rgba(14, 19, 30, 0.46) 58%, rgba(14, 19, 30, 0) 100%);
       will-change: transform, opacity;
-    }
-    .queue-collapsible-compact::before {
-      content: '';
-      position: absolute;
-      inset: 0;
-      z-index: -1;
-      backdrop-filter: blur(20px) saturate(165%);
-      -webkit-backdrop-filter: blur(20px) saturate(165%);
-      mask-image: linear-gradient(180deg, rgba(0, 0, 0, 1) 46%, rgba(0, 0, 0, 0) 100%);
-      -webkit-mask-image: linear-gradient(180deg, rgba(0, 0, 0, 1) 46%, rgba(0, 0, 0, 0) 100%);
-      pointer-events: none;
     }
     .queue-collapsible-compact button {
       pointer-events: none;
@@ -1738,16 +1867,19 @@
       width: 28px !important;
       height: 28px !important;
     }
-    .queue-list-pad {
-      padding-top: 88px;
-      padding-bottom: 8px;
-    }
-    .queue-zipper-pad {
+    .queue-body-wrap {
       margin-top: 86px;
       transition: margin-top 0.26s cubic-bezier(0.22, 1, 0.36, 1);
     }
-    #sheet-queue.is-queue-scrolled .queue-zipper-pad {
-      margin-top: 56px;
+    #sheet-queue.is-queue-scrolled .queue-body-wrap {
+      margin-top: 58px;
+    }
+    .queue-list-pad {
+      padding-top: 6px;
+      padding-bottom: 8px;
+    }
+    .queue-zipper-pad {
+      margin-top: 2px;
     }
     /* Clickable 3-Style Library Header Wordmark (Classic / Tilted-Star White Glass Serif / Pixel Gothic) */
     .lib-logo-btn {
@@ -2615,6 +2747,10 @@
     }
     .np-motion-edge-ext > canvas.is-active {
       opacity: 1;
+    }
+    /* Hide the heavy blurred fallback image as soon as its lightweight 24x1 edge canvas has painted */
+    .np-motion-edge-ext.has-canvas > img {
+      visibility: hidden;
     }
     #np-motion-img,
     #np-motion-video {

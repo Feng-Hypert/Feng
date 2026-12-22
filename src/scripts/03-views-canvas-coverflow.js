@@ -2172,7 +2172,16 @@
         const canvasEl = $('lib-canvas');
         const spineEl = $('canvas-spine');
         const dotCanvas = $('canvas-spine-dots');
-        if (!canvasEl || canvasEl.classList.contains('hidden') || !dotCanvas) {
+        if (
+          document.hidden ||
+          state.activeView !== 'library' ||
+          state.libViewMode !== 'canvas' ||
+          state.canvasSpineCollapsed ||
+          (typeof isNowPlayingOpen === 'function' && isNowPlayingOpen()) ||
+          !canvasEl ||
+          canvasEl.classList.contains('hidden') ||
+          !dotCanvas
+        ) {
           stopSpineDotLoop();
           return;
         }

@@ -898,6 +898,45 @@
         0 0 20px rgba(var(--np-top-glow-rgb, 147, 217, 252), 0.38),
         inset 0 1px 1px rgba(255, 255, 255, 0.56);
     }
+    /* Preferred Clear Liquid Glass Mode for Now Playing Top Buttons & Fan (legible on both dark & white covers) */
+    html.fg-accent-mode-glass #now-playing-modal .np-top-adaptive-btn {
+      color: rgba(255, 255, 255, 0.96) !important;
+      background: linear-gradient(
+        155deg,
+        rgba(255, 255, 255, 0.24) 0%,
+        rgba(34, 40, 54, 0.30) 48%,
+        rgba(14, 18, 28, 0.44) 100%
+      ) !important;
+      border: 1px solid rgba(255, 255, 255, 0.34) !important;
+      border-top-color: rgba(255, 255, 255, 0.58) !important;
+      box-shadow:
+        0 8px 22px rgba(0, 0, 0, 0.28),
+        inset 0 1px 1px rgba(255, 255, 255, 0.54),
+        inset 0 -1px 1px rgba(0, 0, 0, 0.20) !important;
+    }
+    html.fg-accent-mode-glass .np-fan-item {
+      color: rgba(255, 255, 255, 0.96);
+      background: linear-gradient(
+        155deg,
+        rgba(255, 255, 255, 0.26) 0%,
+        rgba(30, 36, 48, 0.36) 48%,
+        rgba(14, 18, 28, 0.52) 100%
+      );
+      border-color: rgba(255, 255, 255, 0.38);
+      border-top-color: rgba(255, 255, 255, 0.58);
+      box-shadow:
+        0 10px 24px rgba(0, 0, 0, 0.38),
+        inset 0 1px 1px rgba(255, 255, 255, 0.54);
+    }
+    html.fg-accent-mode-glass .np-fan-item-primary {
+      background: linear-gradient(
+        155deg,
+        rgba(255, 255, 255, 0.34) 0%,
+        rgba(40, 48, 64, 0.42) 52%,
+        rgba(16, 20, 32, 0.56) 100%
+      );
+      border-color: rgba(255, 255, 255, 0.54);
+    }
     @media (max-height: 520px) and (orientation: landscape) {
       #np-landscape-stage {
         padding: calc(var(--safe-top) + 8px) max(24px, var(--safe-right)) calc(var(--safe-bottom) + 10px) max(24px, var(--safe-left));

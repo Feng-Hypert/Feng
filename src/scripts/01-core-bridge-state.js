@@ -614,7 +614,8 @@
           playerBgUrl: '',
           playerBgLandscapeUrl: '',
           landscapeStageLyrics: true,
-          dynamicAccent: true,
+          accentMode: 'glass', // 'glass' (default preferred) | 'cover' | 'ice'
+          dynamicAccent: false,
           orientationMode: 'auto', // 'auto' | 'portrait' | 'landscape'
           playerDim: 45,
           playerBlur: 8,
@@ -883,7 +884,8 @@
             androidOverlayLyrics: Boolean(state.diy.androidOverlayLyrics),
             collapseDuplicates: Boolean(state.diy.collapseDuplicates),
             landscapeStageLyrics: state.diy.landscapeStageLyrics !== false,
-            dynamicAccent: state.diy.dynamicAccent !== false,
+            accentMode: (state.diy.accentMode === 'cover' || state.diy.accentMode === 'ice') ? state.diy.accentMode : 'glass',
+            dynamicAccent: state.diy.accentMode === 'cover',
             orientationMode: state.diy.orientationMode || 'auto',
             lyricFontSize: state.diy.lyricFontSize,
             glassAlpha: state.diy.glassAlpha,
@@ -1028,6 +1030,12 @@
         ];
       }
 
+      function getGlobalAccentMode(diy = (typeof state !== 'undefined' ? state.diy : null)) {
+        const m = diy && diy.accentMode;
+        if (m === 'glass' || m === 'cover' || m === 'ice') return m;
+        return 'glass';
+      }
+
       function setAuroraPaletteColors(c1, c2, c3) {
         cachedAuroraColors.c1 = c1 || DEFAULT_AURORA_COLORS[0];
         cachedAuroraColors.c2 = c2 || DEFAULT_AURORA_COLORS[1];
@@ -1062,22 +1070,30 @@
         );
         const inkRgb = hslToRgb(h1, isChromatic1 ? Math.min(0.45, s1 * 0.55) : 0.04, 0.96);
 
-        const rootStyle = document.documentElement.style;
+        const accentMode = getGlobalAccentMode();
+        const rootEl = document.documentElement;
+        rootEl.classList.toggle('fg-accent-mode-glass', accentMode === 'glass');
+        rootEl.classList.toggle('fg-accent-mode-cover', accentMode === 'cover');
+        rootEl.classList.toggle('fg-accent-mode-ice', accentMode === 'ice');
+
+        const isGlass = accentMode === 'glass';
+        const isCover = accentMode === 'cover';
+        const gBg1 = isCover ? bg1Rgb : isGlass ? [148, 163, 184] : [38, 118, 168];
+        const gBg2 = isCover ? bg2Rgb : isGlass ? [26, 32, 44] : [28, 40, 82];
+        const gGlow = isCover ? glowRgb : isGlass ? [236, 243, 255] : [147, 217, 252];
+        const gPri = isCover ? priRgb : isGlass ? [204, 216, 232] : [56, 168, 224];
+        const gInk = isCover ? inkRgb : isGlass ? [255, 255, 255] : [240, 249, 255];
+
+        const rootStyle = rootEl.style;
         rootStyle.setProperty('--aurora-1', cachedAuroraColors.c1);
         rootStyle.setProperty('--aurora-2', cachedAuroraColors.c2);
         rootStyle.setProperty('--aurora-3', cachedAuroraColors.c3);
-        rootStyle.setProperty('--np-top-bg1-rgb', bg1Rgb.join(', '));
-        rootStyle.setProperty('--np-top-bg2-rgb', bg2Rgb.join(', '));
-        rootStyle.setProperty('--np-top-glow-rgb', glowRgb.join(', '));
-        rootStyle.setProperty('--np-top-pri-rgb', priRgb.join(', '));
-        rootStyle.setProperty('--np-top-ink', `rgb(${inkRgb.join(', ')})`);
+        rootStyle.setProperty('--np-top-bg1-rgb', gBg1.join(', '));
+        rootStyle.setProperty('--np-top-bg2-rgb', gBg2.join(', '));
+        rootStyle.setProperty('--np-top-glow-rgb', gGlow.join(', '));
+        rootStyle.setProperty('--np-top-pri-rgb', gPri.join(', '));
+        rootStyle.setProperty('--np-top-ink', `rgb(${gInk.join(', ')})`);
 
-        const useDynamicGlobal = typeof state === 'undefined' || !state.diy || state.diy.dynamicAccent !== false;
-        const gBg1 = useDynamicGlobal ? bg1Rgb : [38, 118, 168];
-        const gBg2 = useDynamicGlobal ? bg2Rgb : [28, 40, 82];
-        const gGlow = useDynamicGlobal ? glowRgb : [147, 217, 252];
-        const gPri = useDynamicGlobal ? priRgb : [56, 168, 224];
-        const gInk = useDynamicGlobal ? inkRgb : [240, 249, 255];
         cachedAuroraColors.accentGlowRgb = gGlow;
         cachedAuroraColors.accentPriRgb = gPri;
         rootStyle.setProperty('--fg-accent-bg1-rgb', gBg1.join(', '));
@@ -1086,7 +1102,7 @@
         rootStyle.setProperty('--fg-accent-pri-rgb', gPri.join(', '));
         rootStyle.setProperty('--fg-accent-ink', `rgb(${gInk.join(', ')})`);
         rootStyle.setProperty('--fg-accent-solid', `rgb(${gGlow.join(', ')})`);
-        rootStyle.setProperty('--fg-accent-soft', `rgba(${gGlow.join(', ')}, 0.22)`);
+        rootStyle.setProperty('--fg-accent-soft', `rgba(${gGlow.join(', ')}, ${isGlass ? '0.16' : '0.22'})`);
       }
 
       function syncGlobalAccentTokensFromCache() {

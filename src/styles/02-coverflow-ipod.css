@@ -2537,34 +2537,6 @@
       color: #ffffff;
       transform: scale(0.92);
     }
-    .canvas-spine-glow-ring {
-      position: relative;
-      border-color: rgba(255, 255, 255, 0.08);
-      isolation: isolate;
-    }
-    .canvas-spine-glow-ring::before {
-      content: '';
-      position: absolute;
-      inset: -1px;
-      border-radius: 9999px;
-      padding: 1.25px;
-      background: conic-gradient(
-        transparent 10%, rgba(var(--fg-accent-glow-rgb), .24) 35%,
-        var(--fg-accent-solid) 48%, white 52%, var(--fg-accent-solid) 56%,
-        transparent 71%, rgba(255,255,255,.4) 87%, transparent 98%
-      );
-      -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-      -webkit-mask-composite: xor;
-      mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-      mask-composite: exclude;
-      pointer-events: none;
-      animation: canvasRimOrbit 4.8s linear infinite;
-      animation-delay: var(--rim-delay, 0s);
-      opacity: .94;
-    }
-    .cf-dock-btn:nth-last-child(2) { --rim-delay: -1.6s; }
-    .cf-dock-btn:last-child { --rim-delay: -3.2s; }
-    #btn-canvas-np::before { inset: 0; }
     #canvas-spine-transport > button { overflow: hidden; }
     #canvas-spine-transport > button::after {
       content: '';
@@ -2580,14 +2552,9 @@
       0%, 58% { transform: translateX(-110%); }
       86%, 100% { transform: translateX(110%); }
     }
-    body.is-np-open .canvas-spine-glow-ring::before,
     body.is-np-open #canvas-spine-transport > button::after { animation-play-state: paused; }
     @media (prefers-reduced-motion: reduce) {
-      .canvas-spine-glow-ring::before, #canvas-spine-transport > button::after { animation: none; }
-    }
-    @keyframes canvasRimOrbit {
-      0% { transform: rotate(0deg); }
-      100% { transform: rotate(360deg); }
+      #canvas-spine-transport > button::after { animation: none; }
     }
     #btn-canvas-np {
       width: 34px;
@@ -3052,5 +3019,37 @@
       .cf-gf-track-row {
         padding: 6px 8px;
       }
+    }
+
+    /* Preferred Clear Liquid Glass Global Accent Mode for Cover Flow / Canvas Controls */
+    html.fg-accent-mode-glass .cf-glass-icon-btn,
+    html.fg-accent-mode-glass .cf-fan-trigger {
+      color: rgba(255, 255, 255, 0.96);
+      background: linear-gradient(155deg, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0.08) 46%, rgba(14, 18, 28, 0.36) 100%);
+      border-color: rgba(255, 255, 255, 0.34);
+      border-top-color: rgba(255, 255, 255, 0.56);
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.42), inset 0 1px 1px rgba(255, 255, 255, 0.52);
+    }
+    html.fg-accent-mode-glass .cf-glass-icon-btn.is-active {
+      background: linear-gradient(155deg, rgba(255, 255, 255, 0.34) 0%, rgba(255, 255, 255, 0.14) 55%, rgba(16, 20, 32, 0.44) 100%);
+      border-color: rgba(255, 255, 255, 0.56);
+      color: #ffffff;
+    }
+    html.fg-accent-mode-glass .cf-fan-item {
+      color: rgba(255, 255, 255, 0.96);
+      background: linear-gradient(155deg, rgba(255, 255, 255, 0.26) 0%, rgba(255, 255, 255, 0.10) 46%, rgba(14, 18, 28, 0.46) 100%);
+      border-color: rgba(255, 255, 255, 0.36);
+      border-top-color: rgba(255, 255, 255, 0.58);
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.46), inset 0 1px 1px rgba(255, 255, 255, 0.54);
+    }
+    html.fg-accent-mode-glass .cf-fan-item-primary,
+    html.fg-accent-mode-glass .cf-gf-hdr-play {
+      background: linear-gradient(155deg, rgba(255, 255, 255, 0.34) 0%, rgba(255, 255, 255, 0.14) 52%, rgba(20, 24, 36, 0.48) 100%);
+      border-color: rgba(255, 255, 255, 0.52);
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.46), inset 0 1px 1px rgba(255, 255, 255, 0.60);
+    }
+    html.fg-accent-mode-glass .cf-gf-track-row.is-playing {
+      background: linear-gradient(135deg, rgba(255, 255, 255, 0.18) 0%, rgba(255, 255, 255, 0.06) 100%);
+      border-color: rgba(255, 255, 255, 0.36);
     }
 

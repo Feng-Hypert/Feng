@@ -1334,6 +1334,9 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
     @objc private func handleAppWillEnterForeground() {
         isAppForeground = true
         enginePlayer.setEnergyMonitoringEnabled(useEnginePlayer && energyMonitorRequested)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { [weak self] in
+            self?.webView?.evaluateJavaScript("window.__fengAppForegroundResume && window.__fengAppForegroundResume()", completionHandler: nil)
+        }
     }
 
     @objc private func handleRouteChange(_ notification: Notification) {

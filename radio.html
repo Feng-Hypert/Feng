@@ -72,6 +72,12 @@
       box-shadow: 0 4px 12px rgba(0, 0, 0, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.36);
       transition: background 0.45s ease, border-color 0.45s ease, color 0.45s ease;
     }
+    .fg-accent-pill.is-liquid-glass {
+      color: rgba(255, 255, 255, 0.96);
+      background: linear-gradient(155deg, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0.08) 52%, rgba(20, 24, 34, 0.28) 100%);
+      border-color: rgba(255, 255, 255, 0.36);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.22), inset 0 1px 0.5px rgba(255, 255, 255, 0.52);
+    }
     .fg-accent-pill.is-classic-ice {
       color: #bae6fd;
       background: rgba(56, 189, 248, 0.16);
@@ -121,6 +127,67 @@
       border-color: rgba(var(--fg-accent-glow-rgb, 147, 217, 252), 0.56) !important;
       box-shadow: 0 0 0 1px rgba(var(--fg-accent-glow-rgb, 147, 217, 252), 0.36), 0 8px 22px rgba(0, 0, 0, 0.24) !important;
       transition: background 0.45s ease, border-color 0.45s ease, box-shadow 0.45s ease;
+    }
+
+    /* Preferred Clear Liquid Glass Global Accent Mode (iOS 26 Neutral Specular Crystal Glass) */
+    html.fg-accent-mode-glass .fg-accent-pill {
+      color: rgba(255, 255, 255, 0.96);
+      background: linear-gradient(155deg, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0.08) 52%, rgba(20, 24, 34, 0.26) 100%);
+      border-color: rgba(255, 255, 255, 0.36);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.22), inset 0 1px 0.5px rgba(255, 255, 255, 0.50);
+    }
+    html.fg-accent-mode-glass .fg-adaptive-orb {
+      color: rgba(255, 255, 255, 0.96) !important;
+      background: linear-gradient(
+        155deg,
+        rgba(255, 255, 255, 0.24) 0%,
+        rgba(255, 255, 255, 0.09) 46%,
+        rgba(14, 18, 28, 0.34) 100%
+      ) !important;
+      border: 1px solid rgba(255, 255, 255, 0.32) !important;
+      border-top-color: rgba(255, 255, 255, 0.56) !important;
+      box-shadow:
+        0 8px 22px rgba(0, 0, 0, 0.30),
+        inset 0 1px 1px rgba(255, 255, 255, 0.52),
+        inset 0 -1px 1px rgba(0, 0, 0, 0.22) !important;
+    }
+    html.fg-accent-mode-glass .lib-fan-item {
+      color: rgba(255, 255, 255, 0.96);
+      background: linear-gradient(
+        155deg,
+        rgba(255, 255, 255, 0.26) 0%,
+        rgba(255, 255, 255, 0.10) 46%,
+        rgba(14, 18, 28, 0.42) 100%
+      );
+      border-color: rgba(255, 255, 255, 0.36);
+      border-top-color: rgba(255, 255, 255, 0.58);
+      box-shadow:
+        0 10px 24px rgba(0, 0, 0, 0.38),
+        inset 0 1px 1px rgba(255, 255, 255, 0.54);
+    }
+    html.fg-accent-mode-glass .lib-fan-item-fortune {
+      background: linear-gradient(
+        155deg,
+        rgba(255, 255, 255, 0.34) 0%,
+        rgba(255, 255, 255, 0.14) 50%,
+        rgba(20, 24, 36, 0.46) 100%
+      );
+      border-color: rgba(255, 255, 255, 0.50);
+    }
+    html.fg-accent-mode-glass #bottom-tab-dock .dock-nav-btn.is-active-tab {
+      background: linear-gradient(155deg, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0.10) 100%) !important;
+      color: #ffffff !important;
+      box-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.52), 0 4px 14px rgba(0, 0, 0, 0.20);
+    }
+    html.fg-accent-mode-glass .is-cur-track-card {
+      background: linear-gradient(
+        145deg,
+        rgba(255, 255, 255, 0.20) 0%,
+        rgba(255, 255, 255, 0.08) 54%,
+        rgba(16, 20, 30, 0.30) 100%
+      ) !important;
+      border-color: rgba(255, 255, 255, 0.44) !important;
+      box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.40), 0 8px 22px rgba(0, 0, 0, 0.24) !important;
     }
 
     /* Library List Mode Top-Left 4-Action Liquid Glass Radial Fan */
@@ -323,6 +390,80 @@
       transform: translateZ(0);
       backface-visibility: hidden;
       -webkit-backface-visibility: hidden;
+    }
+    /* Android Chromium Skia/Vulkan black-tile immunity:
+       Eliminate backdrop-filter readbacks over masked/blurred motion backdrops & nested sheet backdrop-filters,
+       and cap Gaussian blur & orb VRAM so Adreno/Mali scratch RT allocation never drops 512x512 tiles to black. */
+    body.is-native-android #now-playing-modal .liquid-panel,
+    body.is-native-android #now-playing-modal .liquid-pill,
+    body.is-native-android #now-playing-modal .np-top-adaptive-btn,
+    body.is-native-android #now-playing-modal .np-fan-item,
+    body.is-native-android #now-playing-modal #np-mini-lyric-box,
+    body.is-native-android #now-playing-modal #np-tap-hud,
+    body.is-native-android #now-playing-modal #np-lyric-note-bubble,
+    body.is-native-android #np-landscape-stage .stage-bottom-bar,
+    body.is-native-android #np-landscape-stage .stage-mini-ctrl,
+    body.is-native-android .liquid-sheet .fg-adaptive-orb,
+    body.is-native-android .liquid-sheet .liquid-pill,
+    body.is-native-android .liquid-sheet .liquid-panel {
+      backdrop-filter: none !important;
+      -webkit-backdrop-filter: none !important;
+    }
+    body.is-native-android .liquid-sheet {
+      isolation: isolate;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+    }
+    body.is-native-android #now-playing-modal #np-mini-lyric-box {
+      background: linear-gradient(165deg, rgba(255, 255, 255, 0.11) 0%, rgba(12, 16, 26, 0.62) 55%, rgba(16, 20, 32, 0.56) 100%) !important;
+    }
+    body.is-native-android #now-playing-modal #btn-np-quick-playlist {
+      background: linear-gradient(160deg, rgba(255, 255, 255, 0.18) 0%, rgba(16, 20, 30, 0.56) 100%) !important;
+    }
+    body.is-native-android #now-playing-modal .np-top-adaptive-btn {
+      transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1) !important;
+    }
+    html.fg-accent-mode-glass body.is-native-android #now-playing-modal .np-top-adaptive-btn,
+    html.fg-accent-mode-glass body.is-native-android #now-playing-modal .np-fan-item {
+      background: linear-gradient(155deg, rgba(255, 255, 255, 0.24) 0%, rgba(26, 32, 46, 0.62) 52%, rgba(12, 16, 24, 0.72) 100%) !important;
+    }
+    body.is-native-android #np-motion-backdrop {
+      isolation: isolate;
+      contain: paint;
+    }
+    body.is-native-android #np-panel-cover {
+      transform: translateZ(0);
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+    }
+    body.is-native-android #np-motion-fill-bg {
+      filter: blur(18px) saturate(1.10);
+    }
+    body.is-native-android #np-motion-edge-top-img,
+    body.is-native-android #np-motion-edge-bottom-img {
+      filter: blur(20px) saturate(1.06);
+    }
+    body.is-native-android #np-motion-fluid-bg .np-motion-orb {
+      will-change: auto;
+    }
+    body.is-native-android #np-motion-fluid-bg .np-motion-orb-1 {
+      width: 88vw;
+      height: 88vw;
+      left: -18vw;
+      bottom: -14vh;
+    }
+    body.is-native-android #np-motion-fluid-bg .np-motion-orb-2 {
+      width: 84vw;
+      height: 84vw;
+      right: -18vw;
+      bottom: -6vh;
+    }
+    body.is-native-android #np-motion-fluid-bg .np-motion-orb-3 {
+      width: 80vw;
+      height: 80vw;
+    }
+    body.is-native-android #np-motion-beat-glow {
+      will-change: auto;
     }
 
     /* Bottom Edge Scrim Mask (softens scrolling cards beneath Mini-Player & Dock on iOS & Android) */
@@ -1688,7 +1829,7 @@
     .is-scrolled .collapsible-compact-bar button {
       pointer-events: auto;
     }
-    /* Zero-Reflow Scroll-Collapsing Floating Header for Current Playback Queue Sheet */
+    /* Zero-Overlap Scroll-Collapsing Floating Header for Current Playback Queue Sheet */
     .queue-sheet-grip {
       position: absolute;
       top: 11px;
@@ -1704,7 +1845,6 @@
       right: 0;
       z-index: 20;
       padding: 28px 20px 0;
-      background: linear-gradient(180deg, rgba(16, 22, 34, 0.72) 0%, rgba(16, 22, 34, 0.42) 78%, rgba(16, 22, 34, 0) 100%);
       transition: opacity 0.22s ease, transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
       opacity: 1;
       transform: translateY(0);
@@ -1712,7 +1852,7 @@
     }
     #sheet-queue.is-queue-scrolled .queue-collapsible-expanded {
       opacity: 0;
-      transform: translateY(-20px);
+      transform: translateY(-18px);
       pointer-events: none;
     }
     .queue-collapsible-compact {
@@ -1725,24 +1865,13 @@
       align-items: center;
       justify-content: space-between;
       gap: 10px;
-      padding: 20px 20px 16px;
+      padding: 18px 20px 10px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
       opacity: 0;
       pointer-events: none;
       transform: translateY(-8px);
       transition: opacity 0.24s ease, transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
-      background: linear-gradient(180deg, rgba(14, 19, 30, 0.82) 0%, rgba(14, 19, 30, 0.46) 58%, rgba(14, 19, 30, 0) 100%);
       will-change: transform, opacity;
-    }
-    .queue-collapsible-compact::before {
-      content: '';
-      position: absolute;
-      inset: 0;
-      z-index: -1;
-      backdrop-filter: blur(20px) saturate(165%);
-      -webkit-backdrop-filter: blur(20px) saturate(165%);
-      mask-image: linear-gradient(180deg, rgba(0, 0, 0, 1) 46%, rgba(0, 0, 0, 0) 100%);
-      -webkit-mask-image: linear-gradient(180deg, rgba(0, 0, 0, 1) 46%, rgba(0, 0, 0, 0) 100%);
-      pointer-events: none;
     }
     .queue-collapsible-compact button {
       pointer-events: none;
@@ -1758,16 +1887,19 @@
       width: 28px !important;
       height: 28px !important;
     }
-    .queue-list-pad {
-      padding-top: 88px;
-      padding-bottom: 8px;
-    }
-    .queue-zipper-pad {
+    .queue-body-wrap {
       margin-top: 86px;
       transition: margin-top 0.26s cubic-bezier(0.22, 1, 0.36, 1);
     }
-    #sheet-queue.is-queue-scrolled .queue-zipper-pad {
-      margin-top: 56px;
+    #sheet-queue.is-queue-scrolled .queue-body-wrap {
+      margin-top: 58px;
+    }
+    .queue-list-pad {
+      padding-top: 6px;
+      padding-bottom: 8px;
+    }
+    .queue-zipper-pad {
+      margin-top: 2px;
     }
     /* Clickable 3-Style Library Header Wordmark (Classic / Tilted-Star White Glass Serif / Pixel Gothic) */
     .lib-logo-btn {
@@ -2635,6 +2767,10 @@
     }
     .np-motion-edge-ext > canvas.is-active {
       opacity: 1;
+    }
+    /* Hide the heavy blurred fallback image as soon as its lightweight 24x1 edge canvas has painted */
+    .np-motion-edge-ext.has-canvas > img {
+      visibility: hidden;
     }
     #np-motion-img,
     #np-motion-video {
@@ -5363,34 +5499,6 @@
       color: #ffffff;
       transform: scale(0.92);
     }
-    .canvas-spine-glow-ring {
-      position: relative;
-      border-color: rgba(255, 255, 255, 0.08);
-      isolation: isolate;
-    }
-    .canvas-spine-glow-ring::before {
-      content: '';
-      position: absolute;
-      inset: -1px;
-      border-radius: 9999px;
-      padding: 1.25px;
-      background: conic-gradient(
-        transparent 10%, rgba(var(--fg-accent-glow-rgb), .24) 35%,
-        var(--fg-accent-solid) 48%, white 52%, var(--fg-accent-solid) 56%,
-        transparent 71%, rgba(255,255,255,.4) 87%, transparent 98%
-      );
-      -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-      -webkit-mask-composite: xor;
-      mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-      mask-composite: exclude;
-      pointer-events: none;
-      animation: canvasRimOrbit 4.8s linear infinite;
-      animation-delay: var(--rim-delay, 0s);
-      opacity: .94;
-    }
-    .cf-dock-btn:nth-last-child(2) { --rim-delay: -1.6s; }
-    .cf-dock-btn:last-child { --rim-delay: -3.2s; }
-    #btn-canvas-np::before { inset: 0; }
     #canvas-spine-transport > button { overflow: hidden; }
     #canvas-spine-transport > button::after {
       content: '';
@@ -5406,14 +5514,9 @@
       0%, 58% { transform: translateX(-110%); }
       86%, 100% { transform: translateX(110%); }
     }
-    body.is-np-open .canvas-spine-glow-ring::before,
     body.is-np-open #canvas-spine-transport > button::after { animation-play-state: paused; }
     @media (prefers-reduced-motion: reduce) {
-      .canvas-spine-glow-ring::before, #canvas-spine-transport > button::after { animation: none; }
-    }
-    @keyframes canvasRimOrbit {
-      0% { transform: rotate(0deg); }
-      100% { transform: rotate(360deg); }
+      #canvas-spine-transport > button::after { animation: none; }
     }
     #btn-canvas-np {
       width: 34px;
@@ -5878,6 +5981,38 @@
       .cf-gf-track-row {
         padding: 6px 8px;
       }
+    }
+
+    /* Preferred Clear Liquid Glass Global Accent Mode for Cover Flow / Canvas Controls */
+    html.fg-accent-mode-glass .cf-glass-icon-btn,
+    html.fg-accent-mode-glass .cf-fan-trigger {
+      color: rgba(255, 255, 255, 0.96);
+      background: linear-gradient(155deg, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0.08) 46%, rgba(14, 18, 28, 0.36) 100%);
+      border-color: rgba(255, 255, 255, 0.34);
+      border-top-color: rgba(255, 255, 255, 0.56);
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.42), inset 0 1px 1px rgba(255, 255, 255, 0.52);
+    }
+    html.fg-accent-mode-glass .cf-glass-icon-btn.is-active {
+      background: linear-gradient(155deg, rgba(255, 255, 255, 0.34) 0%, rgba(255, 255, 255, 0.14) 55%, rgba(16, 20, 32, 0.44) 100%);
+      border-color: rgba(255, 255, 255, 0.56);
+      color: #ffffff;
+    }
+    html.fg-accent-mode-glass .cf-fan-item {
+      color: rgba(255, 255, 255, 0.96);
+      background: linear-gradient(155deg, rgba(255, 255, 255, 0.26) 0%, rgba(255, 255, 255, 0.10) 46%, rgba(14, 18, 28, 0.46) 100%);
+      border-color: rgba(255, 255, 255, 0.36);
+      border-top-color: rgba(255, 255, 255, 0.58);
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.46), inset 0 1px 1px rgba(255, 255, 255, 0.54);
+    }
+    html.fg-accent-mode-glass .cf-fan-item-primary,
+    html.fg-accent-mode-glass .cf-gf-hdr-play {
+      background: linear-gradient(155deg, rgba(255, 255, 255, 0.34) 0%, rgba(255, 255, 255, 0.14) 52%, rgba(20, 24, 36, 0.48) 100%);
+      border-color: rgba(255, 255, 255, 0.52);
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.46), inset 0 1px 1px rgba(255, 255, 255, 0.60);
+    }
+    html.fg-accent-mode-glass .cf-gf-track-row.is-playing {
+      background: linear-gradient(135deg, rgba(255, 255, 255, 0.18) 0%, rgba(255, 255, 255, 0.06) 100%);
+      border-color: rgba(255, 255, 255, 0.36);
     }
 
     /* ==================== MOBILE LANDSCAPE MODE OPTIMIZATION ==================== */
@@ -6780,6 +6915,45 @@
         0 0 20px rgba(var(--np-top-glow-rgb, 147, 217, 252), 0.38),
         inset 0 1px 1px rgba(255, 255, 255, 0.56);
     }
+    /* Preferred Clear Liquid Glass Mode for Now Playing Top Buttons & Fan (legible on both dark & white covers) */
+    html.fg-accent-mode-glass #now-playing-modal .np-top-adaptive-btn {
+      color: rgba(255, 255, 255, 0.96) !important;
+      background: linear-gradient(
+        155deg,
+        rgba(255, 255, 255, 0.24) 0%,
+        rgba(34, 40, 54, 0.30) 48%,
+        rgba(14, 18, 28, 0.44) 100%
+      ) !important;
+      border: 1px solid rgba(255, 255, 255, 0.34) !important;
+      border-top-color: rgba(255, 255, 255, 0.58) !important;
+      box-shadow:
+        0 8px 22px rgba(0, 0, 0, 0.28),
+        inset 0 1px 1px rgba(255, 255, 255, 0.54),
+        inset 0 -1px 1px rgba(0, 0, 0, 0.20) !important;
+    }
+    html.fg-accent-mode-glass .np-fan-item {
+      color: rgba(255, 255, 255, 0.96);
+      background: linear-gradient(
+        155deg,
+        rgba(255, 255, 255, 0.26) 0%,
+        rgba(30, 36, 48, 0.36) 48%,
+        rgba(14, 18, 28, 0.52) 100%
+      );
+      border-color: rgba(255, 255, 255, 0.38);
+      border-top-color: rgba(255, 255, 255, 0.58);
+      box-shadow:
+        0 10px 24px rgba(0, 0, 0, 0.38),
+        inset 0 1px 1px rgba(255, 255, 255, 0.54);
+    }
+    html.fg-accent-mode-glass .np-fan-item-primary {
+      background: linear-gradient(
+        155deg,
+        rgba(255, 255, 255, 0.34) 0%,
+        rgba(40, 48, 64, 0.42) 52%,
+        rgba(16, 20, 32, 0.56) 100%
+      );
+      border-color: rgba(255, 255, 255, 0.54);
+    }
     @media (max-height: 520px) and (orientation: landscape) {
       #np-landscape-stage {
         padding: calc(var(--safe-top) + 8px) max(24px, var(--safe-right)) calc(var(--safe-bottom) + 10px) max(24px, var(--safe-left));
@@ -7095,19 +7269,19 @@
             </button>
           </div>
 
-          <button id="btn-canvas-np" class="canvas-spine-glow-ring" title="打开正在播放" aria-label="打开正在播放">
+          <button id="btn-canvas-np" title="打开正在播放" aria-label="打开正在播放">
             <img id="canvas-np-cover" src="/icon-512.png" alt="" class="w-full h-full object-cover opacity-45" />
           </button>
-          <button id="btn-canvas-search" class="canvas-spine-icon-btn fg-adaptive-orb canvas-spine-glow-ring" style="--rim-delay: 0s;" title="搜索" aria-label="搜索">
+          <button id="btn-canvas-search" class="canvas-spine-icon-btn fg-adaptive-orb" title="搜索" aria-label="搜索">
             <svg class="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="M20 20l-3.5-3.5"/></svg>
           </button>
-          <button id="btn-canvas-playlists" class="canvas-spine-icon-btn fg-adaptive-orb canvas-spine-glow-ring" style="--rim-delay: -1.2s;" title="歌单" aria-label="歌单">
+          <button id="btn-canvas-playlists" class="canvas-spine-icon-btn fg-adaptive-orb" title="歌单" aria-label="歌单">
             <svg class="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h10M4 18h7m9-4v6m0 0l-2-2m2 2l2-2"/></svg>
           </button>
-          <button id="btn-canvas-diy" class="canvas-spine-icon-btn fg-adaptive-orb canvas-spine-glow-ring" style="--rim-delay: -2.4s;" title="外观与设置" aria-label="外观与设置">
+          <button id="btn-canvas-diy" class="canvas-spine-icon-btn fg-adaptive-orb" title="外观与设置" aria-label="外观与设置">
             <svg class="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><circle cx="12" cy="12" r="3"/></svg>
           </button>
-          <button id="btn-canvas-view-sort" class="canvas-spine-icon-btn fg-adaptive-orb canvas-spine-glow-ring fg-accent-text" style="--rim-delay: -3.6s;" title="视图模式与排序" aria-label="视图模式与排序">
+          <button id="btn-canvas-view-sort" class="canvas-spine-icon-btn fg-adaptive-orb fg-accent-text" title="视图模式与排序" aria-label="视图模式与排序">
             <svg class="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.6"/><rect x="14" y="3" width="7" height="7" rx="1.6"/><rect x="3" y="14" width="7" height="7" rx="1.6"/><path d="M14 15.5h7M14 19.5h4.5"/></svg>
           </button>
         </div>
@@ -7438,13 +7612,13 @@
                 <div id="cf-np-artist" class="text-[10.5px] text-white/55 truncate">点此打开播放页</div>
               </div>
             </div>
-            <button id="btn-cf-dock-view-sort" class="cf-dock-btn fg-adaptive-orb canvas-spine-glow-ring" title="视图模式与排序" aria-label="视图模式与排序">
+            <button id="btn-cf-dock-view-sort" class="cf-dock-btn fg-adaptive-orb" title="视图模式与排序" aria-label="视图模式与排序">
               <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.6"/><rect x="14" y="3" width="7" height="7" rx="1.6"/><rect x="3" y="14" width="7" height="7" rx="1.6"/><path d="M14 15.5h7M14 19.5h4.5"/></svg>
             </button>
-            <button id="btn-cf-dock-playlists" class="cf-dock-btn fg-adaptive-orb canvas-spine-glow-ring" title="歌单" aria-label="歌单">
+            <button id="btn-cf-dock-playlists" class="cf-dock-btn fg-adaptive-orb" title="歌单" aria-label="歌单">
               <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h10M4 18h7m9-4v6m0 0l-2-2m2 2l2-2"/></svg>
             </button>
-            <button id="btn-cf-dock-diy" class="cf-dock-btn fg-adaptive-orb canvas-spine-glow-ring" title="设置" aria-label="设置">
+            <button id="btn-cf-dock-diy" class="cf-dock-btn fg-adaptive-orb" title="设置" aria-label="设置">
               <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><circle cx="12" cy="12" r="3"/></svg>
             </button>
           </div>
@@ -7889,13 +8063,20 @@
 
           <div class="mx-3.5 border-t border-white/8"></div>
 
-          <button id="btn-diy-dynamic-accent" type="button" class="w-full px-3.5 py-3 rounded-2xl hover:bg-white/8 active:scale-[0.985] flex items-center justify-between gap-3 text-left transition">
-            <div class="min-w-0">
-              <div class="text-sm font-semibold text-white truncate">全局封面动态染色</div>
-              <div class="text-[11px] text-white/50 truncate mt-0.5">按键、扇形菜单、四角星与高亮态随封面色彩联动</div>
+          <div class="px-3.5 py-3 space-y-2.5">
+            <button id="btn-diy-dynamic-accent" type="button" class="w-full flex items-center justify-between gap-3 text-left active:opacity-80 transition">
+              <div class="min-w-0">
+                <div class="text-sm font-semibold text-white truncate">全局封面动态染色</div>
+                <div class="text-[11px] text-white/50 truncate mt-0.5">按键、扇形菜单、四角星与高亮态外观风格</div>
+              </div>
+              <span id="diy-dynamic-accent-pill" class="px-2.5 py-1 rounded-full text-[10.5px] font-semibold fg-accent-pill is-liquid-glass shrink-0">液态玻璃</span>
+            </button>
+            <div class="grid grid-cols-3 gap-2">
+              <button type="button" data-accent-mode="glass" class="diy-accent-mode-btn py-2 px-2 rounded-xl text-xs font-medium bg-white/20 text-white border border-white/25 transition">液态玻璃</button>
+              <button type="button" data-accent-mode="cover" class="diy-accent-mode-btn py-2 px-2 rounded-xl text-xs font-medium bg-white/8 text-white/70 border border-transparent transition">跟随封面</button>
+              <button type="button" data-accent-mode="ice" class="diy-accent-mode-btn py-2 px-2 rounded-xl text-xs font-medium bg-white/8 text-white/70 border border-transparent transition">经典冰蓝</button>
             </div>
-            <span id="diy-dynamic-accent-pill" class="px-2.5 py-1 rounded-full text-[10.5px] font-semibold fg-accent-pill shrink-0">跟随封面</span>
-          </button>
+          </div>
         </div>
 
         <!-- 5. Utilities & Library Health -->
@@ -8266,7 +8447,7 @@
             <canvas id="np-motion-edge-bottom-canvas" width="24" height="1"></canvas>
           </div>
           <img id="np-motion-img" src="" alt="" />
-          <video id="np-motion-video" class="hidden" autoplay loop muted playsinline webkit-playsinline preload="auto"></video>
+          <video id="np-motion-video" class="hidden" loop muted playsinline webkit-playsinline preload="auto"></video>
         </div>
         <div id="np-motion-beat-glow"></div>
         <div id="np-motion-top-scrim"></div>
@@ -8933,9 +9114,9 @@
         </div>
       </div>
     </div>
-    <div class="relative flex-1 min-h-0 flex items-stretch gap-1 px-5 pb-3.5">
+    <div class="queue-body-wrap relative flex-1 min-h-0 flex items-stretch gap-0.5 pl-5 pr-1 pb-3.5">
       <div id="queue-list-container" class="queue-list-pad relative flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-1.5 pr-1"></div>
-      <div id="queue-zipper-rail" class="queue-zipper-pad w-9 shrink-0 relative touch-none select-none cursor-ns-resize flex items-center justify-center mb-2" aria-label="快速滑动播放列表">
+      <div id="queue-zipper-rail" class="queue-zipper-pad w-8 shrink-0 relative touch-none select-none cursor-ns-resize flex items-center justify-center mb-1.5" aria-label="快速滑动播放列表">
         <canvas id="queue-zipper-canvas" class="w-full h-full block pointer-events-none" aria-hidden="true"></canvas>
         <span id="queue-zipper-knob" class="zipper-star-knob" aria-hidden="true">
           <svg viewBox="0 0 24 24" class="w-full h-full">
@@ -10550,7 +10731,8 @@
           playerBgUrl: '',
           playerBgLandscapeUrl: '',
           landscapeStageLyrics: true,
-          dynamicAccent: true,
+          accentMode: 'glass', // 'glass' (default preferred) | 'cover' | 'ice'
+          dynamicAccent: false,
           orientationMode: 'auto', // 'auto' | 'portrait' | 'landscape'
           playerDim: 45,
           playerBlur: 8,
@@ -10819,7 +11001,8 @@
             androidOverlayLyrics: Boolean(state.diy.androidOverlayLyrics),
             collapseDuplicates: Boolean(state.diy.collapseDuplicates),
             landscapeStageLyrics: state.diy.landscapeStageLyrics !== false,
-            dynamicAccent: state.diy.dynamicAccent !== false,
+            accentMode: (state.diy.accentMode === 'cover' || state.diy.accentMode === 'ice') ? state.diy.accentMode : 'glass',
+            dynamicAccent: state.diy.accentMode === 'cover',
             orientationMode: state.diy.orientationMode || 'auto',
             lyricFontSize: state.diy.lyricFontSize,
             glassAlpha: state.diy.glassAlpha,
@@ -10964,6 +11147,12 @@
         ];
       }
 
+      function getGlobalAccentMode(diy = (typeof state !== 'undefined' ? state.diy : null)) {
+        const m = diy && diy.accentMode;
+        if (m === 'glass' || m === 'cover' || m === 'ice') return m;
+        return 'glass';
+      }
+
       function setAuroraPaletteColors(c1, c2, c3) {
         cachedAuroraColors.c1 = c1 || DEFAULT_AURORA_COLORS[0];
         cachedAuroraColors.c2 = c2 || DEFAULT_AURORA_COLORS[1];
@@ -10998,22 +11187,30 @@
         );
         const inkRgb = hslToRgb(h1, isChromatic1 ? Math.min(0.45, s1 * 0.55) : 0.04, 0.96);
 
-        const rootStyle = document.documentElement.style;
+        const accentMode = getGlobalAccentMode();
+        const rootEl = document.documentElement;
+        rootEl.classList.toggle('fg-accent-mode-glass', accentMode === 'glass');
+        rootEl.classList.toggle('fg-accent-mode-cover', accentMode === 'cover');
+        rootEl.classList.toggle('fg-accent-mode-ice', accentMode === 'ice');
+
+        const isGlass = accentMode === 'glass';
+        const isCover = accentMode === 'cover';
+        const gBg1 = isCover ? bg1Rgb : isGlass ? [148, 163, 184] : [38, 118, 168];
+        const gBg2 = isCover ? bg2Rgb : isGlass ? [26, 32, 44] : [28, 40, 82];
+        const gGlow = isCover ? glowRgb : isGlass ? [236, 243, 255] : [147, 217, 252];
+        const gPri = isCover ? priRgb : isGlass ? [204, 216, 232] : [56, 168, 224];
+        const gInk = isCover ? inkRgb : isGlass ? [255, 255, 255] : [240, 249, 255];
+
+        const rootStyle = rootEl.style;
         rootStyle.setProperty('--aurora-1', cachedAuroraColors.c1);
         rootStyle.setProperty('--aurora-2', cachedAuroraColors.c2);
         rootStyle.setProperty('--aurora-3', cachedAuroraColors.c3);
-        rootStyle.setProperty('--np-top-bg1-rgb', bg1Rgb.join(', '));
-        rootStyle.setProperty('--np-top-bg2-rgb', bg2Rgb.join(', '));
-        rootStyle.setProperty('--np-top-glow-rgb', glowRgb.join(', '));
-        rootStyle.setProperty('--np-top-pri-rgb', priRgb.join(', '));
-        rootStyle.setProperty('--np-top-ink', `rgb(${inkRgb.join(', ')})`);
+        rootStyle.setProperty('--np-top-bg1-rgb', gBg1.join(', '));
+        rootStyle.setProperty('--np-top-bg2-rgb', gBg2.join(', '));
+        rootStyle.setProperty('--np-top-glow-rgb', gGlow.join(', '));
+        rootStyle.setProperty('--np-top-pri-rgb', gPri.join(', '));
+        rootStyle.setProperty('--np-top-ink', `rgb(${gInk.join(', ')})`);
 
-        const useDynamicGlobal = typeof state === 'undefined' || !state.diy || state.diy.dynamicAccent !== false;
-        const gBg1 = useDynamicGlobal ? bg1Rgb : [38, 118, 168];
-        const gBg2 = useDynamicGlobal ? bg2Rgb : [28, 40, 82];
-        const gGlow = useDynamicGlobal ? glowRgb : [147, 217, 252];
-        const gPri = useDynamicGlobal ? priRgb : [56, 168, 224];
-        const gInk = useDynamicGlobal ? inkRgb : [240, 249, 255];
         cachedAuroraColors.accentGlowRgb = gGlow;
         cachedAuroraColors.accentPriRgb = gPri;
         rootStyle.setProperty('--fg-accent-bg1-rgb', gBg1.join(', '));
@@ -11022,7 +11219,7 @@
         rootStyle.setProperty('--fg-accent-pri-rgb', gPri.join(', '));
         rootStyle.setProperty('--fg-accent-ink', `rgb(${gInk.join(', ')})`);
         rootStyle.setProperty('--fg-accent-solid', `rgb(${gGlow.join(', ')})`);
-        rootStyle.setProperty('--fg-accent-soft', `rgba(${gGlow.join(', ')}, 0.22)`);
+        rootStyle.setProperty('--fg-accent-soft', `rgba(${gGlow.join(', ')}, ${isGlass ? '0.16' : '0.22'})`);
       }
 
       function syncGlobalAccentTokensFromCache() {
@@ -17191,7 +17388,16 @@
         const canvasEl = $('lib-canvas');
         const spineEl = $('canvas-spine');
         const dotCanvas = $('canvas-spine-dots');
-        if (!canvasEl || canvasEl.classList.contains('hidden') || !dotCanvas) {
+        if (
+          document.hidden ||
+          state.activeView !== 'library' ||
+          state.libViewMode !== 'canvas' ||
+          state.canvasSpineCollapsed ||
+          (typeof isNowPlayingOpen === 'function' && isNowPlayingOpen()) ||
+          !canvasEl ||
+          canvasEl.classList.contains('hidden') ||
+          !dotCanvas
+        ) {
           stopSpineDotLoop();
           return;
         }
@@ -27714,10 +27920,14 @@
         activeVideoUrl: '',
         activeSquareUrl: '',
         activeFallbackUrl: '',
+        activeMatchedArtUrl: '',
         activeTrackId: '',
         activeTrackSig: '',
         activeAspectHint: '',
         edgeCanvasSource: 'none',
+        videoSurfaceDirty: false,
+        isPrimingFrame: false,
+        primeSeq: 0,
         hasCustomVideo: false,
         pendingScope: 'track', // 'track' | 'album'
         pendingTrackId: null,
@@ -27764,6 +27974,9 @@
 
       function clearMotionEdgeCanvases() {
         motionPosterState.edgeCanvasSource = 'none';
+        ['np-motion-edge-top', 'np-motion-edge-bottom'].forEach((id) => {
+          $(id)?.classList.remove('has-canvas');
+        });
         ['np-motion-edge-top-canvas', 'np-motion-edge-bottom-canvas'].forEach((id) => {
           const cv = $(id);
           if (!cv) return;
@@ -27828,6 +28041,8 @@
           paintStrip(bCtx, botCv, botY);
           topCv.classList.add('is-active');
           botCv.classList.add('is-active');
+          $('np-motion-edge-top')?.classList.add('has-canvas');
+          $('np-motion-edge-bottom')?.classList.add('has-canvas');
           motionPosterState.edgeCanvasSource = isVideo ? 'video' : 'img';
           return true;
         } catch {
@@ -27990,7 +28205,7 @@
         if (vid && !vid.classList.contains('hidden')) {
           if (shouldRun) {
             if (vid.paused) vid.play().catch(() => {});
-          } else {
+          } else if (!motionPosterState.isPrimingFrame) {
             pauseMotionPosterVideo();
           }
         }
@@ -28060,18 +28275,237 @@
         motionLive.rafId = requestAnimationFrame(tick);
       }
 
+      function isMotionPosterVisibleOnScreen() {
+        const npMod = $('now-playing-modal');
+        return Boolean(
+          state.diy.coverStyle === 'motion' &&
+          !document.hidden &&
+          npMod &&
+          !npMod.classList.contains('translate-y-full') &&
+          (typeof currentNpTabName === 'undefined' || currentNpTabName !== 'lyrics')
+        );
+      }
+
+      function setMotionVideoVisualReady(ready) {
+        const vidEl = $('np-motion-video');
+        const imgEl = $('np-motion-img');
+        const stageEl = $('np-motion-parallax-stage');
+        const canShowVideo = Boolean(
+          ready &&
+          vidEl &&
+          !vidEl.classList.contains('hidden') &&
+          !vidEl.error &&
+          vidEl.readyState >= 2 &&
+          vidEl.videoWidth > 0 &&
+          isMotionPosterVisibleOnScreen()
+        );
+        if (vidEl) vidEl.classList.toggle('is-ready', canShowVideo);
+        if (stageEl) stageEl.classList.toggle('has-video', canShowVideo);
+        applyMotionMediaAspectClass(motionPosterState.activeAspectHint);
+        if (canShowVideo) {
+          motionPosterState.videoSurfaceDirty = false;
+          if (motionPosterState.edgeCanvasSource !== 'video') {
+            clearMotionEdgeCanvases();
+            if (motionPosterState.activeMatchedArtUrl) {
+              const fbSrc = (imgEl && imgEl.getAttribute('src')) || DEFAULT_APP_COVER;
+              setMotionEdgeFallbackImages(motionPosterState.activeMatchedArtUrl, fbSrc);
+            }
+          }
+          if (!paintMotionEdgeCanvases(vidEl, true) && typeof vidEl.requestVideoFrameCallback === 'function') {
+            try { vidEl.requestVideoFrameCallback(() => paintMotionEdgeCanvases(vidEl, true)); } catch {}
+          }
+        } else {
+          // Ensure static cover & its matching edge extensions are visibly painted whenever video isn't on screen.
+          if (imgEl) {
+            imgEl.classList.remove('hidden');
+            const imgSrc = imgEl.getAttribute('src') || '';
+            if (imgSrc) setMotionEdgeFallbackImages(imgSrc, DEFAULT_APP_COVER);
+            if (imgEl.complete && imgEl.naturalWidth > 0) {
+              paintMotionEdgeCanvases(imgEl, false);
+            } else if (motionPosterState.edgeCanvasSource === 'video') {
+              clearMotionEdgeCanvases();
+            }
+          } else if (motionPosterState.edgeCanvasSource === 'video') {
+            clearMotionEdgeCanvases();
+          }
+        }
+      }
+
+      function markMotionVideoSurfaceDirty(pauseDecoder = true) {
+        motionPosterState.primeSeq += 1;
+        motionPosterState.isPrimingFrame = false;
+        motionPosterState.videoSurfaceDirty = true;
+        if (pauseDecoder) pauseMotionPosterVideo();
+        setMotionVideoVisualReady(false);
+      }
+
+      function ensureMotionPosterVisible(opts = {}) {
+        applyMotionMediaAspectClass(motionPosterState.activeAspectHint);
+        const imgEl = $('np-motion-img');
+        const vidEl = $('np-motion-video');
+        if (state.diy.coverStyle !== 'motion') return;
+
+        // Guarantee static cover image has a valid source before anything else.
+        const rawCur = state.currentTrackId ? state.tracks.find((t) => t.id === state.currentTrackId) : null;
+        const dispCur = rawCur ? getTrackDisplay(rawCur) : null;
+        if (imgEl && (!imgEl.getAttribute('src') || (imgEl.complete && !imgEl.naturalWidth))) {
+          setMotionPosterImages((dispCur && dispCur.cover) || DEFAULT_APP_COVER);
+        }
+
+        if (!isMotionPosterVisibleOnScreen()) {
+          if (vidEl && !vidEl.paused) pauseMotionPosterVideo();
+          return;
+        }
+
+        // If the track changed while closed/backgrounded or poster wasn't resolved yet, re-sync cleanly.
+        if (rawCur && motionPosterState.activeTrackId !== rawCur.id) {
+          refreshCurrentMotionPoster();
+          return;
+        }
+
+        const activeUrl = motionPosterState.activeVideoUrl;
+        if (!activeUrl || !vidEl || vidEl.classList.contains('hidden')) {
+          setMotionVideoVisualReady(false);
+          return;
+        }
+
+        const wantPlay = Boolean(state.isPlaying);
+        const needReload = Boolean(vidEl.error || !vidEl.getAttribute('src') || vidEl.readyState === 0);
+        const alreadyClean = Boolean(
+          !needReload &&
+          !motionPosterState.videoSurfaceDirty &&
+          vidEl.classList.contains('is-ready') &&
+          $('np-motion-parallax-stage')?.classList.contains('has-video') &&
+          vidEl.readyState >= 2 &&
+          vidEl.videoWidth > 0 &&
+          (!wantPlay || !vidEl.paused)
+        );
+        if (alreadyClean) return;
+
+        const primeId = ++motionPosterState.primeSeq;
+        const reqSeq = motionPosterState.requestSeq;
+        const isStale = () => primeId !== motionPosterState.primeSeq || reqSeq !== motionPosterState.requestSeq || !isMotionPosterVisibleOnScreen();
+
+        // Keep static artwork visible until a fresh hardware video frame is actually committed.
+        setMotionVideoVisualReady(false);
+
+        if (needReload || (opts.fromResume && vidEl.readyState < 2)) {
+          try {
+            vidEl.src = activeUrl;
+            vidEl.load();
+          } catch {}
+        }
+
+        let committed = false;
+        let fallbackTimer = 0;
+        const commitFrame = () => {
+          if (committed) return;
+          committed = true;
+          motionPosterState.isPrimingFrame = false;
+          clearTimeout(fallbackTimer);
+          if (isStale()) {
+            pauseMotionPosterVideo();
+            return;
+          }
+          if (vidEl.readyState >= 2 && vidEl.videoWidth > 0 && !vidEl.error) {
+            setMotionVideoVisualReady(true);
+            if (!state.isPlaying) {
+              // Single-frame paused preview committed; freeze on that crisp frame.
+              pauseMotionPosterVideo();
+            }
+          }
+        };
+
+        const waitForVisibleFrame = () => {
+          if (isStale()) return;
+          if (typeof vidEl.requestVideoFrameCallback === 'function') {
+            try {
+              vidEl.requestVideoFrameCallback(() => {
+                if (!isStale()) commitFrame();
+              });
+            } catch {}
+          }
+          const onTimeProgress = () => {
+            vidEl.removeEventListener('timeupdate', onTimeProgress);
+            if (!isStale()) commitFrame();
+          };
+          vidEl.addEventListener('timeupdate', onTimeProgress, { once: true });
+          // Fallback if browser decodes & displays frame without advancing timeupdate immediately
+          clearTimeout(fallbackTimer);
+          fallbackTimer = setTimeout(() => {
+            vidEl.removeEventListener('timeupdate', onTimeProgress);
+            if (isStale()) return;
+            if (!vidEl.paused && !vidEl.error && vidEl.readyState >= 2 && vidEl.videoWidth > 0) {
+              commitFrame();
+            } else if (!state.isPlaying) {
+              pauseMotionPosterVideo();
+            }
+          }, 650);
+        };
+
+        const startMutedPlayback = () => {
+          if (isStale()) return;
+          vidEl.muted = true;
+          vidEl.defaultMuted = true;
+          vidEl.playsInline = true;
+          motionPosterState.isPrimingFrame = !state.isPlaying;
+          const p = vidEl.play();
+          if (p && typeof p.then === 'function') {
+            p.then(() => {
+              if (isStale()) {
+                motionPosterState.isPrimingFrame = false;
+                pauseMotionPosterVideo();
+                return;
+              }
+              waitForVisibleFrame();
+            }).catch(() => {
+              // Autoplay/gesture blocked while paused: keep crisp static cover visible instead of blank video!
+              motionPosterState.isPrimingFrame = false;
+              if (!isStale()) setMotionVideoVisualReady(false);
+            });
+          } else {
+            waitForVisibleFrame();
+          }
+        };
+
+        if (vidEl.readyState >= 2 && !needReload) {
+          startMutedPlayback();
+        } else {
+          const onDataReady = () => {
+            vidEl.removeEventListener('loadeddata', onDataReady);
+            vidEl.removeEventListener('canplay', onDataReady);
+            startMutedPlayback();
+          };
+          vidEl.addEventListener('loadeddata', onDataReady, { once: true });
+          vidEl.addEventListener('canplay', onDataReady, { once: true });
+          // Also kick play() immediately so HLS / MP4 decoders start fetching frames on iOS WebKit
+          if (wantPlay) startMutedPlayback();
+        }
+      }
+
+      window.__fengAppForegroundResume = () => {
+        if (document.hidden) return;
+        ensureMotionPosterVisible({ fromResume: true });
+        if (typeof syncVisualizerLoops === 'function') syncVisualizerLoops();
+        if (typeof syncCoverFlowMotionCover === 'function') syncCoverFlowMotionCover();
+      };
+
       function syncMotionPosterPlayState(isActive) {
         const npMod = $('now-playing-modal');
         if (npMod) npMod.classList.toggle('is-motion-playing', Boolean(isActive));
         syncMotionPosterLiveLoop();
         const vid = $('np-motion-video');
         if (!vid || vid.classList.contains('hidden')) return;
-        if (state.diy.coverStyle !== 'motion') {
+        if (state.diy.coverStyle !== 'motion' || !isMotionPosterVisibleOnScreen()) {
           pauseMotionPosterVideo();
           return;
         }
         if (isActive) {
-          vid.play().catch(() => {});
+          if (motionPosterState.videoSurfaceDirty || !vid.classList.contains('is-ready')) {
+            ensureMotionPosterVisible({ fromPlay: true });
+          } else if (vid.paused) {
+            vid.play().catch(() => {});
+          }
         } else {
           pauseMotionPosterVideo();
         }
@@ -29120,6 +29554,9 @@
           motionPosterState.activeVideoUrl = '';
           motionPosterState.activeSquareUrl = '';
           motionPosterState.activeFallbackUrl = '';
+          motionPosterState.activeMatchedArtUrl = '';
+          motionPosterState.videoSurfaceDirty = false;
+          motionPosterState.primeSeq += 1;
           motionPosterState.activeTrackId = rawTrack?.id || '';
           motionPosterState.activeTrackSig = trackSig;
           motionPosterState.activeAspectHint = '';
@@ -29151,16 +29588,21 @@
             motionPosterState.activeVideoUrl = url;
             motionPosterState.activeSquareUrl = squareUrl || url;
             motionPosterState.activeFallbackUrl = fallbackUrl || '';
+            motionPosterState.activeMatchedArtUrl = matchedArtUrl || (reuse ? motionPosterState.activeMatchedArtUrl : '');
             motionPosterState.activeTrackId = rawTrack?.id || '';
             motionPosterState.activeTrackSig = trackSig;
             motionPosterState.activeAspectHint = aspectHint || (reuse ? motionPosterState.activeAspectHint : '');
             motionPosterState.hasCustomVideo = true;
             const applyEdgeFallbackArt = (artUrl) => {
               if (!artUrl || seq !== motionPosterState.requestSeq) return;
-              if (motionPosterState.edgeCanvasSource !== 'video') clearMotionEdgeCanvases();
-              setMotionEdgeFallbackImages(artUrl, fallbackCover);
+              motionPosterState.activeMatchedArtUrl = artUrl;
               const fillEl = $('np-motion-fill-bg');
               if (fillEl && fillEl.getAttribute('src') !== artUrl) fillEl.src = artUrl;
+              // Only override static edge canvases once video is actually ready on screen so static cover & edges never mismatch.
+              if ($('np-motion-parallax-stage')?.classList.contains('has-video')) {
+                if (motionPosterState.edgeCanvasSource !== 'video') clearMotionEdgeCanvases();
+                setMotionEdgeFallbackImages(artUrl, fallbackCover);
+              }
             };
             if (matchedArtUrl) {
               applyEdgeFallbackArt(matchedArtUrl);
@@ -29171,11 +29613,12 @@
             }
             const paintVideoEdges = () => {
               if (seq !== motionPosterState.requestSeq) return;
-              if (vidEl.readyState >= 2 && vidEl.videoWidth > 0) {
+              if ($('np-motion-parallax-stage')?.classList.contains('has-video') && vidEl.readyState >= 2 && vidEl.videoWidth > 0) {
                 paintMotionEdgeCanvases(vidEl, true);
               }
             };
             const scheduleVideoFrameEdgePaint = () => {
+              if (!$('np-motion-parallax-stage')?.classList.contains('has-video')) return;
               if (vidEl.paused && vidEl.readyState >= 2) {
                 paintVideoEdges();
                 return;
@@ -29189,23 +29632,21 @@
               if (vidEl.currentTime > 0.02 || vidEl.readyState >= 2) paintVideoEdges();
             };
             const setReady = ready => {
-              vidEl.classList.toggle('is-ready', ready);
-              $('np-motion-parallax-stage').classList.toggle('has-video', ready);
-              applyMotionMediaAspectClass(motionPosterState.activeAspectHint);
-              if (ready) {
-                if (motionPosterState.edgeCanvasSource !== 'video') {
-                  clearMotionEdgeCanvases();
-                  if (matchedArtUrl) applyEdgeFallbackArt(matchedArtUrl);
-                }
-                scheduleVideoFrameEdgePaint();
-              } else if (motionPosterState.edgeCanvasSource === 'video') {
-                clearMotionEdgeCanvases();
-              }
+              setMotionVideoVisualReady(ready);
+              if (ready) scheduleVideoFrameEdgePaint();
             };
             applyMotionMediaAspectClass(motionPosterState.activeAspectHint);
             const markReady = () => {
-              if (seq === motionPosterState.requestSeq && vidEl.readyState >= 2) {
+              if (seq !== motionPosterState.requestSeq) return;
+              if (!isMotionPosterVisibleOnScreen()) {
+                motionPosterState.videoSurfaceDirty = true;
+                setReady(false);
+                return;
+              }
+              if (vidEl.readyState >= 2 && vidEl.videoWidth > 0 && !vidEl.paused) {
                 setReady(true);
+              } else if (vidEl.readyState >= 2 && vidEl.videoWidth > 0) {
+                ensureMotionPosterVisible({ fromLoad: true });
               }
             };
             vidEl.onloadedmetadata = () => {
@@ -29219,7 +29660,14 @@
             };
             vidEl.onloadeddata = markReady;
             vidEl.onplaying = () => {
-              markReady();
+              if (seq !== motionPosterState.requestSeq) return;
+              if (!isMotionPosterVisibleOnScreen()) {
+                pauseMotionPosterVideo();
+                motionPosterState.videoSurfaceDirty = true;
+                setReady(false);
+                return;
+              }
+              setReady(true);
               scheduleVideoFrameEdgePaint();
             };
             vidEl.onerror = () => {
@@ -29229,20 +29677,24 @@
                 fallbackUrl = '';
                 motionPosterState.activeVideoUrl = nextUrl;
                 motionPosterState.activeSquareUrl = nextUrl;
+                motionPosterState.videoSurfaceDirty = true;
                 setReady(false);
                 vidEl.src = nextUrl;
                 vidEl.load();
-                if (state.isPlaying && state.diy.coverStyle === 'motion') vidEl.play().catch(() => {});
+                if (isMotionPosterVisibleOnScreen()) ensureMotionPosterVisible({ fromFallback: true });
                 return;
               }
               showStaticMotion('当前使用流体主色封面渲染', false);
             };
             if (reuse) {
-              markReady();
+              if (isMotionPosterVisibleOnScreen()) ensureMotionPosterVisible({ fromReuse: true });
+              else markMotionVideoSurfaceDirty(true);
             } else {
+              motionPosterState.videoSurfaceDirty = true;
               setReady(false);
               vidEl.src = url;
               vidEl.load();
+              if (isMotionPosterVisibleOnScreen()) ensureMotionPosterVisible({ fromLoad: true });
             }
             updateMotionBindStatusUI(statusMsg, canClear);
             syncMotionPosterPlayState(Boolean(state.isPlaying));
@@ -29261,6 +29713,9 @@
             motionPosterState.activeVideoUrl = '';
             motionPosterState.activeSquareUrl = '';
             motionPosterState.activeFallbackUrl = '';
+            motionPosterState.activeMatchedArtUrl = '';
+            motionPosterState.videoSurfaceDirty = false;
+            motionPosterState.primeSeq += 1;
             motionPosterState.activeTrackId = rawTrack?.id || '';
             motionPosterState.activeTrackSig = trackSig;
             motionPosterState.activeAspectHint = '';
@@ -29389,6 +29844,19 @@
         const syncAspectOnViewportChange = () => applyMotionMediaAspectClass(motionPosterState.activeAspectHint);
         window.addEventListener('resize', syncAspectOnViewportChange, { passive: true });
         window.addEventListener('orientationchange', syncAspectOnViewportChange, { passive: true });
+        document.addEventListener('visibilitychange', () => {
+          if (document.hidden) {
+            markMotionVideoSurfaceDirty(true);
+          } else {
+            ensureMotionPosterVisible({ fromResume: true });
+          }
+        });
+        window.addEventListener('pageshow', () => {
+          if (!document.hidden) ensureMotionPosterVisible({ fromResume: true });
+        });
+        window.addEventListener('focus', () => {
+          if (!document.hidden && isMotionPosterVisibleOnScreen()) ensureMotionPosterVisible({ fromResume: true });
+        });
 
         on('btn-np-auto-apple-motion', async () => {
           state.diy.autoAppleMotion = state.diy.autoAppleMotion === false;
@@ -29488,12 +29956,22 @@
         });
         applyNativeOrientationMode(orientMode, false);
 
-        const dynAccentOn = d.dynamicAccent !== false;
+        const accentMode = typeof getGlobalAccentMode === 'function' ? getGlobalAccentMode(d) : 'glass';
         const dynAccentPill = $('diy-dynamic-accent-pill');
         if (dynAccentPill) {
-          dynAccentPill.textContent = dynAccentOn ? '跟随封面' : '经典冰蓝';
-          dynAccentPill.classList.toggle('is-classic-ice', !dynAccentOn);
+          dynAccentPill.textContent = accentMode === 'glass' ? '液态玻璃' : accentMode === 'cover' ? '跟随封面' : '经典冰蓝';
+          dynAccentPill.classList.toggle('is-liquid-glass', accentMode === 'glass');
+          dynAccentPill.classList.toggle('is-classic-ice', accentMode === 'ice');
         }
+        document.querySelectorAll('.diy-accent-mode-btn').forEach((btn) => {
+          const active = btn.dataset.accentMode === accentMode;
+          btn.classList.toggle('bg-white/20', active);
+          btn.classList.toggle('text-white', active);
+          btn.classList.toggle('border-white/25', active);
+          btn.classList.toggle('bg-white/8', !active);
+          btn.classList.toggle('text-white/70', !active);
+          btn.classList.toggle('border-transparent', !active);
+        });
         if (typeof syncGlobalAccentTokensFromCache === 'function') syncGlobalAccentTokensFromCache();
 
         const isLandNow = window.innerWidth > window.innerHeight;
@@ -30374,10 +30852,10 @@
       }
 
       function startEqCurveLoop() {
-        if (eqCurveRafId) return;
+        if (eqCurveRafId || document.hidden) return;
         const loop = () => {
           const modal = $('eq-fullscreen-modal');
-          if (!modal || modal.classList.contains('translate-y-full')) {
+          if (document.hidden || !modal || modal.classList.contains('translate-y-full')) {
             eqCurveRafId = null;
             return;
           }
@@ -30540,6 +31018,25 @@
         } else if (_particleRaf) {
           cancelAnimationFrame(_particleRaf);
           _particleRaf = 0;
+        }
+
+        // Sync Stage Lyrics wave loop, EQ response curve loop, and Canvas spine honeycomb loop on visibility / NP transitions
+        if (isPageVisible && document.documentElement.classList.contains('np-stage-active')) {
+          startStageWaveLoop();
+        } else if (stageWaveRaf) {
+          stopStageWaveLoop();
+        }
+        const eqMod = $('eq-fullscreen-modal');
+        if (isPageVisible && eqMod && !eqMod.classList.contains('translate-y-full')) {
+          startEqCurveLoop();
+        } else if (eqCurveRafId) {
+          cancelAnimationFrame(eqCurveRafId);
+          eqCurveRafId = null;
+        }
+        if (isPageVisible && !isNpOpen && state.activeView === 'library' && state.libViewMode === 'canvas' && !state.canvasSpineCollapsed) {
+          if (typeof startSpineDotLoop === 'function') startSpineDotLoop();
+        } else if (typeof stopSpineDotLoop === 'function') {
+          stopSpineDotLoop();
         }
       }
 
@@ -31239,6 +31736,8 @@
         nowPlayingModal.classList.remove('translate-y-full');
         document.body.classList.add('is-np-open');
         setNowPlayingTab('cover');
+        // Ensure dynamic poster aspect + hardware video surface recover cleanly on reopen / cold start.
+        ensureMotionPosterVisible({ fromOpen: true });
         // A restored or paused native player may not emit another timeupdate until playback resumes.
         syncActiveLyric(true);
         if (typeof window.__fengSyncProgressVisualNow === 'function') window.__fengSyncProgressVisualNow();
@@ -31265,6 +31764,7 @@
         lyricScrollAnimRaf = 0;
         nowPlayingModal.classList.remove('np-entering');
         nowPlayingModal.classList.add('translate-y-full');
+        markMotionVideoSurfaceDirty(true);
         if (nowPlayingModal.classList.contains('np-priming')) {
           playerPaintFrame = requestAnimationFrame(() => {
             if (!isNowPlayingOpen()) nowPlayingModal.classList.remove('np-priming');
@@ -31466,7 +31966,7 @@
         };
 
         const draw = () => {
-          if (!document.documentElement.classList.contains('np-stage-active')) {
+          if (document.hidden || !document.documentElement.classList.contains('np-stage-active')) {
             stopStageWaveLoop();
             return;
           }
@@ -31699,6 +32199,11 @@
         }
         syncLandscapeStageMode();
         syncVisualizerLoops();
+        if (nextTab === 'cover' && isMotionPosterVisibleOnScreen()) {
+          ensureMotionPosterVisible({ fromTab: true });
+        } else if (nextTab === 'lyrics') {
+          markMotionVideoSurfaceDirty(true);
+        }
       }
 
       // Shared 1:1 DPR Canvas Elastic Zipper Rail (eliminates WebKit SVG tile tearing + adds physical spring rebound)
@@ -32005,7 +32510,7 @@
               const maxWinScroll = Math.max(1, list.scrollHeight - list.clientHeight);
               const winFrac = Math.max(0, Math.min(1, list.scrollTop / maxWinScroll));
               if (winCount >= total) return winFrac;
-              const padTop = 88;
+              const padTop = 6;
               const bodyH = Math.max(winCount * 40, list.scrollHeight - padTop);
               const avgRowH = Math.max(32, bodyH / winCount);
               const visRows = Math.max(1, Math.min(total - 1, Math.max(0, list.clientHeight - padTop) / avgRowH));
@@ -32028,12 +32533,18 @@
               if (frac === 0 || frac === 1) {
                 list.scrollTop = frac * maxScroll;
               } else if (targetWrap) {
-                const padTop = 88;
+                const padTop = 6;
                 const usableH = Math.max(1, list.clientHeight - padTop - (targetWrap.offsetHeight || 52));
                 const desired = targetWrap.offsetTop - padTop - frac * usableH;
                 list.scrollTop = Math.max(0, Math.min(maxScroll, desired));
               } else {
                 list.scrollTop = frac * maxScroll;
+              }
+              const sheetEl = $('sheet-queue');
+              if (sheetEl) {
+                const canCollapse = _queueWinStart > 0 || _queueWinEnd < _queueRenderItems.length || maxScroll > 88;
+                if (canCollapse && frac > 0.02) sheetEl.classList.add('is-queue-scrolled');
+                else if (frac <= 0.005 && _queueWinStart === 0) sheetEl.classList.remove('is-queue-scrolled');
               }
               if (typeof list._queueLastScrollTop === 'number') {
                 list._queueLastScrollTop = list.scrollTop;
@@ -32189,7 +32700,7 @@
             const outside = target < _queueWinStart || target >= _queueWinEnd;
             if (outside) renderQueueWindow(container, target);
             const row = container.children[target - _queueWinStart];
-            const top = index < 0 || !row ? 0 : Math.max(0, row.offsetTop - Math.max(92, container.clientHeight * 0.28));
+            const top = index < 0 || !row ? 0 : Math.max(0, row.offsetTop - Math.max(20, container.clientHeight * 0.28));
             // A newly mounted slice has no meaningful starting scroll position.
             if (outside) {
               container.scrollTop = top;
@@ -32216,12 +32727,14 @@
             container.insertAdjacentHTML('afterbegin', html);
             container.scrollTop += (container.scrollHeight - prevH);
             container._queueLastScrollTop = container.scrollTop;
+            container._queueScrollAccum = 0;
             return;
           }
           const sheetEl = $('sheet-queue');
           if (!sheetEl) return;
           const st = Math.max(0, container.scrollTop);
-          const scrollable = container.scrollHeight - container.clientHeight > 48;
+          const hasMoreSlices = _queueWinStart > 0 || _queueWinEnd < _queueRenderItems.length;
+          const scrollable = hasMoreSlices || (container.scrollHeight - container.clientHeight > 88);
           if (!scrollable || (_queueWinStart === 0 && st < 16)) {
             sheetEl.classList.remove('is-queue-scrolled');
             container._queueScrollAccum = 0;
@@ -32231,17 +32744,20 @@
           const delta = st - (container._queueLastScrollTop || 0);
           container._queueLastScrollTop = st;
           if (Math.abs(delta) < 0.5) return;
+          // Once scrolled away from top, stay cleanly collapsed even when scrolling back up until reaching top or tapping compact bar.
+          if (sheetEl.classList.contains('is-queue-scrolled')) {
+            container._queueScrollAccum = 0;
+            return;
+          }
           if ((delta > 0 && container._queueScrollAccum < 0) || (delta < 0 && container._queueScrollAccum > 0)) {
             container._queueScrollAccum = 0;
           }
           container._queueScrollAccum += delta;
-          if (container._queueScrollAccum >= 36 && st > 24) {
+          const movedEnough = container._queueScrollAccum >= 24 || ((_queueWinStart > 0 || st > 44) && Math.abs(container._queueScrollAccum) >= 24);
+          if (movedEnough && (_queueWinStart > 0 || st > 24)) {
             if (performance.now() >= (container._queueSuppressCollapseUntil || 0)) {
               sheetEl.classList.add('is-queue-scrolled');
             }
-            container._queueScrollAccum = 0;
-          } else if (container._queueScrollAccum <= -28) {
-            sheetEl.classList.remove('is-queue-scrolled');
             container._queueScrollAccum = 0;
           }
         }, { passive: true });
@@ -32425,7 +32941,7 @@
           requestAnimationFrame(() => {
             const activeRow = container.querySelector(`.queue-swipe-wrap[data-queue-id="${CSS.escape ? CSS.escape(state.currentTrackId || '') : (state.currentTrackId || '')}"]`);
             if (activeRow) {
-              const targetTop = Math.max(0, activeRow.offsetTop - Math.max(92, container.clientHeight * 0.28));
+              const targetTop = Math.max(0, activeRow.offsetTop - Math.max(20, container.clientHeight * 0.28));
               container.scrollTop = targetTop;
             }
             if (typeof container._resetQueueHeaderScroll === 'function') container._resetQueueHeaderScroll(false);
@@ -36872,6 +37388,17 @@
                 delete incomingDiy.playerBgLandscapeUrl;
               }
               nextDiy = { ...state.diy, ...incomingDiy };
+              if (incomingDiy.accentMode === 'glass' || incomingDiy.accentMode === 'cover' || incomingDiy.accentMode === 'ice') {
+                nextDiy.accentMode = incomingDiy.accentMode;
+              } else if (typeof incomingDiy.dynamicAccent === 'boolean') {
+                nextDiy.accentMode = incomingDiy.dynamicAccent ? 'cover' : 'ice';
+              } else {
+                const curMode = typeof getGlobalAccentMode === 'function'
+                  ? getGlobalAccentMode(state.diy)
+                  : ((state.diy?.accentMode === 'cover' || state.diy?.accentMode === 'ice') ? state.diy.accentMode : 'glass');
+                nextDiy.accentMode = curMode;
+              }
+              nextDiy.dynamicAccent = nextDiy.accentMode === 'cover';
             }
 
             // Stage optional online backup state BEFORE commit so Lab & Public write everything in ONE atomic dbPutBatch!
@@ -37745,11 +38272,29 @@
         // UI DIY Settings Controls (Dedicated Secondary Sub-Sheets for Home & Player Backgrounds)
         on('btn-open-home-bg-settings', () => openBottomSheet('sheet-home-bg-settings'));
         on('btn-open-player-bg-settings', () => openBottomSheet('sheet-player-bg-settings'));
-        on('btn-diy-dynamic-accent', async () => {
-          state.diy.dynamicAccent = state.diy.dynamicAccent === false;
+        const applyGlobalAccentModeChoice = async (nextMode) => {
+          const mode = (nextMode === 'cover' || nextMode === 'ice') ? nextMode : 'glass';
+          state.diy.accentMode = mode;
+          state.diy.dynamicAccent = mode === 'cover';
           applyDiySettings();
           await saveAppState();
-          showToast(state.diy.dynamicAccent ? '已开启全局封面动态染色' : '已切换为经典冰蓝高亮');
+          showToast(
+            mode === 'glass'
+              ? '已切换为液态玻璃风格'
+              : mode === 'cover'
+              ? '已开启全局封面动态染色'
+              : '已切换为经典冰蓝高亮'
+          );
+        };
+        on('btn-diy-dynamic-accent', async () => {
+          const cur = typeof getGlobalAccentMode === 'function' ? getGlobalAccentMode(state.diy) : 'glass';
+          const next = cur === 'glass' ? 'cover' : cur === 'cover' ? 'ice' : 'glass';
+          await applyGlobalAccentModeChoice(next);
+        });
+        document.querySelectorAll('.diy-accent-mode-btn').forEach((btn) => {
+          on(btn, 'click', async () => {
+            await applyGlobalAccentModeChoice(btn.dataset.accentMode || 'glass');
+          });
         });
         on('btn-diy-home-upload', () => $('bg-home-input').click());
         on('bg-home-input', 'change', (e) => {

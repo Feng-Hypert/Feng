@@ -2790,6 +2790,17 @@
                 delete incomingDiy.playerBgLandscapeUrl;
               }
               nextDiy = { ...state.diy, ...incomingDiy };
+              if (incomingDiy.accentMode === 'glass' || incomingDiy.accentMode === 'cover' || incomingDiy.accentMode === 'ice') {
+                nextDiy.accentMode = incomingDiy.accentMode;
+              } else if (typeof incomingDiy.dynamicAccent === 'boolean') {
+                nextDiy.accentMode = incomingDiy.dynamicAccent ? 'cover' : 'ice';
+              } else {
+                const curMode = typeof getGlobalAccentMode === 'function'
+                  ? getGlobalAccentMode(state.diy)
+                  : ((state.diy?.accentMode === 'cover' || state.diy?.accentMode === 'ice') ? state.diy.accentMode : 'glass');
+                nextDiy.accentMode = curMode;
+              }
+              nextDiy.dynamicAccent = nextDiy.accentMode === 'cover';
             }
 
             // Stage optional online backup state BEFORE commit so Lab & Public write everything in ONE atomic dbPutBatch!
@@ -3663,11 +3674,29 @@
         // UI DIY Settings Controls (Dedicated Secondary Sub-Sheets for Home & Player Backgrounds)
         on('btn-open-home-bg-settings', () => openBottomSheet('sheet-home-bg-settings'));
         on('btn-open-player-bg-settings', () => openBottomSheet('sheet-player-bg-settings'));
-        on('btn-diy-dynamic-accent', async () => {
-          state.diy.dynamicAccent = state.diy.dynamicAccent === false;
+        const applyGlobalAccentModeChoice = async (nextMode) => {
+          const mode = (nextMode === 'cover' || nextMode === 'ice') ? nextMode : 'glass';
+          state.diy.accentMode = mode;
+          state.diy.dynamicAccent = mode === 'cover';
           applyDiySettings();
           await saveAppState();
-          showToast(state.diy.dynamicAccent ? '已开启全局封面动态染色' : '已切换为经典冰蓝高亮');
+          showToast(
+            mode === 'glass'
+              ? '已切换为液态玻璃风格'
+              : mode === 'cover'
+              ? '已开启全局封面动态染色'
+              : '已切换为经典冰蓝高亮'
+          );
+        };
+        on('btn-diy-dynamic-accent', async () => {
+          const cur = typeof getGlobalAccentMode === 'function' ? getGlobalAccentMode(state.diy) : 'glass';
+          const next = cur === 'glass' ? 'cover' : cur === 'cover' ? 'ice' : 'glass';
+          await applyGlobalAccentModeChoice(next);
+        });
+        document.querySelectorAll('.diy-accent-mode-btn').forEach((btn) => {
+          on(btn, 'click', async () => {
+            await applyGlobalAccentModeChoice(btn.dataset.accentMode || 'glass');
+          });
         });
         on('btn-diy-home-upload', () => $('bg-home-input').click());
         on('bg-home-input', 'change', (e) => {

@@ -35,10 +35,14 @@
         activeVideoUrl: '',
         activeSquareUrl: '',
         activeFallbackUrl: '',
+        activeMatchedArtUrl: '',
         activeTrackId: '',
         activeTrackSig: '',
         activeAspectHint: '',
         edgeCanvasSource: 'none',
+        videoSurfaceDirty: false,
+        isPrimingFrame: false,
+        primeSeq: 0,
         hasCustomVideo: false,
         pendingScope: 'track', // 'track' | 'album'
         pendingTrackId: null,
@@ -85,6 +89,9 @@
 
       function clearMotionEdgeCanvases() {
         motionPosterState.edgeCanvasSource = 'none';
+        ['np-motion-edge-top', 'np-motion-edge-bottom'].forEach((id) => {
+          $(id)?.classList.remove('has-canvas');
+        });
         ['np-motion-edge-top-canvas', 'np-motion-edge-bottom-canvas'].forEach((id) => {
           const cv = $(id);
           if (!cv) return;
@@ -149,6 +156,8 @@
           paintStrip(bCtx, botCv, botY);
           topCv.classList.add('is-active');
           botCv.classList.add('is-active');
+          $('np-motion-edge-top')?.classList.add('has-canvas');
+          $('np-motion-edge-bottom')?.classList.add('has-canvas');
           motionPosterState.edgeCanvasSource = isVideo ? 'video' : 'img';
           return true;
         } catch {
@@ -311,7 +320,7 @@
         if (vid && !vid.classList.contains('hidden')) {
           if (shouldRun) {
             if (vid.paused) vid.play().catch(() => {});
-          } else {
+          } else if (!motionPosterState.isPrimingFrame) {
             pauseMotionPosterVideo();
           }
         }
@@ -381,18 +390,237 @@
         motionLive.rafId = requestAnimationFrame(tick);
       }
 
+      function isMotionPosterVisibleOnScreen() {
+        const npMod = $('now-playing-modal');
+        return Boolean(
+          state.diy.coverStyle === 'motion' &&
+          !document.hidden &&
+          npMod &&
+          !npMod.classList.contains('translate-y-full') &&
+          (typeof currentNpTabName === 'undefined' || currentNpTabName !== 'lyrics')
+        );
+      }
+
+      function setMotionVideoVisualReady(ready) {
+        const vidEl = $('np-motion-video');
+        const imgEl = $('np-motion-img');
+        const stageEl = $('np-motion-parallax-stage');
+        const canShowVideo = Boolean(
+          ready &&
+          vidEl &&
+          !vidEl.classList.contains('hidden') &&
+          !vidEl.error &&
+          vidEl.readyState >= 2 &&
+          vidEl.videoWidth > 0 &&
+          isMotionPosterVisibleOnScreen()
+        );
+        if (vidEl) vidEl.classList.toggle('is-ready', canShowVideo);
+        if (stageEl) stageEl.classList.toggle('has-video', canShowVideo);
+        applyMotionMediaAspectClass(motionPosterState.activeAspectHint);
+        if (canShowVideo) {
+          motionPosterState.videoSurfaceDirty = false;
+          if (motionPosterState.edgeCanvasSource !== 'video') {
+            clearMotionEdgeCanvases();
+            if (motionPosterState.activeMatchedArtUrl) {
+              const fbSrc = (imgEl && imgEl.getAttribute('src')) || DEFAULT_APP_COVER;
+              setMotionEdgeFallbackImages(motionPosterState.activeMatchedArtUrl, fbSrc);
+            }
+          }
+          if (!paintMotionEdgeCanvases(vidEl, true) && typeof vidEl.requestVideoFrameCallback === 'function') {
+            try { vidEl.requestVideoFrameCallback(() => paintMotionEdgeCanvases(vidEl, true)); } catch {}
+          }
+        } else {
+          // Ensure static cover & its matching edge extensions are visibly painted whenever video isn't on screen.
+          if (imgEl) {
+            imgEl.classList.remove('hidden');
+            const imgSrc = imgEl.getAttribute('src') || '';
+            if (imgSrc) setMotionEdgeFallbackImages(imgSrc, DEFAULT_APP_COVER);
+            if (imgEl.complete && imgEl.naturalWidth > 0) {
+              paintMotionEdgeCanvases(imgEl, false);
+            } else if (motionPosterState.edgeCanvasSource === 'video') {
+              clearMotionEdgeCanvases();
+            }
+          } else if (motionPosterState.edgeCanvasSource === 'video') {
+            clearMotionEdgeCanvases();
+          }
+        }
+      }
+
+      function markMotionVideoSurfaceDirty(pauseDecoder = true) {
+        motionPosterState.primeSeq += 1;
+        motionPosterState.isPrimingFrame = false;
+        motionPosterState.videoSurfaceDirty = true;
+        if (pauseDecoder) pauseMotionPosterVideo();
+        setMotionVideoVisualReady(false);
+      }
+
+      function ensureMotionPosterVisible(opts = {}) {
+        applyMotionMediaAspectClass(motionPosterState.activeAspectHint);
+        const imgEl = $('np-motion-img');
+        const vidEl = $('np-motion-video');
+        if (state.diy.coverStyle !== 'motion') return;
+
+        // Guarantee static cover image has a valid source before anything else.
+        const rawCur = state.currentTrackId ? state.tracks.find((t) => t.id === state.currentTrackId) : null;
+        const dispCur = rawCur ? getTrackDisplay(rawCur) : null;
+        if (imgEl && (!imgEl.getAttribute('src') || (imgEl.complete && !imgEl.naturalWidth))) {
+          setMotionPosterImages((dispCur && dispCur.cover) || DEFAULT_APP_COVER);
+        }
+
+        if (!isMotionPosterVisibleOnScreen()) {
+          if (vidEl && !vidEl.paused) pauseMotionPosterVideo();
+          return;
+        }
+
+        // If the track changed while closed/backgrounded or poster wasn't resolved yet, re-sync cleanly.
+        if (rawCur && motionPosterState.activeTrackId !== rawCur.id) {
+          refreshCurrentMotionPoster();
+          return;
+        }
+
+        const activeUrl = motionPosterState.activeVideoUrl;
+        if (!activeUrl || !vidEl || vidEl.classList.contains('hidden')) {
+          setMotionVideoVisualReady(false);
+          return;
+        }
+
+        const wantPlay = Boolean(state.isPlaying);
+        const needReload = Boolean(vidEl.error || !vidEl.getAttribute('src') || vidEl.readyState === 0);
+        const alreadyClean = Boolean(
+          !needReload &&
+          !motionPosterState.videoSurfaceDirty &&
+          vidEl.classList.contains('is-ready') &&
+          $('np-motion-parallax-stage')?.classList.contains('has-video') &&
+          vidEl.readyState >= 2 &&
+          vidEl.videoWidth > 0 &&
+          (!wantPlay || !vidEl.paused)
+        );
+        if (alreadyClean) return;
+
+        const primeId = ++motionPosterState.primeSeq;
+        const reqSeq = motionPosterState.requestSeq;
+        const isStale = () => primeId !== motionPosterState.primeSeq || reqSeq !== motionPosterState.requestSeq || !isMotionPosterVisibleOnScreen();
+
+        // Keep static artwork visible until a fresh hardware video frame is actually committed.
+        setMotionVideoVisualReady(false);
+
+        if (needReload || (opts.fromResume && vidEl.readyState < 2)) {
+          try {
+            vidEl.src = activeUrl;
+            vidEl.load();
+          } catch {}
+        }
+
+        let committed = false;
+        let fallbackTimer = 0;
+        const commitFrame = () => {
+          if (committed) return;
+          committed = true;
+          motionPosterState.isPrimingFrame = false;
+          clearTimeout(fallbackTimer);
+          if (isStale()) {
+            pauseMotionPosterVideo();
+            return;
+          }
+          if (vidEl.readyState >= 2 && vidEl.videoWidth > 0 && !vidEl.error) {
+            setMotionVideoVisualReady(true);
+            if (!state.isPlaying) {
+              // Single-frame paused preview committed; freeze on that crisp frame.
+              pauseMotionPosterVideo();
+            }
+          }
+        };
+
+        const waitForVisibleFrame = () => {
+          if (isStale()) return;
+          if (typeof vidEl.requestVideoFrameCallback === 'function') {
+            try {
+              vidEl.requestVideoFrameCallback(() => {
+                if (!isStale()) commitFrame();
+              });
+            } catch {}
+          }
+          const onTimeProgress = () => {
+            vidEl.removeEventListener('timeupdate', onTimeProgress);
+            if (!isStale()) commitFrame();
+          };
+          vidEl.addEventListener('timeupdate', onTimeProgress, { once: true });
+          // Fallback if browser decodes & displays frame without advancing timeupdate immediately
+          clearTimeout(fallbackTimer);
+          fallbackTimer = setTimeout(() => {
+            vidEl.removeEventListener('timeupdate', onTimeProgress);
+            if (isStale()) return;
+            if (!vidEl.paused && !vidEl.error && vidEl.readyState >= 2 && vidEl.videoWidth > 0) {
+              commitFrame();
+            } else if (!state.isPlaying) {
+              pauseMotionPosterVideo();
+            }
+          }, 650);
+        };
+
+        const startMutedPlayback = () => {
+          if (isStale()) return;
+          vidEl.muted = true;
+          vidEl.defaultMuted = true;
+          vidEl.playsInline = true;
+          motionPosterState.isPrimingFrame = !state.isPlaying;
+          const p = vidEl.play();
+          if (p && typeof p.then === 'function') {
+            p.then(() => {
+              if (isStale()) {
+                motionPosterState.isPrimingFrame = false;
+                pauseMotionPosterVideo();
+                return;
+              }
+              waitForVisibleFrame();
+            }).catch(() => {
+              // Autoplay/gesture blocked while paused: keep crisp static cover visible instead of blank video!
+              motionPosterState.isPrimingFrame = false;
+              if (!isStale()) setMotionVideoVisualReady(false);
+            });
+          } else {
+            waitForVisibleFrame();
+          }
+        };
+
+        if (vidEl.readyState >= 2 && !needReload) {
+          startMutedPlayback();
+        } else {
+          const onDataReady = () => {
+            vidEl.removeEventListener('loadeddata', onDataReady);
+            vidEl.removeEventListener('canplay', onDataReady);
+            startMutedPlayback();
+          };
+          vidEl.addEventListener('loadeddata', onDataReady, { once: true });
+          vidEl.addEventListener('canplay', onDataReady, { once: true });
+          // Also kick play() immediately so HLS / MP4 decoders start fetching frames on iOS WebKit
+          if (wantPlay) startMutedPlayback();
+        }
+      }
+
+      window.__fengAppForegroundResume = () => {
+        if (document.hidden) return;
+        ensureMotionPosterVisible({ fromResume: true });
+        if (typeof syncVisualizerLoops === 'function') syncVisualizerLoops();
+        if (typeof syncCoverFlowMotionCover === 'function') syncCoverFlowMotionCover();
+      };
+
       function syncMotionPosterPlayState(isActive) {
         const npMod = $('now-playing-modal');
         if (npMod) npMod.classList.toggle('is-motion-playing', Boolean(isActive));
         syncMotionPosterLiveLoop();
         const vid = $('np-motion-video');
         if (!vid || vid.classList.contains('hidden')) return;
-        if (state.diy.coverStyle !== 'motion') {
+        if (state.diy.coverStyle !== 'motion' || !isMotionPosterVisibleOnScreen()) {
           pauseMotionPosterVideo();
           return;
         }
         if (isActive) {
-          vid.play().catch(() => {});
+          if (motionPosterState.videoSurfaceDirty || !vid.classList.contains('is-ready')) {
+            ensureMotionPosterVisible({ fromPlay: true });
+          } else if (vid.paused) {
+            vid.play().catch(() => {});
+          }
         } else {
           pauseMotionPosterVideo();
         }
@@ -1441,6 +1669,9 @@
           motionPosterState.activeVideoUrl = '';
           motionPosterState.activeSquareUrl = '';
           motionPosterState.activeFallbackUrl = '';
+          motionPosterState.activeMatchedArtUrl = '';
+          motionPosterState.videoSurfaceDirty = false;
+          motionPosterState.primeSeq += 1;
           motionPosterState.activeTrackId = rawTrack?.id || '';
           motionPosterState.activeTrackSig = trackSig;
           motionPosterState.activeAspectHint = '';
@@ -1472,16 +1703,21 @@
             motionPosterState.activeVideoUrl = url;
             motionPosterState.activeSquareUrl = squareUrl || url;
             motionPosterState.activeFallbackUrl = fallbackUrl || '';
+            motionPosterState.activeMatchedArtUrl = matchedArtUrl || (reuse ? motionPosterState.activeMatchedArtUrl : '');
             motionPosterState.activeTrackId = rawTrack?.id || '';
             motionPosterState.activeTrackSig = trackSig;
             motionPosterState.activeAspectHint = aspectHint || (reuse ? motionPosterState.activeAspectHint : '');
             motionPosterState.hasCustomVideo = true;
             const applyEdgeFallbackArt = (artUrl) => {
               if (!artUrl || seq !== motionPosterState.requestSeq) return;
-              if (motionPosterState.edgeCanvasSource !== 'video') clearMotionEdgeCanvases();
-              setMotionEdgeFallbackImages(artUrl, fallbackCover);
+              motionPosterState.activeMatchedArtUrl = artUrl;
               const fillEl = $('np-motion-fill-bg');
               if (fillEl && fillEl.getAttribute('src') !== artUrl) fillEl.src = artUrl;
+              // Only override static edge canvases once video is actually ready on screen so static cover & edges never mismatch.
+              if ($('np-motion-parallax-stage')?.classList.contains('has-video')) {
+                if (motionPosterState.edgeCanvasSource !== 'video') clearMotionEdgeCanvases();
+                setMotionEdgeFallbackImages(artUrl, fallbackCover);
+              }
             };
             if (matchedArtUrl) {
               applyEdgeFallbackArt(matchedArtUrl);
@@ -1492,11 +1728,12 @@
             }
             const paintVideoEdges = () => {
               if (seq !== motionPosterState.requestSeq) return;
-              if (vidEl.readyState >= 2 && vidEl.videoWidth > 0) {
+              if ($('np-motion-parallax-stage')?.classList.contains('has-video') && vidEl.readyState >= 2 && vidEl.videoWidth > 0) {
                 paintMotionEdgeCanvases(vidEl, true);
               }
             };
             const scheduleVideoFrameEdgePaint = () => {
+              if (!$('np-motion-parallax-stage')?.classList.contains('has-video')) return;
               if (vidEl.paused && vidEl.readyState >= 2) {
                 paintVideoEdges();
                 return;
@@ -1510,23 +1747,21 @@
               if (vidEl.currentTime > 0.02 || vidEl.readyState >= 2) paintVideoEdges();
             };
             const setReady = ready => {
-              vidEl.classList.toggle('is-ready', ready);
-              $('np-motion-parallax-stage').classList.toggle('has-video', ready);
-              applyMotionMediaAspectClass(motionPosterState.activeAspectHint);
-              if (ready) {
-                if (motionPosterState.edgeCanvasSource !== 'video') {
-                  clearMotionEdgeCanvases();
-                  if (matchedArtUrl) applyEdgeFallbackArt(matchedArtUrl);
-                }
-                scheduleVideoFrameEdgePaint();
-              } else if (motionPosterState.edgeCanvasSource === 'video') {
-                clearMotionEdgeCanvases();
-              }
+              setMotionVideoVisualReady(ready);
+              if (ready) scheduleVideoFrameEdgePaint();
             };
             applyMotionMediaAspectClass(motionPosterState.activeAspectHint);
             const markReady = () => {
-              if (seq === motionPosterState.requestSeq && vidEl.readyState >= 2) {
+              if (seq !== motionPosterState.requestSeq) return;
+              if (!isMotionPosterVisibleOnScreen()) {
+                motionPosterState.videoSurfaceDirty = true;
+                setReady(false);
+                return;
+              }
+              if (vidEl.readyState >= 2 && vidEl.videoWidth > 0 && !vidEl.paused) {
                 setReady(true);
+              } else if (vidEl.readyState >= 2 && vidEl.videoWidth > 0) {
+                ensureMotionPosterVisible({ fromLoad: true });
               }
             };
             vidEl.onloadedmetadata = () => {
@@ -1540,7 +1775,14 @@
             };
             vidEl.onloadeddata = markReady;
             vidEl.onplaying = () => {
-              markReady();
+              if (seq !== motionPosterState.requestSeq) return;
+              if (!isMotionPosterVisibleOnScreen()) {
+                pauseMotionPosterVideo();
+                motionPosterState.videoSurfaceDirty = true;
+                setReady(false);
+                return;
+              }
+              setReady(true);
               scheduleVideoFrameEdgePaint();
             };
             vidEl.onerror = () => {
@@ -1550,20 +1792,24 @@
                 fallbackUrl = '';
                 motionPosterState.activeVideoUrl = nextUrl;
                 motionPosterState.activeSquareUrl = nextUrl;
+                motionPosterState.videoSurfaceDirty = true;
                 setReady(false);
                 vidEl.src = nextUrl;
                 vidEl.load();
-                if (state.isPlaying && state.diy.coverStyle === 'motion') vidEl.play().catch(() => {});
+                if (isMotionPosterVisibleOnScreen()) ensureMotionPosterVisible({ fromFallback: true });
                 return;
               }
               showStaticMotion('当前使用流体主色封面渲染', false);
             };
             if (reuse) {
-              markReady();
+              if (isMotionPosterVisibleOnScreen()) ensureMotionPosterVisible({ fromReuse: true });
+              else markMotionVideoSurfaceDirty(true);
             } else {
+              motionPosterState.videoSurfaceDirty = true;
               setReady(false);
               vidEl.src = url;
               vidEl.load();
+              if (isMotionPosterVisibleOnScreen()) ensureMotionPosterVisible({ fromLoad: true });
             }
             updateMotionBindStatusUI(statusMsg, canClear);
             syncMotionPosterPlayState(Boolean(state.isPlaying));
@@ -1582,6 +1828,9 @@
             motionPosterState.activeVideoUrl = '';
             motionPosterState.activeSquareUrl = '';
             motionPosterState.activeFallbackUrl = '';
+            motionPosterState.activeMatchedArtUrl = '';
+            motionPosterState.videoSurfaceDirty = false;
+            motionPosterState.primeSeq += 1;
             motionPosterState.activeTrackId = rawTrack?.id || '';
             motionPosterState.activeTrackSig = trackSig;
             motionPosterState.activeAspectHint = '';
@@ -1710,6 +1959,19 @@
         const syncAspectOnViewportChange = () => applyMotionMediaAspectClass(motionPosterState.activeAspectHint);
         window.addEventListener('resize', syncAspectOnViewportChange, { passive: true });
         window.addEventListener('orientationchange', syncAspectOnViewportChange, { passive: true });
+        document.addEventListener('visibilitychange', () => {
+          if (document.hidden) {
+            markMotionVideoSurfaceDirty(true);
+          } else {
+            ensureMotionPosterVisible({ fromResume: true });
+          }
+        });
+        window.addEventListener('pageshow', () => {
+          if (!document.hidden) ensureMotionPosterVisible({ fromResume: true });
+        });
+        window.addEventListener('focus', () => {
+          if (!document.hidden && isMotionPosterVisibleOnScreen()) ensureMotionPosterVisible({ fromResume: true });
+        });
 
         on('btn-np-auto-apple-motion', async () => {
           state.diy.autoAppleMotion = state.diy.autoAppleMotion === false;
@@ -1809,12 +2071,22 @@
         });
         applyNativeOrientationMode(orientMode, false);
 
-        const dynAccentOn = d.dynamicAccent !== false;
+        const accentMode = typeof getGlobalAccentMode === 'function' ? getGlobalAccentMode(d) : 'glass';
         const dynAccentPill = $('diy-dynamic-accent-pill');
         if (dynAccentPill) {
-          dynAccentPill.textContent = dynAccentOn ? '跟随封面' : '经典冰蓝';
-          dynAccentPill.classList.toggle('is-classic-ice', !dynAccentOn);
+          dynAccentPill.textContent = accentMode === 'glass' ? '液态玻璃' : accentMode === 'cover' ? '跟随封面' : '经典冰蓝';
+          dynAccentPill.classList.toggle('is-liquid-glass', accentMode === 'glass');
+          dynAccentPill.classList.toggle('is-classic-ice', accentMode === 'ice');
         }
+        document.querySelectorAll('.diy-accent-mode-btn').forEach((btn) => {
+          const active = btn.dataset.accentMode === accentMode;
+          btn.classList.toggle('bg-white/20', active);
+          btn.classList.toggle('text-white', active);
+          btn.classList.toggle('border-white/25', active);
+          btn.classList.toggle('bg-white/8', !active);
+          btn.classList.toggle('text-white/70', !active);
+          btn.classList.toggle('border-transparent', !active);
+        });
         if (typeof syncGlobalAccentTokensFromCache === 'function') syncGlobalAccentTokensFromCache();
 
         const isLandNow = window.innerWidth > window.innerHeight;
@@ -2695,10 +2967,10 @@
       }
 
       function startEqCurveLoop() {
-        if (eqCurveRafId) return;
+        if (eqCurveRafId || document.hidden) return;
         const loop = () => {
           const modal = $('eq-fullscreen-modal');
-          if (!modal || modal.classList.contains('translate-y-full')) {
+          if (document.hidden || !modal || modal.classList.contains('translate-y-full')) {
             eqCurveRafId = null;
             return;
           }
@@ -2861,6 +3133,25 @@
         } else if (_particleRaf) {
           cancelAnimationFrame(_particleRaf);
           _particleRaf = 0;
+        }
+
+        // Sync Stage Lyrics wave loop, EQ response curve loop, and Canvas spine honeycomb loop on visibility / NP transitions
+        if (isPageVisible && document.documentElement.classList.contains('np-stage-active')) {
+          startStageWaveLoop();
+        } else if (stageWaveRaf) {
+          stopStageWaveLoop();
+        }
+        const eqMod = $('eq-fullscreen-modal');
+        if (isPageVisible && eqMod && !eqMod.classList.contains('translate-y-full')) {
+          startEqCurveLoop();
+        } else if (eqCurveRafId) {
+          cancelAnimationFrame(eqCurveRafId);
+          eqCurveRafId = null;
+        }
+        if (isPageVisible && !isNpOpen && state.activeView === 'library' && state.libViewMode === 'canvas' && !state.canvasSpineCollapsed) {
+          if (typeof startSpineDotLoop === 'function') startSpineDotLoop();
+        } else if (typeof stopSpineDotLoop === 'function') {
+          stopSpineDotLoop();
         }
       }
 
@@ -3560,6 +3851,8 @@
         nowPlayingModal.classList.remove('translate-y-full');
         document.body.classList.add('is-np-open');
         setNowPlayingTab('cover');
+        // Ensure dynamic poster aspect + hardware video surface recover cleanly on reopen / cold start.
+        ensureMotionPosterVisible({ fromOpen: true });
         // A restored or paused native player may not emit another timeupdate until playback resumes.
         syncActiveLyric(true);
         if (typeof window.__fengSyncProgressVisualNow === 'function') window.__fengSyncProgressVisualNow();
@@ -3586,6 +3879,7 @@
         lyricScrollAnimRaf = 0;
         nowPlayingModal.classList.remove('np-entering');
         nowPlayingModal.classList.add('translate-y-full');
+        markMotionVideoSurfaceDirty(true);
         if (nowPlayingModal.classList.contains('np-priming')) {
           playerPaintFrame = requestAnimationFrame(() => {
             if (!isNowPlayingOpen()) nowPlayingModal.classList.remove('np-priming');
@@ -3787,7 +4081,7 @@
         };
 
         const draw = () => {
-          if (!document.documentElement.classList.contains('np-stage-active')) {
+          if (document.hidden || !document.documentElement.classList.contains('np-stage-active')) {
             stopStageWaveLoop();
             return;
           }
@@ -4020,6 +4314,11 @@
         }
         syncLandscapeStageMode();
         syncVisualizerLoops();
+        if (nextTab === 'cover' && isMotionPosterVisibleOnScreen()) {
+          ensureMotionPosterVisible({ fromTab: true });
+        } else if (nextTab === 'lyrics') {
+          markMotionVideoSurfaceDirty(true);
+        }
       }
 
       // Shared 1:1 DPR Canvas Elastic Zipper Rail (eliminates WebKit SVG tile tearing + adds physical spring rebound)
@@ -4326,7 +4625,7 @@
               const maxWinScroll = Math.max(1, list.scrollHeight - list.clientHeight);
               const winFrac = Math.max(0, Math.min(1, list.scrollTop / maxWinScroll));
               if (winCount >= total) return winFrac;
-              const padTop = 88;
+              const padTop = 6;
               const bodyH = Math.max(winCount * 40, list.scrollHeight - padTop);
               const avgRowH = Math.max(32, bodyH / winCount);
               const visRows = Math.max(1, Math.min(total - 1, Math.max(0, list.clientHeight - padTop) / avgRowH));
@@ -4349,12 +4648,18 @@
               if (frac === 0 || frac === 1) {
                 list.scrollTop = frac * maxScroll;
               } else if (targetWrap) {
-                const padTop = 88;
+                const padTop = 6;
                 const usableH = Math.max(1, list.clientHeight - padTop - (targetWrap.offsetHeight || 52));
                 const desired = targetWrap.offsetTop - padTop - frac * usableH;
                 list.scrollTop = Math.max(0, Math.min(maxScroll, desired));
               } else {
                 list.scrollTop = frac * maxScroll;
+              }
+              const sheetEl = $('sheet-queue');
+              if (sheetEl) {
+                const canCollapse = _queueWinStart > 0 || _queueWinEnd < _queueRenderItems.length || maxScroll > 88;
+                if (canCollapse && frac > 0.02) sheetEl.classList.add('is-queue-scrolled');
+                else if (frac <= 0.005 && _queueWinStart === 0) sheetEl.classList.remove('is-queue-scrolled');
               }
               if (typeof list._queueLastScrollTop === 'number') {
                 list._queueLastScrollTop = list.scrollTop;
@@ -4510,7 +4815,7 @@
             const outside = target < _queueWinStart || target >= _queueWinEnd;
             if (outside) renderQueueWindow(container, target);
             const row = container.children[target - _queueWinStart];
-            const top = index < 0 || !row ? 0 : Math.max(0, row.offsetTop - Math.max(92, container.clientHeight * 0.28));
+            const top = index < 0 || !row ? 0 : Math.max(0, row.offsetTop - Math.max(20, container.clientHeight * 0.28));
             // A newly mounted slice has no meaningful starting scroll position.
             if (outside) {
               container.scrollTop = top;
@@ -4537,12 +4842,14 @@
             container.insertAdjacentHTML('afterbegin', html);
             container.scrollTop += (container.scrollHeight - prevH);
             container._queueLastScrollTop = container.scrollTop;
+            container._queueScrollAccum = 0;
             return;
           }
           const sheetEl = $('sheet-queue');
           if (!sheetEl) return;
           const st = Math.max(0, container.scrollTop);
-          const scrollable = container.scrollHeight - container.clientHeight > 48;
+          const hasMoreSlices = _queueWinStart > 0 || _queueWinEnd < _queueRenderItems.length;
+          const scrollable = hasMoreSlices || (container.scrollHeight - container.clientHeight > 88);
           if (!scrollable || (_queueWinStart === 0 && st < 16)) {
             sheetEl.classList.remove('is-queue-scrolled');
             container._queueScrollAccum = 0;
@@ -4552,17 +4859,20 @@
           const delta = st - (container._queueLastScrollTop || 0);
           container._queueLastScrollTop = st;
           if (Math.abs(delta) < 0.5) return;
+          // Once scrolled away from top, stay cleanly collapsed even when scrolling back up until reaching top or tapping compact bar.
+          if (sheetEl.classList.contains('is-queue-scrolled')) {
+            container._queueScrollAccum = 0;
+            return;
+          }
           if ((delta > 0 && container._queueScrollAccum < 0) || (delta < 0 && container._queueScrollAccum > 0)) {
             container._queueScrollAccum = 0;
           }
           container._queueScrollAccum += delta;
-          if (container._queueScrollAccum >= 36 && st > 24) {
+          const movedEnough = container._queueScrollAccum >= 24 || ((_queueWinStart > 0 || st > 44) && Math.abs(container._queueScrollAccum) >= 24);
+          if (movedEnough && (_queueWinStart > 0 || st > 24)) {
             if (performance.now() >= (container._queueSuppressCollapseUntil || 0)) {
               sheetEl.classList.add('is-queue-scrolled');
             }
-            container._queueScrollAccum = 0;
-          } else if (container._queueScrollAccum <= -28) {
-            sheetEl.classList.remove('is-queue-scrolled');
             container._queueScrollAccum = 0;
           }
         }, { passive: true });
@@ -4746,7 +5056,7 @@
           requestAnimationFrame(() => {
             const activeRow = container.querySelector(`.queue-swipe-wrap[data-queue-id="${CSS.escape ? CSS.escape(state.currentTrackId || '') : (state.currentTrackId || '')}"]`);
             if (activeRow) {
-              const targetTop = Math.max(0, activeRow.offsetTop - Math.max(92, container.clientHeight * 0.28));
+              const targetTop = Math.max(0, activeRow.offsetTop - Math.max(20, container.clientHeight * 0.28));
               container.scrollTop = targetTop;
             }
             if (typeof container._resetQueueHeaderScroll === 'function') container._resetQueueHeaderScroll(false);

@@ -1546,8 +1546,10 @@ public class MainActivity extends BridgeActivity {
 
         widgetHost = new WeakReference<>(this);
         if (getBridge() != null && getBridge().getWebView() != null) {
-            getBridge().getWebView().addJavascriptInterface(new FengFolderJsBridge(), "FengAndroidBridge");
-            getBridge().getWebView().setVerticalScrollBarEnabled(false);
+            WebView wv = getBridge().getWebView();
+            wv.setBackgroundColor(Color.parseColor("#090b10"));
+            wv.addJavascriptInterface(new FengFolderJsBridge(), "FengAndroidBridge");
+            wv.setVerticalScrollBarEnabled(false);
         }
         handleWidgetIntent(getIntent());
         invokeOptionalAuthReturnIntent(getIntent());
@@ -1575,6 +1577,14 @@ public class MainActivity extends BridgeActivity {
         pushSystemInsetsToWeb();
         getWindow().getDecorView().postDelayed(this::pushSystemInsetsToWeb, 500);
         getWindow().getDecorView().postDelayed(this::pushSystemInsetsToWeb, 1200);
+        if (getBridge() != null && getBridge().getWebView() != null && !destroyedFlag) {
+            final WebView wv = getBridge().getWebView();
+            wv.post(() -> {
+                if (!destroyedFlag && wv.isAttachedToWindow()) {
+                    wv.evaluateJavascript("window.__fengAppForegroundResume && window.__fengAppForegroundResume()", null);
+                }
+            });
+        }
     }
 
     @Override
