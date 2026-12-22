@@ -42,6 +42,7 @@
         edgeCanvasSource: 'none',
         videoSurfaceDirty: false,
         isPrimingFrame: false,
+        inFlightPrime: null,
         primeSeq: 0,
         hasCustomVideo: false,
         pendingScope: 'track', // 'track' | 'album'
@@ -319,7 +320,11 @@
         const vid = $('np-motion-video');
         if (vid && !vid.classList.contains('hidden')) {
           if (shouldRun) {
-            if (vid.paused) vid.play().catch(() => {});
+            if (motionPosterState.videoSurfaceDirty || !vid.classList.contains('is-ready')) {
+              ensureMotionPosterVisible({ fromLiveLoop: true });
+            } else if (vid.paused) {
+              vid.play().catch(() => {});
+            }
           } else if (!motionPosterState.isPrimingFrame) {
             pauseMotionPosterVideo();
           }
@@ -448,6 +453,7 @@
 
       function markMotionVideoSurfaceDirty(pauseDecoder = true) {
         motionPosterState.primeSeq += 1;
+        motionPosterState.inFlightPrime = null;
         motionPosterState.isPrimingFrame = false;
         motionPosterState.videoSurfaceDirty = true;
         if (pauseDecoder) pauseMotionPosterVideo();
@@ -480,12 +486,14 @@
 
         const activeUrl = motionPosterState.activeVideoUrl;
         if (!activeUrl || !vidEl || vidEl.classList.contains('hidden')) {
+          motionPosterState.inFlightPrime = null;
           setMotionVideoVisualReady(false);
           return;
         }
 
         const wantPlay = Boolean(state.isPlaying);
         const needReload = Boolean(vidEl.error || !vidEl.getAttribute('src') || vidEl.readyState === 0);
+        const needResumeReload = Boolean(opts.fromResume && vidEl.readyState < 2);
         const alreadyClean = Boolean(
           !needReload &&
           !motionPosterState.videoSurfaceDirty &&
@@ -495,16 +503,38 @@
           vidEl.videoWidth > 0 &&
           (!wantPlay || !vidEl.paused)
         );
-        if (alreadyClean) return;
+        if (alreadyClean) {
+          motionPosterState.inFlightPrime = null;
+          return;
+        }
+
+        // Coalesce duplicate recovery calls while an identical prime/play recovery is already in flight.
+        const curInFlight = motionPosterState.inFlightPrime;
+        if (
+          curInFlight &&
+          !needReload &&
+          !needResumeReload &&
+          curInFlight.reqSeq === motionPosterState.requestSeq &&
+          curInFlight.url === activeUrl &&
+          curInFlight.wantPlay === wantPlay
+        ) {
+          return;
+        }
 
         const primeId = ++motionPosterState.primeSeq;
         const reqSeq = motionPosterState.requestSeq;
-        const isStale = () => primeId !== motionPosterState.primeSeq || reqSeq !== motionPosterState.requestSeq || !isMotionPosterVisibleOnScreen();
+        motionPosterState.inFlightPrime = { id: primeId, reqSeq, url: activeUrl, wantPlay };
+        const isSuperseded = () => primeId !== motionPosterState.primeSeq || reqSeq !== motionPosterState.requestSeq;
+        const clearInFlightIfOwner = () => {
+          if (motionPosterState.inFlightPrime && motionPosterState.inFlightPrime.id === primeId) {
+            motionPosterState.inFlightPrime = null;
+          }
+        };
 
         // Keep static artwork visible until a fresh hardware video frame is actually committed.
         setMotionVideoVisualReady(false);
 
-        if (needReload || (opts.fromResume && vidEl.readyState < 2)) {
+        if (needReload || needResumeReload) {
           try {
             vidEl.src = activeUrl;
             vidEl.load();
@@ -512,13 +542,16 @@
         }
 
         let committed = false;
+        let playStarted = false;
         let fallbackTimer = 0;
         const commitFrame = () => {
           if (committed) return;
           committed = true;
-          motionPosterState.isPrimingFrame = false;
           clearTimeout(fallbackTimer);
-          if (isStale()) {
+          clearInFlightIfOwner();
+          if (isSuperseded()) return;
+          motionPosterState.isPrimingFrame = false;
+          if (!isMotionPosterVisibleOnScreen()) {
             pauseMotionPosterVideo();
             return;
           }
@@ -532,34 +565,54 @@
         };
 
         const waitForVisibleFrame = () => {
-          if (isStale()) return;
+          if (isSuperseded() || committed) return;
+          if (!isMotionPosterVisibleOnScreen()) {
+            clearInFlightIfOwner();
+            motionPosterState.isPrimingFrame = false;
+            pauseMotionPosterVideo();
+            return;
+          }
           if (typeof vidEl.requestVideoFrameCallback === 'function') {
             try {
               vidEl.requestVideoFrameCallback(() => {
-                if (!isStale()) commitFrame();
+                if (!isSuperseded()) commitFrame();
               });
             } catch {}
           }
           const onTimeProgress = () => {
             vidEl.removeEventListener('timeupdate', onTimeProgress);
-            if (!isStale()) commitFrame();
+            if (!isSuperseded()) commitFrame();
           };
           vidEl.addEventListener('timeupdate', onTimeProgress, { once: true });
           // Fallback if browser decodes & displays frame without advancing timeupdate immediately
           clearTimeout(fallbackTimer);
           fallbackTimer = setTimeout(() => {
             vidEl.removeEventListener('timeupdate', onTimeProgress);
-            if (isStale()) return;
+            clearInFlightIfOwner();
+            if (isSuperseded()) return;
+            if (!isMotionPosterVisibleOnScreen()) {
+              motionPosterState.isPrimingFrame = false;
+              pauseMotionPosterVideo();
+              return;
+            }
             if (!vidEl.paused && !vidEl.error && vidEl.readyState >= 2 && vidEl.videoWidth > 0) {
               commitFrame();
-            } else if (!state.isPlaying) {
-              pauseMotionPosterVideo();
+            } else {
+              motionPosterState.isPrimingFrame = false;
+              if (!state.isPlaying) pauseMotionPosterVideo();
             }
           }, 650);
         };
 
         const startMutedPlayback = () => {
-          if (isStale()) return;
+          if (isSuperseded() || committed || playStarted) return;
+          if (!isMotionPosterVisibleOnScreen()) {
+            clearInFlightIfOwner();
+            motionPosterState.isPrimingFrame = false;
+            pauseMotionPosterVideo();
+            return;
+          }
+          playStarted = true;
           vidEl.muted = true;
           vidEl.defaultMuted = true;
           vidEl.playsInline = true;
@@ -567,29 +620,38 @@
           const p = vidEl.play();
           if (p && typeof p.then === 'function') {
             p.then(() => {
-              if (isStale()) {
+              // Critical: if superseded by a newer recovery/request, NEVER pause the video or touch new owner state!
+              if (isSuperseded()) return;
+              if (!isMotionPosterVisibleOnScreen()) {
+                clearInFlightIfOwner();
                 motionPosterState.isPrimingFrame = false;
                 pauseMotionPosterVideo();
                 return;
               }
               waitForVisibleFrame();
             }).catch(() => {
+              if (isSuperseded()) return;
+              if (vidEl.readyState < 2 && !committed) {
+                playStarted = false;
+                return;
+              }
               // Autoplay/gesture blocked while paused: keep crisp static cover visible instead of blank video!
+              clearInFlightIfOwner();
               motionPosterState.isPrimingFrame = false;
-              if (!isStale()) setMotionVideoVisualReady(false);
+              setMotionVideoVisualReady(false);
             });
           } else {
             waitForVisibleFrame();
           }
         };
 
-        if (vidEl.readyState >= 2 && !needReload) {
+        if (vidEl.readyState >= 2 && !needReload && !needResumeReload) {
           startMutedPlayback();
         } else {
           const onDataReady = () => {
             vidEl.removeEventListener('loadeddata', onDataReady);
             vidEl.removeEventListener('canplay', onDataReady);
-            startMutedPlayback();
+            if (!isSuperseded()) startMutedPlayback();
           };
           vidEl.addEventListener('loadeddata', onDataReady, { once: true });
           vidEl.addEventListener('canplay', onDataReady, { once: true });
@@ -621,7 +683,11 @@
           } else if (vid.paused) {
             vid.play().catch(() => {});
           }
-        } else {
+        } else if (!motionPosterState.isPrimingFrame) {
+          if (motionPosterState.inFlightPrime && motionPosterState.inFlightPrime.wantPlay) {
+            motionPosterState.primeSeq += 1;
+            motionPosterState.inFlightPrime = null;
+          }
           pauseMotionPosterVideo();
         }
       }
@@ -1646,6 +1712,8 @@
       async function syncMotionPosterForTrack(rawTrack, dispTrack) {
         bindMotionPosterEventsOnce();
         const seq = ++motionPosterState.requestSeq;
+        motionPosterState.inFlightPrime = null;
+        motionPosterState.isPrimingFrame = false;
         const imgEl = $('np-motion-img');
         const vidEl = $('np-motion-video');
         if (!imgEl || !vidEl) return;
@@ -1671,6 +1739,8 @@
           motionPosterState.activeFallbackUrl = '';
           motionPosterState.activeMatchedArtUrl = '';
           motionPosterState.videoSurfaceDirty = false;
+          motionPosterState.inFlightPrime = null;
+          motionPosterState.isPrimingFrame = false;
           motionPosterState.primeSeq += 1;
           motionPosterState.activeTrackId = rawTrack?.id || '';
           motionPosterState.activeTrackSig = trackSig;
@@ -1830,6 +1900,8 @@
             motionPosterState.activeFallbackUrl = '';
             motionPosterState.activeMatchedArtUrl = '';
             motionPosterState.videoSurfaceDirty = false;
+            motionPosterState.inFlightPrime = null;
+            motionPosterState.isPrimingFrame = false;
             motionPosterState.primeSeq += 1;
             motionPosterState.activeTrackId = rawTrack?.id || '';
             motionPosterState.activeTrackSig = trackSig;
@@ -2201,7 +2273,8 @@
         if (isMotionStyle && typeof refreshCurrentMotionPoster === 'function') {
           refreshCurrentMotionPoster();
         } else if (!isMotionStyle) {
-          if (typeof pauseMotionPosterVideo === 'function') pauseMotionPosterVideo();
+          if (typeof markMotionVideoSurfaceDirty === 'function') markMotionVideoSurfaceDirty(true);
+          else if (typeof pauseMotionPosterVideo === 'function') pauseMotionPosterVideo();
           if (typeof stopMotionPosterLiveLoop === 'function') stopMotionPosterLiveLoop();
         }
 
@@ -3851,8 +3924,6 @@
         nowPlayingModal.classList.remove('translate-y-full');
         document.body.classList.add('is-np-open');
         setNowPlayingTab('cover');
-        // Ensure dynamic poster aspect + hardware video surface recover cleanly on reopen / cold start.
-        ensureMotionPosterVisible({ fromOpen: true });
         // A restored or paused native player may not emit another timeupdate until playback resumes.
         syncActiveLyric(true);
         if (typeof window.__fengSyncProgressVisualNow === 'function') window.__fengSyncProgressVisualNow();
@@ -4314,7 +4385,7 @@
         }
         syncLandscapeStageMode();
         syncVisualizerLoops();
-        if (nextTab === 'cover' && isMotionPosterVisibleOnScreen()) {
+        if (nextTab === 'cover' && isNowPlayingOpen()) {
           ensureMotionPosterVisible({ fromTab: true });
         } else if (nextTab === 'lyrics') {
           markMotionVideoSurfaceDirty(true);

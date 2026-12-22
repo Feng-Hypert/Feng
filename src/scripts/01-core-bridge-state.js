@@ -884,8 +884,10 @@
             androidOverlayLyrics: Boolean(state.diy.androidOverlayLyrics),
             collapseDuplicates: Boolean(state.diy.collapseDuplicates),
             landscapeStageLyrics: state.diy.landscapeStageLyrics !== false,
-            accentMode: (state.diy.accentMode === 'cover' || state.diy.accentMode === 'ice') ? state.diy.accentMode : 'glass',
-            dynamicAccent: state.diy.accentMode === 'cover',
+            accentMode: (state.diy.accentMode === 'glass' || state.diy.accentMode === 'cover' || state.diy.accentMode === 'ice')
+              ? state.diy.accentMode
+              : (typeof state.diy.dynamicAccent === 'boolean' ? (state.diy.dynamicAccent ? 'cover' : 'ice') : 'glass'),
+            dynamicAccent: state.diy.accentMode === 'cover' || (!state.diy.accentMode && state.diy.dynamicAccent === true),
             orientationMode: state.diy.orientationMode || 'auto',
             lyricFontSize: state.diy.lyricFontSize,
             glassAlpha: state.diy.glassAlpha,
@@ -1033,6 +1035,7 @@
       function getGlobalAccentMode(diy = (typeof state !== 'undefined' ? state.diy : null)) {
         const m = diy && diy.accentMode;
         if (m === 'glass' || m === 'cover' || m === 'ice') return m;
+        if (diy && typeof diy.dynamicAccent === 'boolean') return diy.dynamicAccent ? 'cover' : 'ice';
         return 'glass';
       }
 

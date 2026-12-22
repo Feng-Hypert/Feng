@@ -4146,7 +4146,19 @@
             state.customLyrics = savedState.customLyrics || {};
             state.lyricNotes = (savedState.lyricNotes && typeof savedState.lyricNotes === 'object') ? savedState.lyricNotes : {};
             state.pendingBackupManifest = (savedState.pendingBackupManifest && typeof savedState.pendingBackupManifest === 'object') ? savedState.pendingBackupManifest : {};
-            if (savedState.diy) { state.diy = { ...state.diy, ...savedState.diy }; if (savedState.diy.showWaves === false) state.diy.waveStyle = 'off'; delete state.diy.showWaves; }
+            if (savedState.diy) {
+              state.diy = { ...state.diy, ...savedState.diy };
+              if (savedState.diy.accentMode === 'glass' || savedState.diy.accentMode === 'cover' || savedState.diy.accentMode === 'ice') {
+                state.diy.accentMode = savedState.diy.accentMode;
+              } else if (typeof savedState.diy.dynamicAccent === 'boolean') {
+                state.diy.accentMode = savedState.diy.dynamicAccent ? 'cover' : 'ice';
+              } else {
+                state.diy.accentMode = 'glass';
+              }
+              state.diy.dynamicAccent = state.diy.accentMode === 'cover';
+              if (savedState.diy.showWaves === false) state.diy.waveStyle = 'off';
+              delete state.diy.showWaves;
+            }
             if (savedState.playMode) state.playMode = savedState.playMode;
             if (savedState.audioFx && typeof savedState.audioFx === 'object') {
               const nextFx = {
