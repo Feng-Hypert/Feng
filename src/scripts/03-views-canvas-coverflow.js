@@ -343,7 +343,7 @@
         const triggerLongPress = (tid) => {
           if (!tid || isEditingNow()) return;
           container._suppressClickUntil = Date.now() + 380;
-          try { if (navigator.vibrate) navigator.vibrate(14); } catch {}
+          triggerHaptic(14);
           const curMode = container._songGestureMode || mode;
           if (curMode === 'playlist') {
             enterPlaylistMultiSelectMode(tid);
@@ -860,16 +860,20 @@
         container.innerHTML = '';
       }
 
+      function markListScrolling() {
+        if (!libVirtualState.scrollIdleTimer) document.body.classList.add('is-scrolling-list');
+        else clearTimeout(libVirtualState.scrollIdleTimer);
+        libVirtualState.scrollIdleTimer = setTimeout(() => {
+          libVirtualState.scrollIdleTimer = 0;
+          document.body.classList.remove('is-scrolling-list');
+        }, 180);
+      }
+
       function ensureLibVirtualScrollBound(container) {
         if (!container || libVirtualState.bound) return;
         libVirtualState.bound = true;
         container.addEventListener('scroll', () => {
-          document.body.classList.add('is-scrolling-list');
-          if (libVirtualState.scrollIdleTimer) clearTimeout(libVirtualState.scrollIdleTimer);
-          libVirtualState.scrollIdleTimer = setTimeout(() => {
-            libVirtualState.scrollIdleTimer = 0;
-            document.body.classList.remove('is-scrolling-list');
-          }, 180);
+          markListScrolling();
 
           if (!libVirtualState.active || libVirtualState.renderedCount >= libVirtualState.items.length) return;
           if (libVirtualState.rafId) return;
@@ -1129,7 +1133,7 @@
           card.style.transform = 'scale(1.025)';
           card.style.boxShadow = '0 14px 36px rgba(56, 189, 248, 0.30)';
           card.classList.add('ring-2', 'ring-sky-400/80');
-          try { if (navigator.vibrate) navigator.vibrate(12); } catch {}
+          triggerHaptic(12);
           window.addEventListener('touchmove', onMove, { passive: false });
           window.addEventListener('touchend', onEnd, { passive: true });
           window.addEventListener('touchcancel', onCancel, { passive: true });
@@ -2101,7 +2105,7 @@
 
       async function playCanvasCardDirect(card) {
         if (!card || !card.trackIds || !card.trackIds.length) return;
-        try { if (navigator.vibrate) navigator.vibrate(10); } catch {}
+        triggerHaptic(10);
         if (card.kind === 'song') {
           const pl = card.playlistId ? findPlaylistById(card.playlistId) : null;
           if (pl && (pl.trackIds || []).length) {
@@ -3036,7 +3040,7 @@
                 canvasScroll.longPressTriggered = true;
                 canvasScroll.scrubbed = true;
                 if (targetCard.kind === 'album' || targetCard.kind === 'artist') {
-                  try { if (navigator.vibrate) navigator.vibrate(14); } catch {}
+                  triggerHaptic(14);
                   openCanvasPopupSheet(targetCard.kind, targetCard.name);
                 } else {
                   playCanvasCardDirect(targetCard);
@@ -3535,7 +3539,7 @@
       }
 
       function cfHaptic(ms = 6) {
-        try { if (navigator.vibrate) navigator.vibrate(ms); } catch {}
+        triggerHaptic(ms);
       }
 
       function cfClampPos(p) {

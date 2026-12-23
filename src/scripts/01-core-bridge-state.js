@@ -12,6 +12,27 @@
         }
       };
 
+      // Native controls respect the system touch-feedback setting. Durations are for web fallback.
+      let lastHapticAt = -Infinity;
+      function triggerHaptic(ms = 8) {
+        const now = performance.now();
+        if (document.hidden || state.diy.buttonHaptics === false || now - lastHapticAt < 40) return;
+        lastHapticAt = now;
+        const kind = ms <= 6 ? 'selection' : ms >= 12 ? 'impact' : 'tap';
+        try {
+          if (typeof window.FengAndroidBridge?.performHaptic === 'function') {
+            window.FengAndroidBridge.performHaptic(kind);
+            return;
+          }
+          const handler = window.webkit?.messageHandlers?.fengHaptic;
+          if (handler) {
+            handler.postMessage(kind);
+            return;
+          }
+        } catch {}
+        try { navigator.vibrate?.(ms); } catch {}
+      }
+
       // Optional capability bridge — disabled in local-only builds.
       const OnlineBridge = { enabled: false };
       function hasOnlineSources() {
@@ -616,6 +637,7 @@
           landscapeStageLyrics: true,
           accentMode: 'glass', // 'glass' (default preferred) | 'cover' | 'ice'
           dynamicAccent: false,
+          buttonHaptics: true,
           orientationMode: 'auto', // 'auto' | 'portrait' | 'landscape'
           playerDim: 45,
           playerBlur: 8,
@@ -887,6 +909,7 @@
             accentMode: (state.diy.accentMode === 'glass' || state.diy.accentMode === 'cover' || state.diy.accentMode === 'ice')
               ? state.diy.accentMode
               : (typeof state.diy.dynamicAccent === 'boolean' ? (state.diy.dynamicAccent ? 'cover' : 'ice') : 'glass'),
+            buttonHaptics: state.diy.buttonHaptics !== false,
             dynamicAccent: state.diy.accentMode === 'cover' || (!state.diy.accentMode && state.diy.dynamicAccent === true),
             orientationMode: state.diy.orientationMode || 'auto',
             lyricFontSize: state.diy.lyricFontSize,

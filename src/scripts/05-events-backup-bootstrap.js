@@ -50,7 +50,8 @@
             if (drag.index >= 0) buttons[drag.index]?.classList.remove('glass-preview');
             buttons[bestIdx].classList.add('glass-preview');
             if (drag.index >= 0 && drag.moved) {
-              try { if (navigator.vibrate) navigator.vibrate(4); } catch {}
+              triggerHaptic(4);
+              drag.ticked = true;
             }
             drag.index = bestIdx;
           }
@@ -121,7 +122,7 @@
               }
             }
           }
-          const { index, items } = drag;
+          const { index, items, fromPill, moved, ticked } = drag;
           const target = buttons[index] || buttons[0];
           rail.classList.remove('is-tracking');
           rail.classList.add('is-settling');
@@ -133,7 +134,12 @@
           releaseTimer = setTimeout(() => rail.classList.remove('is-settling'), 240);
           if (commit && target) {
             suppressClickUntil = performance.now() + 360;
-            target.click();
+            if (!ticked) triggerHaptic(6);
+            if (moved && rail.id === 'bottom-tab-dock-pill' && state.dockCollapsed) {
+              state.dockCollapsed = false;
+              syncNativeDockState();
+            }
+            if (!fromPill || moved) target.click();
           } else {
             suppressClickUntil = performance.now() + 220;
           }
@@ -150,6 +156,13 @@
         rail.addEventListener('pointerdown', ev => {
           if (!ev.isPrimary || (ev.button != null && ev.button !== 0)) return;
           if (drag) finish(null);
+          // In landscape the dock can be flagged collapsed while all tabs are still visible.
+          const fromPill = rail.id === 'bottom-tab-dock-pill' && state.dockCollapsed &&
+            buttons.some(button => !button.offsetWidth);
+          if (fromPill) {
+            state.dockCollapsed = false;
+            syncNativeDockState();
+          }
           if (buttons.some(b => !b.offsetWidth || !b.offsetHeight)) return;
           const first = buttons[0];
           const vertical = buttons.length > 1 && buttons[1].offsetTop > first.offsetTop + first.offsetHeight / 2;
@@ -189,7 +202,8 @@
             vertical,
             items,
             origin,
-            grabOffset: origin - items[startIdx].center,
+            fromPill,
+            grabOffset: fromPill ? 0 : origin - items[startIdx].center,
             moved: false,
             index: -1
           };
@@ -232,6 +246,15 @@
         bindGlassSelector('.stats-tab-btn');
         bindGlassSelector('.dock-nav-btn');
         bindSheetGrips();
+        // One delegated listener also covers dynamically rendered buttons. Glass gestures
+        // commit via an untrusted click and supply their own feedback at selection time.
+        document.addEventListener('click', ev => {
+          if (!ev.isTrusted) return;
+          const button = ev.target.closest?.('button, [role="button"], .queue-row, .song-row');
+          if (!button || button.matches(':disabled, [aria-disabled="true"], .sheet-grip, #btn-diy-haptics')) return;
+          if (ev.detail && button.closest('.glass-selector')) return;
+          triggerHaptic();
+        }, true);
         enforceNativeBridgeVisibility();
         document.querySelectorAll('.dock-nav-btn').forEach((btn) => {
           on(btn, 'click', () => {
@@ -279,7 +302,7 @@
 
           let scrollRafPending = false;
           on(el, 'scroll', () => {
-            markAndroidFastScrolling();
+            if (scrollId !== 'library-list-container' || !libVirtualState.bound) markAndroidFastScrolling();
             if (scrollRafPending) return;
             scrollRafPending = true;
             requestAnimationFrame(() => {
@@ -629,22 +652,9 @@
         on('btn-playlist-back-compact', () => {
           switchView('playlists');
         });
-        let androidScrollIdleTimer = null;
-        let androidScrollRaf = false;
         function markAndroidFastScrolling() {
-          if (!document.body.classList.contains('is-native-android') && !document.documentElement.classList.contains('is-native-android')) return;
-          if (!androidScrollRaf) {
-            androidScrollRaf = true;
-            requestAnimationFrame(() => {
-              androidScrollRaf = false;
-              document.body.classList.add('is-scrolling');
-            });
-          }
-          if (androidScrollIdleTimer) clearTimeout(androidScrollIdleTimer);
-          androidScrollIdleTimer = setTimeout(() => {
-            androidScrollIdleTimer = null;
-            document.body.classList.remove('is-scrolling');
-          }, 150);
+          if (document.documentElement.classList.contains('is-native-android') ||
+              document.body.classList.contains('is-native-android')) markListScrolling();
         }
 
         const plDetailListEl = $('playlist-detail-tracks');
@@ -680,7 +690,6 @@
           fan.classList.toggle('is-open', willOpen);
           libraryHeader.classList.toggle('lib-fan-open', willOpen);
           if (trig) trig.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
-          try { if (navigator.vibrate) navigator.vibrate(7); } catch {}
         });
         on('btn-lib-locate', (e) => {
           e.stopPropagation();
@@ -3688,6 +3697,12 @@
               : '已切换为经典冰蓝高亮'
           );
         };
+        on('btn-diy-haptics', () => {
+          state.diy.buttonHaptics = state.diy.buttonHaptics === false;
+          syncHapticsButton();
+          triggerHaptic();
+          saveAppState();
+        });
         on('btn-diy-dynamic-accent', async () => {
           const cur = typeof getGlobalAccentMode === 'function' ? getGlobalAccentMode(state.diy) : 'glass';
           const next = cur === 'glass' ? 'cover' : cur === 'cover' ? 'ice' : 'glass';

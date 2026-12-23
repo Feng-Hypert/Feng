@@ -8076,6 +8076,10 @@
               <button type="button" data-accent-mode="cover" class="diy-accent-mode-btn py-2 px-2 rounded-xl text-xs font-medium bg-white/8 text-white/70 border border-transparent transition">跟随封面</button>
               <button type="button" data-accent-mode="ice" class="diy-accent-mode-btn py-2 px-2 rounded-xl text-xs font-medium bg-white/8 text-white/70 border border-transparent transition">经典冰蓝</button>
             </div>
+            <button id="btn-diy-haptics" type="button" role="switch" aria-checked="true" aria-label="按键震动" class="w-full flex items-center justify-between gap-3 pt-2.5 border-t border-white/10 text-left active:opacity-80 transition">
+              <span class="text-sm font-semibold text-white">按键震动</span>
+              <span id="diy-haptics-pill" class="px-2.5 py-1 rounded-full text-[10.5px] font-semibold fg-accent-pill">已开启</span>
+            </button>
           </div>
         </div>
 
@@ -10129,6 +10133,27 @@
         }
       };
 
+      // Native controls respect the system touch-feedback setting. Durations are for web fallback.
+      let lastHapticAt = -Infinity;
+      function triggerHaptic(ms = 8) {
+        const now = performance.now();
+        if (document.hidden || state.diy.buttonHaptics === false || now - lastHapticAt < 40) return;
+        lastHapticAt = now;
+        const kind = ms <= 6 ? 'selection' : ms >= 12 ? 'impact' : 'tap';
+        try {
+          if (typeof window.FengAndroidBridge?.performHaptic === 'function') {
+            window.FengAndroidBridge.performHaptic(kind);
+            return;
+          }
+          const handler = window.webkit?.messageHandlers?.fengHaptic;
+          if (handler) {
+            handler.postMessage(kind);
+            return;
+          }
+        } catch {}
+        try { navigator.vibrate?.(ms); } catch {}
+      }
+
       // Optional capability bridge — disabled in local-only builds.
       const OnlineBridge = { enabled: false };
       function hasOnlineSources() {
@@ -10733,6 +10758,7 @@
           landscapeStageLyrics: true,
           accentMode: 'glass', // 'glass' (default preferred) | 'cover' | 'ice'
           dynamicAccent: false,
+          buttonHaptics: true,
           orientationMode: 'auto', // 'auto' | 'portrait' | 'landscape'
           playerDim: 45,
           playerBlur: 8,
@@ -11004,6 +11030,7 @@
             accentMode: (state.diy.accentMode === 'glass' || state.diy.accentMode === 'cover' || state.diy.accentMode === 'ice')
               ? state.diy.accentMode
               : (typeof state.diy.dynamicAccent === 'boolean' ? (state.diy.dynamicAccent ? 'cover' : 'ice') : 'glass'),
+            buttonHaptics: state.diy.buttonHaptics !== false,
             dynamicAccent: state.diy.accentMode === 'cover' || (!state.diy.accentMode && state.diy.dynamicAccent === true),
             orientationMode: state.diy.orientationMode || 'auto',
             lyricFontSize: state.diy.lyricFontSize,
@@ -14400,8 +14427,9 @@
         // After a full cycle, keep currentId in history and make sure it can re-enter after the rest
         state.shuffleBag = currentId && q.includes(currentId) ? [...fresh, currentId] : fresh;
         // Trim played history to avoid unbounded growth while preserving playPrev()
-        if (state.shuffleBagPlayed.length > 120) {
-          state.shuffleBagPlayed = state.shuffleBagPlayed.slice(-120);
+        const keep = Math.max(120, q.length);
+        if (state.shuffleBagPlayed.length > keep) {
+          state.shuffleBagPlayed = state.shuffleBagPlayed.slice(-keep);
         }
       }
 
@@ -14454,21 +14482,30 @@
         state.shuffleBagSignature = q.join(',');
       }
 
-      function recordManualTrackInShuffleBag(trackId) {
-        if (!trackId) return;
-        syncShuffleBag(trackId);
-        state.shuffleBag = state.shuffleBag.filter((id) => id !== trackId);
-        if (state.shuffleBagPlayed[state.shuffleBagPlayed.length - 1] !== trackId) {
-          state.shuffleBagPlayed.push(trackId);
-          const maxPlayedKeep = Math.max(200, (state.queue || []).length * 2);
-          if (state.shuffleBagPlayed.length > maxPlayedKeep) {
-            state.shuffleBagPlayed = state.shuffleBagPlayed.slice(-maxPlayedKeep);
-          }
-        }
+      function seekShuffleOrder(trackId, order = getEffectiveQueueOrder()) {
+        const index = order.indexOf(trackId);
+        if (index < 0) return;
+        state.shuffleBagPlayed = order.slice(0, index + 1);
+        state.shuffleBag = order.slice(index + 1);
+        state.shuffleBagSignature = state.queue.join(',');
       }
 
       function setPlaybackQueue(ids, context = null, options = {}) {
         const cleanIds = [...new Set((ids || []).filter(Boolean))];
+        // Selecting a row of the same playlist should not start a new shuffle cycle.
+        if (options.currentId && !options.startShuffled && !options.playMode &&
+            state.playMode === 'shuffle' && context?.type === 'playlist' && context.id &&
+            state.queueContext?.type === 'playlist' && state.queueContext.id === context.id &&
+            cleanIds.length === state.queue.length && cleanIds.includes(options.currentId)) {
+          const members = new Set(state.queue);
+          if (cleanIds.every(id => members.has(id))) {
+            seekShuffleOrder(options.currentId);
+            state.queue = cleanIds;
+            state.shuffleBagSignature = cleanIds.join(',');
+            state.queueContext.label = context.label || '';
+            return options.currentId;
+          }
+        }
         state.queue = cleanIds;
         if (context && typeof context === 'object') {
           state.queueContext = {
@@ -14526,6 +14563,15 @@
         }
       }
 
+      // Native gapless playback can preload the next cycle before the last row finishes.
+      function completedShuffleOrder() {
+        const count = state.queue.length;
+        if (!count || state.shuffleBag.length !== count ||
+            state.shuffleBag[count - 1] !== state.currentTrackId) return null;
+        const cycle = state.shuffleBagPlayed.slice(-count);
+        return cycle[count - 1] === state.currentTrackId && new Set(cycle).size === count ? cycle : null;
+      }
+
       // Returns queue IDs in actual upcoming playback order (WYSIWYG in Queue Drawer)
       function getEffectiveQueueOrder() {
         if (state.playMode !== 'shuffle' || state.queue.length <= 1) {
@@ -14542,6 +14588,8 @@
             result.push(id);
           }
         };
+        const finished = completedShuffleOrder();
+        if (finished) return finished;
         // Only show played tracks that are NOT already scheduled in the upcoming shuffleBag
         // (guarantees every upcoming track—including Cycle 2 & Play Next—appears right after curId!)
         const upcomingSet = new Set((state.shuffleBag || []).filter((id) => id !== curId && qSet.has(id)));
@@ -14654,6 +14702,8 @@
         await quickManualFadeOutIfNeeded();
         if (state.playMode === 'shuffle' && state.queue.length > 1) {
           syncShuffleBag(state.currentTrackId);
+          // Going back cancels the preload, so Next returns to this same last row.
+          if (completedShuffleOrder()) state.shuffleBag = [];
           // Pop current track back onto front of shuffleBag so clicking Next returns to it
           while (state.shuffleBagPlayed.length > 1) {
             const cur = state.shuffleBagPlayed.pop();
@@ -14814,6 +14864,7 @@
       }
 
       window.__fengSwitchTab = (tabName) => {
+        triggerHaptic(6);
         const wasCollapsed = Boolean(state.dockCollapsed);
         if (wasCollapsed) {
           state.dockCollapsed = false;
@@ -15183,9 +15234,7 @@
           if (ready !== wasReady) {
             wasReady = ready;
             pill.classList.toggle('is-ready', ready);
-            if (ready && navigator.vibrate) {
-              try { navigator.vibrate(10); } catch {}
-            }
+            if (ready) triggerHaptic(10);
           }
         }, { passive: true });
 
@@ -15562,7 +15611,7 @@
         const triggerLongPress = (tid) => {
           if (!tid || isEditingNow()) return;
           container._suppressClickUntil = Date.now() + 380;
-          try { if (navigator.vibrate) navigator.vibrate(14); } catch {}
+          triggerHaptic(14);
           const curMode = container._songGestureMode || mode;
           if (curMode === 'playlist') {
             enterPlaylistMultiSelectMode(tid);
@@ -16079,16 +16128,20 @@
         container.innerHTML = '';
       }
 
+      function markListScrolling() {
+        if (!libVirtualState.scrollIdleTimer) document.body.classList.add('is-scrolling-list');
+        else clearTimeout(libVirtualState.scrollIdleTimer);
+        libVirtualState.scrollIdleTimer = setTimeout(() => {
+          libVirtualState.scrollIdleTimer = 0;
+          document.body.classList.remove('is-scrolling-list');
+        }, 180);
+      }
+
       function ensureLibVirtualScrollBound(container) {
         if (!container || libVirtualState.bound) return;
         libVirtualState.bound = true;
         container.addEventListener('scroll', () => {
-          document.body.classList.add('is-scrolling-list');
-          if (libVirtualState.scrollIdleTimer) clearTimeout(libVirtualState.scrollIdleTimer);
-          libVirtualState.scrollIdleTimer = setTimeout(() => {
-            libVirtualState.scrollIdleTimer = 0;
-            document.body.classList.remove('is-scrolling-list');
-          }, 180);
+          markListScrolling();
 
           if (!libVirtualState.active || libVirtualState.renderedCount >= libVirtualState.items.length) return;
           if (libVirtualState.rafId) return;
@@ -16348,7 +16401,7 @@
           card.style.transform = 'scale(1.025)';
           card.style.boxShadow = '0 14px 36px rgba(56, 189, 248, 0.30)';
           card.classList.add('ring-2', 'ring-sky-400/80');
-          try { if (navigator.vibrate) navigator.vibrate(12); } catch {}
+          triggerHaptic(12);
           window.addEventListener('touchmove', onMove, { passive: false });
           window.addEventListener('touchend', onEnd, { passive: true });
           window.addEventListener('touchcancel', onCancel, { passive: true });
@@ -17320,7 +17373,7 @@
 
       async function playCanvasCardDirect(card) {
         if (!card || !card.trackIds || !card.trackIds.length) return;
-        try { if (navigator.vibrate) navigator.vibrate(10); } catch {}
+        triggerHaptic(10);
         if (card.kind === 'song') {
           const pl = card.playlistId ? findPlaylistById(card.playlistId) : null;
           if (pl && (pl.trackIds || []).length) {
@@ -18255,7 +18308,7 @@
                 canvasScroll.longPressTriggered = true;
                 canvasScroll.scrubbed = true;
                 if (targetCard.kind === 'album' || targetCard.kind === 'artist') {
-                  try { if (navigator.vibrate) navigator.vibrate(14); } catch {}
+                  triggerHaptic(14);
                   openCanvasPopupSheet(targetCard.kind, targetCard.name);
                 } else {
                   playCanvasCardDirect(targetCard);
@@ -18754,7 +18807,7 @@
       }
 
       function cfHaptic(ms = 6) {
-        try { if (navigator.vibrate) navigator.vibrate(ms); } catch {}
+        triggerHaptic(ms);
       }
 
       function cfClampPos(p) {
@@ -30017,7 +30070,14 @@
         }
       }
 
+      function syncHapticsButton() {
+        const enabled = state.diy.buttonHaptics !== false;
+        $('btn-diy-haptics').setAttribute('aria-checked', String(enabled));
+        $('diy-haptics-pill').textContent = enabled ? '已开启' : '已关闭';
+      }
+
       function applyDiySettings() {
+        syncHapticsButton();
         const d = state.diy;
         const orientMode = d.orientationMode || 'auto';
         document.querySelectorAll('.diy-orient-btn').forEach((btn) => {
@@ -30309,7 +30369,7 @@
         const next = LIB_LOGO_STYLES[(LIB_LOGO_STYLES.indexOf(cur) + 1) % LIB_LOGO_STYLES.length];
         if (state.diy) state.diy.libLogoStyle = next;
         applyLibraryLogoStyle(true);
-        try { if (navigator.vibrate) navigator.vibrate(10); } catch {}
+        triggerHaptic(10);
         saveAppState();
       }
 
@@ -31647,7 +31707,11 @@
             if (!drag || (event && event.pointerId !== drag.id)) return;
             const id = drag.id;
             drag = null;
-            if (grip.hasPointerCapture(id)) grip.releasePointerCapture(id);
+            window.removeEventListener('pointermove', onMove, true);
+            window.removeEventListener('pointerup', end, true);
+            window.removeEventListener('pointercancel', end, true);
+            window.removeEventListener('blur', reset);
+            try { if (grip.hasPointerCapture(id)) grip.releasePointerCapture(id); } catch {}
           };
           const reset = () => {
             end();
@@ -31655,17 +31719,23 @@
             sheet.style.removeProperty('transform');
           };
           grip.addEventListener('pointerdown', e => {
-            if (drag || !e.isPrimary || e.button !== 0) return;
+            if (!e.isPrimary || e.button !== 0) return;
+            if (drag) end();
             const rect = grip.getBoundingClientRect();
             drag = { id: e.pointerId, dx: rect.left + rect.width / 2 - e.clientX, dy: rect.top + rect.height / 2 - e.clientY };
-            grip.setPointerCapture(e.pointerId);
+            try { grip.setPointerCapture(e.pointerId); } catch {}
+            window.addEventListener('pointermove', onMove, true);
+            window.addEventListener('pointerup', end, true);
+            window.addEventListener('pointercancel', end, true);
+            window.addEventListener('blur', reset);
           });
-          grip.addEventListener('pointermove', e => {
+          const onMove = e => {
             if (!drag || drag.id !== e.pointerId) return;
+            if (e.pointerType === 'mouse' && !e.buttons) return end(e);
             sheet.classList.add('sheet-moving');
             move(e.clientX + drag.dx, e.clientY + drag.dy);
-          });
-          for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) grip.addEventListener(type, end);
+          };
+          grip.addEventListener('lostpointercapture', end);
           grip.addEventListener('dblclick', reset);
           grip.addEventListener('keydown', e => {
             if (['Home', 'Enter', ' '].includes(e.key)) {
@@ -32721,7 +32791,7 @@
           draggedJustNow = true;
           wrap.classList.add('queue-dragging-item');
           container.style.touchAction = 'none';
-          if (navigator.vibrate) try { navigator.vibrate(15); } catch {}
+          triggerHaptic(15);
           runAutoScroll();
         };
         const finishDrag = () => {
@@ -32738,10 +32808,7 @@
             const suffix = _queueRenderItems.slice(_queueWinEnd).map((t) => t.id);
             const mergedIds = [...new Set([...prefix, ...domIds, ...suffix])];
             if (state.playMode === 'shuffle' && state.currentTrackId && mergedIds.includes(state.currentTrackId)) {
-              const curPos = mergedIds.indexOf(state.currentTrackId);
-              state.shuffleBagPlayed = mergedIds.slice(0, curPos + 1);
-              state.shuffleBag = mergedIds.slice(curPos + 1);
-              state.shuffleBagSignature = state.queue.join(',');
+              seekShuffleOrder(state.currentTrackId, mergedIds);
             } else {
               state.queue = mergedIds;
             }
@@ -32960,7 +33027,7 @@
           }
           const targetId = row.dataset.queueId;
           if (!targetId) return;
-          if (state.playMode === 'shuffle') recordManualTrackInShuffleBag(targetId);
+          if (state.playMode === 'shuffle') seekShuffleOrder(targetId);
           loadTrack(targetId, true);
           saveAppState();
         });
@@ -34722,7 +34789,8 @@
             if (drag.index >= 0) buttons[drag.index]?.classList.remove('glass-preview');
             buttons[bestIdx].classList.add('glass-preview');
             if (drag.index >= 0 && drag.moved) {
-              try { if (navigator.vibrate) navigator.vibrate(4); } catch {}
+              triggerHaptic(4);
+              drag.ticked = true;
             }
             drag.index = bestIdx;
           }
@@ -34793,7 +34861,7 @@
               }
             }
           }
-          const { index, items } = drag;
+          const { index, items, fromPill, moved, ticked } = drag;
           const target = buttons[index] || buttons[0];
           rail.classList.remove('is-tracking');
           rail.classList.add('is-settling');
@@ -34805,7 +34873,12 @@
           releaseTimer = setTimeout(() => rail.classList.remove('is-settling'), 240);
           if (commit && target) {
             suppressClickUntil = performance.now() + 360;
-            target.click();
+            if (!ticked) triggerHaptic(6);
+            if (moved && rail.id === 'bottom-tab-dock-pill' && state.dockCollapsed) {
+              state.dockCollapsed = false;
+              syncNativeDockState();
+            }
+            if (!fromPill || moved) target.click();
           } else {
             suppressClickUntil = performance.now() + 220;
           }
@@ -34822,6 +34895,13 @@
         rail.addEventListener('pointerdown', ev => {
           if (!ev.isPrimary || (ev.button != null && ev.button !== 0)) return;
           if (drag) finish(null);
+          // In landscape the dock can be flagged collapsed while all tabs are still visible.
+          const fromPill = rail.id === 'bottom-tab-dock-pill' && state.dockCollapsed &&
+            buttons.some(button => !button.offsetWidth);
+          if (fromPill) {
+            state.dockCollapsed = false;
+            syncNativeDockState();
+          }
           if (buttons.some(b => !b.offsetWidth || !b.offsetHeight)) return;
           const first = buttons[0];
           const vertical = buttons.length > 1 && buttons[1].offsetTop > first.offsetTop + first.offsetHeight / 2;
@@ -34861,7 +34941,8 @@
             vertical,
             items,
             origin,
-            grabOffset: origin - items[startIdx].center,
+            fromPill,
+            grabOffset: fromPill ? 0 : origin - items[startIdx].center,
             moved: false,
             index: -1
           };
@@ -34904,6 +34985,15 @@
         bindGlassSelector('.stats-tab-btn');
         bindGlassSelector('.dock-nav-btn');
         bindSheetGrips();
+        // One delegated listener also covers dynamically rendered buttons. Glass gestures
+        // commit via an untrusted click and supply their own feedback at selection time.
+        document.addEventListener('click', ev => {
+          if (!ev.isTrusted) return;
+          const button = ev.target.closest?.('button, [role="button"], .queue-row, .song-row');
+          if (!button || button.matches(':disabled, [aria-disabled="true"], .sheet-grip, #btn-diy-haptics')) return;
+          if (ev.detail && button.closest('.glass-selector')) return;
+          triggerHaptic();
+        }, true);
         enforceNativeBridgeVisibility();
         document.querySelectorAll('.dock-nav-btn').forEach((btn) => {
           on(btn, 'click', () => {
@@ -34951,7 +35041,7 @@
 
           let scrollRafPending = false;
           on(el, 'scroll', () => {
-            markAndroidFastScrolling();
+            if (scrollId !== 'library-list-container' || !libVirtualState.bound) markAndroidFastScrolling();
             if (scrollRafPending) return;
             scrollRafPending = true;
             requestAnimationFrame(() => {
@@ -35301,22 +35391,9 @@
         on('btn-playlist-back-compact', () => {
           switchView('playlists');
         });
-        let androidScrollIdleTimer = null;
-        let androidScrollRaf = false;
         function markAndroidFastScrolling() {
-          if (!document.body.classList.contains('is-native-android') && !document.documentElement.classList.contains('is-native-android')) return;
-          if (!androidScrollRaf) {
-            androidScrollRaf = true;
-            requestAnimationFrame(() => {
-              androidScrollRaf = false;
-              document.body.classList.add('is-scrolling');
-            });
-          }
-          if (androidScrollIdleTimer) clearTimeout(androidScrollIdleTimer);
-          androidScrollIdleTimer = setTimeout(() => {
-            androidScrollIdleTimer = null;
-            document.body.classList.remove('is-scrolling');
-          }, 150);
+          if (document.documentElement.classList.contains('is-native-android') ||
+              document.body.classList.contains('is-native-android')) markListScrolling();
         }
 
         const plDetailListEl = $('playlist-detail-tracks');
@@ -35352,7 +35429,6 @@
           fan.classList.toggle('is-open', willOpen);
           libraryHeader.classList.toggle('lib-fan-open', willOpen);
           if (trig) trig.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
-          try { if (navigator.vibrate) navigator.vibrate(7); } catch {}
         });
         on('btn-lib-locate', (e) => {
           e.stopPropagation();
@@ -38360,6 +38436,12 @@
               : '已切换为经典冰蓝高亮'
           );
         };
+        on('btn-diy-haptics', () => {
+          state.diy.buttonHaptics = state.diy.buttonHaptics === false;
+          syncHapticsButton();
+          triggerHaptic();
+          saveAppState();
+        });
         on('btn-diy-dynamic-accent', async () => {
           const cur = typeof getGlobalAccentMode === 'function' ? getGlobalAccentMode(state.diy) : 'glass';
           const next = cur === 'glass' ? 'cover' : cur === 'cover' ? 'ice' : 'glass';

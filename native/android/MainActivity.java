@@ -1627,6 +1627,19 @@ public class MainActivity extends BridgeActivity {
 
     private class FengFolderJsBridge {
         @JavascriptInterface
+        public void performHaptic(String kind) {
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed() || getBridge() == null) return;
+                WebView view = getBridge().getWebView();
+                if (view == null || !view.isShown() || !view.hasWindowFocus()) return;
+                int effect = "selection".equals(kind) ? android.view.HapticFeedbackConstants.CLOCK_TICK
+                        : "impact".equals(kind) ? android.view.HapticFeedbackConstants.LONG_PRESS
+                        : android.view.HapticFeedbackConstants.KEYBOARD_TAP;
+                view.performHapticFeedback(effect);
+            });
+        }
+
+        @JavascriptInterface
         public void setOrientationMode(String mode) {
             runOnUiThread(() -> {
                 try {

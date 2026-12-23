@@ -3079,8 +3079,9 @@
         // After a full cycle, keep currentId in history and make sure it can re-enter after the rest
         state.shuffleBag = currentId && q.includes(currentId) ? [...fresh, currentId] : fresh;
         // Trim played history to avoid unbounded growth while preserving playPrev()
-        if (state.shuffleBagPlayed.length > 120) {
-          state.shuffleBagPlayed = state.shuffleBagPlayed.slice(-120);
+        const keep = Math.max(120, q.length);
+        if (state.shuffleBagPlayed.length > keep) {
+          state.shuffleBagPlayed = state.shuffleBagPlayed.slice(-keep);
         }
       }
 
@@ -3133,21 +3134,30 @@
         state.shuffleBagSignature = q.join(',');
       }
 
-      function recordManualTrackInShuffleBag(trackId) {
-        if (!trackId) return;
-        syncShuffleBag(trackId);
-        state.shuffleBag = state.shuffleBag.filter((id) => id !== trackId);
-        if (state.shuffleBagPlayed[state.shuffleBagPlayed.length - 1] !== trackId) {
-          state.shuffleBagPlayed.push(trackId);
-          const maxPlayedKeep = Math.max(200, (state.queue || []).length * 2);
-          if (state.shuffleBagPlayed.length > maxPlayedKeep) {
-            state.shuffleBagPlayed = state.shuffleBagPlayed.slice(-maxPlayedKeep);
-          }
-        }
+      function seekShuffleOrder(trackId, order = getEffectiveQueueOrder()) {
+        const index = order.indexOf(trackId);
+        if (index < 0) return;
+        state.shuffleBagPlayed = order.slice(0, index + 1);
+        state.shuffleBag = order.slice(index + 1);
+        state.shuffleBagSignature = state.queue.join(',');
       }
 
       function setPlaybackQueue(ids, context = null, options = {}) {
         const cleanIds = [...new Set((ids || []).filter(Boolean))];
+        // Selecting a row of the same playlist should not start a new shuffle cycle.
+        if (options.currentId && !options.startShuffled && !options.playMode &&
+            state.playMode === 'shuffle' && context?.type === 'playlist' && context.id &&
+            state.queueContext?.type === 'playlist' && state.queueContext.id === context.id &&
+            cleanIds.length === state.queue.length && cleanIds.includes(options.currentId)) {
+          const members = new Set(state.queue);
+          if (cleanIds.every(id => members.has(id))) {
+            seekShuffleOrder(options.currentId);
+            state.queue = cleanIds;
+            state.shuffleBagSignature = cleanIds.join(',');
+            state.queueContext.label = context.label || '';
+            return options.currentId;
+          }
+        }
         state.queue = cleanIds;
         if (context && typeof context === 'object') {
           state.queueContext = {
@@ -3205,6 +3215,15 @@
         }
       }
 
+      // Native gapless playback can preload the next cycle before the last row finishes.
+      function completedShuffleOrder() {
+        const count = state.queue.length;
+        if (!count || state.shuffleBag.length !== count ||
+            state.shuffleBag[count - 1] !== state.currentTrackId) return null;
+        const cycle = state.shuffleBagPlayed.slice(-count);
+        return cycle[count - 1] === state.currentTrackId && new Set(cycle).size === count ? cycle : null;
+      }
+
       // Returns queue IDs in actual upcoming playback order (WYSIWYG in Queue Drawer)
       function getEffectiveQueueOrder() {
         if (state.playMode !== 'shuffle' || state.queue.length <= 1) {
@@ -3221,6 +3240,8 @@
             result.push(id);
           }
         };
+        const finished = completedShuffleOrder();
+        if (finished) return finished;
         // Only show played tracks that are NOT already scheduled in the upcoming shuffleBag
         // (guarantees every upcoming track—including Cycle 2 & Play Next—appears right after curId!)
         const upcomingSet = new Set((state.shuffleBag || []).filter((id) => id !== curId && qSet.has(id)));
@@ -3333,6 +3354,8 @@
         await quickManualFadeOutIfNeeded();
         if (state.playMode === 'shuffle' && state.queue.length > 1) {
           syncShuffleBag(state.currentTrackId);
+          // Going back cancels the preload, so Next returns to this same last row.
+          if (completedShuffleOrder()) state.shuffleBag = [];
           // Pop current track back onto front of shuffleBag so clicking Next returns to it
           while (state.shuffleBagPlayed.length > 1) {
             const cur = state.shuffleBagPlayed.pop();
@@ -3493,6 +3516,7 @@
       }
 
       window.__fengSwitchTab = (tabName) => {
+        triggerHaptic(6);
         const wasCollapsed = Boolean(state.dockCollapsed);
         if (wasCollapsed) {
           state.dockCollapsed = false;
@@ -3862,9 +3886,7 @@
           if (ready !== wasReady) {
             wasReady = ready;
             pill.classList.toggle('is-ready', ready);
-            if (ready && navigator.vibrate) {
-              try { navigator.vibrate(10); } catch {}
-            }
+            if (ready) triggerHaptic(10);
           }
         }, { passive: true });
 

@@ -2129,7 +2129,14 @@
         }
       }
 
+      function syncHapticsButton() {
+        const enabled = state.diy.buttonHaptics !== false;
+        $('btn-diy-haptics').setAttribute('aria-checked', String(enabled));
+        $('diy-haptics-pill').textContent = enabled ? '已开启' : '已关闭';
+      }
+
       function applyDiySettings() {
+        syncHapticsButton();
         const d = state.diy;
         const orientMode = d.orientationMode || 'auto';
         document.querySelectorAll('.diy-orient-btn').forEach((btn) => {
@@ -2421,7 +2428,7 @@
         const next = LIB_LOGO_STYLES[(LIB_LOGO_STYLES.indexOf(cur) + 1) % LIB_LOGO_STYLES.length];
         if (state.diy) state.diy.libLogoStyle = next;
         applyLibraryLogoStyle(true);
-        try { if (navigator.vibrate) navigator.vibrate(10); } catch {}
+        triggerHaptic(10);
         saveAppState();
       }
 
@@ -3759,7 +3766,11 @@
             if (!drag || (event && event.pointerId !== drag.id)) return;
             const id = drag.id;
             drag = null;
-            if (grip.hasPointerCapture(id)) grip.releasePointerCapture(id);
+            window.removeEventListener('pointermove', onMove, true);
+            window.removeEventListener('pointerup', end, true);
+            window.removeEventListener('pointercancel', end, true);
+            window.removeEventListener('blur', reset);
+            try { if (grip.hasPointerCapture(id)) grip.releasePointerCapture(id); } catch {}
           };
           const reset = () => {
             end();
@@ -3767,17 +3778,23 @@
             sheet.style.removeProperty('transform');
           };
           grip.addEventListener('pointerdown', e => {
-            if (drag || !e.isPrimary || e.button !== 0) return;
+            if (!e.isPrimary || e.button !== 0) return;
+            if (drag) end();
             const rect = grip.getBoundingClientRect();
             drag = { id: e.pointerId, dx: rect.left + rect.width / 2 - e.clientX, dy: rect.top + rect.height / 2 - e.clientY };
-            grip.setPointerCapture(e.pointerId);
+            try { grip.setPointerCapture(e.pointerId); } catch {}
+            window.addEventListener('pointermove', onMove, true);
+            window.addEventListener('pointerup', end, true);
+            window.addEventListener('pointercancel', end, true);
+            window.addEventListener('blur', reset);
           });
-          grip.addEventListener('pointermove', e => {
+          const onMove = e => {
             if (!drag || drag.id !== e.pointerId) return;
+            if (e.pointerType === 'mouse' && !e.buttons) return end(e);
             sheet.classList.add('sheet-moving');
             move(e.clientX + drag.dx, e.clientY + drag.dy);
-          });
-          for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) grip.addEventListener(type, end);
+          };
+          grip.addEventListener('lostpointercapture', end);
           grip.addEventListener('dblclick', reset);
           grip.addEventListener('keydown', e => {
             if (['Home', 'Enter', ' '].includes(e.key)) {
@@ -4833,7 +4850,7 @@
           draggedJustNow = true;
           wrap.classList.add('queue-dragging-item');
           container.style.touchAction = 'none';
-          if (navigator.vibrate) try { navigator.vibrate(15); } catch {}
+          triggerHaptic(15);
           runAutoScroll();
         };
         const finishDrag = () => {
@@ -4850,10 +4867,7 @@
             const suffix = _queueRenderItems.slice(_queueWinEnd).map((t) => t.id);
             const mergedIds = [...new Set([...prefix, ...domIds, ...suffix])];
             if (state.playMode === 'shuffle' && state.currentTrackId && mergedIds.includes(state.currentTrackId)) {
-              const curPos = mergedIds.indexOf(state.currentTrackId);
-              state.shuffleBagPlayed = mergedIds.slice(0, curPos + 1);
-              state.shuffleBag = mergedIds.slice(curPos + 1);
-              state.shuffleBagSignature = state.queue.join(',');
+              seekShuffleOrder(state.currentTrackId, mergedIds);
             } else {
               state.queue = mergedIds;
             }
@@ -5072,7 +5086,7 @@
           }
           const targetId = row.dataset.queueId;
           if (!targetId) return;
-          if (state.playMode === 'shuffle') recordManualTrackInShuffleBag(targetId);
+          if (state.playMode === 'shuffle') seekShuffleOrder(targetId);
           loadTrack(targetId, true);
           saveAppState();
         });

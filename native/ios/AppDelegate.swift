@@ -1413,6 +1413,7 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
             ucc.add(self, name: "fengMedia")
             ucc.add(self, name: "fengAudio")
             ucc.add(self, name: "fengDock")
+            ucc.add(self, name: "fengHaptic")
             ucc.add(self, name: "fengFolder")
             ucc.add(self, name: "fengExport")
             ucc.add(self, name: "fengSecret")
@@ -3286,6 +3287,18 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
     }
 
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+        if message.name == "fengHaptic" {
+            guard message.frameInfo.isMainFrame, let kind = message.body as? String else { return }
+            DispatchQueue.main.async {
+                guard UIApplication.shared.applicationState == .active else { return }
+                if kind == "selection" {
+                    UISelectionFeedbackGenerator().selectionChanged()
+                } else {
+                    UIImpactFeedbackGenerator(style: kind == "impact" ? .medium : .light).impactOccurred()
+                }
+            }
+            return
+        }
         if message.name == "fengMedia" {
             DispatchQueue.main.async { [weak self] in
                 self?.updateNowPlayingInfo()
