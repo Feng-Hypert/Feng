@@ -343,6 +343,7 @@
         const triggerLongPress = (tid) => {
           if (!tid || isEditingNow()) return;
           container._suppressClickUntil = Date.now() + 380;
+          suppressNextClickHaptic(420);
           triggerHaptic(14);
           const curMode = container._songGestureMode || mode;
           if (curMode === 'playlist') {
@@ -1133,6 +1134,7 @@
           card.style.transform = 'scale(1.025)';
           card.style.boxShadow = '0 14px 36px rgba(56, 189, 248, 0.30)';
           card.classList.add('ring-2', 'ring-sky-400/80');
+          suppressNextClickHaptic(420);
           triggerHaptic(12);
           window.addEventListener('touchmove', onMove, { passive: false });
           window.addEventListener('touchend', onEnd, { passive: true });
@@ -1769,12 +1771,16 @@
         const cardEl = wrap._cardEl;
         cardEl._canvasCard = card;
         cardEl._canvasWrap = wrap;
+        const isPlaying = isCanvasCardPlaying(card);
         const isLocated = Boolean(canvasSearchState.locatedKey && card.key === canvasSearchState.locatedKey);
-        cardEl.className = 'canvas-card' + (card.isFav ? ' fav-gold-ring' : '') + (isCanvasCardPlaying(card) ? ' canvas-card-playing' : '') + (isLocated ? ' canvas-card-located' : '');
+        cardEl.className = 'canvas-card' + (card.isFav ? ' fav-gold-ring' : '') + (isPlaying ? ' canvas-card-playing' : '') + (isLocated ? ' canvas-card-located' : '');
+        wrap.classList.toggle('is-playing-wrap', isPlaying);
+        wrap.classList.toggle('is-located-wrap', isLocated);
         wrap.classList.remove('is-flipping');
         if (wrap._imgEl.getAttribute('src') !== card.cover) {
           wrap._imgEl.setAttribute('src', card.cover);
         }
+        if (isLocated) applyCoverAuroraToCard(cardEl, card);
         wrap._titleEl.textContent = card.title || '';
         wrap._subEl.textContent = card.sub || '';
         wrap.style.width = `${item.w}px`;
@@ -2059,7 +2065,10 @@
         const inLib = state.activeView === 'library';
         if (inLib && state.libViewMode === 'canvas') {
           const ring = $('canvas-transport-progress-ring');
-          if (ring) ring.setAttribute('stroke-dashoffset', dashOffset);
+          if (ring) {
+            ring.setAttribute('stroke-dashoffset', dashOffset);
+            ring.style.opacity = clamped > 0.05 ? '1' : '0';
+          }
         }
         if (window.innerWidth > window.innerHeight && window.innerHeight <= 520) {
           const dockRing = $('dock-land-np-ring');
@@ -2098,7 +2107,9 @@
           canvas2D.fields[side].pool.forEach((wrap) => {
             const cardEl = wrap._cardEl;
             if (!cardEl || !cardEl._canvasCard) return;
-            cardEl.classList.toggle('canvas-card-playing', isCanvasCardPlaying(cardEl._canvasCard));
+            const isPlaying = isCanvasCardPlaying(cardEl._canvasCard);
+            cardEl.classList.toggle('canvas-card-playing', isPlaying);
+            wrap.classList.toggle('is-playing-wrap', isPlaying);
           });
         });
       }
@@ -3040,6 +3051,7 @@
                 canvasScroll.longPressTriggered = true;
                 canvasScroll.scrubbed = true;
                 if (targetCard.kind === 'album' || targetCard.kind === 'artist') {
+                  suppressNextClickHaptic(420);
                   triggerHaptic(14);
                   openCanvasPopupSheet(targetCard.kind, targetCard.name);
                 } else {
@@ -11487,7 +11499,7 @@
 
         grid.className = layout === 'list'
           ? 'pl-scroll-pad flex-1 overflow-y-auto no-scrollbar px-4 sm:px-6 pb-48 flex flex-col gap-2.5'
-          : `pl-scroll-pad flex-1 overflow-y-auto no-scrollbar px-4 sm:px-6 pb-48 grid ${gridColsClass} content-start`;
+          : `pl-scroll-pad flex-1 overflow-y-auto no-scrollbar px-4 sm:px-6 pb-48 grid ${gridColsClass} content-start auto-rows-max`;
 
         if (!activePlaylists.length) {
           if (isKgSrc && typeof OnlineBridge.renderEmptyCloudPlaylists === 'function') {
@@ -11506,10 +11518,11 @@
         const gridBtnSize = size === 'sm' ? 'w-6 h-6' : 'w-8 h-8';
         const gridIconSize = size === 'sm' ? 'w-3 h-3' : 'w-3.5 h-3.5';
 
+        const trackById = new Map(state.tracks.map((t) => [t.id, t]));
         grid.innerHTML = activePlaylists
           .map((pl) => {
             const validTracks = (pl.trackIds || [])
-              .map((id) => state.tracks.find((t) => t.id === id))
+              .map((id) => trackById.get(id))
               .filter(Boolean)
               .map(getTrackDisplay);
             const covers = validTracks.slice(0, 4).map((t) => t.cover);
@@ -11556,10 +11569,10 @@
                     </div>
                   </div>
                   <div class="flex items-center gap-1.5 shrink-0">
-                    <button data-pl-shuffle="${escapeHtml(pl.id)}" class="btn-pl-card-shuffle liquid-pill w-8 h-8 rounded-full flex items-center justify-center text-white/85 hover:text-white active:scale-90 transition" aria-label="随机播放">
+                    <button data-pl-shuffle="${escapeHtml(pl.id)}" class="btn-pl-card-shuffle bg-white/10 border border-white/15 hover:bg-white/18 w-8 h-8 rounded-full flex items-center justify-center text-white/85 hover:text-white active:scale-90 transition" aria-label="随机播放">
                       <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path stroke-linecap="round" stroke-linejoin="round" d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>
                     </button>
-                    <button data-pl-play="${escapeHtml(pl.id)}" class="btn-pl-card-play liquid-pill w-8 h-8 rounded-full flex items-center justify-center text-white hover:text-sky-200 active:scale-90 transition" aria-label="顺序播放">
+                    <button data-pl-play="${escapeHtml(pl.id)}" class="btn-pl-card-play bg-white/10 border border-white/15 hover:bg-white/18 w-8 h-8 rounded-full flex items-center justify-center text-white hover:text-sky-200 active:scale-90 transition" aria-label="顺序播放">
                       <svg class="w-3.5 h-3.5 translate-x-[0.5px]" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
                     </button>
                     <svg class="w-4 h-4 text-white/35 ml-0.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
@@ -11576,10 +11589,10 @@
                     <div class="flex items-center justify-center gap-1 mt-0.5">${plBadgeHtml}<span class="text-[10px] text-white/55 whitespace-nowrap tabular-nums">${trackCountNum} 首</span></div>
                   </div>
                   <div class="flex items-center justify-center gap-1.5 pt-0.5">
-                    <button data-pl-shuffle="${escapeHtml(pl.id)}" class="btn-pl-card-shuffle liquid-pill w-6 h-6 rounded-full flex items-center justify-center text-white/85 hover:text-white active:scale-90 transition" aria-label="随机播放">
+                    <button data-pl-shuffle="${escapeHtml(pl.id)}" class="btn-pl-card-shuffle bg-white/10 border border-white/15 hover:bg-white/18 w-6 h-6 rounded-full flex items-center justify-center text-white/85 hover:text-white active:scale-90 transition" aria-label="随机播放">
                       <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path stroke-linecap="round" stroke-linejoin="round" d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>
                     </button>
-                    <button data-pl-play="${escapeHtml(pl.id)}" class="btn-pl-card-play liquid-pill w-6 h-6 rounded-full flex items-center justify-center text-white hover:text-sky-200 active:scale-90 transition" aria-label="顺序播放">
+                    <button data-pl-play="${escapeHtml(pl.id)}" class="btn-pl-card-play bg-white/10 border border-white/15 hover:bg-white/18 w-6 h-6 rounded-full flex items-center justify-center text-white hover:text-sky-200 active:scale-90 transition" aria-label="顺序播放">
                       <svg class="w-3 h-3 translate-x-[0.5px]" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
                     </button>
                   </div>
@@ -11599,10 +11612,10 @@
                       <span class="text-[11px] text-white/60 whitespace-nowrap tabular-nums truncate">${trackCountNum} 首</span>
                     </div>
                     <div class="flex items-center gap-1 shrink-0">
-                      <button data-pl-shuffle="${escapeHtml(pl.id)}" class="btn-pl-card-shuffle liquid-pill ${mdBtnCls} rounded-full flex items-center justify-center text-white/85 hover:text-white active:scale-90 transition" aria-label="随机播放">
+                      <button data-pl-shuffle="${escapeHtml(pl.id)}" class="btn-pl-card-shuffle bg-white/10 border border-white/15 hover:bg-white/18 ${mdBtnCls} rounded-full flex items-center justify-center text-white/85 hover:text-white active:scale-90 transition" aria-label="随机播放">
                         <svg class="${mdIconCls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path stroke-linecap="round" stroke-linejoin="round" d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>
                       </button>
-                      <button data-pl-play="${escapeHtml(pl.id)}" class="btn-pl-card-play liquid-pill ${mdBtnCls} rounded-full flex items-center justify-center text-white hover:text-sky-200 active:scale-90 transition" aria-label="顺序播放">
+                      <button data-pl-play="${escapeHtml(pl.id)}" class="btn-pl-card-play bg-white/10 border border-white/15 hover:bg-white/18 ${mdBtnCls} rounded-full flex items-center justify-center text-white hover:text-sky-200 active:scale-90 transition" aria-label="顺序播放">
                         <svg class="${mdIconCls} translate-x-[0.5px]" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
                       </button>
                     </div>

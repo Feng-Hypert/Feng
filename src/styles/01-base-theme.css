@@ -346,7 +346,8 @@
       display: none !important;
     }
 
-    /* §11 Android fast-scroll flicker fix: only pause backdrop-filter on scrolling list cards, NEVER on fixed Dock/Mini-Player */
+    /* §11 Android fast-scroll flicker fix: flat unified translucent cards (zero per-card backdrop-filter), NEVER on fixed Dock/Mini-Player */
+    body.is-native-android .liquid-panel,
     body.is-native-android .song-card-glass,
     body.is-native-android .clear-liquid-card,
     body.is-native-android .kg-track-row,
@@ -585,7 +586,14 @@
       animation-play-state: paused !important;
     }
     #now-playing-modal.is-motion-poster:not(.is-lyrics-tab) > .full-bleed-bg {
-      display: none !important;
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.16s ease-out, visibility 0s linear 0.16s;
+    }
+    #now-playing-modal.is-motion-poster:not(.is-lyrics-tab) > .full-bleed-bg .aurora-orb-1,
+    #now-playing-modal.is-motion-poster:not(.is-lyrics-tab) > .full-bleed-bg .aurora-orb-2,
+    #now-playing-modal.is-motion-poster:not(.is-lyrics-tab) > .full-bleed-bg .aurora-orb-3 {
+      animation-play-state: paused !important;
     }
 
     .tabular-nums {
@@ -706,31 +714,10 @@
       transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 0.32s, backdrop-filter 0s linear 0.32s, -webkit-backdrop-filter 0s linear 0.32s !important;
     }
 
-    /* iOS 26 Clear Liquid Glass Surfaces (All Cards — single-pass composite) */
-    .liquid-panel {
-      background: linear-gradient(
-        165deg,
-        rgba(255, 255, 255, calc(var(--glass-alpha) * 0.48 + 0.02)) 0%,
-        rgba(255, 255, 255, calc(var(--glass-alpha) * 0.14)) 52%,
-        rgba(255, 255, 255, calc(var(--glass-alpha) * 0.28 + 0.01)) 100%
-      );
-      backdrop-filter: blur(4px) saturate(155%);
-      -webkit-backdrop-filter: blur(4px) saturate(155%);
-      border: 1px solid rgba(255, 255, 255, 0.24);
-      border-top-color: rgba(255, 255, 255, 0.50);
-      border-bottom-color: rgba(255, 255, 255, 0.16);
-      box-shadow:
-        inset 0 1px 0.5px rgba(255, 255, 255, 0.55),
-        inset 0 -0.8px 0.5px rgba(255, 255, 255, 0.18),
-        inset 0 0 14px rgba(255, 255, 255, 0.06),
-        0 8px 24px rgba(0, 0, 0, 0.18);
-      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.36);
-    }
-
-    /* High-FPS Liquid Glass for Song / Album / Artist Cards (zero per-card backdrop-filter readback during scroll) */
+    /* Unified High-FPS Card Surfaces (matches Library song-row cards — zero per-card backdrop-filter readback) */
+    .liquid-panel,
     .song-card-glass,
     .clear-liquid-card {
-      contain: layout style paint;
       background: linear-gradient(
         165deg,
         rgba(255, 255, 255, calc(var(--song-card-alpha) * 0.62 + 0.04)) 0%,
@@ -741,6 +728,13 @@
       border-top-color: rgba(255, 255, 255, 0.36);
       border-bottom-color: rgba(255, 255, 255, 0.10);
       box-shadow: 0 4px 14px rgba(0, 0, 0, 0.16);
+    }
+    .liquid-panel {
+      contain: layout style;
+    }
+    .song-card-glass,
+    .clear-liquid-card {
+      contain: layout style paint;
     }
 
     .liquid-pill {
@@ -2052,6 +2046,15 @@
     #sheet-playlist-layout > :nth-child(2) { flex-shrink: 0; }
     #playlist-layout-options, #playlist-recovery-list { overscroll-behavior: contain; }
 
+    /* Prevent CSS Grid track-collapse to 0px when overflow-y:auto grids have many rows (>50) */
+    #playlists-grid,
+    #albums-grid,
+    #artists-grid,
+    #kugou-playlists-grid {
+      grid-auto-rows: max-content;
+      align-content: start;
+    }
+
     .pl-swipe-wrap {
       position: relative;
       overflow: hidden;
@@ -2479,6 +2482,7 @@
       position: absolute;
       top: 0;
       left: 0;
+      z-index: 1;
       will-change: transform;
       perspective: 900px;
       -webkit-perspective: 900px;
@@ -2572,16 +2576,18 @@
       pointer-events: none;
       opacity: 0;
       visibility: hidden;
-      transition: opacity 0.48s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.48s ease;
+      transition: opacity 0.16s ease-out, visibility 0s linear 0.16s;
       overflow: hidden;
     }
     #now-playing-modal.is-motion-poster #np-motion-backdrop {
       opacity: 1;
       visibility: visible;
+      transition: opacity 0.16s ease-out, visibility 0s linear 0s;
     }
     #now-playing-modal.is-motion-poster.is-lyrics-tab #np-motion-backdrop {
       opacity: 0;
       visibility: hidden;
+      transition: opacity 0.18s ease-in, visibility 0s linear 0.18s;
     }
     #np-motion-media-box {
       position: absolute;

@@ -438,17 +438,45 @@
           // Ensure static cover & its matching edge extensions are visibly painted whenever video isn't on screen.
           if (imgEl) {
             imgEl.classList.remove('hidden');
-            const imgSrc = imgEl.getAttribute('src') || '';
-            if (imgSrc) setMotionEdgeFallbackImages(imgSrc, DEFAULT_APP_COVER);
-            if (imgEl.complete && imgEl.naturalWidth > 0) {
-              paintMotionEdgeCanvases(imgEl, false);
-            } else if (motionPosterState.edgeCanvasSource === 'video') {
-              clearMotionEdgeCanvases();
+            const matchedArt = motionPosterState.activeVideoUrl ? motionPosterState.activeMatchedArtUrl : '';
+            if (matchedArt && imgEl.getAttribute('src') !== matchedArt) {
+              const prevFallback = imgEl.getAttribute('src') || DEFAULT_APP_COVER;
+              imgEl.onload = () => {
+                if (imgEl.getAttribute('src') !== matchedArt || !imgEl.naturalWidth) return;
+                applyMotionMediaAspectClass(motionPosterState.activeAspectHint);
+                if (!$('np-motion-parallax-stage')?.classList.contains('has-video') && motionPosterState.edgeCanvasSource !== 'video') {
+                  paintMotionEdgeCanvases(imgEl, false);
+                }
+              };
+              imgEl.onerror = () => {
+                if (imgEl.getAttribute('src') !== prevFallback) {
+                  imgEl.onerror = null;
+                  imgEl.src = prevFallback;
+                }
+              };
+              imgEl.src = matchedArt;
             }
-          } else if (motionPosterState.edgeCanvasSource === 'video') {
+            const imgSrc = matchedArt || imgEl.getAttribute('src') || '';
+            if (imgSrc) setMotionEdgeFallbackImages(imgSrc, DEFAULT_APP_COVER);
+            // Keep already-painted video edge canvases when a matched video is temporarily hidden (avoids mismatched white edge flash!)
+            if (motionPosterState.edgeCanvasSource !== 'video' || !motionPosterState.activeVideoUrl) {
+              if (imgEl.complete && imgEl.naturalWidth > 0) {
+                paintMotionEdgeCanvases(imgEl, false);
+              } else if (motionPosterState.edgeCanvasSource === 'video') {
+                clearMotionEdgeCanvases();
+              }
+            }
+          } else if (motionPosterState.edgeCanvasSource === 'video' && !motionPosterState.activeVideoUrl) {
             clearMotionEdgeCanvases();
           }
         }
+      }
+
+      function pauseMotionPosterSoft() {
+        motionPosterState.primeSeq += 1;
+        motionPosterState.inFlightPrime = null;
+        motionPosterState.isPrimingFrame = false;
+        pauseMotionPosterVideo();
       }
 
       function markMotionVideoSurfaceDirty(pauseDecoder = true) {
@@ -494,17 +522,23 @@
         const wantPlay = Boolean(state.isPlaying);
         const needReload = Boolean(vidEl.error || !vidEl.getAttribute('src') || vidEl.readyState === 0);
         const needResumeReload = Boolean(opts.fromResume && vidEl.readyState < 2);
-        const alreadyClean = Boolean(
+        const surfaceClean = Boolean(
           !needReload &&
+          !needResumeReload &&
           !motionPosterState.videoSurfaceDirty &&
           vidEl.classList.contains('is-ready') &&
           $('np-motion-parallax-stage')?.classList.contains('has-video') &&
           vidEl.readyState >= 2 &&
-          vidEl.videoWidth > 0 &&
-          (!wantPlay || !vidEl.paused)
+          vidEl.videoWidth > 0
         );
-        if (alreadyClean) {
+        if (surfaceClean) {
           motionPosterState.inFlightPrime = null;
+          if (wantPlay && vidEl.paused) {
+            vidEl.muted = true;
+            vidEl.defaultMuted = true;
+            vidEl.playsInline = true;
+            vidEl.play().catch(() => {});
+          }
           return;
         }
 
@@ -1783,7 +1817,24 @@
               motionPosterState.activeMatchedArtUrl = artUrl;
               const fillEl = $('np-motion-fill-bg');
               if (fillEl && fillEl.getAttribute('src') !== artUrl) fillEl.src = artUrl;
-              // Only override static edge canvases once video is actually ready on screen so static cover & edges never mismatch.
+              // Sync static fallback cover with the matched animated cover art so background/tab transitions never flash mismatched local art.
+              if (imgEl && imgEl.getAttribute('src') !== artUrl) {
+                imgEl.onload = () => {
+                  if (seq !== motionPosterState.requestSeq || imgEl.getAttribute('src') !== artUrl || !imgEl.naturalWidth) return;
+                  applyMotionMediaAspectClass(motionPosterState.activeAspectHint);
+                  if (!$('np-motion-parallax-stage')?.classList.contains('has-video') && motionPosterState.edgeCanvasSource !== 'video') {
+                    setMotionEdgeFallbackImages(artUrl, fallbackCover);
+                    paintMotionEdgeCanvases(imgEl, false);
+                  }
+                };
+                imgEl.onerror = () => {
+                  if (fallbackCover && imgEl.getAttribute('src') !== fallbackCover) {
+                    imgEl.onerror = null;
+                    imgEl.src = fallbackCover;
+                  }
+                };
+                imgEl.src = artUrl;
+              }
               if ($('np-motion-parallax-stage')?.classList.contains('has-video')) {
                 if (motionPosterState.edgeCanvasSource !== 'video') clearMotionEdgeCanvases();
                 setMotionEdgeFallbackImages(artUrl, fallbackCover);
@@ -2131,8 +2182,17 @@
 
       function syncHapticsButton() {
         const enabled = state.diy.buttonHaptics !== false;
-        $('btn-diy-haptics').setAttribute('aria-checked', String(enabled));
-        $('diy-haptics-pill').textContent = enabled ? '已开启' : '已关闭';
+        const btn = $('btn-diy-haptics');
+        const pill = $('diy-haptics-pill');
+        if (btn) btn.setAttribute('aria-checked', String(enabled));
+        if (pill) {
+          pill.textContent = enabled ? '已开启' : '已关闭';
+          pill.classList.toggle('fg-accent-pill', enabled);
+          pill.classList.toggle('bg-white/10', !enabled);
+          pill.classList.toggle('text-white/55', !enabled);
+          pill.classList.toggle('border', !enabled);
+          pill.classList.toggle('border-white/15', !enabled);
+        }
       }
 
       function applyDiySettings() {
@@ -3747,6 +3807,7 @@
         const grips = document.querySelectorAll('.sheet-grip');
         for (const grip of grips) {
           const sheet = grip.closest('.liquid-sheet');
+          if (!sheet) continue;
           let drag = null;
           const origin = () => ({
             x: sheet.offsetLeft + grip.offsetLeft + grip.offsetWidth / 2,
@@ -3778,7 +3839,7 @@
             sheet.style.removeProperty('transform');
           };
           grip.addEventListener('pointerdown', e => {
-            if (!e.isPrimary || e.button !== 0) return;
+            if (!e.isPrimary || (e.button != null && e.button !== 0)) return;
             if (drag) end();
             const rect = grip.getBoundingClientRect();
             drag = { id: e.pointerId, dx: rect.left + rect.width / 2 - e.clientX, dy: rect.top + rect.height / 2 - e.clientY };
@@ -3794,7 +3855,6 @@
             sheet.classList.add('sheet-moving');
             move(e.clientX + drag.dx, e.clientY + drag.dy);
           };
-          grip.addEventListener('lostpointercapture', end);
           grip.addEventListener('dblclick', reset);
           grip.addEventListener('keydown', e => {
             if (['Home', 'Enter', ' '].includes(e.key)) {
@@ -3967,7 +4027,7 @@
         lyricScrollAnimRaf = 0;
         nowPlayingModal.classList.remove('np-entering');
         nowPlayingModal.classList.add('translate-y-full');
-        markMotionVideoSurfaceDirty(true);
+        pauseMotionPosterSoft();
         if (nowPlayingModal.classList.contains('np-priming')) {
           playerPaintFrame = requestAnimationFrame(() => {
             if (!isNowPlayingOpen()) nowPlayingModal.classList.remove('np-priming');
@@ -4405,7 +4465,7 @@
         if (nextTab === 'cover' && isNowPlayingOpen()) {
           ensureMotionPosterVisible({ fromTab: true });
         } else if (nextTab === 'lyrics') {
-          markMotionVideoSurfaceDirty(true);
+          pauseMotionPosterSoft();
         }
       }
 
@@ -4850,6 +4910,7 @@
           draggedJustNow = true;
           wrap.classList.add('queue-dragging-item');
           container.style.touchAction = 'none';
+          suppressNextClickHaptic(420);
           triggerHaptic(15);
           runAutoScroll();
         };

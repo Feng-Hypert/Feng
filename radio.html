@@ -366,7 +366,8 @@
       display: none !important;
     }
 
-    /* §11 Android fast-scroll flicker fix: only pause backdrop-filter on scrolling list cards, NEVER on fixed Dock/Mini-Player */
+    /* §11 Android fast-scroll flicker fix: flat unified translucent cards (zero per-card backdrop-filter), NEVER on fixed Dock/Mini-Player */
+    body.is-native-android .liquid-panel,
     body.is-native-android .song-card-glass,
     body.is-native-android .clear-liquid-card,
     body.is-native-android .kg-track-row,
@@ -605,7 +606,14 @@
       animation-play-state: paused !important;
     }
     #now-playing-modal.is-motion-poster:not(.is-lyrics-tab) > .full-bleed-bg {
-      display: none !important;
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.16s ease-out, visibility 0s linear 0.16s;
+    }
+    #now-playing-modal.is-motion-poster:not(.is-lyrics-tab) > .full-bleed-bg .aurora-orb-1,
+    #now-playing-modal.is-motion-poster:not(.is-lyrics-tab) > .full-bleed-bg .aurora-orb-2,
+    #now-playing-modal.is-motion-poster:not(.is-lyrics-tab) > .full-bleed-bg .aurora-orb-3 {
+      animation-play-state: paused !important;
     }
 
     .tabular-nums {
@@ -726,31 +734,10 @@
       transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 0.32s, backdrop-filter 0s linear 0.32s, -webkit-backdrop-filter 0s linear 0.32s !important;
     }
 
-    /* iOS 26 Clear Liquid Glass Surfaces (All Cards — single-pass composite) */
-    .liquid-panel {
-      background: linear-gradient(
-        165deg,
-        rgba(255, 255, 255, calc(var(--glass-alpha) * 0.48 + 0.02)) 0%,
-        rgba(255, 255, 255, calc(var(--glass-alpha) * 0.14)) 52%,
-        rgba(255, 255, 255, calc(var(--glass-alpha) * 0.28 + 0.01)) 100%
-      );
-      backdrop-filter: blur(4px) saturate(155%);
-      -webkit-backdrop-filter: blur(4px) saturate(155%);
-      border: 1px solid rgba(255, 255, 255, 0.24);
-      border-top-color: rgba(255, 255, 255, 0.50);
-      border-bottom-color: rgba(255, 255, 255, 0.16);
-      box-shadow:
-        inset 0 1px 0.5px rgba(255, 255, 255, 0.55),
-        inset 0 -0.8px 0.5px rgba(255, 255, 255, 0.18),
-        inset 0 0 14px rgba(255, 255, 255, 0.06),
-        0 8px 24px rgba(0, 0, 0, 0.18);
-      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.36);
-    }
-
-    /* High-FPS Liquid Glass for Song / Album / Artist Cards (zero per-card backdrop-filter readback during scroll) */
+    /* Unified High-FPS Card Surfaces (matches Library song-row cards — zero per-card backdrop-filter readback) */
+    .liquid-panel,
     .song-card-glass,
     .clear-liquid-card {
-      contain: layout style paint;
       background: linear-gradient(
         165deg,
         rgba(255, 255, 255, calc(var(--song-card-alpha) * 0.62 + 0.04)) 0%,
@@ -761,6 +748,13 @@
       border-top-color: rgba(255, 255, 255, 0.36);
       border-bottom-color: rgba(255, 255, 255, 0.10);
       box-shadow: 0 4px 14px rgba(0, 0, 0, 0.16);
+    }
+    .liquid-panel {
+      contain: layout style;
+    }
+    .song-card-glass,
+    .clear-liquid-card {
+      contain: layout style paint;
     }
 
     .liquid-pill {
@@ -2072,6 +2066,15 @@
     #sheet-playlist-layout > :nth-child(2) { flex-shrink: 0; }
     #playlist-layout-options, #playlist-recovery-list { overscroll-behavior: contain; }
 
+    /* Prevent CSS Grid track-collapse to 0px when overflow-y:auto grids have many rows (>50) */
+    #playlists-grid,
+    #albums-grid,
+    #artists-grid,
+    #kugou-playlists-grid {
+      grid-auto-rows: max-content;
+      align-content: start;
+    }
+
     .pl-swipe-wrap {
       position: relative;
       overflow: hidden;
@@ -2499,6 +2502,7 @@
       position: absolute;
       top: 0;
       left: 0;
+      z-index: 1;
       will-change: transform;
       perspective: 900px;
       -webkit-perspective: 900px;
@@ -2592,16 +2596,18 @@
       pointer-events: none;
       opacity: 0;
       visibility: hidden;
-      transition: opacity 0.48s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.48s ease;
+      transition: opacity 0.16s ease-out, visibility 0s linear 0.16s;
       overflow: hidden;
     }
     #now-playing-modal.is-motion-poster #np-motion-backdrop {
       opacity: 1;
       visibility: visible;
+      transition: opacity 0.16s ease-out, visibility 0s linear 0s;
     }
     #now-playing-modal.is-motion-poster.is-lyrics-tab #np-motion-backdrop {
       opacity: 0;
       visibility: hidden;
+      transition: opacity 0.18s ease-in, visibility 0s linear 0.18s;
     }
     #np-motion-media-box {
       position: absolute;
@@ -5259,9 +5265,24 @@
       border-color: rgba(var(--fg-accent-glow-rgb, 147, 217, 252), 0.70);
       box-shadow: 0 0 18px rgba(var(--fg-accent-glow-rgb, 147, 217, 252), 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.28);
     }
-    .canvas-card-playing {
-      box-shadow: 0 0 0 1.5px rgba(var(--fg-accent-glow-rgb, 147, 217, 252), 0.92), 0 0 18px rgba(var(--fg-accent-pri-rgb, 56, 168, 224), 0.48), 0 0 28px rgba(var(--fg-accent-bg1-rgb, 38, 118, 168), 0.32);
-      border-color: rgba(var(--fg-accent-glow-rgb, 147, 217, 252), 0.88);
+    .canvas-card-wrap.is-playing-wrap,
+    .canvas-card-wrap:has(.canvas-card-playing) {
+      z-index: 25 !important;
+      overflow: visible !important;
+    }
+    .canvas-card.canvas-card-playing {
+      position: relative;
+      z-index: 25;
+      box-shadow:
+        0 0 0 1.5px rgba(var(--fg-accent-glow-rgb, 147, 217, 252), 0.94),
+        0 0 18px rgba(var(--fg-accent-pri-rgb, 56, 168, 224), 0.54),
+        0 0 30px rgba(var(--fg-accent-bg1-rgb, 38, 118, 168), 0.34) !important;
+      border-color: rgba(var(--fg-accent-glow-rgb, 147, 217, 252), 0.90) !important;
+    }
+    .canvas-card.canvas-card-playing .canvas-card-scrim {
+      box-shadow:
+        inset 0 0 0 1.5px rgba(var(--fg-accent-glow-rgb, 147, 217, 252), 0.92),
+        inset 0 0 14px rgba(var(--fg-accent-pri-rgb, 56, 168, 224), 0.24);
     }
     @property --aurora-angle {
       syntax: '<angle>';
@@ -5498,25 +5519,6 @@
       background: rgba(255, 255, 255, 0.20);
       color: #ffffff;
       transform: scale(0.92);
-    }
-    #canvas-spine-transport > button { overflow: hidden; }
-    #canvas-spine-transport > button::after {
-      content: '';
-      position: absolute;
-      inset: 0;
-      background: linear-gradient(115deg, transparent 26%, rgba(255,255,255,.36), transparent 72%);
-      pointer-events: none;
-      animation: spineGlint 4.8s ease-in-out infinite;
-    }
-    #btn-canvas-playpause::after { animation-delay: .18s; }
-    #btn-canvas-next::after { animation-delay: .36s; }
-    @keyframes spineGlint {
-      0%, 58% { transform: translateX(-110%); }
-      86%, 100% { transform: translateX(110%); }
-    }
-    body.is-np-open #canvas-spine-transport > button::after { animation-play-state: paused; }
-    @media (prefers-reduced-motion: reduce) {
-      #canvas-spine-transport > button::after { animation: none; }
     }
     #btn-canvas-np {
       width: 34px;
@@ -6507,8 +6509,8 @@
         height: 22px !important;
       }
       #canvas-spine-transport {
-        width: 30px !important;
-        height: 66px !important;
+        width: 27px !important;
+        height: 72px !important;
         padding-top: 2px !important;
         padding-bottom: 2px !important;
       }
@@ -7199,9 +7201,9 @@
       <!-- Sub-panel 1: Song List -->
       <div id="library-list-container" class="lib-scroll-pad flex-1 overflow-y-auto no-scrollbar px-4 sm:px-6 pb-48 space-y-2"></div>
       <!-- Sub-panel 2: Albums Grid -->
-      <div id="albums-grid" class="lib-scroll-pad hidden flex-1 overflow-y-auto no-scrollbar px-4 sm:px-6 pb-48 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3.5 content-start"></div>
+      <div id="albums-grid" class="lib-scroll-pad hidden flex-1 overflow-y-auto no-scrollbar px-4 sm:px-6 pb-48 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3.5 content-start auto-rows-max"></div>
       <!-- Sub-panel 3: Artists Grid -->
-      <div id="artists-grid" class="lib-scroll-pad hidden flex-1 overflow-y-auto no-scrollbar px-4 sm:px-6 pb-48 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3.5 content-start"></div>
+      <div id="artists-grid" class="lib-scroll-pad hidden flex-1 overflow-y-auto no-scrollbar px-4 sm:px-6 pb-48 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3.5 content-start auto-rows-max"></div>
       <!-- Sub-panel 4: Infinite 2D Omnidirectional Poster Canvas (无界海报画布 2.0) -->
       <div id="lib-canvas" class="hidden flex-1 overflow-hidden relative">
         <div id="canvas-field-left" class="canvas-2d-field">
@@ -7233,9 +7235,9 @@
             <svg class="w-5 h-5" viewBox="0 0 24 24" aria-hidden="true">
               <defs>
                 <linearGradient id="canvasStarFoldGrad" x1="0" y1="0" x2="1" y2="1">
-                  <stop offset="0%" style="stop-color: var(--fg-accent-ink, #e0f2fe);" />
-                  <stop offset="50%" style="stop-color: var(--fg-accent-solid, #38bdf8);" />
-                  <stop offset="100%" style="stop-color: rgb(var(--fg-accent-pri-rgb, 45, 212, 191));" />
+                  <stop offset="0%" stop-color="#e0f2fe" />
+                  <stop offset="50%" stop-color="#38bdf8" />
+                  <stop offset="100%" stop-color="#2dd4bf" />
                 </linearGradient>
               </defs>
               <path d="M12 2C12 8.2 15.8 12 22 12C15.8 12 12 15.8 12 22C12 15.8 8.2 12 2 12C8.2 12 12 8.2 12 2Z" fill="url(#canvasStarFoldGrad)" />
@@ -7244,18 +7246,17 @@
 
           <div class="flex-1 min-h-[4px]"></div>
 
-          <div id="canvas-spine-transport" class="fg-adaptive-orb relative w-[36px] h-[96px] rounded-full bg-white/[0.08] py-1 flex flex-col items-center justify-between shrink-0" aria-label="快捷播放控制">
-            <svg id="canvas-transport-progress-svg" class="pointer-events-none absolute inset-0 w-full h-full overflow-visible" viewBox="0 0 36 96" aria-hidden="true">
+          <div id="canvas-spine-transport" class="relative w-[36px] h-[96px] rounded-full bg-white/[0.08] border-0 py-1 flex flex-col items-center justify-between shrink-0" aria-label="快捷播放控制">
+            <svg id="canvas-transport-progress-svg" class="pointer-events-none absolute inset-0 z-[2] w-full h-full overflow-visible" viewBox="0 0 36 96" aria-hidden="true">
               <defs>
                 <linearGradient id="canvasTransportProgGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" style="stop-color: var(--aurora-1, #38bdf8);" />
-                  <stop offset="45%" style="stop-color: var(--aurora-2, #818cf8);" />
-                  <stop offset="82%" style="stop-color: var(--aurora-3, #2dd4bf);" />
+                  <stop offset="0%" stop-color="#e0f2fe" />
+                  <stop offset="52%" stop-color="#7dd3fc" />
                   <stop offset="100%" stop-color="#ffffff" />
                 </linearGradient>
               </defs>
-              <path d="M 18 1.2 A 16.8 16.8 0 0 1 34.8 18 L 34.8 78 A 16.8 16.8 0 0 1 1.2 78 L 1.2 18 A 16.8 16.8 0 0 1 18 1.2 Z" fill="none" stroke="rgba(255,255,255,0.14)" stroke-width="1.4" />
-              <path id="canvas-transport-progress-ring" pathLength="100" d="M 18 1.2 A 16.8 16.8 0 0 1 34.8 18 L 34.8 78 A 16.8 16.8 0 0 1 1.2 78 L 1.2 18 A 16.8 16.8 0 0 1 18 1.2 Z" fill="none" stroke="url(#canvasTransportProgGrad)" stroke-width="2" stroke-linecap="round" stroke-dasharray="100" stroke-dashoffset="100" style="filter: drop-shadow(0 0 3px var(--aurora-1, rgba(56,189,248,0.65))); transition: stroke-dashoffset 0.22s linear;" />
+              <path d="M 18 0 A 18 18 0 0 1 36 18 L 36 78 A 18 18 0 0 1 0 78 L 0 18 A 18 18 0 0 1 18 0 Z" fill="none" stroke="rgba(255,255,255,0.18)" stroke-width="1.3" />
+              <path id="canvas-transport-progress-ring" pathLength="100" d="M 18 0 A 18 18 0 0 1 36 18 L 36 78 A 18 18 0 0 1 0 78 L 0 18 A 18 18 0 0 1 18 0 Z" fill="none" stroke="url(#canvasTransportProgGrad)" stroke-width="2" stroke-linecap="round" stroke-dasharray="100" stroke-dashoffset="100" style="opacity: 0; filter: drop-shadow(0 0 3px rgba(125,211,252,0.55)); transition: stroke-dashoffset 0.22s linear, opacity 0.16s ease;" />
             </svg>
             <button id="btn-canvas-prev" class="relative z-[1] w-7 h-7 rounded-full flex items-center justify-center text-white/80 hover:text-white hover:bg-white/12 transition active:scale-90" title="上一首" aria-label="上一首">
               <svg class="w-3.5 h-3.5 rotate-90" viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg>
@@ -7289,9 +7290,9 @@
           <svg class="w-5 h-5" viewBox="0 0 24 24" aria-hidden="true">
             <defs>
               <linearGradient id="canvasStarUnfoldGrad" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0%" style="stop-color: var(--fg-accent-ink, #ffffff);" />
-                <stop offset="48%" style="stop-color: var(--fg-accent-solid, #38bdf8);" />
-                <stop offset="100%" style="stop-color: rgb(var(--fg-accent-pri-rgb, 45, 212, 191));" />
+                <stop offset="0%" stop-color="#ffffff" />
+                <stop offset="48%" stop-color="#38bdf8" />
+                <stop offset="100%" stop-color="#2dd4bf" />
               </linearGradient>
             </defs>
             <path d="M12 2C12 8.2 15.8 12 22 12C15.8 12 12 15.8 12 22C12 15.8 8.2 12 2 12C8.2 12 12 8.2 12 2Z" fill="url(#canvasStarUnfoldGrad)" />
@@ -7803,7 +7804,7 @@
         </div>
       </header>
       </div>
-      <div id="playlists-grid" class="flex-1 overflow-y-auto no-scrollbar px-4 sm:px-6 pb-48 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3.5 content-start"></div>
+      <div id="playlists-grid" class="flex-1 overflow-y-auto no-scrollbar px-4 sm:px-6 pb-48 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3.5 content-start auto-rows-max"></div>
     </section>
 
     <!-- ==================== VIEW 6: PLAYLIST DETAIL (歌单详情) ==================== -->
@@ -10135,6 +10136,10 @@
 
       // Native controls respect the system touch-feedback setting. Durations are for web fallback.
       let lastHapticAt = -Infinity;
+      let suppressClickHapticUntil = 0;
+      function suppressNextClickHaptic(ms = 420) {
+        suppressClickHapticUntil = Math.max(suppressClickHapticUntil, performance.now() + ms);
+      }
       function triggerHaptic(ms = 8) {
         const now = performance.now();
         if (document.hidden || state.diy.buttonHaptics === false || now - lastHapticAt < 40) return;
@@ -15611,6 +15616,7 @@
         const triggerLongPress = (tid) => {
           if (!tid || isEditingNow()) return;
           container._suppressClickUntil = Date.now() + 380;
+          suppressNextClickHaptic(420);
           triggerHaptic(14);
           const curMode = container._songGestureMode || mode;
           if (curMode === 'playlist') {
@@ -16401,6 +16407,7 @@
           card.style.transform = 'scale(1.025)';
           card.style.boxShadow = '0 14px 36px rgba(56, 189, 248, 0.30)';
           card.classList.add('ring-2', 'ring-sky-400/80');
+          suppressNextClickHaptic(420);
           triggerHaptic(12);
           window.addEventListener('touchmove', onMove, { passive: false });
           window.addEventListener('touchend', onEnd, { passive: true });
@@ -17037,12 +17044,16 @@
         const cardEl = wrap._cardEl;
         cardEl._canvasCard = card;
         cardEl._canvasWrap = wrap;
+        const isPlaying = isCanvasCardPlaying(card);
         const isLocated = Boolean(canvasSearchState.locatedKey && card.key === canvasSearchState.locatedKey);
-        cardEl.className = 'canvas-card' + (card.isFav ? ' fav-gold-ring' : '') + (isCanvasCardPlaying(card) ? ' canvas-card-playing' : '') + (isLocated ? ' canvas-card-located' : '');
+        cardEl.className = 'canvas-card' + (card.isFav ? ' fav-gold-ring' : '') + (isPlaying ? ' canvas-card-playing' : '') + (isLocated ? ' canvas-card-located' : '');
+        wrap.classList.toggle('is-playing-wrap', isPlaying);
+        wrap.classList.toggle('is-located-wrap', isLocated);
         wrap.classList.remove('is-flipping');
         if (wrap._imgEl.getAttribute('src') !== card.cover) {
           wrap._imgEl.setAttribute('src', card.cover);
         }
+        if (isLocated) applyCoverAuroraToCard(cardEl, card);
         wrap._titleEl.textContent = card.title || '';
         wrap._subEl.textContent = card.sub || '';
         wrap.style.width = `${item.w}px`;
@@ -17327,7 +17338,10 @@
         const inLib = state.activeView === 'library';
         if (inLib && state.libViewMode === 'canvas') {
           const ring = $('canvas-transport-progress-ring');
-          if (ring) ring.setAttribute('stroke-dashoffset', dashOffset);
+          if (ring) {
+            ring.setAttribute('stroke-dashoffset', dashOffset);
+            ring.style.opacity = clamped > 0.05 ? '1' : '0';
+          }
         }
         if (window.innerWidth > window.innerHeight && window.innerHeight <= 520) {
           const dockRing = $('dock-land-np-ring');
@@ -17366,7 +17380,9 @@
           canvas2D.fields[side].pool.forEach((wrap) => {
             const cardEl = wrap._cardEl;
             if (!cardEl || !cardEl._canvasCard) return;
-            cardEl.classList.toggle('canvas-card-playing', isCanvasCardPlaying(cardEl._canvasCard));
+            const isPlaying = isCanvasCardPlaying(cardEl._canvasCard);
+            cardEl.classList.toggle('canvas-card-playing', isPlaying);
+            wrap.classList.toggle('is-playing-wrap', isPlaying);
           });
         });
       }
@@ -18308,6 +18324,7 @@
                 canvasScroll.longPressTriggered = true;
                 canvasScroll.scrubbed = true;
                 if (targetCard.kind === 'album' || targetCard.kind === 'artist') {
+                  suppressNextClickHaptic(420);
                   triggerHaptic(14);
                   openCanvasPopupSheet(targetCard.kind, targetCard.name);
                 } else {
@@ -26755,7 +26772,7 @@
 
         grid.className = layout === 'list'
           ? 'pl-scroll-pad flex-1 overflow-y-auto no-scrollbar px-4 sm:px-6 pb-48 flex flex-col gap-2.5'
-          : `pl-scroll-pad flex-1 overflow-y-auto no-scrollbar px-4 sm:px-6 pb-48 grid ${gridColsClass} content-start`;
+          : `pl-scroll-pad flex-1 overflow-y-auto no-scrollbar px-4 sm:px-6 pb-48 grid ${gridColsClass} content-start auto-rows-max`;
 
         if (!activePlaylists.length) {
           if (isKgSrc && typeof OnlineBridge.renderEmptyCloudPlaylists === 'function') {
@@ -26774,10 +26791,11 @@
         const gridBtnSize = size === 'sm' ? 'w-6 h-6' : 'w-8 h-8';
         const gridIconSize = size === 'sm' ? 'w-3 h-3' : 'w-3.5 h-3.5';
 
+        const trackById = new Map(state.tracks.map((t) => [t.id, t]));
         grid.innerHTML = activePlaylists
           .map((pl) => {
             const validTracks = (pl.trackIds || [])
-              .map((id) => state.tracks.find((t) => t.id === id))
+              .map((id) => trackById.get(id))
               .filter(Boolean)
               .map(getTrackDisplay);
             const covers = validTracks.slice(0, 4).map((t) => t.cover);
@@ -26824,10 +26842,10 @@
                     </div>
                   </div>
                   <div class="flex items-center gap-1.5 shrink-0">
-                    <button data-pl-shuffle="${escapeHtml(pl.id)}" class="btn-pl-card-shuffle liquid-pill w-8 h-8 rounded-full flex items-center justify-center text-white/85 hover:text-white active:scale-90 transition" aria-label="随机播放">
+                    <button data-pl-shuffle="${escapeHtml(pl.id)}" class="btn-pl-card-shuffle bg-white/10 border border-white/15 hover:bg-white/18 w-8 h-8 rounded-full flex items-center justify-center text-white/85 hover:text-white active:scale-90 transition" aria-label="随机播放">
                       <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path stroke-linecap="round" stroke-linejoin="round" d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>
                     </button>
-                    <button data-pl-play="${escapeHtml(pl.id)}" class="btn-pl-card-play liquid-pill w-8 h-8 rounded-full flex items-center justify-center text-white hover:text-sky-200 active:scale-90 transition" aria-label="顺序播放">
+                    <button data-pl-play="${escapeHtml(pl.id)}" class="btn-pl-card-play bg-white/10 border border-white/15 hover:bg-white/18 w-8 h-8 rounded-full flex items-center justify-center text-white hover:text-sky-200 active:scale-90 transition" aria-label="顺序播放">
                       <svg class="w-3.5 h-3.5 translate-x-[0.5px]" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
                     </button>
                     <svg class="w-4 h-4 text-white/35 ml-0.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
@@ -26844,10 +26862,10 @@
                     <div class="flex items-center justify-center gap-1 mt-0.5">${plBadgeHtml}<span class="text-[10px] text-white/55 whitespace-nowrap tabular-nums">${trackCountNum} 首</span></div>
                   </div>
                   <div class="flex items-center justify-center gap-1.5 pt-0.5">
-                    <button data-pl-shuffle="${escapeHtml(pl.id)}" class="btn-pl-card-shuffle liquid-pill w-6 h-6 rounded-full flex items-center justify-center text-white/85 hover:text-white active:scale-90 transition" aria-label="随机播放">
+                    <button data-pl-shuffle="${escapeHtml(pl.id)}" class="btn-pl-card-shuffle bg-white/10 border border-white/15 hover:bg-white/18 w-6 h-6 rounded-full flex items-center justify-center text-white/85 hover:text-white active:scale-90 transition" aria-label="随机播放">
                       <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path stroke-linecap="round" stroke-linejoin="round" d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>
                     </button>
-                    <button data-pl-play="${escapeHtml(pl.id)}" class="btn-pl-card-play liquid-pill w-6 h-6 rounded-full flex items-center justify-center text-white hover:text-sky-200 active:scale-90 transition" aria-label="顺序播放">
+                    <button data-pl-play="${escapeHtml(pl.id)}" class="btn-pl-card-play bg-white/10 border border-white/15 hover:bg-white/18 w-6 h-6 rounded-full flex items-center justify-center text-white hover:text-sky-200 active:scale-90 transition" aria-label="顺序播放">
                       <svg class="w-3 h-3 translate-x-[0.5px]" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
                     </button>
                   </div>
@@ -26867,10 +26885,10 @@
                       <span class="text-[11px] text-white/60 whitespace-nowrap tabular-nums truncate">${trackCountNum} 首</span>
                     </div>
                     <div class="flex items-center gap-1 shrink-0">
-                      <button data-pl-shuffle="${escapeHtml(pl.id)}" class="btn-pl-card-shuffle liquid-pill ${mdBtnCls} rounded-full flex items-center justify-center text-white/85 hover:text-white active:scale-90 transition" aria-label="随机播放">
+                      <button data-pl-shuffle="${escapeHtml(pl.id)}" class="btn-pl-card-shuffle bg-white/10 border border-white/15 hover:bg-white/18 ${mdBtnCls} rounded-full flex items-center justify-center text-white/85 hover:text-white active:scale-90 transition" aria-label="随机播放">
                         <svg class="${mdIconCls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path stroke-linecap="round" stroke-linejoin="round" d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>
                       </button>
-                      <button data-pl-play="${escapeHtml(pl.id)}" class="btn-pl-card-play liquid-pill ${mdBtnCls} rounded-full flex items-center justify-center text-white hover:text-sky-200 active:scale-90 transition" aria-label="顺序播放">
+                      <button data-pl-play="${escapeHtml(pl.id)}" class="btn-pl-card-play bg-white/10 border border-white/15 hover:bg-white/18 ${mdBtnCls} rounded-full flex items-center justify-center text-white hover:text-sky-200 active:scale-90 transition" aria-label="顺序播放">
                         <svg class="${mdIconCls} translate-x-[0.5px]" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
                       </button>
                     </div>
@@ -28379,17 +28397,45 @@
           // Ensure static cover & its matching edge extensions are visibly painted whenever video isn't on screen.
           if (imgEl) {
             imgEl.classList.remove('hidden');
-            const imgSrc = imgEl.getAttribute('src') || '';
-            if (imgSrc) setMotionEdgeFallbackImages(imgSrc, DEFAULT_APP_COVER);
-            if (imgEl.complete && imgEl.naturalWidth > 0) {
-              paintMotionEdgeCanvases(imgEl, false);
-            } else if (motionPosterState.edgeCanvasSource === 'video') {
-              clearMotionEdgeCanvases();
+            const matchedArt = motionPosterState.activeVideoUrl ? motionPosterState.activeMatchedArtUrl : '';
+            if (matchedArt && imgEl.getAttribute('src') !== matchedArt) {
+              const prevFallback = imgEl.getAttribute('src') || DEFAULT_APP_COVER;
+              imgEl.onload = () => {
+                if (imgEl.getAttribute('src') !== matchedArt || !imgEl.naturalWidth) return;
+                applyMotionMediaAspectClass(motionPosterState.activeAspectHint);
+                if (!$('np-motion-parallax-stage')?.classList.contains('has-video') && motionPosterState.edgeCanvasSource !== 'video') {
+                  paintMotionEdgeCanvases(imgEl, false);
+                }
+              };
+              imgEl.onerror = () => {
+                if (imgEl.getAttribute('src') !== prevFallback) {
+                  imgEl.onerror = null;
+                  imgEl.src = prevFallback;
+                }
+              };
+              imgEl.src = matchedArt;
             }
-          } else if (motionPosterState.edgeCanvasSource === 'video') {
+            const imgSrc = matchedArt || imgEl.getAttribute('src') || '';
+            if (imgSrc) setMotionEdgeFallbackImages(imgSrc, DEFAULT_APP_COVER);
+            // Keep already-painted video edge canvases when a matched video is temporarily hidden (avoids mismatched white edge flash!)
+            if (motionPosterState.edgeCanvasSource !== 'video' || !motionPosterState.activeVideoUrl) {
+              if (imgEl.complete && imgEl.naturalWidth > 0) {
+                paintMotionEdgeCanvases(imgEl, false);
+              } else if (motionPosterState.edgeCanvasSource === 'video') {
+                clearMotionEdgeCanvases();
+              }
+            }
+          } else if (motionPosterState.edgeCanvasSource === 'video' && !motionPosterState.activeVideoUrl) {
             clearMotionEdgeCanvases();
           }
         }
+      }
+
+      function pauseMotionPosterSoft() {
+        motionPosterState.primeSeq += 1;
+        motionPosterState.inFlightPrime = null;
+        motionPosterState.isPrimingFrame = false;
+        pauseMotionPosterVideo();
       }
 
       function markMotionVideoSurfaceDirty(pauseDecoder = true) {
@@ -28435,17 +28481,23 @@
         const wantPlay = Boolean(state.isPlaying);
         const needReload = Boolean(vidEl.error || !vidEl.getAttribute('src') || vidEl.readyState === 0);
         const needResumeReload = Boolean(opts.fromResume && vidEl.readyState < 2);
-        const alreadyClean = Boolean(
+        const surfaceClean = Boolean(
           !needReload &&
+          !needResumeReload &&
           !motionPosterState.videoSurfaceDirty &&
           vidEl.classList.contains('is-ready') &&
           $('np-motion-parallax-stage')?.classList.contains('has-video') &&
           vidEl.readyState >= 2 &&
-          vidEl.videoWidth > 0 &&
-          (!wantPlay || !vidEl.paused)
+          vidEl.videoWidth > 0
         );
-        if (alreadyClean) {
+        if (surfaceClean) {
           motionPosterState.inFlightPrime = null;
+          if (wantPlay && vidEl.paused) {
+            vidEl.muted = true;
+            vidEl.defaultMuted = true;
+            vidEl.playsInline = true;
+            vidEl.play().catch(() => {});
+          }
           return;
         }
 
@@ -29724,7 +29776,24 @@
               motionPosterState.activeMatchedArtUrl = artUrl;
               const fillEl = $('np-motion-fill-bg');
               if (fillEl && fillEl.getAttribute('src') !== artUrl) fillEl.src = artUrl;
-              // Only override static edge canvases once video is actually ready on screen so static cover & edges never mismatch.
+              // Sync static fallback cover with the matched animated cover art so background/tab transitions never flash mismatched local art.
+              if (imgEl && imgEl.getAttribute('src') !== artUrl) {
+                imgEl.onload = () => {
+                  if (seq !== motionPosterState.requestSeq || imgEl.getAttribute('src') !== artUrl || !imgEl.naturalWidth) return;
+                  applyMotionMediaAspectClass(motionPosterState.activeAspectHint);
+                  if (!$('np-motion-parallax-stage')?.classList.contains('has-video') && motionPosterState.edgeCanvasSource !== 'video') {
+                    setMotionEdgeFallbackImages(artUrl, fallbackCover);
+                    paintMotionEdgeCanvases(imgEl, false);
+                  }
+                };
+                imgEl.onerror = () => {
+                  if (fallbackCover && imgEl.getAttribute('src') !== fallbackCover) {
+                    imgEl.onerror = null;
+                    imgEl.src = fallbackCover;
+                  }
+                };
+                imgEl.src = artUrl;
+              }
               if ($('np-motion-parallax-stage')?.classList.contains('has-video')) {
                 if (motionPosterState.edgeCanvasSource !== 'video') clearMotionEdgeCanvases();
                 setMotionEdgeFallbackImages(artUrl, fallbackCover);
@@ -30072,8 +30141,17 @@
 
       function syncHapticsButton() {
         const enabled = state.diy.buttonHaptics !== false;
-        $('btn-diy-haptics').setAttribute('aria-checked', String(enabled));
-        $('diy-haptics-pill').textContent = enabled ? '已开启' : '已关闭';
+        const btn = $('btn-diy-haptics');
+        const pill = $('diy-haptics-pill');
+        if (btn) btn.setAttribute('aria-checked', String(enabled));
+        if (pill) {
+          pill.textContent = enabled ? '已开启' : '已关闭';
+          pill.classList.toggle('fg-accent-pill', enabled);
+          pill.classList.toggle('bg-white/10', !enabled);
+          pill.classList.toggle('text-white/55', !enabled);
+          pill.classList.toggle('border', !enabled);
+          pill.classList.toggle('border-white/15', !enabled);
+        }
       }
 
       function applyDiySettings() {
@@ -31688,6 +31766,7 @@
         const grips = document.querySelectorAll('.sheet-grip');
         for (const grip of grips) {
           const sheet = grip.closest('.liquid-sheet');
+          if (!sheet) continue;
           let drag = null;
           const origin = () => ({
             x: sheet.offsetLeft + grip.offsetLeft + grip.offsetWidth / 2,
@@ -31719,7 +31798,7 @@
             sheet.style.removeProperty('transform');
           };
           grip.addEventListener('pointerdown', e => {
-            if (!e.isPrimary || e.button !== 0) return;
+            if (!e.isPrimary || (e.button != null && e.button !== 0)) return;
             if (drag) end();
             const rect = grip.getBoundingClientRect();
             drag = { id: e.pointerId, dx: rect.left + rect.width / 2 - e.clientX, dy: rect.top + rect.height / 2 - e.clientY };
@@ -31735,7 +31814,6 @@
             sheet.classList.add('sheet-moving');
             move(e.clientX + drag.dx, e.clientY + drag.dy);
           };
-          grip.addEventListener('lostpointercapture', end);
           grip.addEventListener('dblclick', reset);
           grip.addEventListener('keydown', e => {
             if (['Home', 'Enter', ' '].includes(e.key)) {
@@ -31908,7 +31986,7 @@
         lyricScrollAnimRaf = 0;
         nowPlayingModal.classList.remove('np-entering');
         nowPlayingModal.classList.add('translate-y-full');
-        markMotionVideoSurfaceDirty(true);
+        pauseMotionPosterSoft();
         if (nowPlayingModal.classList.contains('np-priming')) {
           playerPaintFrame = requestAnimationFrame(() => {
             if (!isNowPlayingOpen()) nowPlayingModal.classList.remove('np-priming');
@@ -32346,7 +32424,7 @@
         if (nextTab === 'cover' && isNowPlayingOpen()) {
           ensureMotionPosterVisible({ fromTab: true });
         } else if (nextTab === 'lyrics') {
-          markMotionVideoSurfaceDirty(true);
+          pauseMotionPosterSoft();
         }
       }
 
@@ -32791,6 +32869,7 @@
           draggedJustNow = true;
           wrap.classList.add('queue-dragging-item');
           container.style.touchAction = 'none';
+          suppressNextClickHaptic(420);
           triggerHaptic(15);
           runAutoScroll();
         };
@@ -34823,7 +34902,9 @@
           const coord = pendingCoord;
           pendingCoord = null;
           const travel = Math.abs(coord - drag.origin);
-          if (travel >= 4) drag.moved = true;
+          const moveThreshold = drag.fromPill ? 14 : 4;
+          if (travel >= moveThreshold) drag.moved = true;
+          if (drag.fromPill && !drag.moved) return;
           // Decay initial finger-grab offset smoothly over first 24px so movement begins on pixel 1 with zero jump
           const decay = Math.max(0, 1 - travel / 24);
           renderLensAt(coord - drag.grabOffset * decay, false);
@@ -34854,7 +34935,8 @@
             pendingCoord = null;
             if (rawCoord != null) {
               const travel = Math.abs(rawCoord - drag.origin);
-              if (travel >= 4) drag.moved = true;
+              const moveThreshold = drag.fromPill ? 14 : 4;
+              if (travel >= moveThreshold) drag.moved = true;
               if (drag.moved) {
                 const decay = Math.max(0, 1 - travel / 24);
                 renderLensAt(rawCoord - drag.grabOffset * decay, false);
@@ -34989,6 +35071,7 @@
         // commit via an untrusted click and supply their own feedback at selection time.
         document.addEventListener('click', ev => {
           if (!ev.isTrusted) return;
+          if (performance.now() < suppressClickHapticUntil) return;
           const button = ev.target.closest?.('button, [role="button"], .queue-row, .song-row');
           if (!button || button.matches(':disabled, [aria-disabled="true"], .sheet-grip, #btn-diy-haptics')) return;
           if (ev.detail && button.closest('.glass-selector')) return;

@@ -14,6 +14,10 @@
 
       // Native controls respect the system touch-feedback setting. Durations are for web fallback.
       let lastHapticAt = -Infinity;
+      let suppressClickHapticUntil = 0;
+      function suppressNextClickHaptic(ms = 420) {
+        suppressClickHapticUntil = Math.max(suppressClickHapticUntil, performance.now() + ms);
+      }
       function triggerHaptic(ms = 8) {
         const now = performance.now();
         if (document.hidden || state.diy.buttonHaptics === false || now - lastHapticAt < 40) return;

@@ -84,7 +84,9 @@
           const coord = pendingCoord;
           pendingCoord = null;
           const travel = Math.abs(coord - drag.origin);
-          if (travel >= 4) drag.moved = true;
+          const moveThreshold = drag.fromPill ? 14 : 4;
+          if (travel >= moveThreshold) drag.moved = true;
+          if (drag.fromPill && !drag.moved) return;
           // Decay initial finger-grab offset smoothly over first 24px so movement begins on pixel 1 with zero jump
           const decay = Math.max(0, 1 - travel / 24);
           renderLensAt(coord - drag.grabOffset * decay, false);
@@ -115,7 +117,8 @@
             pendingCoord = null;
             if (rawCoord != null) {
               const travel = Math.abs(rawCoord - drag.origin);
-              if (travel >= 4) drag.moved = true;
+              const moveThreshold = drag.fromPill ? 14 : 4;
+              if (travel >= moveThreshold) drag.moved = true;
               if (drag.moved) {
                 const decay = Math.max(0, 1 - travel / 24);
                 renderLensAt(rawCoord - drag.grabOffset * decay, false);
@@ -250,6 +253,7 @@
         // commit via an untrusted click and supply their own feedback at selection time.
         document.addEventListener('click', ev => {
           if (!ev.isTrusted) return;
+          if (performance.now() < suppressClickHapticUntil) return;
           const button = ev.target.closest?.('button, [role="button"], .queue-row, .song-row');
           if (!button || button.matches(':disabled, [aria-disabled="true"], .sheet-grip, #btn-diy-haptics')) return;
           if (ev.detail && button.closest('.glass-selector')) return;
