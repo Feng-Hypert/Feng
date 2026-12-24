@@ -3370,7 +3370,6 @@
         let curIdx = state.queue.indexOf(state.currentTrackId);
         if (
           hasOnlineSources() &&
-          state.queueContext?.type === 'kugou-radio' &&
           curIdx >= state.queue.length - 1 &&
           typeof OnlineBridge.ensureRadioNextReady === 'function'
         ) {
