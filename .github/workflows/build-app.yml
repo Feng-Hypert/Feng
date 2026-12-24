@@ -92,8 +92,8 @@ jobs:
           BUNDLE_ID: ${{ inputs.bundle_id || 'com.feng.music' }}
           BUILD_NUM: ${{ github.run_number }}
         run: |
-          # 0. Stamp Android app versionName "1.2.0" and versionCode
-          sed -i 's/versionName "[^"]*"/versionName "1.2.0"/' android/app/build.gradle
+          # 0. Stamp Android app versionName "1.0.0" and versionCode
+          sed -i 's/versionName "[^"]*"/versionName "1.0.0"/' android/app/build.gradle
           sed -i "s/versionCode [0-9][0-9]*/versionCode ${BUILD_NUM}/" android/app/build.gradle
 
           # 1. Add androidx.documentfile and androidx.core dependencies to android/app/build.gradle
@@ -617,7 +617,7 @@ jobs:
           BUILD_NUM: ${{ github.run_number }}
         run: |
           PLIST="ios/App/App/Info.plist"
-          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString 1.2.0" "$PLIST" || /usr/libexec/PlistBuddy -c "Add :CFBundleShortVersionString string 1.2.0" "$PLIST"
+          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString 1.0.0" "$PLIST" || /usr/libexec/PlistBuddy -c "Add :CFBundleShortVersionString string 1.0.0" "$PLIST"
           /usr/libexec/PlistBuddy -c "Set :CFBundleVersion ${BUILD_NUM}" "$PLIST" || /usr/libexec/PlistBuddy -c "Add :CFBundleVersion string ${BUILD_NUM}" "$PLIST"
 
       - name: Enable Native iOS AVPlayer, Lock Screen Controls, UITabBar Liquid Glass Dock & Security-Scoped Bookmarks
@@ -708,7 +708,7 @@ jobs:
             <key>CFBundlePackageType</key>
             <string>XPC!</string>
             <key>CFBundleShortVersionString</key>
-            <string>1.2.0</string>
+            <string>1.0.0</string>
             <key>CFBundleVersion</key>
             <string>${BUILD_NUM}</string>
             <key>FengAppGroup</key>

@@ -2420,7 +2420,7 @@
 
             const backupObj = {
               app: 'FENG MUSIC',
-              version: '1.2.0',
+              version: '1.0.0',
               schemaVersion: 2,
               exportedAt: new Date().toISOString(),
               scope,

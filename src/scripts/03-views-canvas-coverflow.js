@@ -10410,7 +10410,7 @@
               url: String(url),
               headers: {
                 Accept: 'application/json',
-                'User-Agent': 'FENG-MUSIC/1.2.0 (https://github.com/Feng-Hypert/Feng)'
+                'User-Agent': 'FENG-MUSIC/1.0.0 (https://github.com/Feng-Hypert/Feng)'
               },
               shouldEncodeUrlParams: false,
               connectTimeout: Number(timeoutMs) || 8000,
