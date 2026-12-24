@@ -11501,15 +11501,26 @@
           ? 'pl-scroll-pad flex-1 overflow-y-auto no-scrollbar px-4 sm:px-6 pb-48 flex flex-col gap-2.5'
           : `pl-scroll-pad flex-1 overflow-y-auto no-scrollbar px-4 sm:px-6 pb-48 grid ${gridColsClass} content-start auto-rows-max`;
 
+        const topSectionHtml = hasOnlineSources() && typeof OnlineBridge.buildPlaylistsTopSectionHtml === 'function'
+          ? OnlineBridge.buildPlaylistsTopSectionHtml(layout)
+          : '';
+
         if (!activePlaylists.length) {
           if (isKgSrc && typeof OnlineBridge.renderEmptyCloudPlaylists === 'function') {
             OnlineBridge.renderEmptyCloudPlaylists(grid, cloudSrcLabel);
+            if (topSectionHtml) {
+              grid.insertAdjacentHTML('afterbegin', topSectionHtml);
+              if (typeof OnlineBridge.bindPlaylistsTopSection === 'function') OnlineBridge.bindPlaylistsTopSection(grid);
+            }
             return;
           }
-          grid.innerHTML = `<div class="col-span-full liquid-panel rounded-3xl p-8 text-center space-y-3 mt-2">
+          grid.innerHTML = `${topSectionHtml}<div class="col-span-full liquid-panel rounded-3xl p-8 text-center space-y-3 mt-2">
               <p class="text-sm font-semibold text-white">还没有创建个人歌单</p>
               <p class="text-xs text-white/50">点击右上角「新建歌单」，整理你的专属听歌合集</p>
             </div>`;
+          if (topSectionHtml && typeof OnlineBridge.bindPlaylistsTopSection === 'function') {
+            OnlineBridge.bindPlaylistsTopSection(grid);
+          }
           return;
         }
 
@@ -11519,7 +11530,7 @@
         const gridIconSize = size === 'sm' ? 'w-3 h-3' : 'w-3.5 h-3.5';
 
         const trackById = new Map(state.tracks.map((t) => [t.id, t]));
-        grid.innerHTML = activePlaylists
+        grid.innerHTML = topSectionHtml + activePlaylists
           .map((pl) => {
             const validTracks = (pl.trackIds || [])
               .map((id) => trackById.get(id))
@@ -11625,6 +11636,9 @@
           })
           .join('');
 
+        if (topSectionHtml && typeof OnlineBridge.bindPlaylistsTopSection === 'function') {
+          OnlineBridge.bindPlaylistsTopSection(grid);
+        }
         grid.querySelectorAll('.btn-pl-card-play').forEach((btn) => {
           on(btn, 'click', async (e) => {
             e.stopPropagation();

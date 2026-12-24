@@ -8493,6 +8493,7 @@
         </button>
       </div>
 
+
       <button id="btn-np-settings" class="np-top-adaptive-btn w-10 h-10 rounded-full liquid-pill flex items-center justify-center relative" aria-label="设置">
         <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
@@ -14005,11 +14006,21 @@
           return;
         }
 
+        const prevTrackId = state.currentTrackId;
+        const prevRawForRadio = prevTrackId ? state.tracks.find((t) => t.id === prevTrackId) : null;
         finalizeLoudnessMeasurement(state.currentTrackId);
         const isNowPlaying = payload.isPlaying !== false;
         state.currentTrackId = nextId;
         state.isPlaying = isNowPlaying;
         nativeAudioState.scheduledNextTrackId = '';
+        if (hasOnlineSources() && typeof OnlineBridge.onTrackAdvanced === 'function') {
+          OnlineBridge.onTrackAdvanced({
+            prevTrackId,
+            nextTrackId: nextId,
+            playedSec: Math.round(Number(prevRawForRadio?.duration) || 0),
+            isAutoEnded: true
+          });
+        }
         // Native auto-advance announces the item before AVPlayer has produced audio.
         // Use the same one-shot progress confirmation as a manual load, even on resume.
         pendingNativePlaySeq = ++loadSeq;
@@ -14530,6 +14541,9 @@
           state.shuffleBagPlayed = firstId ? [firstId] : [];
           state.shuffleBag = shuffled.slice(1);
           updatePlayModeButton();
+          if (hasOnlineSources() && typeof OnlineBridge.onPlaybackQueueChanged === 'function') {
+            OnlineBridge.onPlaybackQueueChanged(state.queueContext, state.queue);
+          }
           return firstId;
         }
 
@@ -14546,6 +14560,9 @@
           state.shuffleBagPlayed = curId ? [curId] : [];
         }
         updatePlayModeButton();
+        if (hasOnlineSources() && typeof OnlineBridge.onPlaybackQueueChanged === 'function') {
+          OnlineBridge.onPlaybackQueueChanged(state.queueContext, state.queue);
+        }
         return curId || cleanIds[0] || null;
       }
 
@@ -14656,6 +14673,8 @@
 
       async function playNext(manual = true, isAutoSkip = false) {
         if (!state.queue.length) return;
+        const prevTrackId = state.currentTrackId;
+        const prevPlayedSec = Math.round(Number(audio.currentTime) || 0);
         finalizeLoudnessMeasurement(state.currentTrackId);
         if (!manual && state.playMode === 'one') {
           try {
@@ -14688,13 +14707,42 @@
               }
             }
             await loadTrack(pick, true, 0, isAutoSkip);
+            if (hasOnlineSources() && typeof OnlineBridge.onTrackAdvanced === 'function') {
+              OnlineBridge.onTrackAdvanced({
+                prevTrackId,
+                nextTrackId: pick,
+                playedSec: prevPlayedSec,
+                isAutoEnded: !manual,
+                isAutoSkip
+              });
+            }
             saveAppState();
             return;
           }
         }
-        const curIdx = state.queue.indexOf(state.currentTrackId);
+        let radioReplenished = false;
+        let curIdx = state.queue.indexOf(state.currentTrackId);
+        if (
+          hasOnlineSources() &&
+          state.queueContext?.type === 'kugou-radio' &&
+          curIdx >= state.queue.length - 1 &&
+          typeof OnlineBridge.ensureRadioNextReady === 'function'
+        ) {
+          radioReplenished = await OnlineBridge.ensureRadioNextReady(prevTrackId, prevPlayedSec, !manual);
+          curIdx = state.queue.indexOf(state.currentTrackId);
+        }
         const nextIdx = curIdx >= 0 ? (curIdx + 1) % state.queue.length : 0;
-        await loadTrack(state.queue[nextIdx], true, 0, isAutoSkip);
+        const nextId = state.queue[nextIdx];
+        await loadTrack(nextId, true, 0, isAutoSkip);
+        if (!radioReplenished && hasOnlineSources() && typeof OnlineBridge.onTrackAdvanced === 'function') {
+          OnlineBridge.onTrackAdvanced({
+            prevTrackId,
+            nextTrackId: nextId,
+            playedSec: prevPlayedSec,
+            isAutoEnded: !manual,
+            isAutoSkip
+          });
+        }
         saveAppState();
       }
 
@@ -26774,15 +26822,26 @@
           ? 'pl-scroll-pad flex-1 overflow-y-auto no-scrollbar px-4 sm:px-6 pb-48 flex flex-col gap-2.5'
           : `pl-scroll-pad flex-1 overflow-y-auto no-scrollbar px-4 sm:px-6 pb-48 grid ${gridColsClass} content-start auto-rows-max`;
 
+        const topSectionHtml = hasOnlineSources() && typeof OnlineBridge.buildPlaylistsTopSectionHtml === 'function'
+          ? OnlineBridge.buildPlaylistsTopSectionHtml(layout)
+          : '';
+
         if (!activePlaylists.length) {
           if (isKgSrc && typeof OnlineBridge.renderEmptyCloudPlaylists === 'function') {
             OnlineBridge.renderEmptyCloudPlaylists(grid, cloudSrcLabel);
+            if (topSectionHtml) {
+              grid.insertAdjacentHTML('afterbegin', topSectionHtml);
+              if (typeof OnlineBridge.bindPlaylistsTopSection === 'function') OnlineBridge.bindPlaylistsTopSection(grid);
+            }
             return;
           }
-          grid.innerHTML = `<div class="col-span-full liquid-panel rounded-3xl p-8 text-center space-y-3 mt-2">
+          grid.innerHTML = `${topSectionHtml}<div class="col-span-full liquid-panel rounded-3xl p-8 text-center space-y-3 mt-2">
               <p class="text-sm font-semibold text-white">还没有创建个人歌单</p>
               <p class="text-xs text-white/50">点击右上角「新建歌单」，整理你的专属听歌合集</p>
             </div>`;
+          if (topSectionHtml && typeof OnlineBridge.bindPlaylistsTopSection === 'function') {
+            OnlineBridge.bindPlaylistsTopSection(grid);
+          }
           return;
         }
 
@@ -26792,7 +26851,7 @@
         const gridIconSize = size === 'sm' ? 'w-3 h-3' : 'w-3.5 h-3.5';
 
         const trackById = new Map(state.tracks.map((t) => [t.id, t]));
-        grid.innerHTML = activePlaylists
+        grid.innerHTML = topSectionHtml + activePlaylists
           .map((pl) => {
             const validTracks = (pl.trackIds || [])
               .map((id) => trackById.get(id))
@@ -26898,6 +26957,9 @@
           })
           .join('');
 
+        if (topSectionHtml && typeof OnlineBridge.bindPlaylistsTopSection === 'function') {
+          OnlineBridge.bindPlaylistsTopSection(grid);
+        }
         grid.querySelectorAll('.btn-pl-card-play').forEach((btn) => {
           on(btn, 'click', async (e) => {
             e.stopPropagation();

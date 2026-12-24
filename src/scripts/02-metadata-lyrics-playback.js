@@ -2652,11 +2652,21 @@
           return;
         }
 
+        const prevTrackId = state.currentTrackId;
+        const prevRawForRadio = prevTrackId ? state.tracks.find((t) => t.id === prevTrackId) : null;
         finalizeLoudnessMeasurement(state.currentTrackId);
         const isNowPlaying = payload.isPlaying !== false;
         state.currentTrackId = nextId;
         state.isPlaying = isNowPlaying;
         nativeAudioState.scheduledNextTrackId = '';
+        if (hasOnlineSources() && typeof OnlineBridge.onTrackAdvanced === 'function') {
+          OnlineBridge.onTrackAdvanced({
+            prevTrackId,
+            nextTrackId: nextId,
+            playedSec: Math.round(Number(prevRawForRadio?.duration) || 0),
+            isAutoEnded: true
+          });
+        }
         // Native auto-advance announces the item before AVPlayer has produced audio.
         // Use the same one-shot progress confirmation as a manual load, even on resume.
         pendingNativePlaySeq = ++loadSeq;
@@ -3177,6 +3187,9 @@
           state.shuffleBagPlayed = firstId ? [firstId] : [];
           state.shuffleBag = shuffled.slice(1);
           updatePlayModeButton();
+          if (hasOnlineSources() && typeof OnlineBridge.onPlaybackQueueChanged === 'function') {
+            OnlineBridge.onPlaybackQueueChanged(state.queueContext, state.queue);
+          }
           return firstId;
         }
 
@@ -3193,6 +3206,9 @@
           state.shuffleBagPlayed = curId ? [curId] : [];
         }
         updatePlayModeButton();
+        if (hasOnlineSources() && typeof OnlineBridge.onPlaybackQueueChanged === 'function') {
+          OnlineBridge.onPlaybackQueueChanged(state.queueContext, state.queue);
+        }
         return curId || cleanIds[0] || null;
       }
 
@@ -3303,6 +3319,8 @@
 
       async function playNext(manual = true, isAutoSkip = false) {
         if (!state.queue.length) return;
+        const prevTrackId = state.currentTrackId;
+        const prevPlayedSec = Math.round(Number(audio.currentTime) || 0);
         finalizeLoudnessMeasurement(state.currentTrackId);
         if (!manual && state.playMode === 'one') {
           try {
@@ -3335,13 +3353,42 @@
               }
             }
             await loadTrack(pick, true, 0, isAutoSkip);
+            if (hasOnlineSources() && typeof OnlineBridge.onTrackAdvanced === 'function') {
+              OnlineBridge.onTrackAdvanced({
+                prevTrackId,
+                nextTrackId: pick,
+                playedSec: prevPlayedSec,
+                isAutoEnded: !manual,
+                isAutoSkip
+              });
+            }
             saveAppState();
             return;
           }
         }
-        const curIdx = state.queue.indexOf(state.currentTrackId);
+        let radioReplenished = false;
+        let curIdx = state.queue.indexOf(state.currentTrackId);
+        if (
+          hasOnlineSources() &&
+          state.queueContext?.type === 'kugou-radio' &&
+          curIdx >= state.queue.length - 1 &&
+          typeof OnlineBridge.ensureRadioNextReady === 'function'
+        ) {
+          radioReplenished = await OnlineBridge.ensureRadioNextReady(prevTrackId, prevPlayedSec, !manual);
+          curIdx = state.queue.indexOf(state.currentTrackId);
+        }
         const nextIdx = curIdx >= 0 ? (curIdx + 1) % state.queue.length : 0;
-        await loadTrack(state.queue[nextIdx], true, 0, isAutoSkip);
+        const nextId = state.queue[nextIdx];
+        await loadTrack(nextId, true, 0, isAutoSkip);
+        if (!radioReplenished && hasOnlineSources() && typeof OnlineBridge.onTrackAdvanced === 'function') {
+          OnlineBridge.onTrackAdvanced({
+            prevTrackId,
+            nextTrackId: nextId,
+            playedSec: prevPlayedSec,
+            isAutoEnded: !manual,
+            isAutoSkip
+          });
+        }
         saveAppState();
       }
 
