@@ -69,6 +69,12 @@ final class FengPlaybackEngine extends android.content.ContextWrapper {
     private Equalizer hwEqualizer = null;
     private PresetReverb hwReverb = null;
     private AudioManager audioManager = null;
+    private FengUsbAudio usbAudio;
+    private volatile int usbTrackGeneration = -1;
+    private volatile JSONObject usbFallbackPayload = null;
+    private volatile boolean usbFallbackIsAutoAdvance = false;
+    private volatile String usbCurrentCoverStr = "";
+    private JSONObject currentSpec = new JSONObject();
     private AudioFocusRequest audioFocusRequest = null;
     private final Handler audioTimerHandler = new Handler(Looper.getMainLooper());
     private Runnable prepareTimeout;
@@ -154,6 +160,11 @@ final class FengPlaybackEngine extends android.content.ContextWrapper {
         } else if (change == AudioManager.AUDIOFOCUS_LOSS) {
             pauseNativeAudioInternal(true);
         } else if (change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK && focusHeld) {
+            if (usbConfigured()) {
+                pauseNativeAudioInternal(true, true);
+                resumeOnGainGeneration = audioLoadGeneration;
+                return;
+            }
             focusVolume = 0.25f;
             applyEffectiveVolume(currentAppliedVol);
         } else if (change == AudioManager.AUDIOFOCUS_GAIN) {
@@ -179,6 +190,7 @@ final class FengPlaybackEngine extends android.content.ContextWrapper {
         ContextCompat.registerReceiver(owner, noisyReceiver,
             new android.content.IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY),
             ContextCompat.RECEIVER_NOT_EXPORTED);
+        ensureUsbAudio();
     }
 
     private void setSleepDeadline(long deadline) {
@@ -242,7 +254,7 @@ final class FengPlaybackEngine extends android.content.ContextWrapper {
     }
 
     private boolean hasSession() {
-        return !destroyedFlag && nativeAudioActive && (nativeAudioPrepared || activePlayer != null);
+        return !destroyedFlag && nativeAudioActive && (nativeAudioPrepared || activePlayer != null || usbConfigured());
     }
 
     boolean canContinueDetached() {
@@ -290,6 +302,9 @@ final class FengPlaybackEngine extends android.content.ContextWrapper {
             } else {
                 return pendingSeekMs / 1000.0;
             }
+        }
+        if (usbConfigured()) {
+            return usbPositionSec();
         }
         if (nativeAudioPrepared && activePlayer != null) {
             try { return Math.max(0, activePlayer.getCurrentPosition()) / 1000.0; } catch (Exception ignored) {}
@@ -361,6 +376,7 @@ final class FengPlaybackEngine extends android.content.ContextWrapper {
         removeAndroidOverlayLyrics();
         releaseNextGaplessPlayer();
         releaseActivePlayerOnly();
+        if (usbAudio != null) usbAudio.close();
         abandonAudioFocus();
         widgetSyncHandler.removeCallbacksAndMessages(null);
         audioTimerHandler.removeCallbacksAndMessages(null);
@@ -658,6 +674,7 @@ final class FengPlaybackEngine extends android.content.ContextWrapper {
             nextCrossfadeReady = false;
             fadingOutPlayer = outgoing;
             activePlayer = incoming;
+            currentSpec = new JSONObject();
         }
         crossfadeInProgress = true;
         try { outgoing.setOnCompletionListener(null); } catch (Exception ignored) {}
@@ -879,6 +896,8 @@ final class FengPlaybackEngine extends android.content.ContextWrapper {
 
     private void releaseActivePlayerOnly() {
         cancelPrepareTimeout();
+        releaseUsbOutput();
+        currentSpec = new JSONObject();
         stopAudioTimeTicker();
         stopFadingOutPlayer();
         if (audioVolumeRampTask != null) {
@@ -964,6 +983,7 @@ final class FengPlaybackEngine extends android.content.ContextWrapper {
                     }
                     if (Build.VERSION.SDK_INT >= 24 && fmt.containsKey(MediaFormat.KEY_PCM_ENCODING)) {
                         int enc = fmt.getInteger(MediaFormat.KEY_PCM_ENCODING);
+                        spec.put("pcmEncoding", enc);
                         int bits = (enc == android.media.AudioFormat.ENCODING_PCM_FLOAT) ? 32
                             : (Build.VERSION.SDK_INT >= 31 && enc == android.media.AudioFormat.ENCODING_PCM_24BIT_PACKED) ? 24
                             : (Build.VERSION.SDK_INT >= 31 && enc == android.media.AudioFormat.ENCODING_PCM_32BIT) ? 32
@@ -982,6 +1002,8 @@ final class FengPlaybackEngine extends android.content.ContextWrapper {
 
     private void armNextGaplessIfPossible() {
         releaseNextGaplessPlayer();
+        // USB exclusive owns the DAC clock directly; gapless MediaPlayer preload is disabled while USB exclusive is on.
+        if (usbAudio != null && usbAudio.isEnabled()) return;
         final boolean wantCrossfade = fxFadeEnabled && fxFadeSecs >= 0.5;
         if ((!gaplessEnabled && !wantCrossfade) || !nativeAudioActive || !nativeAudioPrepared || nextUpSpec == null) return;
         if (!focusHeld || !nativeAudioPlaying || !nativeAudioAutoPlay) return;
@@ -1055,6 +1077,7 @@ final class FengPlaybackEngine extends android.content.ContextWrapper {
                     try { activePlayer.release(); } catch (Exception ignored) {}
                 }
                 activePlayer = promoted;
+                currentSpec = new JSONObject();
             }
         }
         if (promoted != null && next != null) {
@@ -1117,6 +1140,7 @@ final class FengPlaybackEngine extends android.content.ContextWrapper {
         }
         nativeAudioPlaying = false;
         nativeAudioAutoPlay = false;
+        releaseUsbOutput();
         abandonAudioFocus();
         stopAudioTimeTicker();
         publishPlayback(false, nativeCurrentTitle, nativeCurrentArtist, nativeCurrentAlbum, nativeCurrentDurationSec, nativeCurrentDurationSec, true);
@@ -1217,6 +1241,26 @@ final class FengPlaybackEngine extends android.content.ContextWrapper {
         final String effectiveUrl = rawUrl;
         final String coverStr = body.optString("cover", "");
 
+        ensureUsbAudio();
+        if (usbAudio != null && usbAudio.shouldTakePlayback()) {
+            usbTrackGeneration = myGen;
+            usbFallbackPayload = body;
+            usbFallbackIsAutoAdvance = isAutoAdvance;
+            usbCurrentCoverStr = coverStr;
+            if (nativeAudioAutoPlay && !requestAudioFocus()) {
+                nativeAudioAutoPlay = false;
+                emitNativeAudioEvent("pause", new JSONObject());
+            }
+            if (usbAudio.startTrack(effectiveUrl, null, nativePendingResumeMs, nativeAudioAutoPlay)) {
+                queue.checkpoint(nativeCurrentTrackId, nativePendingResumeMs / 1000.0, nativeCurrentDurationSec, nativePlaybackRate);
+                return;
+            }
+        }
+        loadMediaPlayerFromPayload(effectiveUrl, coverStr, myGen, isAutoAdvance);
+    }
+
+    private void loadMediaPlayerFromPayload(String effectiveUrl, String coverStr, int myGen, boolean isAutoAdvance) {
+        if (destroyedFlag || myGen != audioLoadGeneration) return;
         MediaPlayer mp = new MediaPlayer();
         try {
             mp.setAudioAttributes(new AudioAttributes.Builder()
@@ -1264,17 +1308,8 @@ final class FengPlaybackEngine extends android.content.ContextWrapper {
                 } else {
                     nativeAudioPlaying = false;
                 }
-                // Extract real audio spec in background
-                final String specUrl = effectiveUrl;
-                coverExecutor.execute(() -> {
-                    JSONObject specObj = extractAudioSpec(specUrl);
-                    if (specObj.length() > 0 && myGen == audioLoadGeneration) {
-                        try {
-                            specObj.put("trackId", nativeCurrentTrackId);
-                            emitNativeAudioEvent("audiospec", specObj);
-                        } catch (Exception ignored) {}
-                    }
-                });
+                notifyUsbSystemPlayback(nativeAudioPlaying, "MediaPlayer");
+                probeTrackSpec(player, effectiveUrl, myGen, false);
                 publishPlayback(nativeAudioPlaying, nativeCurrentTitle, nativeCurrentArtist, nativeCurrentAlbum, initialPosSec, nativeCurrentDurationSec, true);
                 scheduleWidgetSync(nativeCurrentTitle, nativeCurrentArtist, nativeCurrentAlbum, nativeAudioPlaying, initialPosSec, nativeCurrentDurationSec, true, coverStr, nativeCurrentQuality);
                 try {
@@ -1321,6 +1356,193 @@ final class FengPlaybackEngine extends android.content.ContextWrapper {
         }
     }
 
+    private void probeTrackSpec(MediaPlayer player, String url, int generation, boolean beforePrepare) {
+        (beforePrepare ? gaplessExecutor : coverExecutor).execute(() -> {
+            JSONObject spec = extractAudioSpec(url);
+            runOnUiThread(() -> {
+                if (destroyedFlag || generation != audioLoadGeneration || player != activePlayer) return;
+                currentSpec = spec;
+                if (spec.length() > 0) {
+                    try {
+                        spec.put("trackId", nativeCurrentTrackId);
+                        emitNativeAudioEvent("audiospec", spec);
+                    } catch (Exception ignored) {}
+                }
+                if (beforePrepare) {
+                    try { player.prepareAsync(); }
+                    catch (RuntimeException e) { handleNativeAudioError(generation, e.getMessage()); }
+                }
+            });
+        });
+    }
+
+    private FengUsbAudio ensureUsbAudio() {
+        if (usbAudio != null || destroyedFlag) return usbAudio;
+        try {
+            usbAudio = new FengUsbAudio(getApplicationContext(), audioTimerHandler,
+                info -> emitNativeAudioEvent("usbOutput", info),
+                new FengUsbAudio.PlaybackCallbacks() {
+                    @Override public void onPrepared(double durationSec, JSONObject audioSpec) {
+                        if (destroyedFlag || usbTrackGeneration != audioLoadGeneration) return;
+                        cancelPrepareTimeout();
+                        detachedErrorRetries = 0;
+                        nativeAudioPrepared = true;
+                        if (durationSec > 0) nativeCurrentDurationSec = durationSec;
+                        double initialPosSec = nativePendingResumeMs / 1000.0;
+                        nativePendingResumeMs = 0;
+                        nativeAudioPlaying = nativeAudioAutoPlay;
+                        currentSpec = audioSpec != null ? audioSpec : new JSONObject();
+                        if (currentSpec.length() > 0) {
+                            try {
+                                currentSpec.put("trackId", nativeCurrentTrackId);
+                                emitNativeAudioEvent("audiospec", currentSpec);
+                            } catch (Exception ignored) {}
+                        }
+                        publishPlayback(nativeAudioPlaying, nativeCurrentTitle, nativeCurrentArtist, nativeCurrentAlbum,
+                            initialPosSec, nativeCurrentDurationSec, true);
+                        scheduleWidgetSync(nativeCurrentTitle, nativeCurrentArtist, nativeCurrentAlbum, nativeAudioPlaying,
+                            initialPosSec, nativeCurrentDurationSec, true, usbCurrentCoverStr, nativeCurrentQuality);
+                        try {
+                            nativeLoadingAutoAdvance = false;
+                            JSONObject metaEv = new JSONObject();
+                            metaEv.put("duration", nativeCurrentDurationSec);
+                            if (usbFallbackIsAutoAdvance) {
+                                metaEv.put("trackId", nativeCurrentTrackId);
+                                metaEv.put("isPlaying", nativeAudioPlaying);
+                                emitNativeAudioEvent("autoAdvanced", metaEv);
+                            } else {
+                                emitNativeAudioEvent("loadedmetadata", metaEv);
+                                if (nativeAudioPlaying) {
+                                    JSONObject playEv = new JSONObject();
+                                    playEv.put("trackId", nativeCurrentTrackId);
+                                    emitNativeAudioEvent("play", playEv);
+                                    emitNativeAudioEvent("playing", playEv);
+                                }
+                            }
+                        } catch (Exception ignored) {}
+                        if (nextUpSpec == null) prepareDetachedNext();
+                    }
+
+                    @Override public void onCompleted() {
+                        if (destroyedFlag || usbTrackGeneration != audioLoadGeneration) return;
+                        handleNativeTrackCompleted(usbTrackGeneration);
+                    }
+
+                    @Override public void onFallbackToSystem(String reason) {
+                        if (destroyedFlag || usbTrackGeneration != audioLoadGeneration) return;
+                        JSONObject fb = usbFallbackPayload;
+                        int gen = usbTrackGeneration;
+                        boolean wasAuto = usbFallbackIsAutoAdvance;
+                        String cov = usbCurrentCoverStr;
+                        usbTrackGeneration = -1;
+                        usbFallbackPayload = null;
+                        if (fb != null) {
+                            String url = fb.optString("url", "");
+                            if (!url.isEmpty()) {
+                                loadMediaPlayerFromPayload(url, cov, gen, wasAuto);
+                                return;
+                            }
+                        }
+                        handleNativeAudioError(gen, reason);
+                    }
+
+                    @Override public void onProgress(double posSec, double durSec, boolean playing) {
+                        if (destroyedFlag || !nativeAudioActive || usbTrackGeneration != audioLoadGeneration) return;
+                        if (durSec > 0) nativeCurrentDurationSec = durSec;
+                        nativeAudioPlaying = playing;
+                        if (!playing) return;
+                        queue.checkpoint(nativeCurrentTrackId, posSec, nativeCurrentDurationSec, nativePlaybackRate);
+                        int bucket = (int) (posSec / 10);
+                        if (widgetPositionBucket >= 0 && bucket != widgetPositionBucket) {
+                            service.publish(true, nativeCurrentTitle, nativeCurrentArtist, nativeCurrentAlbum,
+                                posSec, nativeCurrentDurationSec, nativePlaybackRate, false);
+                            scheduleWidgetSync(nativeCurrentTitle, nativeCurrentArtist, nativeCurrentAlbum, true,
+                                posSec, nativeCurrentDurationSec, false, null, nativeCurrentQuality);
+                        }
+                        widgetPositionBucket = bucket;
+                        updateAndroidNativeLyricsForTime(posSec, false);
+                        try {
+                            JSONObject extra = new JSONObject();
+                            extra.put("currentTime", posSec);
+                            extra.put("duration", nativeCurrentDurationSec);
+                            emitNativeAudioEvent("timeupdate", extra);
+                        } catch (Exception ignored) {}
+                    }
+
+                    @Override public void onUsbVolumeControlChanged(boolean active, int step300) {
+                        service.setUsbRemoteVolume(active, step300, step -> {
+                            if (usbAudio != null) usbAudio.setVolumeStepAbsolute(step);
+                        });
+                    }
+
+                    @Override public void onNeedPauseSystem() {
+                        if (nativeAudioAutoPlay || nativeAudioPlaying || resumeOnGainGeneration == audioLoadGeneration) {
+                            pauseNativeAudioInternal(true);
+                        } else if (webOnlyPlaying()) {
+                            dispatchStringToWeb("__fengWidgetCommand", "pause");
+                        }
+                    }
+                });
+        } catch (Throwable ignored) {}
+        return usbAudio;
+    }
+
+    void setAppForeground(boolean fg) {
+        if (usbAudio != null) usbAudio.setAppForeground(fg);
+    }
+
+    void onUsbDeviceAttached(android.hardware.usb.UsbDevice dev) {
+        FengUsbAudio usb = ensureUsbAudio();
+        if (usb != null) usb.onUsbIntentReceived(dev);
+    }
+
+    boolean shouldInterceptUsbVolumeKey() {
+        return usbAudio != null && usbAudio.shouldInterceptVolumeKey();
+    }
+
+    void adjustUsbVolumeStep(int delta) {
+        if (usbAudio != null) usbAudio.adjustVolumeStep(delta);
+    }
+
+    private void usbCommand(JSONObject msg) throws org.json.JSONException {
+        FengUsbAudio usb = ensureUsbAudio();
+        if (usb == null) {
+            emitNativeAudioEvent("usbOutput", new JSONObject().put("status", "不支持").put("detail", "USB 独占引擎初始化失败"));
+            return;
+        }
+        String act = msg.optString("action", "");
+        if ("setUsbConfig".equals(act) || "setUsbExclusive".equals(act)) {
+            usb.updateConfig(msg);
+        } else if ("refreshUsbDevices".equals(act)) {
+            usb.refreshDevices(msg.optBoolean("requestPermission", true));
+        } else if ("queryUsbDiagnostics".equals(act)) {
+            usb.refreshDevices(false);
+            usb.publishSnapshot(true);
+        } else {
+            usb.refreshDevices(false);
+            usb.publishSnapshot(false);
+        }
+    }
+
+    private boolean usbConfigured() { return usbAudio != null && usbAudio.isSessionActive(); }
+    private double usbPositionSec() { return usbAudio != null ? usbAudio.getPositionSec() : 0.0; }
+    private void usbPause() { if (usbAudio != null) usbAudio.pausePlayback(); }
+    private boolean usbResume() {
+        if (usbAudio != null && usbAudio.isSessionActive()) {
+            usbAudio.resumePlayback();
+            return true;
+        }
+        return false;
+    }
+    private void releaseUsbOutput() {
+        usbTrackGeneration = -1;
+        usbFallbackPayload = null;
+        if (usbAudio != null) usbAudio.stopPlayback();
+    }
+    private void notifyUsbSystemPlayback(boolean playing, String outputLabel) {
+        if (usbAudio != null) usbAudio.setSystemPlaybackState(playing, outputLabel);
+    }
+
     private void pauseNativeAudioInternal(boolean emitToWeb) {
         pauseNativeAudioInternal(emitToWeb, false);
     }
@@ -1331,13 +1553,19 @@ final class FengPlaybackEngine extends android.content.ContextWrapper {
         releaseNextGaplessPlayer();
         stopFadingOutPlayer();
         double curSec = nativePendingResumeMs / 1000.0;
-        synchronized (audioLock) {
-            if (activePlayer != null && nativeAudioPrepared) {
-                try {
-                    if (nativeAudioPlaying || activePlayer.isPlaying()) activePlayer.pause();
-                    curSec = position();
-                } catch (Exception ignored) {}
+        if (usbConfigured()) {
+            curSec = position();
+            usbPause();
+        } else {
+            synchronized (audioLock) {
+                if (activePlayer != null && nativeAudioPrepared) {
+                    try {
+                        if (nativeAudioPlaying || activePlayer.isPlaying()) activePlayer.pause();
+                        curSec = position();
+                    } catch (Exception ignored) {}
+                }
             }
+            notifyUsbSystemPlayback(false, "MediaPlayer");
         }
         nativeAudioPlaying = false;
         if (!transientLoss) abandonAudioFocus();
@@ -1363,18 +1591,24 @@ final class FengPlaybackEngine extends android.content.ContextWrapper {
             pauseNativeAudioInternal(true);
             return;
         }
-        applyEffectiveVolume(Math.max(0f, Math.min(1f, fxLoudnessGain * fxFadeFactor)));
         double curSec = 0;
         boolean started = false;
-        synchronized (audioLock) {
-            if (activePlayer != null && nativeAudioPrepared) {
-                try {
-                    applyPlaybackSpeed(activePlayer);
-                    activePlayer.start();
-                    started = true;
-                    curSec = position();
-                } catch (Exception ignored) {}
+        if (usbConfigured()) {
+            started = usbResume();
+            curSec = position();
+        } else {
+            applyEffectiveVolume(Math.max(0f, Math.min(1f, fxLoudnessGain * fxFadeFactor)));
+            synchronized (audioLock) {
+                if (activePlayer != null && nativeAudioPrepared) {
+                    try {
+                        applyPlaybackSpeed(activePlayer);
+                        activePlayer.start();
+                        started = true;
+                        curSec = position();
+                    } catch (Exception ignored) {}
+                }
             }
+            if (started) notifyUsbSystemPlayback(true, "MediaPlayer");
         }
         if (!started) {
             pauseNativeAudioInternal(true);
@@ -1383,7 +1617,7 @@ final class FengPlaybackEngine extends android.content.ContextWrapper {
         nativeAudioPlaying = true;
         if (nextUpSpec == null) prepareDetachedNext();
         else armNextGaplessIfPossible();
-        startAudioTimeTicker();
+        if (!usbConfigured()) startAudioTimeTicker();
         publishPlayback(true, nativeCurrentTitle, nativeCurrentArtist, nativeCurrentAlbum, curSec, nativeCurrentDurationSec, true);
         scheduleWidgetSync(nativeCurrentTitle, nativeCurrentArtist, nativeCurrentAlbum, true, curSec, nativeCurrentDurationSec, false, null, nativeCurrentQuality);
         if (emitToWeb) emitNativeAudioEvent("play", new JSONObject());
@@ -1394,11 +1628,15 @@ final class FengPlaybackEngine extends android.content.ContextWrapper {
         stopFadingOutPlayer();
         targetSec = Math.max(0, nativeCurrentDurationSec > 0 ? Math.min(targetSec, nativeCurrentDurationSec) : targetSec);
         int ms = (int) Math.min(Integer.MAX_VALUE, Math.round(targetSec * 1000.0));
-        synchronized (audioLock) {
-            if (activePlayer != null && nativeAudioPrepared) {
-                seekPlayer(activePlayer, ms);
-            } else {
-                nativePendingResumeMs = ms;
+        if (usbConfigured() && usbAudio != null) {
+            usbAudio.seekPlayback(targetSec);
+        } else {
+            synchronized (audioLock) {
+                if (activePlayer != null && nativeAudioPrepared) {
+                    seekPlayer(activePlayer, ms);
+                } else {
+                    nativePendingResumeMs = ms;
+                }
             }
         }
         publishPlayback(nativeAudioPlaying, nativeCurrentTitle, nativeCurrentArtist, nativeCurrentAlbum, targetSec, nativeCurrentDurationSec, false);
@@ -1703,7 +1941,11 @@ final class FengPlaybackEngine extends android.content.ContextWrapper {
         String target = msg.optString("forTrackId", "");
         if (!target.isEmpty() && !nativeCurrentTrackId.equals(target)) return;
         try {
-            if ("setSleepDeadline".equals(action)) {
+            if ("queryUsbOutput".equals(action) || "setUsbExclusive".equals(action) ||
+                    "setUsbConfig".equals(action) || "refreshUsbDevices".equals(action) ||
+                    "queryUsbDiagnostics".equals(action)) {
+                usbCommand(msg);
+            } else if ("setSleepDeadline".equals(action)) {
                 setSleepDeadline(msg.optLong("deadline", 0L));
             } else if ("webDetached".equals(action)) {
                 webReady = false;
@@ -1731,6 +1973,9 @@ final class FengPlaybackEngine extends android.content.ContextWrapper {
                 String wAlbum = msg.optString("album", "");
                 String wQuality = msg.optString("qualityBadge", "LOSSLESS");
                 boolean wPlaying = msg.optBoolean("isPlaying", false);
+                if (!nativeAudioActive && usbAudio != null) {
+                    notifyUsbSystemPlayback(wPlaying, "WebAudio");
+                }
                 double wElapsed = msg.optDouble("elapsed", 0.0);
                 double wDuration = msg.optDouble("duration", 0.0);
                 if (nativeAudioActive) {

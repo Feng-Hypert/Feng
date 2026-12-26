@@ -990,7 +990,7 @@
         </div>
 
         <div id="android-playback-settings" class="hidden liquid-panel rounded-3xl p-4 space-y-3">
-          <h2 class="text-sm font-semibold text-white">后台播放</h2>
+          <h2 class="text-sm font-semibold text-white">播放与输出</h2>
           <button id="btn-android-keep-playing" type="button" role="switch" aria-checked="false" aria-label="划掉应用后继续播放" aria-describedby="android-keep-playing-description" class="w-full flex items-center justify-between gap-3 text-left active:opacity-80 transition">
             <span class="min-w-0">
               <span class="block text-sm font-semibold text-white">划掉应用后继续播放</span>
@@ -998,6 +998,18 @@
             </span>
             <span id="android-keep-playing-status" class="px-2.5 py-1 rounded-full text-[10.5px] font-semibold fg-accent-pill shrink-0">已关闭</span>
           </button>
+          <div id="android-usb-settings" class="hidden border-t border-white/10 pt-3">
+            <button id="btn-usb-exclusive" type="button" aria-describedby="usb-output-detail" class="w-full flex items-center justify-between gap-3 text-left transition active:opacity-80">
+              <span class="min-w-0">
+                <span class="block text-sm font-semibold text-white">USB 独占模式</span>
+                <span id="usb-output-detail" aria-live="polite" class="block mt-0.5 text-[11px] text-white/55 truncate">Android 6.0+ 用户态等时输出</span>
+              </span>
+              <span class="flex items-center gap-1.5 shrink-0">
+                <span id="usb-output-status" class="px-2.5 py-1 rounded-full text-[10.5px] font-semibold fg-accent-pill">等待连接</span>
+                <svg class="w-4 h-4 text-white/45" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+              </span>
+            </button>
+          </div>
         </div>
 
         <!-- 5. Utilities & Library Health -->
@@ -1229,6 +1241,295 @@
 ]</pre>
           </div>
         </details>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 13: USB EXCLUSIVE MODE (USB 独占模式) ==================== -->
+    <section id="view-usb-exclusive" class="app-view relative hidden flex-1 flex flex-col overflow-hidden">
+      <header class="px-4 sm:px-6 pb-3 flex items-center justify-between shrink-0" style="padding-top: calc(var(--safe-top) + 12px);">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <button id="btn-usb-back" type="button" class="liquid-pill w-9 h-9 rounded-full text-white flex items-center justify-center shrink-0 active:scale-90 transition" title="返回设置" aria-label="返回设置">
+            <svg class="w-4 h-4 text-white/90" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+          </button>
+          <h1 class="text-lg font-bold tracking-tight text-white truncate">USB 独占模式</h1>
+        </div>
+        <button id="btn-usb-refresh" type="button" class="liquid-pill w-9 h-9 rounded-full text-white flex items-center justify-center shrink-0 active:scale-90 transition" title="刷新并检测 USB DAC" aria-label="刷新并检测 USB DAC">
+          <svg class="w-4 h-4 text-white/90" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+        </button>
+      </header>
+
+      <div id="usb-exclusive-scroll" class="flex-1 overflow-y-auto px-4 sm:px-6 pb-36 space-y-3.5">
+        <!-- 1. Device & Output Link Card -->
+        <div class="liquid-panel rounded-3xl p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2 text-[11px] font-semibold tracking-wider text-white/55">
+              <svg class="w-4 h-4 text-white/60" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v14m0-14l-3 3m3-3l3 3M7 11v2a5 5 0 005 5m5-7v2a5 5 0 01-5 5m0 0v3"/><circle cx="7" cy="10" r="1.5"/><rect x="15.5" y="8.5" width="3" height="3" rx="0.6"/></svg>
+              <span>USB EXCLUSIVE</span>
+            </div>
+            <div class="flex items-center gap-1.5 text-xs font-medium text-white/80">
+              <span id="usb-card-status-dot" class="w-2 h-2 rounded-full bg-amber-400 shrink-0"></span>
+              <span id="usb-card-status-text">等待连接</span>
+            </div>
+          </div>
+
+          <div class="space-y-1">
+            <div id="usb-device-name" class="text-xl font-bold text-white tracking-tight truncate">未识别 USB 设备</div>
+            <div id="usb-device-sub" class="text-xs text-white/55 truncate">连接 DAC 后显示设备信息</div>
+            <button id="btn-usb-authorize" type="button" class="hidden mt-2 px-3.5 py-1.5 rounded-full bg-sky-400/20 border border-sky-300/40 text-xs font-semibold text-sky-200 active:scale-95 transition">
+              点击授权访问 USB DAC
+            </button>
+          </div>
+
+          <div class="flex items-center gap-2 text-xs pt-0.5">
+            <span id="usb-link-dot" class="w-2 h-2 rounded-full bg-amber-400 shrink-0"></span>
+            <span class="text-[10.5px] font-semibold tracking-wider text-white/45">OUTPUT LINK</span>
+            <span id="usb-link-state" class="text-white/85 font-medium truncate">未接管</span>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2 pt-2 border-t border-white/10">
+            <div class="min-w-0">
+              <div class="text-[10px] font-semibold tracking-wider text-white/45">FORMAT</div>
+              <div id="usb-metric-format" class="text-xs font-semibold text-white/90 mt-1 truncate">待协商</div>
+            </div>
+            <div class="min-w-0">
+              <div class="text-[10px] font-semibold tracking-wider text-white/45">DEPTH</div>
+              <div id="usb-metric-depth" class="text-xs font-semibold text-white/90 mt-1 truncate">待协商</div>
+            </div>
+            <div class="min-w-0">
+              <div class="text-[10px] font-semibold tracking-wider text-white/45">USB ID</div>
+              <div id="usb-metric-id" class="text-xs font-semibold text-white/90 mt-1 truncate">等待连接</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. Transfer Watermark & ISO Telemetry Card -->
+        <div class="liquid-panel rounded-3xl p-4 space-y-2.5">
+          <div class="flex items-center justify-between text-xs">
+            <span class="font-semibold text-white/80">传输状态</span>
+            <span id="usb-transfer-state" class="text-white/55 font-medium">待机</span>
+          </div>
+          <div class="flex items-baseline justify-between gap-2">
+            <div class="flex items-baseline gap-2">
+              <span id="usb-buf-ms" class="text-2xl font-extrabold text-white tabular-nums">0 ms</span>
+              <span class="text-xs text-white/50">缓冲区水位</span>
+            </div>
+            <span id="usb-iso-count" class="text-xs font-semibold text-white/65 tabular-nums">ISO 0</span>
+          </div>
+          <div class="usb-meter-track my-1">
+            <div id="usb-buf-fill" class="usb-meter-fill" style="width: 0%;"></div>
+            <div id="usb-buf-target-mark" class="usb-meter-target" style="left: 70%;"></div>
+          </div>
+          <div class="flex items-center justify-between text-[11px] text-white/50">
+            <span id="usb-buf-target-hint">播放时建立目标水位</span>
+            <span id="usb-buf-min" class="tabular-nums">最低 -</span>
+          </div>
+        </div>
+
+        <!-- 3. Route Fallback Warning Banner -->
+        <div id="usb-warning-banner" class="hidden rounded-2xl px-4 py-3 bg-amber-500/20 border border-amber-300/35 flex items-center gap-3">
+          <svg class="w-5 h-5 text-amber-300 shrink-0" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L1 21h22L12 2zm1 15h-2v-2h2v2zm0-4h-2V9h2v4z"/></svg>
+          <div id="usb-warning-text" class="text-xs font-medium text-amber-100 leading-relaxed">当前播放未使用 USB 独占模式，实际输出为 AudioTrack</div>
+        </div>
+
+        <!-- 4. Master USB Exclusive Toggle -->
+        <div class="liquid-panel rounded-3xl px-4 py-3.5 flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="usb-hires-badge" aria-hidden="true">
+              <span class="text-[7px] tracking-tighter">Hi-Res</span>
+              <span class="text-[6px] opacity-80">AUDIO</span>
+            </div>
+            <span class="text-sm font-semibold text-white truncate">USB 独占模式</span>
+          </div>
+          <button id="chk-usb-master" type="button" role="switch" aria-checked="false" aria-label="USB 独占模式总开关" class="usb-switch"></button>
+        </div>
+
+        <!-- 5. Output Format Section -->
+        <div class="space-y-1.5">
+          <div class="px-1 text-xs font-semibold text-white/55">输出格式</div>
+          <div class="liquid-panel rounded-3xl p-4 space-y-3">
+            <div class="flex items-center justify-between gap-3">
+              <label for="sel-usb-sample-rate" class="text-sm font-semibold text-white">输出采样率</label>
+              <select id="sel-usb-sample-rate" class="usb-select">
+                <option value="0" selected>自适应（推荐）</option>
+                <option value="44100">44.1 kHz</option>
+                <option value="48000">48 kHz</option>
+                <option value="88200">88.2 kHz</option>
+                <option value="96000">96 kHz</option>
+                <option value="176400">176.4 kHz</option>
+                <option value="192000">192 kHz</option>
+                <option value="352800">352.8 kHz</option>
+                <option value="384000">384 kHz</option>
+              </select>
+            </div>
+            <div id="usb-signal-path" class="pt-2.5 border-t border-white/10 text-[11px] text-white/55 leading-relaxed">
+              USB 独占播放开始后显示源文件、播放流和 DAC 端点
+            </div>
+          </div>
+        </div>
+
+        <!-- 6. Volume Section (300-step 0.2 dB + DAC Hardware Volume + Smooth Handover) -->
+        <div class="space-y-1.5">
+          <div class="px-1 text-xs font-semibold text-white/55">音量</div>
+          <div class="liquid-panel rounded-3xl p-4 space-y-4">
+            <div class="space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <label for="rng-usb-volume" class="text-sm font-semibold text-white">USB 专属高精度音量</label>
+                <span id="usb-vol-readout" class="text-xs font-semibold text-white/80 tabular-nums">50% · -30.0 dB</span>
+              </div>
+              <input id="rng-usb-volume" type="range" min="0" max="300" step="1" value="150" class="usb-range" aria-label="USB 专属高精度音量" />
+            </div>
+
+            <div class="pt-3 border-t border-white/10 flex items-center justify-between gap-3">
+              <label for="sel-usb-vol-mode" class="text-sm font-semibold text-white">音量控制</label>
+              <select id="sel-usb-vol-mode" class="usb-select">
+                <option value="auto" selected>自动（优先硬件）</option>
+                <option value="hardware">DAC 硬件音量</option>
+                <option value="digital">纯数字音量</option>
+              </select>
+            </div>
+
+            <div class="pt-3 border-t border-white/10 space-y-0.5">
+              <div class="text-[11px] font-medium text-white/50">DAC 硬件音量</div>
+              <div id="usb-hw-vol-state" class="text-xs font-semibold text-white/90">播放开始后检测</div>
+            </div>
+
+            <div class="pt-3 border-t border-white/10 flex items-center justify-between gap-3">
+              <div class="min-w-0">
+                <div class="text-sm font-semibold text-white">音量平滑交接</div>
+                <div class="text-[11px] text-white/50 mt-0.5">切换数字音量与 DAC 硬件音量时保持响度连续</div>
+              </div>
+              <button id="chk-usb-vol-smooth" type="button" role="switch" aria-checked="true" aria-label="音量平滑交接" class="usb-switch is-on"></button>
+            </div>
+          </div>
+          <p class="px-1.5 text-[11px] text-white/45 leading-relaxed">
+            USB 音量独立于 Android 媒体音量，采用 300 级、每级 0.2 dB；DAC 已连接时实体音量键将直接控制此音量
+          </p>
+        </div>
+
+        <!-- 7. Transfer Buffer Section -->
+        <div class="space-y-1.5">
+          <div class="px-1 text-xs font-semibold text-white/55">传输缓冲</div>
+          <div class="liquid-panel rounded-3xl p-4 space-y-4">
+            <div class="space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <label for="rng-usb-fg-buf" class="text-sm font-semibold text-white">前台缓冲区</label>
+                <span id="usb-fg-buf-val" class="text-xs font-semibold text-white/80 tabular-nums">200 ms</span>
+              </div>
+              <input id="rng-usb-fg-buf" type="range" min="50" max="500" step="10" value="200" class="usb-range" aria-label="前台缓冲区" />
+            </div>
+
+            <div class="pt-3 border-t border-white/10 space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <label for="rng-usb-bg-buf" class="text-sm font-semibold text-white">后台缓冲区</label>
+                <span id="usb-bg-buf-val" class="text-xs font-semibold text-white/80 tabular-nums">1500 ms</span>
+              </div>
+              <input id="rng-usb-bg-buf" type="range" min="300" max="3000" step="50" value="1500" class="usb-range" aria-label="后台缓冲区" />
+            </div>
+          </div>
+          <p class="px-1.5 text-[11px] text-white/45 leading-relaxed">
+            后台打开大型 App 出现卡顿时优先提高后台缓冲区；数值越大越稳定，切歌与拖动响应可能稍慢
+          </p>
+        </div>
+
+        <!-- 8. Compatibility Section (5 Switches) -->
+        <div class="space-y-1.5">
+          <div class="px-1 text-xs font-semibold text-white/55">兼容性</div>
+          <div class="liquid-panel rounded-3xl p-4 space-y-3.5">
+            <div class="flex items-center justify-between gap-3">
+              <div class="min-w-0">
+                <div class="text-sm font-semibold text-white">位深兼容</div>
+                <div class="text-[11px] text-white/50 mt-0.5">设备不支持源位深时自动回退</div>
+              </div>
+              <button id="chk-usb-bit-compat" type="button" role="switch" aria-checked="true" aria-label="位深兼容" class="usb-switch is-on"></button>
+            </div>
+
+            <div class="pt-3 border-t border-white/10 flex items-center justify-between gap-3">
+              <div class="min-w-0">
+                <div class="text-sm font-semibold text-white">声道兼容</div>
+                <div class="text-[11px] text-white/50 mt-0.5">设备不支持源声道时自动回退</div>
+              </div>
+              <button id="chk-usb-ch-compat" type="button" role="switch" aria-checked="true" aria-label="声道兼容" class="usb-switch is-on"></button>
+            </div>
+
+            <div class="pt-3 border-t border-white/10 flex items-center justify-between gap-3">
+              <div class="min-w-0">
+                <div class="text-sm font-semibold text-white">TPDF 抖动</div>
+                <div class="text-[11px] text-white/50 mt-0.5">高位深转 16-bit 时加入极低电平随机噪声，降低量化失真</div>
+              </div>
+              <button id="chk-usb-tpdf" type="button" role="switch" aria-checked="false" aria-label="TPDF 抖动" class="usb-switch"></button>
+            </div>
+
+            <div class="pt-3 border-t border-white/10 flex items-center justify-between gap-3">
+              <div class="min-w-0">
+                <div class="text-sm font-semibold text-white">延迟建立 USB 输出链路</div>
+                <div class="text-[11px] text-white/50 mt-0.5">播放开始时建立输出会话，适合带屏 DAC 卡死或控制界面异常时使用</div>
+              </div>
+              <button id="chk-usb-delay-link" type="button" role="switch" aria-checked="false" aria-label="延迟建立 USB 输出链路" class="usb-switch"></button>
+            </div>
+
+            <div class="pt-3 border-t border-white/10 flex items-center justify-between gap-3">
+              <div class="min-w-0">
+                <div class="text-sm font-semibold text-white">未打开时 USB 授权入口</div>
+                <div class="text-[11px] text-white/50 mt-0.5">开启后，即使 FENG MUSIC 未打开，插入 USB DAC 时也会出现在系统授权提示中</div>
+              </div>
+              <button id="chk-usb-attach-entry" type="button" role="switch" aria-checked="false" aria-label="未打开时 USB 授权入口" class="usb-switch"></button>
+            </div>
+          </div>
+          <p class="px-1.5 text-[11px] text-white/45 leading-relaxed">
+            需要 Android 6.0+ 与 USB Host。USB 独占模式通过用户态等时传输写入 DAC，系统混音与系统音量不参与最终输出
+          </p>
+        </div>
+
+        <!-- 9. Support Section -->
+        <div class="space-y-1.5">
+          <div class="px-1 text-xs font-semibold text-white/55">支持</div>
+          <div class="liquid-panel rounded-3xl overflow-hidden">
+            <button id="btn-usb-open-diag" type="button" class="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left active:bg-white/10 transition">
+              <span class="text-sm font-semibold text-white">USB 独占后台诊断</span>
+              <svg class="w-4 h-4 text-white/45 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+            </button>
+            <div class="mx-4 border-t border-white/10"></div>
+            <button id="btn-usb-feedback" type="button" class="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left active:bg-white/10 transition">
+              <span class="text-sm font-semibold text-white">USB 独占模式反馈</span>
+              <svg class="w-4 h-4 text-white/45 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 14: USB EXCLUSIVE DIAGNOSTICS (USB 独占后台诊断) ==================== -->
+    <section id="view-usb-diagnostics" class="app-view relative hidden flex-1 flex flex-col overflow-hidden">
+      <header class="px-4 sm:px-6 pb-3 flex items-center justify-between shrink-0" style="padding-top: calc(var(--safe-top) + 12px);">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <button id="btn-usb-diag-back" type="button" class="liquid-pill w-9 h-9 rounded-full text-white flex items-center justify-center shrink-0 active:scale-90 transition" title="返回 USB 独占模式" aria-label="返回 USB 独占模式">
+            <svg class="w-4 h-4 text-white/90" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+          </button>
+          <h1 class="text-lg font-bold tracking-tight text-white truncate">USB 独占后台诊断</h1>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button id="btn-usb-diag-refresh" type="button" class="liquid-pill px-3 py-1.5 rounded-full text-xs font-semibold text-white/90 active:scale-95 transition">刷新</button>
+          <button id="btn-usb-diag-copy" type="button" class="px-3 py-1.5 rounded-full bg-white text-zinc-950 text-xs font-semibold active:scale-95 transition">复制报告</button>
+        </div>
+      </header>
+
+      <div class="flex-1 overflow-y-auto px-4 sm:px-6 pb-36 space-y-3.5">
+        <div class="liquid-panel rounded-3xl p-4 space-y-2.5">
+          <div class="text-xs font-semibold text-white/70">系统与驱动环境</div>
+          <div id="usb-diag-env"></div>
+        </div>
+        <div class="liquid-panel rounded-3xl p-4 space-y-2.5">
+          <div class="text-xs font-semibold text-white/70">已解析 UAC PCM 端点</div>
+          <div id="usb-diag-endpoints" class="space-y-2"></div>
+        </div>
+        <div class="liquid-panel rounded-3xl p-4 space-y-2.5">
+          <div class="text-xs font-semibold text-white/70">实时等时传输计数</div>
+          <div id="usb-diag-counters"></div>
+        </div>
+        <div class="liquid-panel rounded-3xl p-4 space-y-2">
+          <div class="text-xs font-semibold text-white/70">后台事件日志</div>
+          <pre id="usb-diag-logs" class="text-[10.5px] text-white/75 font-mono whitespace-pre-wrap break-all max-h-72 overflow-y-auto bg-black/30 rounded-2xl p-3">暂无后台诊断日志</pre>
+        </div>
       </div>
     </section>
 

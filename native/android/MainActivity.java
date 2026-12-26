@@ -127,12 +127,17 @@ public class MainActivity extends BridgeActivity {
 
     private volatile FengPlaybackEngine playback;
     private boolean playbackBound;
+    private volatile android.hardware.usb.UsbDevice pendingUsbAttachedDevice = null;
     private final List<JSONObject> pendingAudio = new ArrayList<>();
     private final android.content.ServiceConnection playbackConnection = new android.content.ServiceConnection() {
         @Override public void onServiceConnected(android.content.ComponentName name, android.os.IBinder binder) {
             if (destroyedFlag) return;
             playback = ((FengMediaKeepAliveService.LocalBinder) binder).engine();
             playback.attach(MainActivity.this);
+            playback.setAppForeground(true);
+            android.hardware.usb.UsbDevice attached = pendingUsbAttachedDevice;
+            pendingUsbAttachedDevice = null;
+            if (attached != null) playback.onUsbDeviceAttached(attached);
             for (JSONObject msg : pendingAudio) playback.receive(MainActivity.this, msg);
             pendingAudio.clear();
         }
@@ -402,7 +407,36 @@ public class MainActivity extends BridgeActivity {
             wv.setVerticalScrollBarEnabled(false);
         }
         handleWidgetIntent(getIntent());
+        handleUsbAttachIntent(getIntent());
         invokeOptionalAuthReturnIntent(getIntent());
+    }
+
+    private void handleUsbAttachIntent(Intent intent) {
+        if (intent == null) return;
+        if (!android.hardware.usb.UsbManager.ACTION_USB_DEVICE_ATTACHED.equals(intent.getAction())) return;
+        android.hardware.usb.UsbDevice dev = Build.VERSION.SDK_INT >= 33
+            ? intent.getParcelableExtra(android.hardware.usb.UsbManager.EXTRA_DEVICE, android.hardware.usb.UsbDevice.class)
+            : intent.getParcelableExtra(android.hardware.usb.UsbManager.EXTRA_DEVICE);
+        if (dev == null) return;
+        if (playback != null) playback.onUsbDeviceAttached(dev);
+        else pendingUsbAttachedDevice = dev;
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(android.view.KeyEvent event) {
+        if (event != null) {
+            int code = event.getKeyCode();
+            if (code == android.view.KeyEvent.KEYCODE_VOLUME_UP || code == android.view.KeyEvent.KEYCODE_VOLUME_DOWN) {
+                FengPlaybackEngine eng = playback;
+                if (eng != null && eng.shouldInterceptUsbVolumeKey()) {
+                    if (event.getAction() == android.view.KeyEvent.ACTION_DOWN) {
+                        eng.adjustUsbVolumeStep(code == android.view.KeyEvent.KEYCODE_VOLUME_UP ? 5 : -5);
+                    }
+                    return true;
+                }
+            }
+        }
+        return super.dispatchKeyEvent(event);
     }
 
     @Override
@@ -410,13 +444,17 @@ public class MainActivity extends BridgeActivity {
         super.onNewIntent(intent);
         setIntent(intent);
         if (invokeOptionalAuthReturnIntent(intent)) return;
+        handleUsbAttachIntent(intent);
         handleWidgetIntent(intent);
     }
 
     @Override
     public void onResume() {
         super.onResume();
-        if (playback != null) playback.checkOverlayPermission();
+        if (playback != null) {
+            playback.setAppForeground(true);
+            playback.checkOverlayPermission();
+        }
         pushSystemInsetsToWeb();
         getWindow().getDecorView().postDelayed(this::pushSystemInsetsToWeb, 500);
         getWindow().getDecorView().postDelayed(this::pushSystemInsetsToWeb, 1200);
@@ -433,6 +471,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onPause() {
         super.onPause();
+        if (playback != null) playback.setAppForeground(false);
         if (playback != null && playback.webOnlyPlaying() && getBridge() != null && getBridge().getWebView() != null) {
             try {
                 WebView wv = getBridge().getWebView();

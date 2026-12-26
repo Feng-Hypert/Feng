@@ -35,7 +35,15 @@ public class FengMediaKeepAliveService extends Service {
     private String title = "FENG MUSIC", artist = "", album = "";
     private long durationMs;
     private Bitmap artwork;
+    interface UsbVolumeListener {
+        void onVolumeStep(int step);
+    }
+
     private boolean lastPlaying;
+    private boolean usbRemoteVolumeActive;
+    private int usbRemoteVolumeStep = 150;
+    private UsbVolumeListener usbRemoteVolumeSetter;
+    private android.media.VolumeProvider usbVolumeProvider;
 
     final class LocalBinder extends android.os.Binder {
         FengPlaybackEngine engine() { return player; }
@@ -196,8 +204,60 @@ public class FengMediaKeepAliveService extends Service {
                 @Override public void onSkipToPrevious() { player.dispatch("prev"); }
                 @Override public void onSeekTo(long pos) { player.dispatch("seek:" + pos); }
             });
+            applyMediaSessionVolumeRouting();
             mediaSession.setActive(true);
         } catch (Exception ignored) {}
+    }
+
+    void setUsbRemoteVolume(boolean active, int step300, UsbVolumeListener onSetStep) {
+        usbRemoteVolumeActive = active;
+        usbRemoteVolumeStep = Math.max(0, Math.min(300, step300));
+        usbRemoteVolumeSetter = onSetStep;
+        if (mediaSession == null) return;
+        if (active && usbVolumeProvider != null) {
+            try {
+                usbVolumeProvider.setCurrentVolume(usbRemoteVolumeStep);
+            } catch (Throwable ignored) {}
+        }
+        applyMediaSessionVolumeRouting();
+    }
+
+    private void applyMediaSessionVolumeRouting() {
+        if (mediaSession == null) return;
+        try {
+            if (usbRemoteVolumeActive && usbRemoteVolumeSetter != null) {
+                if (usbVolumeProvider == null) {
+                    usbVolumeProvider = new android.media.VolumeProvider(
+                            android.media.VolumeProvider.VOLUME_CONTROL_ABSOLUTE, 300, usbRemoteVolumeStep) {
+                        @Override public void onSetVolumeTo(int volume) {
+                            int clamped = Math.max(0, Math.min(300, volume));
+                            usbRemoteVolumeStep = clamped;
+                            setCurrentVolume(clamped);
+                            UsbVolumeListener cb = usbRemoteVolumeSetter;
+                            if (cb != null) handler.post(() -> cb.onVolumeStep(clamped));
+                        }
+                        @Override public void onAdjustVolume(int direction) {
+                            int delta = direction > 0 ? 5 : (direction < 0 ? -5 : 0);
+                            if (delta == 0) return;
+                            int next = Math.max(0, Math.min(300, usbRemoteVolumeStep + delta));
+                            usbRemoteVolumeStep = next;
+                            setCurrentVolume(next);
+                            UsbVolumeListener cb = usbRemoteVolumeSetter;
+                            if (cb != null) handler.post(() -> cb.onVolumeStep(next));
+                        }
+                    };
+                } else {
+                    usbVolumeProvider.setCurrentVolume(usbRemoteVolumeStep);
+                }
+                mediaSession.setPlaybackToRemote(usbVolumeProvider);
+            } else {
+                usbVolumeProvider = null;
+                mediaSession.setPlaybackToLocal(new android.media.AudioAttributes.Builder()
+                    .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+                    .setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC)
+                    .build());
+            }
+        } catch (Throwable ignored) {}
     }
 
     private void applyMediaMetadata(String title, String artist, String album, long durationMs) {

@@ -1,0 +1,541 @@
+      // =========================================================================
+      // ANDROID USB EXCLUSIVE MODE UI & DIAGNOSTICS CONTROLLER (Shared Lab & Public)
+      // =========================================================================
+      const UsbExclusiveUI = (() => {
+        const RATE_OPTIONS = [
+          { value: 0, label: '自适应（推荐）' },
+          { value: 44100, label: '44.1 kHz' },
+          { value: 48000, label: '48 kHz' },
+          { value: 88200, label: '88.2 kHz' },
+          { value: 96000, label: '96 kHz' },
+          { value: 176400, label: '176.4 kHz' },
+          { value: 192000, label: '192 kHz' },
+          { value: 352800, label: '352.8 kHz' },
+          { value: 384000, label: '384 kHz' }
+        ];
+
+        const VOL_MODE_LABELS = {
+          auto: '自动（优先硬件）',
+          hardware: 'DAC 硬件音量',
+          digital: '纯数字音量'
+        };
+
+        let lastInfo = null;
+        let bound = false;
+        let sliderSendTimer = null;
+        let isDraggingVolume = false;
+        let isDraggingFg = false;
+        let isDraggingBg = false;
+
+        const isAndroidUsbCapable = () => Boolean(typeof androidBridge?.getPlaybackSnapshot === 'function');
+
+        const sendConfig = (patch) => {
+          if (typeof postNativeAudioMessage === 'function') {
+            postNativeAudioMessage({ action: 'setUsbConfig', ...patch });
+          }
+        };
+
+        const sendConfigDebounced = (patch) => {
+          if (sliderSendTimer) clearTimeout(sliderSendTimer);
+          sliderSendTimer = setTimeout(() => {
+            sliderSendTimer = null;
+            sendConfig(patch);
+          }, 45);
+        };
+
+        const setSwitchVisual = (btn, checked) => {
+          if (!btn) return;
+          const on = Boolean(checked);
+          btn.setAttribute('aria-checked', String(on));
+          btn.classList.toggle('is-on', on);
+        };
+
+        const formatVolumeReadout = (step) => {
+          const clamped = Math.max(0, Math.min(300, Number(step) || 0));
+          const pct = Math.round((clamped * 100) / 300);
+          if (clamped === 0) return '0% · 静音';
+          const db = clamped >= 300 ? 0 : -((300 - clamped) * 0.2);
+          return `${pct}% · ${db.toFixed(1)} dB`;
+        };
+
+        const syncRangeFill = (input) => {
+          if (!input) return;
+          const min = Number(input.min || 0);
+          const max = Number(input.max || 100);
+          const val = Number(input.value || 0);
+          const pct = max > min ? Math.max(0, Math.min(100, ((val - min) / (max - min)) * 100)) : 0;
+          input.style.setProperty('--usb-range-pct', pct.toFixed(1) + '%');
+        };
+
+        const renderSampleRateOptions = (info) => {
+          const sel = $('sel-usb-sample-rate');
+          if (!sel) return;
+          const supported = new Set(Array.isArray(info?.supportedRates) ? info.supportedRates.map(Number) : []);
+          const currentVal = Number(info?.outputSampleRate || 0);
+          const sig = `${currentVal}|${[...supported].sort((a, b) => a - b).join(',')}`;
+          if (sel.dataset.sig === sig) return;
+          sel.dataset.sig = sig;
+          sel.innerHTML = RATE_OPTIONS.map((opt) => {
+            const mark = opt.value > 0 && supported.size > 0
+              ? (supported.has(opt.value) ? ' · 支持' : ' · 重采样')
+              : '';
+            const selected = opt.value === currentVal ? ' selected' : '';
+            return `<option value="${opt.value}"${selected}>${escapeHtml(opt.label + mark)}</option>`;
+          }).join('');
+        };
+
+        const renderDiagnostics = (info) => {
+          const diag = info?.diagnostics;
+          const envEl = $('usb-diag-env');
+          const epEl = $('usb-diag-endpoints');
+          const cntEl = $('usb-diag-counters');
+          const logEl = $('usb-diag-logs');
+          if (!envEl || !epEl || !cntEl || !logEl) return;
+
+          if (!diag) {
+            envEl.innerHTML = '<div class="text-xs text-white/55">点击右上角刷新获取实时诊断数据…</div>';
+            return;
+          }
+
+          envEl.innerHTML = `
+            <div class="grid grid-cols-2 gap-2 text-xs">
+              <div class="bg-white/5 rounded-xl p-2.5"><div class="text-[10px] text-white/45">机型 / 系统</div><div class="text-white font-medium mt-0.5 truncate">${escapeHtml(diag.deviceModel || '-')} · API ${escapeHtml(String(diag.androidApi || '-'))}</div></div>
+              <div class="bg-white/5 rounded-xl p-2.5"><div class="text-[10px] text-white/45">USB Host / JNI</div><div class="text-white font-medium mt-0.5">${diag.usbHostSupported ? 'Host 支持' : '无 Host'} · ${diag.jniLoaded ? 'SO 已加载' : 'SO 缺失'}</div></div>
+              <div class="bg-white/5 rounded-xl p-2.5"><div class="text-[10px] text-white/45">UAC 协议 / 控制接口</div><div class="text-white font-medium mt-0.5">${escapeHtml(diag.uacVersion || '未解析')} · AC #${diag.acInterface ?? -1}</div></div>
+              <div class="bg-white/5 rounded-xl p-2.5"><div class="text-[10px] text-white/45">硬件音量 FeatureUnit</div><div class="text-white font-medium mt-0.5 truncate">${diag.featureUnitId >= 0 ? 'FU #' + diag.featureUnitId : '未声明'} · ${info.hwVolSupported ? '可控' : '数字'}</div></div>
+            </div>
+            ${diag.jniError ? `<div class="mt-2 text-[11px] text-rose-300 break-all">JNI Error: ${escapeHtml(diag.jniError)}</div>` : ''}
+          `;
+
+          const alts = Array.isArray(diag.altSettings) ? diag.altSettings : [];
+          epEl.innerHTML = alts.length
+            ? alts.map((a) => `
+                <div class="bg-white/5 rounded-xl p-2.5 text-[11px] space-y-1">
+                  <div class="flex items-center justify-between text-white font-semibold">
+                    <span>IF #${a.ifNum} Alt ${a.alt} · ${escapeHtml(a.ep)} (${escapeHtml(a.sync)})</span>
+                    <span class="text-sky-300">${a.bits}-bit / ${a.subslot}B · ${a.ch}ch</span>
+                  </div>
+                  <div class="text-white/55">MPS ${a.mps} B · Feedback ${escapeHtml(a.fbEp || '-')}</div>
+                  <div class="text-white/60 break-all">采样率：${escapeHtml(a.rates || '[]')}</div>
+                </div>
+              `).join('')
+            : '<div class="text-xs text-white/50">未检测到已授权的 USB Audio PCM 端点</div>';
+
+          cntEl.innerHTML = `
+            <div class="grid grid-cols-3 gap-2 text-center">
+              <div class="bg-white/5 rounded-xl p-2.5"><div class="text-[10px] text-white/45">当前 / 最低水位</div><div class="text-xs font-bold text-white mt-0.5">${Number(info.bufferMs || 0)} / ${Number(info.minBufferMs) >= 0 ? info.minBufferMs : '-'} ms</div></div>
+              <div class="bg-white/5 rounded-xl p-2.5"><div class="text-[10px] text-white/45">ISO 包 / XRUN</div><div class="text-xs font-bold text-white mt-0.5">${Number(info.isoPackets || 0)} / ${Number(info.xruns || 0)}</div></div>
+              <div class="bg-white/5 rounded-xl p-2.5"><div class="text-[10px] text-white/45">反馈时钟 / 错误码</div><div class="text-xs font-bold text-white mt-0.5">${Number(info.feedbackRateHz || 0) || '-'} / ${Number(info.lastErrno || 0)}</div></div>
+            </div>
+          `;
+
+          const logs = Array.isArray(diag.logs) ? diag.logs : [];
+          logEl.textContent = logs.length ? logs.join('\n') : '暂无后台诊断日志';
+        };
+
+        const buildDiagnosticReportText = () => {
+          const info = lastInfo || {};
+          const payload = {
+            app: 'FENG MUSIC',
+            exportedAt: new Date().toISOString(),
+            status: info.status || '',
+            device: info.device || '',
+            usbId: info.usbId || '',
+            linkState: info.linkState || '',
+            actualOutput: info.actualOutput || '',
+            fallbackReason: info.fallbackReason || '',
+            formatSummary: info.formatSummary || '',
+            depthSummary: info.depthSummary || '',
+            sourceSummary: info.sourceSummary || '',
+            streamSummary: info.streamSummary || '',
+            dacEndpointSummary: info.dacEndpointSummary || '',
+            volume: {
+              step: info.volumeStep,
+              percent: info.volumePercent,
+              db: info.volumeDb,
+              mode: info.volumeMode,
+              effectiveMode: info.effectiveVolumeMode,
+              hwVolSupported: info.hwVolSupported,
+              hwVolState: info.hwVolState,
+              smoothHandover: info.smoothVolumeHandover
+            },
+            buffer: {
+              currentMs: info.bufferMs,
+              minMs: info.minBufferMs,
+              targetMs: info.targetBufferMs,
+              fgBufferMs: info.fgBufferMs,
+              bgBufferMs: info.bgBufferMs,
+              isoPackets: info.isoPackets,
+              xruns: info.xruns,
+              feedbackRateHz: info.feedbackRateHz,
+              lastErrno: info.lastErrno
+            },
+            compat: {
+              outputSampleRate: info.outputSampleRate,
+              bitDepthCompat: info.bitDepthCompat,
+              channelCompat: info.channelCompat,
+              tpdfDither: info.tpdfDither,
+              delayLinkSetup: info.delayLinkSetup,
+              usbAttachEntry: info.usbAttachEntry
+            },
+            diagnostics: info.diagnostics || null
+          };
+          return JSON.stringify(payload, null, 2);
+        };
+
+        const copyDiagnosticReport = async (toastMsg = '已复制 USB 独占诊断报告') => {
+          const text = buildDiagnosticReportText();
+          try {
+            if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+              await navigator.clipboard.writeText(text);
+              showToast(toastMsg);
+              return true;
+            }
+          } catch {}
+          try {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            ta.remove();
+            showToast(toastMsg);
+            return true;
+          } catch {
+            showToast('复制失败，请进入后台诊断页查看日志');
+            return false;
+          }
+        };
+
+        const render = (info) => {
+          if (!info || typeof info !== 'object') return;
+          lastInfo = info;
+
+          // 1. Settings entry card
+          const settingsBox = $('android-usb-settings');
+          if (settingsBox) settingsBox.classList.remove('hidden');
+          const settingsStatus = $('usb-output-status');
+          if (settingsStatus) settingsStatus.textContent = info.status || '等待连接';
+          const settingsDetail = $('usb-output-detail');
+          if (settingsDetail) {
+            settingsDetail.textContent = [info.device, info.linkState || info.detail].filter(Boolean).join(' · ');
+          }
+
+          // 2. Hero Device Card
+          const dot = $('usb-card-status-dot');
+          const statusTxt = $('usb-card-status-text');
+          const linkDot = $('usb-link-dot');
+          const linkTxt = $('usb-link-state');
+          const isGreen = Boolean(info.active && info.playing);
+          const isBlue = Boolean(info.connected && info.authorized && !isGreen);
+          const dotClass = isGreen ? 'bg-emerald-400' : isBlue ? 'bg-sky-400' : 'bg-amber-400';
+          if (dot) dot.className = `w-2 h-2 rounded-full ${dotClass} shrink-0`;
+          if (statusTxt) statusTxt.textContent = info.status || '等待连接';
+          if (linkDot) linkDot.className = `w-2 h-2 rounded-full ${info.active ? 'bg-emerald-400' : 'bg-amber-400'} shrink-0`;
+          if (linkTxt) linkTxt.textContent = info.linkState || '未接管';
+
+          const devName = $('usb-device-name');
+          if (devName) devName.textContent = info.connected ? (info.device || 'USB DAC') : '未识别 USB 设备';
+          const devSub = $('usb-device-sub');
+          if (devSub) devSub.textContent = info.deviceSubtitle || '连接 DAC 后显示设备信息';
+
+          const authBtn = $('btn-usb-authorize');
+          if (authBtn) authBtn.classList.toggle('hidden', !(info.connected && !info.authorized));
+
+          const mFmt = $('usb-metric-format');
+          const mDep = $('usb-metric-depth');
+          const mId = $('usb-metric-id');
+          if (mFmt) mFmt.textContent = info.formatSummary || '待协商';
+          if (mDep) mDep.textContent = info.depthSummary || '待协商';
+          if (mId) mId.textContent = info.usbId || '等待连接';
+
+          // 3. Transfer Watermark Card
+          const tState = $('usb-transfer-state');
+          if (tState) tState.textContent = info.transferState || '待机';
+          const bufMs = Math.max(0, Number(info.bufferMs) || 0);
+          const targetMs = Math.max(50, Number(info.targetBufferMs) || 200);
+          const maxScaleMs = Math.max(targetMs * 1.4, bufMs, 250);
+          const bufEl = $('usb-buf-ms');
+          if (bufEl) bufEl.textContent = `${bufMs} ms`;
+          const isoEl = $('usb-iso-count');
+          if (isoEl) isoEl.textContent = `ISO ${Number(info.isoPackets) || 0}`;
+          const fillEl = $('usb-buf-fill');
+          if (fillEl) fillEl.style.width = `${Math.min(100, (bufMs / maxScaleMs) * 100).toFixed(1)}%`;
+          const targetMark = $('usb-buf-target-mark');
+          if (targetMark) targetMark.style.left = `${Math.min(96, (targetMs / maxScaleMs) * 100).toFixed(1)}%`;
+          const targetHint = $('usb-buf-target-hint');
+          if (targetHint) {
+            targetHint.textContent = info.active
+              ? `目标 ${targetMs} ms · XRUN ${Number(info.xruns) || 0}`
+              : '播放时建立目标水位';
+          }
+          const minEl = $('usb-buf-min');
+          if (minEl) {
+            minEl.textContent = Number(info.minBufferMs) >= 0 ? `最低 ${info.minBufferMs} ms` : '最低 -';
+          }
+
+          // 4. Amber Route Warning Banner
+          const warnBanner = $('usb-warning-banner');
+          const warnTxt = $('usb-warning-text');
+          if (warnBanner) warnBanner.classList.toggle('hidden', !info.showWarningBanner);
+          if (warnTxt) warnTxt.textContent = info.warningText || '当前播放未使用 USB 独占模式，实际输出为 AudioTrack';
+
+          // 5. Master Toggle & Output Format
+          setSwitchVisual($('chk-usb-master'), info.enabled);
+          renderSampleRateOptions(info);
+          const sigEl = $('usb-signal-path');
+          if (sigEl) {
+            if (info.active && info.sourceSummary) {
+              sigEl.innerHTML = `
+                <div class="space-y-1 text-[11px] text-white/75">
+                  <div><span class="text-white/45">源文件：</span>${escapeHtml(info.sourceSummary)}</div>
+                  <div><span class="text-white/45">播放流：</span>${escapeHtml(info.streamSummary || info.sourceSummary)}</div>
+                  <div><span class="text-white/45">DAC 端点：</span>${escapeHtml(info.dacEndpointSummary || '-')}</div>
+                </div>`;
+            } else {
+              sigEl.textContent = 'USB 独占播放开始后显示源文件、播放流和 DAC 端点';
+            }
+          }
+
+          // 6. Volume Controls
+          const volStep = Number.isFinite(Number(info.volumeStep)) ? Number(info.volumeStep) : 150;
+          const volRng = $('rng-usb-volume');
+          const volRead = $('usb-vol-readout');
+          if (!isDraggingVolume && volRng) {
+            volRng.value = String(volStep);
+            syncRangeFill(volRng);
+          }
+          if (!isDraggingVolume && volRead) volRead.textContent = formatVolumeReadout(volStep);
+
+          const volModeSel = $('sel-usb-vol-mode');
+          if (volModeSel && info.volumeMode && volModeSel.value !== info.volumeMode) {
+            volModeSel.value = info.volumeMode;
+          }
+          const hwVolEl = $('usb-hw-vol-state');
+          if (hwVolEl) {
+            const effTag = info.effectiveVolumeMode === 'hybrid' ? ' · 混合微调'
+              : info.effectiveVolumeMode === 'hardware' ? ' · 硬件直控' : '';
+            hwVolEl.textContent = (info.hwVolState || '播放开始后检测') + (info.hwVolSupported ? effTag : '');
+          }
+          setSwitchVisual($('chk-usb-vol-smooth'), info.smoothVolumeHandover !== false);
+
+          // 7. Foreground / Background Buffer Sliders
+          const fgMs = Number(info.fgBufferMs) || 200;
+          const bgMs = Number(info.bgBufferMs) || 1500;
+          const fgRng = $('rng-usb-fg-buf');
+          const bgRng = $('rng-usb-bg-buf');
+          if (!isDraggingFg && fgRng) {
+            fgRng.value = String(fgMs);
+            syncRangeFill(fgRng);
+            const fgVal = $('usb-fg-buf-val');
+            if (fgVal) fgVal.textContent = `${fgMs} ms`;
+          }
+          if (!isDraggingBg && bgRng) {
+            bgRng.value = String(bgMs);
+            syncRangeFill(bgRng);
+            const bgVal = $('usb-bg-buf-val');
+            if (bgVal) bgVal.textContent = `${bgMs} ms`;
+          }
+
+          // 8. Five Compatibility Toggles
+          setSwitchVisual($('chk-usb-bit-compat'), info.bitDepthCompat !== false);
+          setSwitchVisual($('chk-usb-ch-compat'), info.channelCompat !== false);
+          setSwitchVisual($('chk-usb-tpdf'), Boolean(info.tpdfDither));
+          setSwitchVisual($('chk-usb-delay-link'), Boolean(info.delayLinkSetup));
+          setSwitchVisual($('chk-usb-attach-entry'), Boolean(info.usbAttachEntry));
+
+          // 9. Diagnostics View (if present)
+          if (info.diagnostics || state.activeView === 'usb-diagnostics') {
+            renderDiagnostics(info);
+          }
+        };
+
+        const openPage = () => {
+          if (typeof switchView === 'function') switchView('usb-exclusive');
+          if (typeof postNativeAudioMessage === 'function') {
+            postNativeAudioMessage({ action: 'queryUsbOutput' });
+          }
+        };
+
+        const openDiagnosticsPage = () => {
+          if (typeof switchView === 'function') switchView('usb-diagnostics');
+          if (typeof postNativeAudioMessage === 'function') {
+            postNativeAudioMessage({ action: 'queryUsbDiagnostics' });
+          }
+        };
+
+        const init = () => {
+          if (bound) return;
+          bound = true;
+
+          window.__fengUsbOutput = (info) => render(info);
+
+          if (!isAndroidUsbCapable()) return;
+
+          const settingsBox = $('android-usb-settings');
+          if (settingsBox) settingsBox.classList.remove('hidden');
+
+          on('btn-usb-exclusive', openPage);
+          on('btn-usb-back', () => switchView('diy', true));
+          on('btn-usb-diag-back', () => switchView('usb-exclusive', true));
+
+          on('btn-usb-refresh', () => {
+            const btn = $('btn-usb-refresh');
+            if (btn) {
+              btn.classList.add('animate-spin');
+              setTimeout(() => btn.classList.remove('animate-spin'), 600);
+            }
+            postNativeAudioMessage({ action: 'refreshUsbDevices', requestPermission: true });
+          });
+
+          on('btn-usb-authorize', () => {
+            postNativeAudioMessage({ action: 'refreshUsbDevices', requestPermission: true });
+          });
+
+          on('chk-usb-master', () => {
+            const curOn = Boolean(lastInfo?.enabled);
+            if (!curOn) {
+              const ok = window.confirm(
+                '开启 USB 独占模式？\n\n开启后将通过用户态等时传输直连 USB DAC，绕过 Android 系统混音与媒体音量。\n请先确认「USB 专属高精度音量」处于安全档位（默认 50% / -30 dB）或调低耳放旋钮。'
+              );
+              if (!ok) return;
+            }
+            setSwitchVisual($('chk-usb-master'), !curOn);
+            sendConfig({ enabled: !curOn });
+          });
+
+          $('sel-usb-sample-rate')?.addEventListener('change', (e) => {
+            const sr = Math.max(0, Number(e.target.value) || 0);
+            sendConfig({ outputSampleRate: sr });
+            showToast(sr === 0 ? '输出采样率已设为自适应' : `输出采样率已设为 ${(sr / 1000).toFixed(sr % 1000 ? 1 : 0)} kHz`);
+          });
+
+          const volRng = $('rng-usb-volume');
+          if (volRng) {
+            syncRangeFill(volRng);
+            volRng.addEventListener('pointerdown', () => { isDraggingVolume = true; });
+            const endVolDrag = () => { isDraggingVolume = false; };
+            volRng.addEventListener('pointerup', endVolDrag);
+            volRng.addEventListener('pointercancel', endVolDrag);
+            volRng.addEventListener('input', (e) => {
+              const step = Math.max(0, Math.min(300, Number(e.target.value) || 0));
+              syncRangeFill(e.target);
+              const r = $('usb-vol-readout');
+              if (r) r.textContent = formatVolumeReadout(step);
+              sendConfigDebounced({ volumeStep: step });
+            });
+            volRng.addEventListener('change', (e) => {
+              isDraggingVolume = false;
+              const step = Math.max(0, Math.min(300, Number(e.target.value) || 0));
+              sendConfig({ volumeStep: step });
+            });
+          }
+
+          $('sel-usb-vol-mode')?.addEventListener('change', (e) => {
+            const mode = e.target.value;
+            sendConfig({ volumeMode: mode });
+            showToast(`音量控制模式：${VOL_MODE_LABELS[mode] || mode}`);
+          });
+
+          on('chk-usb-vol-smooth', () => {
+            const next = !(lastInfo ? lastInfo.smoothVolumeHandover !== false : true);
+            setSwitchVisual($('chk-usb-vol-smooth'), next);
+            sendConfig({ smoothVolumeHandover: next });
+          });
+
+          const fgRng = $('rng-usb-fg-buf');
+          if (fgRng) {
+            syncRangeFill(fgRng);
+            fgRng.addEventListener('pointerdown', () => { isDraggingFg = true; });
+            const endFg = () => { isDraggingFg = false; };
+            fgRng.addEventListener('pointerup', endFg);
+            fgRng.addEventListener('pointercancel', endFg);
+            fgRng.addEventListener('input', (e) => {
+              const ms = Math.max(50, Math.min(500, Number(e.target.value) || 200));
+              syncRangeFill(e.target);
+              const v = $('usb-fg-buf-val');
+              if (v) v.textContent = `${ms} ms`;
+              sendConfigDebounced({ fgBufferMs: ms });
+            });
+            fgRng.addEventListener('change', (e) => {
+              isDraggingFg = false;
+              sendConfig({ fgBufferMs: Math.max(50, Math.min(500, Number(e.target.value) || 200)) });
+            });
+          }
+
+          const bgRng = $('rng-usb-bg-buf');
+          if (bgRng) {
+            syncRangeFill(bgRng);
+            bgRng.addEventListener('pointerdown', () => { isDraggingBg = true; });
+            const endBg = () => { isDraggingBg = false; };
+            bgRng.addEventListener('pointerup', endBg);
+            bgRng.addEventListener('pointercancel', endBg);
+            bgRng.addEventListener('input', (e) => {
+              const ms = Math.max(300, Math.min(3000, Number(e.target.value) || 1500));
+              syncRangeFill(e.target);
+              const v = $('usb-bg-buf-val');
+              if (v) v.textContent = `${ms} ms`;
+              sendConfigDebounced({ bgBufferMs: ms });
+            });
+            bgRng.addEventListener('change', (e) => {
+              isDraggingBg = false;
+              sendConfig({ bgBufferMs: Math.max(300, Math.min(3000, Number(e.target.value) || 1500)) });
+            });
+          }
+
+          const bindToggle = (id, key, defaultVal) => {
+            on(id, () => {
+              const cur = lastInfo && key in lastInfo ? Boolean(lastInfo[key]) : defaultVal;
+              const next = !cur;
+              setSwitchVisual($(id), next);
+              sendConfig({ [key]: next });
+            });
+          };
+          bindToggle('chk-usb-bit-compat', 'bitDepthCompat', true);
+          bindToggle('chk-usb-ch-compat', 'channelCompat', true);
+          bindToggle('chk-usb-tpdf', 'tpdfDither', false);
+          bindToggle('chk-usb-delay-link', 'delayLinkSetup', false);
+          bindToggle('chk-usb-attach-entry', 'usbAttachEntry', false);
+
+          on('btn-usb-open-diag', openDiagnosticsPage);
+          on('btn-usb-diag-refresh', () => {
+            postNativeAudioMessage({ action: 'queryUsbDiagnostics' });
+            showToast('已刷新 USB 后台诊断数据');
+          });
+          on('btn-usb-diag-copy', () => copyDiagnosticReport('已复制完整 USB 诊断报告'));
+          on('btn-usb-feedback', () => {
+            postNativeAudioMessage({ action: 'queryUsbDiagnostics' });
+            setTimeout(() => copyDiagnosticReport('已复制 USB 独占反馈诊断信息，可直接粘贴反馈'), 180);
+          });
+
+          postNativeAudioMessage({ action: 'queryUsbOutput' });
+          document.addEventListener('visibilitychange', () => {
+            if (!document.hidden) {
+              postNativeAudioMessage({
+                action: state.activeView === 'usb-diagnostics' ? 'queryUsbDiagnostics' : 'queryUsbOutput'
+              });
+            }
+          });
+        };
+
+        return {
+          init,
+          openPage,
+          openDiagnosticsPage,
+          render,
+          formatVolumeReadout,
+          buildDiagnosticReportText,
+          onViewOpened: () => {
+            if (isAndroidUsbCapable() && typeof postNativeAudioMessage === 'function') {
+              postNativeAudioMessage({ action: 'queryUsbOutput' });
+            }
+          },
+          onDiagnosticsOpened: () => {
+            if (isAndroidUsbCapable() && typeof postNativeAudioMessage === 'function') {
+              postNativeAudioMessage({ action: 'queryUsbDiagnostics' });
+            }
+          }
+        };
+      })();

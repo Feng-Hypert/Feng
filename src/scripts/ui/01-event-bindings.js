@@ -2277,6 +2277,9 @@
             showSwipePreference();
           });
         }
+        if (typeof UsbExclusiveUI !== 'undefined' && typeof UsbExclusiveUI.init === 'function') {
+          UsbExclusiveUI.init();
+        }
         on('btn-diy-haptics', () => {
           state.diy.buttonHaptics = state.diy.buttonHaptics === false;
           syncHapticsButton();

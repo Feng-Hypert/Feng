@@ -3418,3 +3418,126 @@
       animation-play-state: paused !important;
     }
 
+    /* =========================================================================
+       USB EXCLUSIVE MODE CONTROLS (Salt-Player-inspired Liquid Glass Widgets)
+       ========================================================================= */
+    .usb-switch {
+      position: relative;
+      width: 48px;
+      height: 28px;
+      border-radius: 9999px;
+      background: rgba(255, 255, 255, 0.16);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      transition: background 0.22s ease, border-color 0.22s ease;
+      flex-shrink: 0;
+      padding: 0;
+      cursor: pointer;
+    }
+    .usb-switch::after {
+      content: '';
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 20px;
+      height: 20px;
+      border-radius: 9999px;
+      background: rgba(255, 255, 255, 0.92);
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), background 0.22s ease;
+    }
+    .usb-switch.is-on {
+      background: linear-gradient(135deg, rgba(165, 180, 252, 0.92), rgba(125, 211, 252, 0.92));
+      border-color: rgba(199, 210, 254, 0.7);
+    }
+    .usb-switch.is-on::after {
+      transform: translateX(20px);
+      background: #ffffff;
+    }
+    .usb-range {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 26px;
+      border-radius: 9999px;
+      background: linear-gradient(
+        to right,
+        rgba(165, 180, 252, 0.88) 0%,
+        rgba(125, 211, 252, 0.88) var(--usb-range-pct, 50%),
+        rgba(255, 255, 255, 0.12) var(--usb-range-pct, 50%),
+        rgba(255, 255, 255, 0.12) 100%
+      );
+      outline: none;
+      cursor: pointer;
+    }
+    .usb-range::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 22px;
+      height: 22px;
+      border-radius: 9999px;
+      background: #ffffff;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+      border: 2px solid rgba(165, 180, 252, 0.6);
+    }
+    .usb-range::-moz-range-thumb {
+      width: 22px;
+      height: 22px;
+      border-radius: 9999px;
+      background: #ffffff;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+      border: 2px solid rgba(165, 180, 252, 0.6);
+    }
+    .usb-select {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: rgba(255, 255, 255, 0.92);
+      border-radius: 12px;
+      padding: 6px 26px 6px 10px;
+      font-size: 12px;
+      font-weight: 500;
+      outline: none;
+      max-width: 195px;
+    }
+    .usb-select option {
+      background: #141824;
+      color: #ffffff;
+    }
+    .usb-meter-track {
+      position: relative;
+      width: 100%;
+      height: 7px;
+      border-radius: 9999px;
+      background: rgba(255, 255, 255, 0.12);
+      overflow: visible;
+    }
+    .usb-meter-fill {
+      height: 100%;
+      border-radius: 9999px;
+      background: linear-gradient(90deg, #38bdf8, #a5b4fc);
+      transition: width 0.28s ease;
+    }
+    .usb-meter-target {
+      position: absolute;
+      top: -3px;
+      width: 2px;
+      height: 13px;
+      border-radius: 9999px;
+      background: rgba(255, 255, 255, 0.72);
+      pointer-events: none;
+    }
+    .usb-hires-badge {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      background: linear-gradient(155deg, #facc15 0%, #eab308 55%, #a16207 100%);
+      color: #111318;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      line-height: 1;
+      font-weight: 900;
+      box-shadow: 0 2px 8px rgba(234, 179, 8, 0.3);
+      flex-shrink: 0;
+    }
+

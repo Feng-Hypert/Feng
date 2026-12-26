@@ -107,6 +107,9 @@ jobs:
 
           # 2. Add MediaStore audio permissions to AndroidManifest.xml (no MANAGE_EXTERNAL_STORAGE)
           MANIFEST="android/app/src/main/AndroidManifest.xml"
+          if ! grep -q "android.permission.MODIFY_AUDIO_SETTINGS" "$MANIFEST"; then
+            sed -i '/<manifest /a\    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />' "$MANIFEST"
+          fi
           if ! grep -q "READ_MEDIA_AUDIO" "$MANIFEST"; then
             sed -i '/<manifest /a\    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />\n    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />' "$MANIFEST"
           fi
@@ -118,6 +121,12 @@ jobs:
           fi
           if ! grep -q "FengMediaKeepAliveService" "$MANIFEST"; then
             sed -i 's|</application>|    <service android:name=".FengMediaKeepAliveService" android:exported="false" android:stopWithTask="false" android:foregroundServiceType="mediaPlayback" />\n    </application>|' "$MANIFEST"
+          fi
+          if ! grep -q "android.hardware.usb.host" "$MANIFEST"; then
+            sed -i '/<manifest /a\    <uses-feature android:name="android.hardware.usb.host" android:required="false" />' "$MANIFEST"
+          fi
+          if ! grep -q "UsbAttachAlias" "$MANIFEST"; then
+            sed -i 's|</application>|    <activity-alias android:name=".UsbAttachAlias" android:targetActivity=".MainActivity" android:enabled="false" android:exported="true">\n            <intent-filter>\n                <action android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED" />\n            </intent-filter>\n            <meta-data android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED" android:resource="@xml/feng_usb_device_filter" />\n        </activity-alias>\n    </application>|' "$MANIFEST"
           fi
           # 2.5 Separate cleartext rules: enforce HTTPS-only on cloud WebDAV & metadata APIs
           # while keeping LAN HTTP WebDAV (user-confirmed) & dynamic cover media fallback compatible.
@@ -158,12 +167,53 @@ jobs:
           echo "package ${BUNDLE_ID};" > "$WIDGET_ACT"
           cat native/android/FengMusicWidgetProvider.java >> "$WIDGET_ACT"
 
-          # 4.5 Keep the service, player and queue in the selected app package.
-          for source in native/android/FengMediaKeepAliveService.java native/android/FengPlaybackEngine.java native/android/FengPlaybackQueue.java; do
+          # 4.5 Keep the service, player, queue and USB exclusive modules in the selected app package.
+          for source in native/android/FengMediaKeepAliveService.java native/android/FengPlaybackEngine.java native/android/FengPlaybackQueue.java native/android/FengUsbDescriptorParser.java native/android/FengUsbAudio.java; do
             target="android/app/src/main/java/${PKG_PATH}/${source##*/}"
             echo "package ${BUNDLE_ID};" > "$target"
             cat "$source" >> "$target"
           done
+
+          # 4.55 Package-stable JNI bridge & C++ user-space USB isochronous engine (CMake/NDK)
+          mkdir -p android/app/src/main/java/com/feng/usbaudio android/app/src/main/cpp android/app/src/main/res/xml
+          cp native/android/FengUsbNative.java android/app/src/main/java/com/feng/usbaudio/FengUsbNative.java
+          cp native/android/cpp/CMakeLists.txt android/app/src/main/cpp/CMakeLists.txt
+          cp native/android/cpp/feng_usb_audio.cpp android/app/src/main/cpp/feng_usb_audio.cpp
+          cat << 'USBXML' > android/app/src/main/res/xml/feng_usb_device_filter.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <usb-device class="1" />
+          </resources>
+          USBXML
+          node -e '
+            const fs = require("fs");
+            const path = require("path");
+            const sdkRoot = process.env.ANDROID_HOME || process.env.ANDROID_SDK_ROOT || "";
+            const pickLatest = (sub) => {
+              if (!sdkRoot) return "";
+              const dir = path.join(sdkRoot, sub);
+              if (!fs.existsSync(dir)) return "";
+              return fs.readdirSync(dir)
+                .filter((x) => /^\d/.test(x))
+                .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
+                .pop() || "";
+            };
+            const ndkVer = pickLatest("ndk");
+            const cmakeVer = pickLatest("cmake");
+            const gradlePath = "android/app/build.gradle";
+            let g = fs.readFileSync(gradlePath, "utf8");
+            if (!g.includes("externalNativeBuild")) {
+              const ndkLine = ndkVer ? `    ndkVersion "${ndkVer}"\n` : "";
+              const cmakeVerLine = cmakeVer ? `            version "${cmakeVer}"\n` : "";
+              const block = `${ndkLine}    externalNativeBuild {\n        cmake {\n            path file("src/main/cpp/CMakeLists.txt")\n${cmakeVerLine}        }\n    }\n`;
+              g = g.replace(/android\s*\{/, (m) => `${m}\n${block}`);
+            }
+            if (!g.includes("abiFilters")) {
+              g = g.replace(/defaultConfig\s*\{/, (m) => `${m}\n        ndk {\n            abiFilters "arm64-v8a", "armeabi-v7a"\n        }`);
+            }
+            fs.writeFileSync(gradlePath, g, "utf8");
+            console.log("Configured Android NDK/CMake:", { ndkVer: ndkVer || "default", cmakeVer: cmakeVer || "default" });
+          '
 
           # 5. Write Android Widget Resources (1-to-1 iOS Liquid Glass Layout, Pill, Progress Bar & Capsule Dock)
           mkdir -p android/app/src/main/res/layout android/app/src/main/res/drawable android/app/src/main/res/xml

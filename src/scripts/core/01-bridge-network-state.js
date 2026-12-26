@@ -394,6 +394,10 @@
         list.forEach((fn) => { try { fn(); } catch {} });
       }
       window.__fengNativeAudioEvent = (type, payload = {}) => {
+        if (type === 'usbOutput') {
+          window.__fengUsbOutput?.(payload);
+          return;
+        }
         if (type === 'audiospec') {
           const tid = payload.trackId || state.currentTrackId;
           if (tid) {

@@ -275,6 +275,10 @@
           renderStats();
         } else if (viewName === 'diy') {
           if (typeof applyAudioFxUI === 'function') applyAudioFxUI();
+        } else if (viewName === 'usb-exclusive') {
+          if (typeof UsbExclusiveUI !== 'undefined' && typeof UsbExclusiveUI.onViewOpened === 'function') UsbExclusiveUI.onViewOpened();
+        } else if (viewName === 'usb-diagnostics') {
+          if (typeof UsbExclusiveUI !== 'undefined' && typeof UsbExclusiveUI.onDiagnosticsOpened === 'function') UsbExclusiveUI.onDiagnosticsOpened();
         } else if (viewName === 'search') {
           renderSearchResults($('search-input').value);
           setTimeout(() => { if (state.activeView === 'search') $('search-input').focus(); }, 80);
@@ -401,6 +405,14 @@
           return true;
         }
         if (hasOnlineSources() && typeof OnlineBridge.handleBackNavigation === 'function' && OnlineBridge.handleBackNavigation(cur)) {
+          return true;
+        }
+        if (cur === 'usb-diagnostics') {
+          switchView('usb-exclusive', true);
+          return true;
+        }
+        if (cur === 'usb-exclusive') {
+          switchView('diy', true);
           return true;
         }
         if (cur === 'backup') {

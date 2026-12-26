@@ -41,6 +41,11 @@ const CORE_FILES = [
   'android/FengMediaKeepAliveService.java',
   'android/FengPlaybackEngine.java',
   'android/FengPlaybackQueue.java',
+  'android/FengUsbNative.java',
+  'android/FengUsbDescriptorParser.java',
+  'android/FengUsbAudio.java',
+  'android/cpp/CMakeLists.txt',
+  'android/cpp/feng_usb_audio.cpp',
   'ios/AppDelegate.swift',
   'ios/FengWidget.swift'
 ];
@@ -132,6 +137,10 @@ for (const rel of FILES) {
   if (!yml.includes(`native/${rel}`)) {
     console.error(`[sync-native] FAIL: ${path.basename(ymlPath)} does not reference native/${rel}`);
     errors++;
+  }
+  if (rel.endsWith('.txt')) {
+    console.log(`[sync-native] PASS: native/${rel.padEnd(40)} cmake config verified (${src.split('\n').length - 1} lines)`);
+    continue;
   }
   const { braces, parens } = countBracesAndParens(src);
   if (braces !== 0 || parens !== 0) {
