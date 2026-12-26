@@ -162,11 +162,26 @@ final class FengUsbAudio {
             } else if (permissionAction.equals(action)) {
                 boolean granted = intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false);
                 UsbDevice dev = extractUsbDevice(intent);
-                logDiag("USB 授权回调: granted=" + granted + " " + describeDevice(dev));
-                if (granted && dev != null) {
-                    if (usbDevice == null || usbDevice.getDeviceId() == dev.getDeviceId()) {
-                        usbDevice = dev;
+                if (!granted && usbManager != null && usbDevice != null && usbManager.hasPermission(usbDevice)) {
+                    granted = true;
+                }
+                logDiag("USB 授权回调: granted=" + granted + " " + describeDevice(dev != null ? dev : usbDevice));
+                if (granted) {
+                    if (dev != null && isUsbAudioDevice(dev)) {
+                        if (usbDevice == null || usbDevice.getDeviceId() != dev.getDeviceId()) {
+                            closeDeviceConnection();
+                            usbDevice = dev;
+                            parsedDevice = null;
+                            probedUac2Rates = new int[0];
+                        }
+                    }
+                    fallbackReason = "";
+                    if (usbDevice != null) {
                         openAndInspectDevice(false);
+                        callbacks.onUsbVolumeControlChanged(enabled, volumeStep);
+                    } else {
+                        refreshDevices(false);
+                        return;
                     }
                 } else {
                     fallbackReason = "用户未授予 USB 设备访问权限";
@@ -247,7 +262,7 @@ final class FengUsbAudio {
             filter.addAction(UsbManager.ACTION_USB_DEVICE_DETACHED);
             filter.addAction(permissionAction);
             if (Build.VERSION.SDK_INT >= 33) {
-                context.registerReceiver(usbReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
+                context.registerReceiver(usbReceiver, filter, Context.RECEIVER_EXPORTED);
             } else {
                 context.registerReceiver(usbReceiver, filter);
             }
@@ -285,10 +300,14 @@ final class FengUsbAudio {
 
     private static String safeProductName(UsbDevice dev) {
         if (dev == null) return "";
-        String p = dev.getProductName();
-        if (p != null && !p.trim().isEmpty()) return p.trim();
-        String m = dev.getManufacturerName();
-        if (m != null && !m.trim().isEmpty()) return m.trim() + " USB DAC";
+        try {
+            String p = dev.getProductName();
+            if (p != null && !p.trim().isEmpty()) return p.trim();
+        } catch (Throwable ignored) {}
+        try {
+            String m = dev.getManufacturerName();
+            if (m != null && !m.trim().isEmpty()) return m.trim() + " USB DAC";
+        } catch (Throwable ignored) {}
         return String.format(Locale.US, "USB Audio (%04X:%04X)", dev.getVendorId(), dev.getProductId());
     }
 
@@ -349,7 +368,12 @@ final class FengUsbAudio {
         if (nativeHandle != 0L) {
             FengUsbNative.nativeSetTargetBufferMs(nativeHandle, activeTargetBufferMs());
         }
-        if (sessionActive) publishSnapshot(false);
+        if (fg) {
+            // Re-check USB permission/device right when Activity resumes (e.g., right after system USB permission dialog closes)
+            refreshDevices(false);
+        } else if (sessionActive) {
+            publishSnapshot(false);
+        }
     }
 
     void setSystemPlaybackState(boolean playing, String outputLabel) {
@@ -411,7 +435,8 @@ final class FengUsbAudio {
 
         boolean hasPerm = usbManager != null && usbManager.hasPermission(usbDevice);
         if (hasPerm) {
-            if (parsedDevice == null || (usbConnection == null && !delayLinkSetup)) {
+            if (fallbackReason.contains("授权")) fallbackReason = "";
+            if (parsedDevice == null || (enabled && usbConnection == null && !delayLinkSetup)) {
                 openAndInspectDevice(false);
             }
             callbacks.onUsbVolumeControlChanged(enabled, volumeStep);
@@ -429,7 +454,7 @@ final class FengUsbAudio {
             int flags = Build.VERSION.SDK_INT >= 31
                 ? (PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_MUTABLE)
                 : PendingIntent.FLAG_UPDATE_CURRENT;
-            PendingIntent pi = PendingIntent.getBroadcast(context, 0, permIntent, flags);
+            PendingIntent pi = PendingIntent.getBroadcast(context, dev.getDeviceId(), permIntent, flags);
             usbManager.requestPermission(dev, pi);
             logDiag("已向系统发起 USB 访问授权弹窗: " + describeDevice(dev));
         } catch (Throwable t) {
@@ -441,9 +466,11 @@ final class FengUsbAudio {
 
     private boolean openAndInspectDevice(boolean forPlayback) {
         if (usbManager == null || usbDevice == null || !usbManager.hasPermission(usbDevice)) return false;
+        boolean openedTemporarily = false;
         if (usbConnection == null) {
             try {
                 usbConnection = usbManager.openDevice(usbDevice);
+                openedTemporarily = !enabled && !forPlayback;
             } catch (Throwable t) {
                 logDiag("openDevice 失败: " + t.getMessage());
                 usbConnection = null;
@@ -467,12 +494,17 @@ final class FengUsbAudio {
             }
         }
 
-        if (forPlayback || !delayLinkSetup) {
+        // Only detach kernel snd-usb-audio (claimInterface force=true) when USB Exclusive is enabled or starting playback!
+        if (forPlayback || (enabled && !delayLinkSetup)) {
             claimAudioControlInterface();
             if (parsedDevice.isUac2() && probedUac2Rates.length == 0) {
                 probeUac2ClockRates();
             }
             probeHardwareVolume();
+        } else if (openedTemporarily) {
+            // Release temporary inspection handle cleanly so normal Android audio over USB stays unaffected while Exclusive is OFF
+            try { usbConnection.close(); } catch (Throwable ignored) {}
+            usbConnection = null;
         }
         return true;
     }
@@ -714,7 +746,7 @@ final class FengUsbAudio {
                 fallbackReason = "";
                 logDiag("USB 独占总开关 -> " + (enabled ? "开启" : "关闭"));
                 if (!enabled) {
-                    stopPlaybackInternal(true);
+                    closeDeviceConnection();
                     callbacks.onUsbVolumeControlChanged(false, volumeStep);
                 } else {
                     callbacks.onNeedPauseSystem();

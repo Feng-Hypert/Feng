@@ -26,8 +26,9 @@
         let isDraggingVolume = false;
         let isDraggingFg = false;
         let isDraggingBg = false;
+        let autoRequestedDeviceId = -1;
 
-        const isAndroidUsbCapable = () => Boolean(typeof androidBridge?.getPlaybackSnapshot === 'function');
+        const isAndroidUsbCapable = () => Boolean(typeof window.FengAndroidBridge?.getPlaybackSnapshot === 'function');
 
         const sendConfig = (patch) => {
           if (typeof postNativeAudioMessage === 'function') {
@@ -212,6 +213,9 @@
         const render = (info) => {
           if (!info || typeof info !== 'object') return;
           lastInfo = info;
+          if (!info.connected || info.authorized) {
+            autoRequestedDeviceId = -1;
+          }
 
           // 1. Settings entry card
           const settingsBox = $('android-usb-settings');
@@ -353,15 +357,36 @@
         };
 
         const openPage = () => {
-          if (typeof switchView === 'function') switchView('usb-exclusive');
-          if (typeof postNativeAudioMessage === 'function') {
-            postNativeAudioMessage({ action: 'queryUsbOutput' });
+          if (typeof switchView === 'function') {
+            switchView('usb-exclusive');
+            return;
           }
+          onViewOpened();
         };
 
         const openDiagnosticsPage = () => {
-          if (typeof switchView === 'function') switchView('usb-diagnostics');
-          if (typeof postNativeAudioMessage === 'function') {
+          if (typeof switchView === 'function') {
+            switchView('usb-diagnostics');
+            return;
+          }
+          onDiagnosticsOpened();
+        };
+
+        const onViewOpened = () => {
+          if (!isAndroidUsbCapable() || typeof postNativeAudioMessage !== 'function') return;
+          if (lastInfo?.connected && !lastInfo?.authorized) {
+            const devId = Number.isFinite(Number(lastInfo.deviceId)) ? Number(lastInfo.deviceId) : 0;
+            if (autoRequestedDeviceId !== devId) {
+              autoRequestedDeviceId = devId;
+              postNativeAudioMessage({ action: 'refreshUsbDevices', requestPermission: true });
+              return;
+            }
+          }
+          postNativeAudioMessage({ action: 'queryUsbOutput' });
+        };
+
+        const onDiagnosticsOpened = () => {
+          if (isAndroidUsbCapable() && typeof postNativeAudioMessage === 'function') {
             postNativeAudioMessage({ action: 'queryUsbDiagnostics' });
           }
         };
@@ -391,7 +416,9 @@
           });
 
           on('btn-usb-authorize', () => {
+            autoRequestedDeviceId = Number.isFinite(Number(lastInfo?.deviceId)) ? Number(lastInfo.deviceId) : 0;
             postNativeAudioMessage({ action: 'refreshUsbDevices', requestPermission: true });
+            if (typeof showToast === 'function') showToast('正在请求 USB DAC 访问授权…');
           });
 
           on('chk-usb-master', () => {
@@ -527,15 +554,7 @@
           render,
           formatVolumeReadout,
           buildDiagnosticReportText,
-          onViewOpened: () => {
-            if (isAndroidUsbCapable() && typeof postNativeAudioMessage === 'function') {
-              postNativeAudioMessage({ action: 'queryUsbOutput' });
-            }
-          },
-          onDiagnosticsOpened: () => {
-            if (isAndroidUsbCapable() && typeof postNativeAudioMessage === 'function') {
-              postNativeAudioMessage({ action: 'queryUsbDiagnostics' });
-            }
-          }
+          onViewOpened,
+          onDiagnosticsOpened
         };
       })();
