@@ -39,6 +39,8 @@ const CORE_FILES = [
   'android/MainActivity.java',
   'android/FengMusicWidgetProvider.java',
   'android/FengMediaKeepAliveService.java',
+  'android/FengPlaybackEngine.java',
+  'android/FengPlaybackQueue.java',
   'ios/AppDelegate.swift',
   'ios/FengWidget.swift'
 ];

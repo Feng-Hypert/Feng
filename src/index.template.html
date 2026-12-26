@@ -2,16 +2,16 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="FENG MUSIC" />
   <meta name="theme-color" content="#090b10" />
   <title>FENG MUSIC</title>
 
-  <link rel="apple-touch-icon" href="/icon-512.png" />
-  <link rel="icon" type="image/png" sizes="512x512" href="/icon-512.png" />
-  <link rel="manifest" href="/manifest.json" />
+  <link rel="apple-touch-icon" href="./icon-512.png" />
+  <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png" />
+  <!-- WEB_MANIFEST -->
 
   <!-- TAILWIND_CDN_TAG -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -58,6 +58,9 @@
        ========================================================================= -->
   <main id="main-workspace" class="app-screen-shell relative z-10 w-full flex flex-col overflow-hidden">
 
-<!-- @include markup/01-views.html --><!-- @include markup/02-now-playing.html --><!-- @include markup/03-sheets-modals.html -->  <script<!-- @include scripts/01-core-bridge-state.js --><!-- @include scripts/02-metadata-lyrics-playback.js --><!-- @include scripts/03-views-canvas-coverflow.js --><!-- @include scripts/04-audiofx-motion-modals.js --><!-- @include scripts/05-events-backup-bootstrap.js --><!-- @include scripts/06-bootstrap-entry.js -->  </script>
+<!-- @include markup/01-views.html --><!-- @include markup/02-now-playing.html --><!-- @include markup/03-sheets-modals.html -->  <script>
+    (() => {
+<!-- @include scripts/core/01-bridge-network-state.js --><!-- @include scripts/core/02-persistence-db.js --><!-- @include scripts/core/03-utils-cover.js --><!-- @include scripts/media/01-metadata-scanner.js --><!-- @include scripts/media/02-lyrics-engine.js --><!-- @include scripts/playback/01-playback-engine.js --><!-- @include scripts/playback/02-dock-bridge.js --><!-- @include scripts/views/01-library-views.js --><!-- @include scripts/views/02-poster-canvas.js --><!-- @include scripts/views/03-coverflow-stage.js --><!-- @include scripts/views/04-coverflow-ribbon.js --><!-- @include scripts/views/05-metadata-enrichment.js --><!-- @include scripts/views/06-playlists-stats-search.js --><!-- @include scripts/views/07-appearance-motion-cover.js --><!-- @include scripts/playback/03-audiofx-visualizer.js --><!-- @include scripts/views/08-sheets-modals-fortune.js --><!-- @include scripts/views/09-import-sleep-health-notes.js --><!-- @include scripts/backup/01-backup-webdav.js --><!-- @include scripts/ui/01-event-bindings.js --><!-- @include scripts/core/04-app-bootstrap.js --><!-- @include scripts/06-bootstrap-entry.js -->    })();
+  </script>
 </body>
 </html>

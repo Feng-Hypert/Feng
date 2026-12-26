@@ -10,6 +10,7 @@
  *   node scripts/build-radio.mjs [--variant lab|public] --check
  */
 import fs from 'node:fs';
+import { releaseFor } from './release.mjs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
@@ -75,7 +76,8 @@ function expandDirectives(content, depth = 0) {
 }
 
 const template = fs.readFileSync(tplPath, 'utf8').replace(/\r\n/g, '\n');
-const bundled = expandDirectives(template, 0);
+const { APP_VERSION } = releaseFor(variantArg);
+const bundled = expandDirectives(template, 0).replaceAll('__FENG_APP_VERSION__', APP_VERSION);
 
 if (variantArg === 'public') {
   const leakedMarkers = [

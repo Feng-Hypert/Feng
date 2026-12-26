@@ -1,0 +1,1280 @@
+      function openEditPlaylistModal(playlistId) {
+        const pl = state.playlists.find((p) => p.id === playlistId);
+        if (!pl) return;
+        state.editingPlaylistId = playlistId;
+        const trackById = new Map(state.tracks.map((t) => [t.id, t]));
+        const validTracks = (pl.trackIds || [])
+          .map((id) => trackById.get(id))
+          .filter(Boolean)
+          .map(getTrackDisplay);
+        const fallbackCover = pl.cover || validTracks[0]?.cover || DEFAULT_APP_COVER;
+        $('edit-pl-cover-preview').src = fallbackCover;
+        $('edit-pl-cover-preview').dataset.pendingCover = pl.cover || '';
+        $('input-edit-pl-name').value = pl.name || '';
+        state.editPlDeleteConfirmId = null;
+        const delLbl = $('btn-edit-pl-delete-label');
+        if (delLbl) delLbl.textContent = '删除歌单';
+        openCenteredModal('modal-edit-playlist');
+      }
+
+      function applyPlaylistLayoutUI() {
+        const layout = state.diy.playlistLayout || 'grid';
+        const size = state.diy.playlistCardSize || 'md';
+        const shape = state.diy.playlistCardShape || 'rounded';
+
+        document.querySelectorAll('.pl-layout-btn').forEach((b) => {
+          const active = b.dataset.plLayout === layout;
+          b.classList.toggle('bg-white/20', active);
+          b.classList.toggle('text-white', active);
+          b.classList.toggle('bg-white/[0.08]', !active);
+          b.classList.toggle('text-white/75', !active);
+        });
+        document.querySelectorAll('.pl-size-btn').forEach((b) => {
+          const active = b.dataset.plSize === size;
+          b.classList.toggle('bg-white/20', active);
+          b.classList.toggle('text-white', active);
+          b.classList.toggle('bg-white/[0.08]', !active);
+          b.classList.toggle('text-white/75', !active);
+        });
+        document.querySelectorAll('.pl-shape-btn').forEach((b) => {
+          const active = b.dataset.plShape === shape;
+          b.classList.toggle('bg-white/20', active);
+          b.classList.toggle('text-white', active);
+          b.classList.toggle('bg-white/[0.08]', !active);
+          b.classList.toggle('text-white/75', !active);
+        });
+      }
+
+      function renderPlaylists() {
+        updateSidebarBadges();
+        applyPlaylistLayoutUI();
+        const activePlaylists = getActivePlaylists();
+        const isAggPl = hasOnlineSources() && state.musicSource === 'aggregate';
+        const isKgSrc = Boolean(hasOnlineSources() && state.musicSource && state.musicSource !== 'local' && !isAggPl);
+        const cloudSrcLabel = isKgSrc && typeof OnlineBridge.getSourceLabel === 'function'
+          ? OnlineBridge.getSourceLabel(state.musicSource)
+          : '';
+        $('playlists-subtitle').textContent = isAggPl
+          ? `聚合歌单 · 共 ${activePlaylists.length} 个歌单`
+          : isKgSrc
+            ? `${cloudSrcLabel}歌单 · 共 ${activePlaylists.length} 个歌单`
+            : `共 ${activePlaylists.length} 个歌单`;
+        const btnNewPl = $('btn-new-playlist');
+        if (btnNewPl) btnNewPl.classList.toggle('hidden', isKgSrc);
+        const grid = $('playlists-grid');
+
+        const layout = state.diy.playlistLayout || 'grid';
+        const size = state.diy.playlistCardSize || 'md';
+        const shape = state.diy.playlistCardShape || 'rounded';
+
+        const gridColsClass =
+          layout === 'list'
+            ? 'grid-cols-1 gap-2.5'
+            : size === 'sm'
+            ? 'grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-2.5'
+            : size === 'lg'
+            ? 'grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4'
+            : 'grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3.5';
+
+        grid.className = layout === 'list'
+          ? 'pl-scroll-pad flex-1 overflow-y-auto no-scrollbar px-4 sm:px-6 pb-48 flex flex-col gap-2.5'
+          : `pl-scroll-pad flex-1 overflow-y-auto no-scrollbar px-4 sm:px-6 pb-48 grid ${gridColsClass} content-start auto-rows-max`;
+
+        const topSectionHtml = hasOnlineSources() && typeof OnlineBridge.buildPlaylistsTopSectionHtml === 'function'
+          ? OnlineBridge.buildPlaylistsTopSectionHtml(layout)
+          : '';
+
+        if (!activePlaylists.length) {
+          if (isKgSrc && typeof OnlineBridge.renderEmptyCloudPlaylists === 'function') {
+            OnlineBridge.renderEmptyCloudPlaylists(grid, cloudSrcLabel);
+            if (topSectionHtml) {
+              grid.insertAdjacentHTML('afterbegin', topSectionHtml);
+              if (typeof OnlineBridge.bindPlaylistsTopSection === 'function') OnlineBridge.bindPlaylistsTopSection(grid);
+            }
+            return;
+          }
+          grid.innerHTML = `${topSectionHtml}<div class="col-span-full liquid-panel rounded-3xl p-8 text-center space-y-3 mt-2">
+              <p class="text-sm font-semibold text-white">还没有创建个人歌单</p>
+              <p class="text-xs text-white/50">点击右上角「新建歌单」，整理你的专属听歌合集</p>
+            </div>`;
+          if (topSectionHtml && typeof OnlineBridge.bindPlaylistsTopSection === 'function') {
+            OnlineBridge.bindPlaylistsTopSection(grid);
+          }
+          return;
+        }
+
+        const shapeClass = shape === 'square' ? 'rounded-none' : shape === 'circle' ? 'rounded-full' : 'rounded-2xl';
+        const listImgSize = size === 'sm' ? 'w-12 h-12' : size === 'lg' ? 'w-20 h-20' : 'w-14 h-14';
+        const gridBtnSize = size === 'sm' ? 'w-6 h-6' : 'w-8 h-8';
+        const gridIconSize = size === 'sm' ? 'w-3 h-3' : 'w-3.5 h-3.5';
+
+        const trackById = new Map(state.tracks.map((t) => [t.id, t]));
+        grid.innerHTML = topSectionHtml + activePlaylists
+          .map((pl) => {
+            const validTracks = (pl.trackIds || [])
+              .map((id) => trackById.get(id))
+              .filter(Boolean)
+              .map(getTrackDisplay);
+            const covers = validTracks.slice(0, 4).map((t) => t.cover);
+
+            const renderCover = (sizeCls) => {
+              if (pl.cover) {
+                return `<img src="${pl.cover}" onerror="this.onerror=null;this.src='./icon-512.png'" alt="" loading="lazy" decoding="async" class="${sizeCls} ${shapeClass} object-cover bg-white/10 shrink-0" />`;
+              }
+              if (covers.length >= 4 && shape !== 'circle') {
+                return `<div class="${sizeCls} ${shapeClass} overflow-hidden grid grid-cols-2 grid-rows-2 gap-0.5 bg-white/10 shrink-0">
+                  ${covers.map((c) => `<img src="${c}" alt="" loading="lazy" decoding="async" class="w-full h-full object-cover" />`).join('')}
+                </div>`;
+              }
+              const singleCover = covers[0] || DEFAULT_APP_COVER;
+              return `<img src="${singleCover}" alt="" loading="lazy" decoding="async" class="${sizeCls} ${shapeClass} object-cover bg-white/10 shrink-0" />`;
+            };
+
+            const isCloudPl = isCloudPlaylistObj(pl);
+            const plBadgeHtml = hasOnlineSources() && typeof OnlineBridge.buildPlaylistBadgeHtml === 'function'
+              ? OnlineBridge.buildPlaylistBadgeHtml(pl)
+              : '';
+            const trackCountNum = isCloudPl && !pl._loaded ? (pl.kgCount || validTracks.length) : validTracks.length;
+
+            const wrapSwipe = (innerCard) => `
+              <div data-swipe-pl="${escapeHtml(pl.id)}" class="pl-swipe-wrap${layout === 'list' ? ' is-list-swipe' : ''}">
+                <div class="pl-swipe-actions">
+                  <button data-swipe-cancel="${escapeHtml(pl.id)}" class="btn-pl-swipe-cancel px-3 py-1.5 rounded-full bg-white/15 hover:bg-white/25 text-xs font-medium text-white whitespace-nowrap">取消</button>
+                  <button data-swipe-delete="${escapeHtml(pl.id)}" class="btn-pl-swipe-delete px-3.5 py-1.5 rounded-full bg-rose-500 hover:bg-rose-400 text-xs font-semibold text-white shadow-lg whitespace-nowrap">${isCloudPl ? '从本机删除' : '确认删除'}</button>
+                </div>
+                ${innerCard}
+              </div>`;
+
+            if (layout === 'list') {
+              return wrapSwipe(`
+                <div data-playlist-id="${escapeHtml(pl.id)}" class="playlist-card liquid-panel rounded-3xl p-3 flex items-center justify-between gap-2.5 cursor-pointer active:scale-[0.985] transition select-none">
+                  <div class="flex items-center gap-3 min-w-0 flex-1">
+                    ${renderCover(listImgSize)}
+                    <div class="min-w-0 flex-1">
+                      <div class="flex items-center gap-1.5 min-w-0">
+                        <div class="text-sm font-bold text-white truncate">${escapeHtml(pl.name)}</div>
+                        ${plBadgeHtml}
+                      </div>
+                      <div class="text-xs text-white/55 mt-0.5 tabular-nums">${trackCountNum} 首歌曲</div>
+                    </div>
+                  </div>
+                  <div class="flex items-center gap-1.5 shrink-0">
+                    <button data-pl-shuffle="${escapeHtml(pl.id)}" class="btn-pl-card-shuffle bg-white/10 border border-white/15 hover:bg-white/[0.18] w-8 h-8 rounded-full flex items-center justify-center text-white/85 hover:text-white active:scale-90 transition" aria-label="随机播放">
+                      <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path stroke-linecap="round" stroke-linejoin="round" d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>
+                    </button>
+                    <button data-pl-play="${escapeHtml(pl.id)}" class="btn-pl-card-play bg-white/10 border border-white/15 hover:bg-white/[0.18] w-8 h-8 rounded-full flex items-center justify-center text-white hover:text-sky-200 active:scale-90 transition" aria-label="顺序播放">
+                      <svg class="w-3.5 h-3.5 translate-x-[0.5px]" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+                    </button>
+                    <svg class="w-4 h-4 text-white/35 ml-0.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+                  </div>
+                </div>`);
+            }
+
+            if (size === 'sm') {
+              return wrapSwipe(`
+                <div data-playlist-id="${escapeHtml(pl.id)}" class="playlist-card liquid-panel rounded-3xl p-2 space-y-1.5 cursor-pointer active:scale-[0.98] transition select-none">
+                  ${renderCover('w-full aspect-square')}
+                  <div class="px-0.5 text-center">
+                    <div class="text-[11px] font-bold text-white truncate">${escapeHtml(pl.name)}</div>
+                    <div class="flex items-center justify-center gap-1 mt-0.5">${plBadgeHtml}<span class="text-[10px] text-white/55 whitespace-nowrap tabular-nums">${trackCountNum} 首</span></div>
+                  </div>
+                  <div class="flex items-center justify-center gap-1.5 pt-0.5">
+                    <button data-pl-shuffle="${escapeHtml(pl.id)}" class="btn-pl-card-shuffle bg-white/10 border border-white/15 hover:bg-white/[0.18] w-6 h-6 rounded-full flex items-center justify-center text-white/85 hover:text-white active:scale-90 transition" aria-label="随机播放">
+                      <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path stroke-linecap="round" stroke-linejoin="round" d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>
+                    </button>
+                    <button data-pl-play="${escapeHtml(pl.id)}" class="btn-pl-card-play bg-white/10 border border-white/15 hover:bg-white/[0.18] w-6 h-6 rounded-full flex items-center justify-center text-white hover:text-sky-200 active:scale-90 transition" aria-label="顺序播放">
+                      <svg class="w-3 h-3 translate-x-[0.5px]" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+                    </button>
+                  </div>
+                </div>`);
+            }
+
+            const mdBtnCls = size === 'lg' ? 'w-8 h-8' : 'w-7 h-7';
+            const mdIconCls = size === 'lg' ? 'w-3.5 h-3.5' : 'w-3 h-3';
+            return wrapSwipe(`
+              <div data-playlist-id="${escapeHtml(pl.id)}" class="playlist-card liquid-panel rounded-[26px] p-2.5 space-y-2 cursor-pointer active:scale-[0.98] transition select-none">
+                <div class="relative">${renderCover('w-full aspect-square shadow-md shadow-black/25')}</div>
+                <div class="px-1 space-y-1.5">
+                  <div class="${size === 'lg' ? 'text-sm' : 'text-[13px]'} font-bold text-white truncate leading-snug">${escapeHtml(pl.name)}</div>
+                  <div class="flex items-center justify-between gap-1.5">
+                    <div class="flex items-center gap-1.5 min-w-0">
+                      ${plBadgeHtml}
+                      <span class="text-[11px] text-white/60 whitespace-nowrap tabular-nums truncate">${trackCountNum} 首</span>
+                    </div>
+                    <div class="flex items-center gap-1 shrink-0">
+                      <button data-pl-shuffle="${escapeHtml(pl.id)}" class="btn-pl-card-shuffle bg-white/10 border border-white/15 hover:bg-white/[0.18] ${mdBtnCls} rounded-full flex items-center justify-center text-white/85 hover:text-white active:scale-90 transition" aria-label="随机播放">
+                        <svg class="${mdIconCls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path stroke-linecap="round" stroke-linejoin="round" d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>
+                      </button>
+                      <button data-pl-play="${escapeHtml(pl.id)}" class="btn-pl-card-play bg-white/10 border border-white/15 hover:bg-white/[0.18] ${mdBtnCls} rounded-full flex items-center justify-center text-white hover:text-sky-200 active:scale-90 transition" aria-label="顺序播放">
+                        <svg class="${mdIconCls} translate-x-[0.5px]" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>`);
+          })
+          .join('');
+
+        if (topSectionHtml && typeof OnlineBridge.bindPlaylistsTopSection === 'function') {
+          OnlineBridge.bindPlaylistsTopSection(grid);
+        }
+        grid.querySelectorAll('.btn-pl-card-play').forEach((btn) => {
+          on(btn, 'click', async (e) => {
+            e.stopPropagation();
+            const pl = findPlaylistById(btn.dataset.plPlay);
+            if (!pl) return;
+            if (isCloudPlaylistObj(pl) && !pl._loaded && typeof OnlineBridge.ensurePlaylistLoaded === 'function') {
+              await OnlineBridge.ensurePlaylistLoaded(pl);
+              if (!findPlaylistById(pl.id)) return;
+            }
+            const validIds = (pl.trackIds || []).filter((id) => state.tracks.some((t) => t.id === id));
+            if (!validIds.length) return showToast('歌单内暂无可播放歌曲');
+            const firstId = setPlaybackQueue(validIds, { type: 'playlist', id: pl.id, label: pl.name || '歌单' }, { playMode: 'loop' });
+            await loadTrack(firstId, true);
+            saveAppState();
+            showToast(`顺序播放：${pl.name}`);
+          });
+        });
+
+        grid.querySelectorAll('.btn-pl-card-shuffle').forEach((btn) => {
+          on(btn, 'click', async (e) => {
+            e.stopPropagation();
+            const pl = findPlaylistById(btn.dataset.plShuffle);
+            if (!pl) return;
+            if (isCloudPlaylistObj(pl) && !pl._loaded && typeof OnlineBridge.ensurePlaylistLoaded === 'function') {
+              await OnlineBridge.ensurePlaylistLoaded(pl);
+              if (!findPlaylistById(pl.id)) return;
+            }
+            const validIds = (pl.trackIds || []).filter((id) => state.tracks.some((t) => t.id === id));
+            if (!validIds.length) return showToast('歌单内暂无可播放歌曲');
+            const firstId = setPlaybackQueue(validIds, { type: 'playlist', id: pl.id, label: pl.name || '歌单' }, { startShuffled: true });
+            await loadTrack(firstId, true);
+            saveAppState();
+            showToast(`随机播放：${pl.name}`);
+          });
+        });
+
+        const cloudRemovals = new Map();
+        for (const pl of activePlaylists) {
+          if (isCloudPlaylistObj(pl)) cloudRemovals.set(String(pl.id), OnlineBridge.prepareCloudPlaylistRemoval(pl));
+        }
+        grid.querySelectorAll('.playlist-card').forEach((card) => {
+          const plId = card.dataset.playlistId;
+          let pressTimer = null;
+          let longPressed = false;
+          let touchActive = false;
+          let swipeAxis = '';
+          let startX = 0;
+          let startY = 0;
+          let startTs = 0;
+          let lastDx = 0;
+          let lastDy = 0;
+          let swipedJustNow = false;
+          const wrapEl = card.closest('.pl-swipe-wrap');
+          const actionsEl = wrapEl ? wrapEl.querySelector('.pl-swipe-actions') : null;
+
+          const showCardActions = () => {
+            if (!card.isConnected) return;
+            if (!cloudRemovals.has(plId)) return openEditPlaylistModal(plId);
+            grid.querySelectorAll('.pl-swipe-wrap.is-swiped').forEach(w => w.classList.remove('is-swiped'));
+            wrapEl.classList.add('is-swiped');
+          };
+
+          const cancelPress = () => {
+            clearTimeout(pressTimer);
+            pressTimer = null;
+          };
+
+          const clearDragStyles = () => {
+            card.style.transition = '';
+            card.style.transform = '';
+            card.style.opacity = '';
+            if (actionsEl) {
+              actionsEl.style.transition = '';
+              actionsEl.style.opacity = '';
+            }
+          };
+
+          on(card, 'touchstart', (e) => {
+            if (!e.touches || e.touches.length !== 1 || e.target.closest('button')) {
+              touchActive = false;
+              return;
+            }
+            longPressed = false;
+            touchActive = true;
+            swipeAxis = '';
+            lastDx = 0;
+            lastDy = 0;
+            const t = e.touches[0];
+            startX = t.clientX;
+            startY = t.clientY;
+            startTs = performance.now();
+            pressTimer = setTimeout(() => {
+              longPressed = true;
+              touchActive = false;
+              showCardActions();
+            }, 480);
+          }, { passive: true });
+
+          on(card, 'touchmove', (e) => {
+            if (!touchActive || !e.touches || e.touches.length !== 1) return;
+            const t = e.touches[0];
+            const dx = t.clientX - startX;
+            const dy = t.clientY - startY;
+            lastDx = dx;
+            lastDy = dy;
+            if (Math.abs(dx) > 8 || Math.abs(dy) > 8) {
+              cancelPress();
+            }
+            if (!wrapEl) return;
+            if (!swipeAxis) {
+              if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+              if (Math.abs(dx) > Math.abs(dy) * 1.05) {
+                swipeAxis = 'h';
+              } else {
+                swipeAxis = 'v';
+                return;
+              }
+            }
+            if (swipeAxis === 'h') {
+              if (e.cancelable) e.preventDefault();
+              swipedJustNow = true;
+              const dragX = Math.max(-120, Math.min(24, dx));
+              card.style.transition = 'none';
+              card.style.transform = `translate3d(${dragX.toFixed(1)}px, 0, 0)`;
+              if (dragX < 0) {
+                const prog = Math.min(1, Math.abs(dragX) / 72);
+                card.style.opacity = String((1 - prog * 0.45).toFixed(2));
+                if (actionsEl) {
+                  actionsEl.style.transition = 'none';
+                  actionsEl.style.opacity = String(prog.toFixed(2));
+                }
+              }
+            }
+          }, { passive: false });
+
+          const finishSwipe = (endX, endY) => {
+            cancelPress();
+            if (!touchActive) return;
+            touchActive = false;
+            const dx = Number.isFinite(endX) ? (endX - startX) : lastDx;
+            const dy = Number.isFinite(endY) ? (endY - startY) : lastDy;
+            const dt = Math.max(1, performance.now() - startTs);
+            const wasH = swipeAxis === 'h';
+            swipeAxis = '';
+            clearDragStyles();
+
+            if (wrapEl && (wasH || (Math.abs(dx) > 26 && Math.abs(dx) > Math.abs(dy) * 1.15))) {
+              const fastLeftFlick = dt < 260 && dx < -22;
+              if (dx < -34 || fastLeftFlick) {
+                swipedJustNow = true;
+                grid.querySelectorAll('.pl-swipe-wrap.is-swiped').forEach((w) => {
+                  if (w !== wrapEl) w.classList.remove('is-swiped');
+                });
+                wrapEl.classList.add('is-swiped');
+              } else if (dx > 24) {
+                swipedJustNow = true;
+                wrapEl.classList.remove('is-swiped');
+              }
+            }
+            if (swipedJustNow) setTimeout(() => { swipedJustNow = false; }, 220);
+          };
+
+          on(card, 'touchend', (e) => {
+            const t = e.changedTouches && e.changedTouches[0];
+            finishSwipe(t ? t.clientX : NaN, t ? t.clientY : NaN);
+          }, { passive: true });
+          on(card, 'touchcancel', () => finishSwipe(NaN, NaN), { passive: true });
+
+          on(card, 'mousedown', (e) => {
+            if (e.button !== 0 || e.target.closest('button')) return;
+            longPressed = false;
+            pressTimer = setTimeout(() => {
+              longPressed = true;
+              showCardActions();
+            }, 480);
+          });
+          on(card, 'mouseup', cancelPress);
+          on(card, 'mouseleave', cancelPress);
+
+          on(card, 'contextmenu', (e) => {
+            e.preventDefault();
+            cancelPress();
+            showCardActions();
+          });
+
+          on(card, 'click', () => {
+            if (longPressed || swipedJustNow) {
+              longPressed = false;
+              return;
+            }
+            if (wrapEl && wrapEl.classList.contains('is-swiped')) {
+              wrapEl.classList.remove('is-swiped');
+              return;
+            }
+            openPlaylistDetail(plId);
+          });
+        });
+
+        grid.querySelectorAll('.btn-pl-swipe-cancel').forEach((btn) => {
+          on(btn, 'click', (e) => {
+            e.stopPropagation();
+            const wrap = btn.closest('.pl-swipe-wrap');
+            if (wrap) wrap.classList.remove('is-swiped');
+          });
+        });
+
+        grid.querySelectorAll('.btn-pl-swipe-delete').forEach((btn) => {
+          on(btn, 'click', async (e) => {
+            e.stopPropagation();
+            const targetId = btn.dataset.swipeDelete;
+            const removeCloud = cloudRemovals.get(targetId);
+            if (removeCloud) return removeCloud();
+            const idx = state.playlists.findIndex((p) => p.id === targetId);
+            if (idx === -1) return;
+            const name = state.playlists[idx].name;
+            state.playlists.splice(idx, 1);
+            await saveAppState();
+            updateSidebarBadges();
+            renderPlaylists();
+            showToast(`已删除歌单「${name}」`);
+          });
+        });
+      }
+
+      function openPlaylistDetail(playlistId, opts = {}) {
+        const pl = findPlaylistById(playlistId);
+        if (!pl) return;
+        const skipAutoLoad = Boolean(opts && opts.skipAutoLoad);
+        const enteringFresh = state.activeView !== 'playlist-detail' || state.activePlaylistId !== playlistId;
+        if (enteringFresh && isCloudPlaylistObj(pl) && pl._loadState === 'error') {
+          pl._loadState = 'idle';
+          pl._loadError = '';
+        }
+        const shouldAutoLoad =
+          isCloudPlaylistObj(pl) &&
+          !skipAutoLoad &&
+          !pl._loaded &&
+          pl._loadState !== 'loading' &&
+          pl._loadState !== 'error' &&
+          typeof OnlineBridge.ensurePlaylistLoaded === 'function';
+        if (shouldAutoLoad) {
+          pl._loadState = 'loading';
+          OnlineBridge.ensurePlaylistLoaded(pl).then(() => {
+            if (state.activeView === 'playlist-detail' && state.activePlaylistId === pl.id) {
+              openPlaylistDetail(pl.id, { skipAutoLoad: true });
+            }
+          }).catch(() => {
+            pl._loadState = 'error';
+            if (state.activeView === 'playlist-detail' && state.activePlaylistId === pl.id) {
+              openPlaylistDetail(pl.id, { skipAutoLoad: true });
+            }
+          });
+        }
+        if (state.activePlaylistId !== playlistId) {
+          if (state.plMultiSelectMode) {
+            exitPlaylistMultiSelectMode(false);
+          }
+        }
+        const isSwitchingPlaylist = state.activePlaylistId !== playlistId;
+        if (isSwitchingPlaylist) {
+          state.plCustomEditing = false;
+        }
+        state.activePlaylistId = playlistId;
+        const validTracks = getSortedPlaylistTracks(pl);
+        if (isSwitchingPlaylist) {
+          const plListEl = $('playlist-detail-tracks');
+          if (plListEl) plListEl.scrollTop = 0;
+          const plDV = $('view-playlist-detail');
+          if (plDV) plDV.classList.remove('is-scrolled');
+        }
+
+        $('detail-playlist-title').textContent = pl.name;
+        const compactPlTitle = $('detail-playlist-title-compact');
+        if (compactPlTitle) compactPlTitle.textContent = pl.name;
+        const isUserCustomPl = !isCloudPlaylistObj(pl);
+        const cloudCnt = isUserCustomPl ? validTracks.filter(isCloudSourceTrack).length : 0;
+        const countText = cloudCnt > 0
+          ? `共 ${validTracks.length} 首歌曲 · 含 ${cloudCnt} 首在线曲目`
+          : `共 ${validTracks.length} 首歌曲`;
+        const plBadge = hasOnlineSources() && typeof OnlineBridge.buildPlaylistBadgeHtml === 'function'
+          ? OnlineBridge.buildPlaylistBadgeHtml(pl)
+          : '';
+        $('detail-playlist-count').innerHTML = `<span class="inline-flex items-center gap-1.5 align-middle">${plBadge}<span>${escapeHtml(countText)}</span></span>`;
+        const container = $('playlist-detail-tracks');
+
+        const plMsBtn = $('btn-playlist-multiselect');
+        if (plMsBtn) plMsBtn.classList.toggle('hidden', validTracks.length === 0);
+        const plSortBtn = $('btn-pl-sort');
+        if (plSortBtn) plSortBtn.classList.toggle('hidden', validTracks.length === 0);
+        syncSortButtonsUI();
+
+        const isPlReordering = state.plCustomEditing && (pl.sortMode || 'default') === 'custom' && !state.plMultiSelectMode;
+        const plOrderBar = $('playlist-custom-order-bar');
+        if (plOrderBar) plOrderBar.classList.toggle('hidden', !isPlReordering || !validTracks.length);
+        const plDVEdit = $('view-playlist-detail');
+        if (plDVEdit) plDVEdit.classList.toggle('is-editing-bar', Boolean(validTracks.length && (state.plMultiSelectMode || isPlReordering)));
+
+        if (!validTracks.length) {
+          if (state.plMultiSelectMode) exitPlaylistMultiSelectMode(false);
+          state.plCustomEditing = false;
+          if (plOrderBar) plOrderBar.classList.add('hidden');
+          if (!isUserCustomPl && pl._loadState === 'loading') {
+            container.innerHTML = `<div class="liquid-panel rounded-3xl p-8 text-center text-xs text-white/60 mt-2">正在加载歌单曲目...</div>`;
+          } else if (!isUserCustomPl && pl._loadState === 'error') {
+            container.innerHTML = `<div class="liquid-panel rounded-3xl p-8 text-center space-y-3 mt-2">
+              <div class="text-xs text-rose-200">${escapeHtml(pl._loadError || '歌单加载失败，请检查网络连接')}</div>
+              <button type="button" id="btn-pl-cloud-retry" class="px-4 py-1.5 rounded-full bg-white/15 hover:bg-white/25 text-xs font-semibold text-white transition">重新加载</button>
+            </div>`;
+            on('btn-pl-cloud-retry', () => {
+              pl._loadState = 'idle';
+              pl._loadError = '';
+              openPlaylistDetail(pl.id);
+            });
+          } else if (!isUserCustomPl) {
+            container.innerHTML = `<div class="liquid-panel rounded-3xl p-8 text-center text-xs text-white/55 mt-2">该歌单内暂无歌曲</div>`;
+          } else {
+            container.innerHTML = `<div class="liquid-panel rounded-3xl p-8 text-center text-xs text-white/55 mt-2">歌单内暂无歌曲，点击上方「添加歌曲」从曲库选入</div>`;
+          }
+        } else if (isPlReordering) {
+          syncPlaylistMultiSelectBar(validTracks.length);
+          container.innerHTML = validTracks
+            .map((t, idx) => `
+              <div data-track-id="${t.id}" class="song-row song-card-glass rounded-2xl p-2.5 flex items-center justify-between gap-3 transition">
+                <div class="flex items-center gap-3 min-w-0 flex-1">
+                  <span class="w-5 text-center text-[11px] font-semibold text-white/45 tabular-nums shrink-0">${idx + 1}</span>
+                  <img src="${t.cover}" alt="" class="w-11 h-11 rounded-xl object-cover bg-white/10 shrink-0" />
+                  <div class="min-w-0 flex-1">
+                    <div class="text-sm font-semibold text-white truncate">${escapeHtml(t.title)}</div>
+                    <div class="text-xs text-white/55 truncate mt-0.5">${escapeHtml(t.artist)}</div>
+                  </div>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <button data-pl-move-up="${t.id}" ${idx === 0 ? 'disabled' : ''} class="btn-pl-move-up w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 disabled:opacity-25 flex items-center justify-center text-white text-xs" title="上移">↑</button>
+                  <button data-pl-move-down="${t.id}" ${idx === validTracks.length - 1 ? 'disabled' : ''} class="btn-pl-move-down w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 disabled:opacity-25 flex items-center justify-center text-white text-xs" title="下移">↓</button>
+                </div>
+              </div>`)
+            .join('');
+          container.querySelectorAll('.btn-pl-move-up').forEach((btn) => {
+            on(btn, 'click', async (e) => {
+              e.stopPropagation();
+              const ids = (pl.trackIds || []).filter((id) => state.tracks.some((tr) => tr.id === id));
+              const i = ids.indexOf(btn.dataset.plMoveUp);
+              if (i > 0) {
+                [ids[i - 1], ids[i]] = [ids[i], ids[i - 1]];
+                pl.trackIds = ids;
+                await saveAppState();
+                openPlaylistDetail(pl.id);
+              }
+            });
+          });
+          container.querySelectorAll('.btn-pl-move-down').forEach((btn) => {
+            on(btn, 'click', async (e) => {
+              e.stopPropagation();
+              const ids = (pl.trackIds || []).filter((id) => state.tracks.some((tr) => tr.id === id));
+              const i = ids.indexOf(btn.dataset.plMoveDown);
+              if (i >= 0 && i < ids.length - 1) {
+                [ids[i], ids[i + 1]] = [ids[i + 1], ids[i]];
+                pl.trackIds = ids;
+                await saveAppState();
+                openPlaylistDetail(pl.id);
+              }
+            });
+          });
+        } else {
+          syncPlaylistMultiSelectBar(validTracks.length);
+          container.innerHTML = validTracks
+            .map((t, idx) =>
+              buildPlaylistSongRowHtml(
+                t,
+                idx + 1,
+                '',
+                state.plMultiSelectMode,
+                isUserCustomPl
+              )
+            )
+            .join('');
+          attachPlaylistSongRowListeners(container, validTracks, state.plMultiSelectMode, {
+            type: 'playlist',
+            id: pl.id,
+            label: pl.name || '歌单',
+            playlistRef: pl
+          });
+        }
+        switchView('playlist-detail');
+      }
+
+      function formatPlayedAt(ts) {
+        if (!ts) return '';
+        const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+        if (diffSec < 60) return '刚刚';
+        if (diffSec < 3600) return `${Math.floor(diffSec / 60)} 分钟前`;
+        const d = new Date(ts);
+        return `${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+      }
+
+      function setStatsTab(tab) {
+        state.statsTab = tab || 'overview';
+        document.querySelectorAll('.stats-tab-btn').forEach((btn) => {
+          const active = btn.dataset.statsTab === state.statsTab;
+          btn.classList.toggle('bg-white', active);
+          btn.classList.toggle('text-zinc-950', active);
+          btn.classList.toggle('text-white/75', !active);
+          btn.classList.toggle('hover:text-white', !active);
+        });
+        const isOverview = state.statsTab === 'overview';
+        const ov = $('stats-panel-overview');
+        const rep = $('stats-panel-report');
+        if (ov) ov.classList.toggle('hidden', !isOverview);
+        if (rep) rep.classList.toggle('hidden', isOverview);
+        if (isOverview) {
+          renderStats();
+        } else {
+          renderPeriodReport(state.statsTab);
+        }
+      }
+
+      function renderPeriodReport(period = 'weekly') {
+        const container = $('stats-panel-report');
+        if (!container) return;
+        const isWeekly = period === 'weekly';
+        const days = isWeekly ? 7 : 30;
+        const now = new Date();
+        const endDate = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
+        const startDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (days - 1), 0, 0, 0, 0);
+        const startMs = startDate.getTime();
+        const fmtMd = (d) => `${d.getMonth() + 1}.${String(d.getDate()).padStart(2, '0')}`;
+        const rangeLabel = `${fmtMd(startDate)} - ${fmtMd(now)}`;
+
+        const rawHistory = (Array.isArray(state.stats.playHistory) && state.stats.playHistory.length)
+          ? state.stats.playHistory
+          : (state.stats.recentPlays || []);
+        const periodEvents = rawHistory.filter((ev) => ev && ev.at >= startMs && ev.at <= endDate.getTime());
+
+        // Daily counts & seconds buckets
+        const dailySecondsMap = state.stats.dailySeconds || {};
+        const dayBuckets = [];
+        let periodSec = 0;
+        let activeDays = 0;
+        const weekNames = ['日', '一', '二', '三', '四', '五', '六'];
+
+        for (let i = 0; i < days; i++) {
+          const d = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate() + i);
+          const dk = toLocalDateKey(d.getTime());
+          const dayPlays = periodEvents.filter((ev) => toLocalDateKey(ev.at) === dk).length;
+          const daySec = dailySecondsMap[dk] || 0;
+          periodSec += daySec;
+          if (dayPlays > 0 || daySec > 0) activeDays++;
+          dayBuckets.push({
+            key: dk,
+            label: isWeekly ? `周${weekNames[d.getDay()]}` : `${d.getDate()}`,
+            plays: dayPlays,
+            sec: daySec
+          });
+        }
+
+        // Estimate minutes if dailySeconds wasn't recorded yet (approx 3.5 min/play fallback)
+        const periodMinutes = periodSec > 0
+          ? Math.max(1, Math.round(periodSec / 60))
+          : (periodEvents.length > 0 ? Math.round(periodEvents.length * 3.5) : 0);
+
+        // Top tracks & Top artist & Time-of-day persona
+        const trackById = new Map(state.tracks.map((t) => [t.id, t]));
+        const trackCounts = new Map();
+        const artistCounts = new Map();
+        const slotCounts = { morning: 0, afternoon: 0, evening: 0, night: 0 };
+
+        for (const ev of periodEvents) {
+          const raw = trackById.get(ev.trackId);
+          if (raw) {
+            trackCounts.set(raw.id, (trackCounts.get(raw.id) || 0) + 1);
+            const disp = getTrackDisplay(raw);
+            if (disp.artist && disp.artist !== '未知歌手') {
+              artistCounts.set(disp.artist, (artistCounts.get(disp.artist) || 0) + 1);
+            }
+          }
+          const hr = new Date(ev.at).getHours();
+          if (hr >= 6 && hr < 12) slotCounts.morning++;
+          else if (hr >= 12 && hr < 18) slotCounts.afternoon++;
+          else if (hr >= 18 && hr < 22) slotCounts.evening++;
+          else slotCounts.night++;
+        }
+
+        const topTracks = [...trackCounts.entries()]
+          .map(([id, count]) => ({ track: trackById.get(id), count }))
+          .filter((item) => item.track)
+          .sort((a, b) => b.count - a.count)
+          .slice(0, 5);
+
+        const topArtistEntry = [...artistCounts.entries()].sort((a, b) => b[1] - a[1])[0] || null;
+        let topArtistTrack = null;
+        if (topArtistEntry) {
+          for (const raw of state.tracks) {
+            const d = getTrackDisplay(raw);
+            if (d.artist === topArtistEntry[0]) {
+              topArtistTrack = d;
+              break;
+            }
+          }
+        }
+
+        const peakSlot = Object.entries(slotCounts).sort((a, b) => b[1] - a[1])[0]?.[0] || 'night';
+        const personaMap = {
+          morning: { title: '清晨序曲派', desc: '偏爱在 06:00–12:00 用旋律唤醒一天' },
+          afternoon: { title: '午后漫游者', desc: '12:00–18:00 是你最常沉浸音乐的时段' },
+          evening: { title: '日落微风党', desc: '偏爱在 18:00–22:00 的暮色里循环最爱' },
+          night: { title: '深夜循环家', desc: '22:00 之后的夜色里，耳机是你最安静的陪伴' }
+        };
+        const persona = personaMap[peakSlot];
+
+        // Bar chart buckets (7 daily bars for weekly, 10 3-day bars for monthly)
+        const chartBars = isWeekly
+          ? dayBuckets.map((b) => ({ label: b.label, val: b.plays }))
+          : Array.from({ length: 10 }, (_, idx) => {
+              const slice = dayBuckets.slice(idx * 3, idx * 3 + 3);
+              const sum = slice.reduce((acc, b) => acc + b.plays, 0);
+              return { label: slice[0]?.label || '', val: sum };
+            });
+        const maxBar = Math.max(1, ...chartBars.map((b) => b.val));
+
+        container.innerHTML = `
+          <div class="liquid-panel rounded-3xl p-4 space-y-3 border border-sky-400/20">
+            <div class="flex items-center justify-between">
+              <div>
+                <span class="px-2.5 py-0.5 rounded-full bg-sky-500/20 border border-sky-400/30 text-[10px] font-semibold text-sky-200">${isWeekly ? '听歌周报' : '听歌月报'}</span>
+                <h2 class="text-base font-bold text-white mt-1.5">${isWeekly ? '近 7 天音乐足迹' : '近 30 天音乐足迹'}</h2>
+              </div>
+              <span class="text-xs text-white/55 tabular-nums">${rangeLabel}</span>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2">
+              <div class="rounded-2xl bg-white/[0.06] border border-white/10 p-3">
+                <div class="text-[10px] text-white/50">听歌次数</div>
+                <div class="text-lg font-bold text-white tabular-nums mt-0.5">${periodEvents.length} <span class="text-[10px] font-normal text-white/55">次</span></div>
+              </div>
+              <div class="rounded-2xl bg-white/[0.06] border border-white/10 p-3">
+                <div class="text-[10px] text-white/50">聆听时长</div>
+                <div class="text-lg font-bold text-sky-300 tabular-nums mt-0.5">${periodMinutes} <span class="text-[10px] font-normal text-white/55">分钟</span></div>
+              </div>
+              <div class="rounded-2xl bg-white/[0.06] border border-white/10 p-3">
+                <div class="text-[10px] text-white/50">陪伴天数</div>
+                <div class="text-lg font-bold text-teal-300 tabular-nums mt-0.5">${activeDays} <span class="text-[10px] font-normal text-white/55">/ ${days}天</span></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="liquid-panel rounded-3xl p-4 flex items-center gap-3">
+              <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-sky-400/30 to-indigo-500/30 border border-white/15 flex items-center justify-center text-lg shrink-0">🌙</div>
+              <div class="min-w-0">
+                <div class="text-[10px] text-white/50">${isWeekly ? '本周' : '本月'}听歌画像</div>
+                <div class="text-sm font-bold text-white mt-0.5">${periodEvents.length ? persona.title : '等待开启聆听'}</div>
+                <div class="text-[11px] text-white/55 truncate mt-0.5">${periodEvents.length ? persona.desc : '播放几首歌后将自动生成你的时段画像'}</div>
+              </div>
+            </div>
+
+            <div class="liquid-panel rounded-3xl p-4 flex items-center gap-3">
+              <img src="${escapeHtml(/^(https?:|data:image\/|blob:|\.?\/)/i.test(String(topArtistTrack?.cover || '')) ? String(topArtistTrack.cover) : DEFAULT_APP_COVER)}" alt="" class="w-11 h-11 rounded-full object-cover border border-white/20 bg-white/10 shrink-0" />
+              <div class="min-w-0">
+                <div class="text-[10px] text-white/50">${isWeekly ? '本周' : '本月'}最爱歌手</div>
+                <div class="text-sm font-bold text-white truncate mt-0.5">${topArtistEntry ? escapeHtml(topArtistEntry[0]) : '暂无数据'}</div>
+                <div class="text-[11px] text-sky-300/90 tabular-nums mt-0.5">${topArtistEntry ? `共聆听 ${topArtistEntry[1]} 次` : '继续探索你的本地曲库'}</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="liquid-panel rounded-3xl p-4 space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-semibold text-white">${isWeekly ? '每日听歌分布' : '近 30 天听歌趋势'}</h3>
+              <span class="text-[11px] text-white/45">单位：次</span>
+            </div>
+            <div class="h-28 flex items-end justify-between gap-1.5 pt-2">
+              ${chartBars
+                .map((b) => {
+                  const pct = b.val > 0 ? Math.max(14, Math.round((b.val / maxBar) * 100)) : 6;
+                  return `
+                    <div class="flex-1 h-full flex flex-col items-center justify-end gap-1.5">
+                      <span class="text-[9px] text-white/50 tabular-nums">${b.val > 0 ? b.val : ''}</span>
+                      <div class="w-full max-w-[26px] rounded-t-lg transition-all ${b.val > 0 ? 'bg-gradient-to-t from-sky-500/80 to-teal-300/90 shadow-md shadow-sky-500/20' : 'bg-white/10'}" style="height: ${pct}%;"></div>
+                      <span class="text-[10px] text-white/50 tabular-nums">${b.label}</span>
+                    </div>`;
+                })
+                .join('')}
+            </div>
+          </div>
+
+          <div class="liquid-panel rounded-3xl p-4 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-semibold text-white">${isWeekly ? '本周' : '本月'}单曲循环 TOP 5</h3>
+              <span class="text-[11px] text-white/45">点击播放</span>
+            </div>
+            ${
+              topTracks.length
+                ? topTracks
+                    .map((item, idx) => {
+                      const t = getTrackDisplay(item.track);
+                      return `
+                        <div data-report-track="${t.id}" class="report-track-row rounded-2xl p-2 hover:bg-white/10 flex items-center justify-between gap-3 cursor-pointer transition">
+                          <div class="flex items-center gap-3 min-w-0 flex-1">
+                            <span class="w-5 text-center text-xs font-bold tabular-nums ${idx === 0 ? 'text-amber-300' : 'text-white/55'}">${idx + 1}</span>
+                            <img src="${t.cover}" alt="" class="w-10 h-10 rounded-xl object-cover bg-white/10 shrink-0" />
+                            <div class="min-w-0 flex-1">
+                              <div class="text-xs font-semibold text-white truncate">${escapeHtml(t.title)}</div>
+                              <div class="text-[11px] text-white/50 truncate">${escapeHtml(t.artist)}</div>
+                            </div>
+                          </div>
+                          <span class="text-xs font-semibold text-sky-300 tabular-nums shrink-0">${item.count} 次</span>
+                        </div>`;
+                    })
+                    .join('')
+                : `<div class="text-xs text-white/45 py-6 text-center">${isWeekly ? '本周' : '本月'}还没有播放记录，听几首歌再来查看报告吧</div>`
+            }
+          </div>`;
+
+        container.querySelectorAll('.report-track-row').forEach((row) => {
+          on(row, 'click', () => loadTrack(row.dataset.reportTrack, true));
+        });
+      }
+
+      function renderStats() {
+        if (state.statsTab && state.statsTab !== 'overview') {
+          renderPeriodReport(state.statsTab);
+          return;
+        }
+        const totalPlays = Number(state.stats.totalPlays || 0);
+        const playsEl = $('stat-total-plays');
+        const playsUnitEl = $('stat-total-plays-unit');
+        if (playsEl) {
+          if (totalPlays >= 10000) {
+            const wanStr = (totalPlays / 10000).toFixed(1).replace(/\.0$/, '');
+            playsEl.textContent = wanStr;
+            if (playsUnitEl) playsUnitEl.textContent = '万次';
+            playsEl.style.fontSize = wanStr.length >= 5 ? '18px' : '21px';
+          } else {
+            const fmtPlays = totalPlays.toLocaleString('en-US');
+            playsEl.textContent = fmtPlays;
+            if (playsUnitEl) playsUnitEl.textContent = '次';
+            playsEl.style.fontSize = fmtPlays.length >= 5 ? '19px' : '23px';
+          }
+        }
+
+        const mins = Math.floor((state.stats.totalSeconds || 0) / 60);
+        const minsEl = $('stat-total-minutes');
+        const minsUnitEl = $('stat-total-minutes-unit');
+        const minsSubEl = $('stat-total-minutes-sub');
+        if (minsEl) {
+          let mainStr = '0';
+          let unitStr = '分钟';
+          let subStr = '约 0 小时 0 分';
+          if (mins < 1000) {
+            mainStr = String(mins);
+            unitStr = '分钟';
+            const h = Math.floor(mins / 60);
+            const m = mins % 60;
+            subStr = `约 ${h} 小时 ${m} 分`;
+          } else if (mins < 10000) {
+            mainStr = (mins / 60).toFixed(1).replace(/\.0$/, '');
+            unitStr = '小时';
+            subStr = `${mins.toLocaleString('en-US')} 分钟`;
+          } else {
+            const hrs = Math.round(mins / 60);
+            mainStr = hrs.toLocaleString('en-US');
+            unitStr = '小时';
+            const days = Math.max(1, Math.round(mins / 1440));
+            subStr = `≈ ${days.toLocaleString('en-US')} 天`;
+          }
+          minsEl.textContent = mainStr;
+          if (minsUnitEl) minsUnitEl.textContent = unitStr;
+          if (minsSubEl) minsSubEl.textContent = subStr;
+          minsEl.style.fontSize = mainStr.length <= 3 ? '46px' : mainStr.length <= 5 ? '40px' : '34px';
+        }
+
+        const trackById = new Map(state.tracks.map((t) => [t.id, t]));
+        const validEntries = Object.entries(state.stats.trackPlays || {})
+          .map(([id, count]) => ({ track: trackById.get(id), count }))
+          .filter((item) => item.track && item.count > 0)
+          .sort((a, b) => b.count - a.count);
+
+        const uniqueCount = validEntries.length;
+        const totalTracksCount = state.tracks.length;
+        const uniquePct = totalTracksCount > 0 ? Math.min(100, Math.round((uniqueCount / totalTracksCount) * 100)) : 0;
+        const uniqueEl = $('stat-unique-tracks');
+        if (uniqueEl) {
+          uniqueEl.textContent = `${uniqueCount.toLocaleString('en-US')}/${totalTracksCount.toLocaleString('en-US')}`;
+        }
+        const uniquePctEl = $('stat-unique-pct');
+        if (uniquePctEl) uniquePctEl.textContent = `${uniquePct}%`;
+        const uniqueBarEl = $('stat-unique-bar');
+        if (uniqueBarEl) uniqueBarEl.style.width = `${uniquePct}%`;
+
+        const top20 = validEntries.slice(0, 20);
+        const maxCount = top20[0]?.count || 1;
+        const container = $('stat-top-tracks');
+
+        if (!top20.length) {
+          container.innerHTML = `<div class="text-xs text-white/45 py-4 text-center">播放歌曲后这里将自动记录听歌次数并生成单曲循环榜 TOP 20</div>`;
+        } else {
+          container.innerHTML = top20
+            .map((item, idx) => {
+              const t = getTrackDisplay(item.track);
+              const pct = Math.max(8, Math.round((item.count / maxCount) * 100));
+              const rankBadge =
+                idx === 0
+                  ? 'bg-amber-400/25 text-amber-300 border border-amber-300/35'
+                  : idx === 1
+                  ? 'bg-slate-300/20 text-slate-200 border border-slate-300/30'
+                  : idx === 2
+                  ? 'bg-orange-400/20 text-orange-300 border border-orange-300/30'
+                  : 'text-white/50';
+              return `
+                <div data-stat-id="${t.id}" class="stat-track-row rounded-2xl p-2 hover:bg-white/10 flex items-center justify-between gap-3 cursor-pointer transition">
+                  <div class="flex items-center gap-3 min-w-0 flex-1">
+                    <span class="w-6 h-6 rounded-lg flex items-center justify-center text-xs font-bold shrink-0 tabular-nums ${rankBadge}">${idx + 1}</span>
+                    <img src="${t.cover}" alt="" class="w-10 h-10 rounded-xl object-cover shrink-0 bg-white/10" />
+                    <div class="min-w-0 flex-1">
+                      <div class="text-xs font-semibold text-white truncate">${escapeHtml(t.title)}</div>
+                      <div class="text-[11px] text-white/50 truncate">${escapeHtml(t.artist)}</div>
+                      <div class="w-full h-1 rounded-full bg-white/[0.08] mt-1.5 overflow-hidden">
+                        <div class="h-full rounded-full bg-gradient-to-r from-sky-400 to-indigo-400" style="width: ${pct}%;"></div>
+                      </div>
+                    </div>
+                  </div>
+                  <span class="text-xs font-semibold text-sky-300 tabular-nums shrink-0">${item.count} 次</span>
+                </div>`;
+            })
+            .join('');
+
+          container.querySelectorAll('.stat-track-row').forEach((row) => {
+            on(row, 'click', () => loadTrack(row.dataset.statId, true));
+          });
+        }
+
+        const recentContainer = $('stat-recent-tracks');
+        const recentItems = (state.stats.recentPlays || [])
+          .map((entry) => ({
+            track: trackById.get(entry.trackId),
+            at: entry.at
+          }))
+          .filter((item) => item.track)
+          .slice(0, 15);
+
+        $('stat-recent-count').textContent = `最近 ${recentItems.length} 条`;
+        if (!recentItems.length) {
+          recentContainer.innerHTML = `<div class="text-xs text-white/45 py-4 text-center">暂无最近播放记录</div>`;
+        } else {
+          recentContainer.innerHTML = recentItems
+            .map((item) => {
+              const t = getTrackDisplay(item.track);
+              const count = state.stats.trackPlays?.[t.id] || 1;
+              return `
+                <div data-recent-id="${t.id}" class="recent-track-row rounded-2xl px-2.5 py-2 hover:bg-white/10 flex items-center justify-between gap-2.5 cursor-pointer">
+                  <div class="flex items-center gap-2.5 min-w-0">
+                    <img src="${t.cover}" alt="" class="w-9 h-9 rounded-xl object-cover shrink-0 bg-white/10" />
+                    <div class="min-w-0">
+                      <div class="text-xs font-medium text-white truncate">${escapeHtml(t.title)}</div>
+                      <div class="text-[10px] text-white/50 truncate">${escapeHtml(t.artist)} · 累计 ${count} 次</div>
+                    </div>
+                  </div>
+                  <span class="text-[10px] text-white/45 tabular-nums shrink-0">${formatPlayedAt(item.at)}</span>
+                </div>`;
+            })
+            .join('');
+
+          recentContainer.querySelectorAll('.recent-track-row').forEach((row) => {
+            on(row, 'click', () => loadTrack(row.dataset.recentId, true));
+          });
+        }
+      }
+
+      // =========================================================================
+      // DEDICATED SEARCH VIEW (Simultaneously searches Songs, Albums & Artists)
+      // =========================================================================
+
+      function buildPlaylistSongRowHtml(track, indexLabel = '', extraActionHtml = '', enableMultiSelect = false, showSourceBadge = false) {
+        const isCurrent = track.id === state.currentTrackId;
+        const isChecked = enableMultiSelect && state.plSelectedTrackIds.has(track.id);
+        const safeId = escapeHtml(track.id);
+        const safeCover = escapeHtml(track.cover || DEFAULT_APP_COVER);
+        const inner = `
+          <div data-track-id="${safeId}" class="song-row song-card-glass rounded-2xl p-2.5 flex items-center justify-between gap-3 cursor-pointer transition hover:bg-white/15 ${isChecked ? 'ring-1 ring-sky-400 bg-sky-500/20' : isCurrent ? 'ring-1 ring-sky-400/65 bg-sky-500/15' : ''}">
+            <div class="flex items-center gap-3 min-w-0 flex-1">
+              ${
+                enableMultiSelect
+                  ? `<div class="w-6 h-6 rounded-full border-2 flex items-center justify-center shrink-0 transition ${isChecked ? 'bg-sky-400 border-sky-400 text-zinc-950' : 'border-white/35 bg-white/5 text-transparent'}">
+                      <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                    </div>`
+                  : ''
+              }
+              <div class="relative w-12 h-12 rounded-xl overflow-hidden bg-white/10 shrink-0">
+                <img src="${safeCover}" alt="" loading="lazy" decoding="async" class="w-full h-full object-cover" />
+                ${
+                  isCurrent && !enableMultiSelect
+                    ? `<div class="active-playing-overlay absolute inset-0 bg-black/45 flex items-center justify-center">
+                        <span class="active-dot w-2.5 h-2.5 rounded-full bg-sky-400 ${state.isPlaying ? 'animate-ping' : ''}"></span>
+                      </div>`
+                    : ''
+                }
+              </div>
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center gap-1.5 min-w-0">
+                  <div class="text-sm font-semibold truncate ${isCurrent ? 'text-sky-300' : 'text-white'}">${escapeHtml(track.title)}</div>
+                  ${showSourceBadge && hasOnlineSources() && typeof OnlineBridge.buildCloudSourceBadgeHtml === 'function' ? OnlineBridge.buildCloudSourceBadgeHtml(track) : ''}
+                </div>
+                <div class="text-xs text-white/55 truncate mt-0.5">${escapeHtml(track.artist)} · ${escapeHtml(track.album)}</div>
+              </div>
+            </div>
+            ${
+              enableMultiSelect
+                ? ''
+                : `<div class="flex items-center gap-1.5 shrink-0">
+                    ${track.duration ? `<span class="text-[11px] text-white/40 tabular-nums hidden sm:inline mr-1">${formatTime(track.duration)}</span>` : ''}
+                    ${extraActionHtml}
+                    <button data-quick-add="${safeId}" class="btn-row-quick-add w-8 h-8 rounded-full bg-white/[0.08] hover:bg-white/[0.18] flex items-center justify-center text-white/85" title="加入歌单">
+                      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 5v14m7-7H5"/></svg>
+                    </button>
+                    <button data-more-track="${safeId}" class="btn-row-more w-8 h-8 rounded-full bg-white/[0.08] hover:bg-white/[0.18] flex items-center justify-center text-white/85" title="更多操作">
+                      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>
+                    </button>
+                  </div>`
+            }
+          </div>`;
+        return wrapSongSwipeCard(track.id, inner, '移出歌单', !enableMultiSelect);
+      }
+
+      function attachPlaylistSongRowListeners(container, validTracks, enableMultiSelect = false, queueContext = null) {
+        if (!container) return;
+        container._plRowOpts = { validTracks, enableMultiSelect, queueContext };
+        bindSongCardGestures(container, 'playlist');
+        if (container._plRowDelegated) return;
+        container._plRowDelegated = true;
+        container.addEventListener('click', async (e) => {
+          if (container._suppressClickUntil && Date.now() < container._suppressClickUntil) {
+            e.preventDefault();
+            return;
+          }
+          if (e.target.closest('.btn-song-swipe-cancel') || e.target.closest('.btn-song-swipe-delete')) return;
+          const quickBtn = e.target.closest('.btn-row-quick-add');
+          if (quickBtn && container.contains(quickBtn)) {
+            e.stopPropagation();
+            openPickPlaylistSheet(quickBtn.dataset.quickAdd);
+            return;
+          }
+          const moreBtn = e.target.closest('.btn-row-more');
+          if (moreBtn && container.contains(moreBtn)) {
+            e.stopPropagation();
+            openTrackActionSheet(moreBtn.dataset.moreTrack);
+            return;
+          }
+          const swipeWrap = e.target.closest('.song-swipe-wrap');
+          if (swipeWrap && swipeWrap.classList.contains('is-swiped')) {
+            swipeWrap.classList.remove('is-swiped');
+            return;
+          }
+          const row = e.target.closest('.song-row');
+          if (!row || !container.contains(row) || e.target.closest('button')) return;
+          const id = row.dataset.trackId;
+          if (!id) return;
+          const opts = container._plRowOpts || {};
+          const tracksList = opts.validTracks || [];
+          if (opts.enableMultiSelect) {
+            if (state.plSelectedTrackIds.has(id)) {
+              state.plSelectedTrackIds.delete(id);
+            } else {
+              state.plSelectedTrackIds.add(id);
+            }
+            syncPlaylistMultiSelectBar(tracksList.length);
+            openPlaylistDetail(state.activePlaylistId);
+            return;
+          }
+          const pl = findPlaylistById(state.activePlaylistId);
+          const ctx = opts.queueContext
+            ? { type: opts.queueContext.type, id: opts.queueContext.id, label: opts.queueContext.label }
+            : (pl
+                ? { type: 'playlist', id: pl.id, label: pl.name || '歌单' }
+                : { type: 'custom', id: '', label: '歌单队列' });
+          setPlaybackQueue(tracksList.map((t) => t.id), ctx, { currentId: id });
+          loadTrack(id, true);
+          saveAppState();
+        });
+      }
+
+      function syncPlaylistMultiSelectBar(totalCount = 0) {
+        const bar = $('playlist-multiselect-bar');
+        const plQuick = $('playlist-quick-actions');
+        const plMsBtn = $('btn-playlist-multiselect');
+        const plDetailView = $('view-playlist-detail');
+        const plEditing = state.plMultiSelectMode || state.plCustomEditing;
+        if (plDetailView) {
+          plDetailView.classList.toggle('is-editing-bar', plEditing);
+          if (plEditing) plDetailView.classList.remove('is-scrolled');
+        }
+        if (bar) bar.classList.toggle('hidden', !state.plMultiSelectMode);
+        if (plQuick) plQuick.classList.toggle('hidden', state.plMultiSelectMode);
+        if (plMsBtn) {
+          plMsBtn.classList.toggle('bg-sky-400', state.plMultiSelectMode);
+          plMsBtn.classList.toggle('text-zinc-950', state.plMultiSelectMode);
+          plMsBtn.classList.toggle('text-sky-200', !state.plMultiSelectMode);
+        }
+        const countEl = $('pl-ms-selected-count');
+        if (countEl) countEl.textContent = `已选 ${state.plSelectedTrackIds.size} 首`;
+        const allBtn = $('btn-pl-ms-select-all');
+        if (allBtn) {
+          const allSelected = totalCount > 0 && state.plSelectedTrackIds.size === totalCount;
+          allBtn.textContent = allSelected ? '取消全选' : '全选';
+        }
+      }
+
+      function enterPlaylistMultiSelectMode(initialTrackId = null) {
+        const pl = findPlaylistById(state.activePlaylistId);
+        const validIds = (pl?.trackIds || []).filter((id) => state.tracks.some((t) => t.id === id));
+        if (!validIds.length) {
+          showToast('歌单内暂无可选歌曲');
+          return;
+        }
+        state.plMultiSelectMode = true;
+        syncNativeDockState();
+        state.plSelectedTrackIds.clear();
+        if (initialTrackId && validIds.includes(initialTrackId)) {
+          state.plSelectedTrackIds.add(initialTrackId);
+        }
+        openPlaylistDetail(state.activePlaylistId);
+      }
+
+      function exitPlaylistMultiSelectMode(shouldRender = true) {
+        state.plMultiSelectMode = false;
+        syncNativeDockState();
+        state.plSelectedTrackIds.clear();
+        syncPlaylistMultiSelectBar(0);
+        if (shouldRender && state.activePlaylistId) {
+          openPlaylistDetail(state.activePlaylistId);
+        } else {
+          enforceSingleVisibleView(state.activeView || 'playlists');
+          syncCollapsibleHeaders();
+          requestAnimationFrame(syncCollapsibleHeaders);
+        }
+      }
+
+      // =========================================================================
+      // DEDICATED SEARCH VIEW (Simultaneously searches Songs, Albums & Artists)
+      // =========================================================================
+      function openScopedSearch(playlistId = null) {
+        if (state.activeView !== 'search' && state.activeView !== 'group-detail') {
+          state.searchReturnView = state.activeView || 'library';
+        }
+        state.searchScopePlaylistId = playlistId || null;
+        const input = $('search-input');
+        if (input) {
+          input.value = '';
+          if (state.searchScopePlaylistId) {
+            const pl = findPlaylistById(state.searchScopePlaylistId);
+            input.placeholder = pl ? `在歌单「${pl.name}」内搜索歌曲...` : '在当前歌单内搜索歌曲...';
+          } else {
+            input.placeholder = '同时搜索歌曲、专辑或歌手...';
+          }
+        }
+        switchView('search');
+      }
+
+      function renderSearchResults(query) {
+        const q = (query || '').trim().toLowerCase();
+        $('btn-search-clear').classList.toggle('hidden', !q);
+        const container = $('search-results-container');
+        const scopedPl = state.searchScopePlaylistId
+          ? findPlaylistById(state.searchScopePlaylistId)
+          : null;
+
+        if (!q) {
+          container.innerHTML = scopedPl
+            ? `<div class="text-center text-xs text-white/45 py-16">输入关键词，仅检索歌单「${escapeHtml(scopedPl.name)}」内的歌曲</div>`
+            : `<div class="text-center text-xs text-white/45 py-16">输入关键词，即时检索曲库中的歌曲、专辑或歌手</div>`;
+          return;
+        }
+
+        const all = scopedPl
+          ? getSortedPlaylistTracks(scopedPl)
+          : getActiveLibraryTracks().map(getTrackDisplay);
+        const matchedTracks = all.filter(
+          (t) => t.title.toLowerCase().includes(q) || t.artist.toLowerCase().includes(q) || t.album.toLowerCase().includes(q)
+        );
+        const matchedAlbums = [...new Set(all.filter((t) => t.album.toLowerCase().includes(q)).map((t) => t.album))];
+        const matchedArtists = [...new Set(all.filter((t) => t.artist.toLowerCase().includes(q)).map((t) => t.artist))];
+
+        if (!matchedTracks.length && !matchedAlbums.length && !matchedArtists.length) {
+          if (!scopedPl && hasOnlineSources() && typeof OnlineBridge.renderEmptySearchJump === 'function') {
+            OnlineBridge.renderEmptySearchJump(container, query);
+            return;
+          }
+          container.innerHTML = `<div class="text-center text-xs text-white/45 py-16">未找到与“${escapeHtml(query)}”相关的内容</div>`;
+          return;
+        }
+
+        if (state.searchLastQuery !== q) {
+          state.searchLastQuery = q;
+          state.searchExpandedArtists = false;
+          state.searchExpandedAlbums = false;
+        }
+
+        let html = '';
+        if (matchedArtists.length) {
+          const expArt = state.searchExpandedArtists;
+          html += `<div class="space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <div class="text-xs font-semibold text-white/60">相关歌手 (${matchedArtists.length})</div>
+              <button id="btn-search-toggle-artists" class="${expArt ? '' : 'hidden'} px-2 py-0.5 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-medium text-sky-300 flex items-center gap-0.5 transition">${expArt ? '收起 ▴' : '展开 ▾'}</button>
+            </div>
+            <div id="search-artists-pills" class="flex flex-wrap gap-2 ${expArt ? '' : 'max-h-[76px] overflow-hidden'}">
+              ${matchedArtists.map((a) => `<button data-search-artist="${escapeHtml(a)}" class="search-artist-pill liquid-pill px-3.5 py-2 rounded-full text-xs font-medium text-white max-w-full truncate whitespace-nowrap">${escapeHtml(a)}</button>`).join('')}
+            </div>
+          </div>`;
+        }
+        if (matchedAlbums.length) {
+          const expAlb = state.searchExpandedAlbums;
+          html += `<div class="space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <div class="text-xs font-semibold text-white/60">相关专辑 (${matchedAlbums.length})</div>
+              <button id="btn-search-toggle-albums" class="${expAlb ? '' : 'hidden'} px-2 py-0.5 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-medium text-sky-300 flex items-center gap-0.5 transition">${expAlb ? '收起 ▴' : '展开 ▾'}</button>
+            </div>
+            <div id="search-albums-pills" class="flex flex-wrap gap-2 ${expAlb ? '' : 'max-h-[76px] overflow-hidden'}">
+              ${matchedAlbums.map((al) => `<button data-search-album="${escapeHtml(al)}" class="search-album-pill liquid-pill px-3.5 py-2 rounded-full text-xs font-medium text-white max-w-full truncate whitespace-nowrap">${escapeHtml(al)}</button>`).join('')}
+            </div>
+          </div>`;
+        }
+        if (matchedTracks.length) {
+          html += `<div class="space-y-2">
+            <div class="text-xs font-semibold text-white/60">匹配歌曲 (${matchedTracks.length})</div>
+            <div class="space-y-2">${matchedTracks.map((t, i) => buildSongRowHtml(t, i + 1)).join('')}</div>
+          </div>`;
+        }
+
+        container.innerHTML = html;
+        attachSongRowListeners(container);
+        const artPills = $('search-artists-pills');
+        const artToggle = $('btn-search-toggle-artists');
+        if (artPills && artToggle) {
+          if (state.searchExpandedArtists || artPills.scrollHeight > artPills.clientHeight + 2) {
+            artToggle.classList.remove('hidden');
+          }
+          on(artToggle, 'click', () => {
+            state.searchExpandedArtists = !state.searchExpandedArtists;
+            renderSearchResults(query);
+          });
+        }
+        const albPills = $('search-albums-pills');
+        const albToggle = $('btn-search-toggle-albums');
+        if (albPills && albToggle) {
+          if (state.searchExpandedAlbums || albPills.scrollHeight > albPills.clientHeight + 2) {
+            albToggle.classList.remove('hidden');
+          }
+          on(albToggle, 'click', () => {
+            state.searchExpandedAlbums = !state.searchExpandedAlbums;
+            renderSearchResults(query);
+          });
+        }
+        container.querySelectorAll('.search-artist-pill').forEach((btn) => {
+          on(btn, 'click', () => openGroupDetail('artist', btn.dataset.searchArtist));
+        });
+        container.querySelectorAll('.search-album-pill').forEach((btn) => {
+          on(btn, 'click', () => openGroupDetail('album', btn.dataset.searchAlbum));
+        });
+      }
+

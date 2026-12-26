@@ -8,15 +8,12 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ServiceInfo;
 import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
 import android.media.MediaMetadata;
 import android.media.session.MediaSession;
 import android.media.session.PlaybackState;
 import android.os.Build;
 import android.os.IBinder;
 import android.os.PowerManager;
-
-import java.io.File;
 
 public class FengMediaKeepAliveService extends Service {
     public static final String ACTION_START_OR_UPDATE = "FENG_MEDIA_KEEPALIVE_UPDATE";
@@ -27,41 +24,161 @@ public class FengMediaKeepAliveService extends Service {
     private PowerManager.WakeLock wakeLock;
     private MediaSession mediaSession;
 
-    public static boolean isRunning() {
-        return activeInstance != null;
+    private FengPlaybackEngine player;
+    private final LocalBinder binder = new LocalBinder();
+    private final android.os.Handler handler = new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable expirePause = () -> {
+        if (!isPlaybackRunning() && !player.canContinueDetached()) endSession();
+    };
+    private boolean foreground;
+    private boolean fgsStartRequested;
+    private String title = "FENG MUSIC", artist = "", album = "";
+    private long durationMs;
+    private Bitmap artwork;
+    private boolean lastPlaying;
+
+    final class LocalBinder extends android.os.Binder {
+        FengPlaybackEngine engine() { return player; }
     }
 
-    public static void updatePlaybackPosition(boolean playing, long elapsedMs, long durationMs, float rate) {
-        FengMediaKeepAliveService inst = activeInstance;
-        if (inst == null || inst.mediaSession == null) return;
-        inst.applyPlaybackState(playing, elapsedMs, rate);
+    static boolean keepPlayingAfterSwipe(Context context) {
+        return context.getSharedPreferences("feng_playback_settings", MODE_PRIVATE)
+            .getBoolean("continue_on_task_removed", false);
     }
 
-    public static void updateNowPlaying(Context ctx, boolean playing, String title, String artist, String album, long elapsedMs, long durationMs, float rate) {
-        FengMediaKeepAliveService inst = activeInstance;
-        if (inst == null) return;
-        inst.applyMediaMetadata(title, artist, album, durationMs);
-        inst.applyPlaybackState(playing, elapsedMs, rate);
-        if (playing) inst.acquireWakeLock();
-        else inst.releaseWakeLock();
-        NotificationManager nm = (NotificationManager) inst.getSystemService(NOTIFICATION_SERVICE);
-        if (nm != null) {
-            try {
-                nm.notify(NOTIF_ID, inst.buildNotification(playing, title, artist));
-            } catch (Exception ignored) {}
+    static void setKeepPlayingAfterSwipe(Context context, boolean enabled) {
+        context.getSharedPreferences("feng_playback_settings", MODE_PRIVATE)
+            .edit().putBoolean("continue_on_task_removed", enabled).apply();
+    }
+
+    static String snapshot(Context context) {
+        FengMediaKeepAliveService owner = activeInstance;
+        return owner != null ? owner.player.snapshot() : FengPlaybackQueue.restore(context).toString();
+    }
+
+    static boolean isPlaybackRunning() {
+        FengMediaKeepAliveService owner = activeInstance;
+        return owner != null && owner.player.playing();
+    }
+
+    static boolean dispatchWidgetCommand(String command) {
+        FengMediaKeepAliveService owner = activeInstance;
+        if (owner == null) return false;
+        if ("stop".equals(command)) {
+            owner.player.stopFromSystem();
+            return true;
         }
+        return owner.player.dispatch(command);
     }
 
     @Override
     public void onCreate() {
         super.onCreate();
+        player = new FengPlaybackEngine(this);
         activeInstance = this;
-        ensureMediaSession();
     }
 
     @Override
     public IBinder onBind(Intent intent) {
-        return null;
+        return binder;
+    }
+
+    // Start while the user action is still foreground. A bind alone would lose
+    // the service when the last Activity goes away, including during prepare.
+    boolean beginSession(String newTitle, String newArtist) {
+        if (foreground) return true;
+        title = (newTitle == null || newTitle.isEmpty()) ? "FENG MUSIC" : newTitle;
+        artist = newArtist == null ? "" : newArtist;
+        ensureChannel();
+        ensureMediaSession();
+        Notification notification = buildNotification(false, title, artist);
+        boolean startedFgs = false;
+        try {
+            Intent request = new Intent(this, FengMediaKeepAliveService.class);
+            request.setAction(ACTION_START_OR_UPDATE);
+            androidx.core.content.ContextCompat.startForegroundService(this, request);
+            startedFgs = true;
+            fgsStartRequested = true;
+            promote(notification);
+            return true;
+        } catch (RuntimeException denied) {
+            android.util.Log.w("FengPlayback", "Unable to start foreground playback", denied);
+            if (!startedFgs) fgsStartRequested = false;
+            endSession();
+            return false;
+        }
+    }
+
+    private void promote(Notification notification) {
+        if (Build.VERSION.SDK_INT >= 29) {
+            startForeground(NOTIF_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
+        } else {
+            startForeground(NOTIF_ID, notification);
+        }
+        foreground = true;
+    }
+
+    void publish(boolean playing, String newTitle, String newArtist, String newAlbum,
+            double position, double duration, float rate, boolean metadataChanged) {
+        publish(playing, playing, newTitle, newArtist, newAlbum, position, duration, rate, metadataChanged);
+    }
+
+    void publish(boolean playing, boolean keepAwake, String newTitle, String newArtist, String newAlbum,
+            double position, double duration, float rate, boolean metadataChanged) {
+        if (newTitle == null || newTitle.isEmpty()) newTitle = "FENG MUSIC";
+        if (newArtist == null) newArtist = "";
+        if (newAlbum == null) newAlbum = "";
+        if ((playing || keepAwake) && !beginSession(newTitle, newArtist)) return;
+        if (!foreground) return;
+        long nextDurationMs = (long) (Math.max(0, duration) * 1000);
+        boolean durationChanged = (durationMs <= 0 && nextDurationMs > 0) || Math.abs(durationMs - nextDurationMs) >= 1000L;
+        metadataChanged |= lastPlaying != playing || !title.equals(newTitle)
+            || !artist.equals(newArtist) || !album.equals(newAlbum) || durationChanged;
+        lastPlaying = playing;
+        title = newTitle;
+        artist = newArtist;
+        album = newAlbum;
+        durationMs = nextDurationMs;
+        applyPlaybackState(playing, (long) (Math.max(0, position) * 1000), rate);
+        if (metadataChanged) refreshMetadata();
+        handler.removeCallbacks(expirePause);
+        if (playing || keepAwake) {
+            acquireWakeLock();
+        } else {
+            releaseWakeLock();
+            handler.postDelayed(expirePause, 5 * 60 * 1000L);
+        }
+    }
+
+    void clearArtwork() {
+        artwork = null;
+    }
+
+    void setArtwork(Bitmap bitmap) {
+        artwork = bitmap;
+        refreshMetadata();
+    }
+
+    private void refreshMetadata() {
+        if (!foreground) return;
+        applyMediaMetadata(title, artist, album, durationMs);
+        NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+        if (nm != null) {
+            try { nm.notify(NOTIF_ID, buildNotification(player.playing(), title, artist)); }
+            catch (RuntimeException ignored) {}
+        }
+    }
+
+    void endSession() {
+        handler.removeCallbacks(expirePause);
+        releaseWakeLock();
+        if (mediaSession != null) {
+            try { mediaSession.setActive(false); mediaSession.release(); } catch (Exception ignored) {}
+            mediaSession = null;
+        }
+        if (foreground) stopForeground(true);
+        foreground = false;
+        stopSelf();
     }
 
     private void ensureMediaSession() {
@@ -69,11 +186,15 @@ public class FengMediaKeepAliveService extends Service {
         try {
             mediaSession = new MediaSession(this, "FengMusicSession");
             mediaSession.setCallback(new MediaSession.Callback() {
-                @Override public void onPlay() { MainActivity.dispatchWidgetCommand("play"); }
-                @Override public void onPause() { MainActivity.dispatchWidgetCommand("pause"); }
-                @Override public void onSkipToNext() { MainActivity.dispatchWidgetCommand("next"); }
-                @Override public void onSkipToPrevious() { MainActivity.dispatchWidgetCommand("prev"); }
-                @Override public void onSeekTo(long pos) { MainActivity.dispatchWidgetCommand("seek:" + pos); }
+                @Override public void onStop() { player.stopFromSystem(); }
+                @Override public void onCustomAction(String action, android.os.Bundle extras) {
+                    if ("stop".equals(action)) player.stopFromSystem();
+                }
+                @Override public void onPlay() { player.dispatch("play"); }
+                @Override public void onPause() { player.dispatch("pause"); }
+                @Override public void onSkipToNext() { player.dispatch("next"); }
+                @Override public void onSkipToPrevious() { player.dispatch("prev"); }
+                @Override public void onSeekTo(long pos) { player.dispatch("seek:" + pos); }
             });
             mediaSession.setActive(true);
         } catch (Exception ignored) {}
@@ -89,11 +210,7 @@ public class FengMediaKeepAliveService extends Service {
             if (durationMs > 0) {
                 mb.putLong(MediaMetadata.METADATA_KEY_DURATION, durationMs);
             }
-            File coverFile = new File(getFilesDir(), MainActivity.WIDGET_COVER_FILE);
-            if (coverFile.exists() && coverFile.length() > 0) {
-                Bitmap art = BitmapFactory.decodeFile(coverFile.getAbsolutePath());
-                if (art != null) mb.putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, art);
-            }
+            if (artwork != null) mb.putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, artwork);
             mediaSession.setMetadata(mb.build());
         } catch (Exception ignored) {}
     }
@@ -102,6 +219,7 @@ public class FengMediaKeepAliveService extends Service {
         if (mediaSession == null) return;
         try {
             long actions = PlaybackState.ACTION_PLAY
+                | PlaybackState.ACTION_STOP
                 | PlaybackState.ACTION_PAUSE
                 | PlaybackState.ACTION_PLAY_PAUSE
                 | PlaybackState.ACTION_SKIP_TO_NEXT
@@ -109,6 +227,7 @@ public class FengMediaKeepAliveService extends Service {
                 | PlaybackState.ACTION_SEEK_TO;
             PlaybackState ps = new PlaybackState.Builder()
                 .setActions(actions)
+                .addCustomAction("stop", "停止", android.R.drawable.ic_menu_close_clear_cancel)
                 .setState(
                     playing ? PlaybackState.STATE_PLAYING : PlaybackState.STATE_PAUSED,
                     Math.max(0L, elapsedMs),
@@ -121,56 +240,34 @@ public class FengMediaKeepAliveService extends Service {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-        activeInstance = this;
-        ensureMediaSession();
-        boolean playing = intent == null || intent.getBooleanExtra("playing", true);
-        String title = intent != null ? intent.getStringExtra("title") : null;
-        String artist = intent != null ? intent.getStringExtra("artist") : null;
-        String album = intent != null ? intent.getStringExtra("album") : null;
-        long elapsedMs = intent != null ? intent.getLongExtra("elapsedMs", 0L) : 0L;
-        long durationMs = intent != null ? intent.getLongExtra("durationMs", 0L) : 0L;
-        float rate = intent != null ? intent.getFloatExtra("rate", 1.0f) : 1.0f;
-        if (title == null || title.isEmpty()) title = "FENG MUSIC";
-        if (artist == null) artist = "";
-        if (album == null) album = "";
-
-        ensureChannel();
-        applyMediaMetadata(title, artist, album, durationMs);
-        applyPlaybackState(playing, elapsedMs, rate);
-        Notification notif = buildNotification(playing, title, artist);
-        try {
-            if (Build.VERSION.SDK_INT >= 29) {
-                startForeground(NOTIF_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
-            } else {
-                startForeground(NOTIF_ID, notif);
+        // A late start intent must never replay stale metadata, reacquire focus or resume.
+        boolean fromFgs = fgsStartRequested || (intent != null && ACTION_START_OR_UPDATE.equals(intent.getAction()));
+        fgsStartRequested = false;
+        if (!foreground) {
+            if (fromFgs) {
+                ensureChannel();
+                try {
+                    promote(buildNotification(false, title, artist));
+                    stopForeground(true);
+                } catch (RuntimeException ignored) {}
+                foreground = false;
             }
-        } catch (Exception ignored) {
-            try {
-                startForeground(NOTIF_ID, notif);
-            } catch (Exception ignored2) {}
+            stopSelf(startId);
         }
-        if (playing) acquireWakeLock();
-        else releaseWakeLock();
         return START_NOT_STICKY;
     }
 
     @Override
     public void onTaskRemoved(Intent rootIntent) {
-        releaseWakeLock();
-        stopForeground(true);
-        stopSelf();
+        player.taskRemoved(keepPlayingAfterSwipe(this));
         super.onTaskRemoved(rootIntent);
     }
 
     @Override
     public void onDestroy() {
-        activeInstance = null;
-        releaseWakeLock();
-        if (mediaSession != null) {
-            try { mediaSession.setActive(false); mediaSession.release(); } catch (Exception ignored) {}
-            mediaSession = null;
-        }
-        stopForeground(true);
+        if (activeInstance == this) activeInstance = null;
+        player.close();
+        endSession();
         super.onDestroy();
     }
 
@@ -203,6 +300,7 @@ public class FengMediaKeepAliveService extends Service {
         PendingIntent prevPi = buildBroadcastAction(pkg + ".WIDGET_PREV", 201);
         PendingIntent togglePi = buildBroadcastAction(pkg + ".WIDGET_TOGGLE", 202);
         PendingIntent nextPi = buildBroadcastAction(pkg + ".WIDGET_NEXT", 203);
+        PendingIntent stopPi = buildBroadcastAction(pkg + ".WIDGET_STOP", 204);
 
         Notification.Builder builder = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
             ? new Notification.Builder(this, CHANNEL_ID)
@@ -221,7 +319,8 @@ public class FengMediaKeepAliveService extends Service {
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .addAction(new Notification.Action.Builder(R.drawable.ic_widget_prev, "上一首", prevPi).build())
             .addAction(new Notification.Action.Builder(toggleIcon, toggleLabel, togglePi).build())
-            .addAction(new Notification.Action.Builder(R.drawable.ic_widget_next, "下一首", nextPi).build());
+            .addAction(new Notification.Action.Builder(R.drawable.ic_widget_next, "下一首", nextPi).build())
+            .addAction(new Notification.Action.Builder(android.R.drawable.ic_menu_close_clear_cancel, "停止", stopPi).build());
 
         if (mediaSession != null) {
             Notification.MediaStyle style = new Notification.MediaStyle()
@@ -229,14 +328,7 @@ public class FengMediaKeepAliveService extends Service {
                 .setShowActionsInCompactView(0, 1, 2);
             builder.setStyle(style);
         }
-        File coverFile = new File(getFilesDir(), MainActivity.WIDGET_COVER_FILE);
-        if (coverFile.exists() && coverFile.length() > 0) {
-            try {
-                Bitmap art = BitmapFactory.decodeFile(coverFile.getAbsolutePath());
-                if (art != null) builder.setLargeIcon(art);
-            } catch (Exception ignored) {}
-        }
-
+        if (artwork != null) builder.setLargeIcon(artwork);
         return builder.build();
     }
 

@@ -1,0 +1,337 @@
+      // =========================================================================
+      // BOOTSTRAP APPLICATION
+      // =========================================================================
+      let lastViewportLandscape = null;
+      let viewportSyncFrame = 0;
+      function syncFullScreenViewport() {
+        viewportSyncFrame = 0;
+        const landscape = window.innerWidth > window.innerHeight;
+        const isStandalone =
+          window.navigator.standalone === true ||
+          (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+        if (isStandalone && window.screen) {
+          const isPortrait = window.innerHeight >= window.innerWidth;
+          const physicalH = isPortrait
+            ? Math.max(window.innerHeight, window.screen.height)
+            : Math.max(window.innerHeight, window.screen.width);
+          document.documentElement.style.setProperty('--app-full-height', `${physicalH}px`);
+        } else {
+          document.documentElement.style.setProperty('--app-full-height', `${window.innerHeight}px`);
+        }
+        // Only the portrait/landscape wallpaper choice depends on orientation.
+        // Insets and keyboard resizes still refresh all viewport-dependent geometry.
+        if (landscape !== lastViewportLandscape) {
+          lastViewportLandscape = landscape;
+          applyDiySettings();
+        }
+        if (typeof syncLandscapeStageMode === 'function') syncLandscapeStageMode();
+        if (typeof syncNativeDockState === 'function') syncNativeDockState();
+        if (typeof refreshCanvasViewportMetrics === 'function') {
+          refreshCanvasViewportMetrics();
+          if (state.activeView === 'library' && state.libViewMode === 'canvas' && typeof paintCanvasFrame === 'function') {
+            paintCanvasFrame();
+          }
+        }
+        if (state.activeView === 'library' && state.libViewMode === 'coverflow' && typeof paintCoverFlow === 'function') {
+          paintCoverFlow();
+        }
+      }
+
+      async function restorePlaybackOnStartup(savedState) {
+        // Get the current service position after asynchronous library and
+        // provider startup. It may have advanced several tracks in the meantime.
+        const snapshot = readAndroidPlayback(savedState);
+        androidPlaybackInitializing = false;
+        try {
+          if (snapshot?.live) {
+            adoptAndroidPlayback(snapshot);
+          } else if (snapshot) {
+            restoreAndroidQueue(snapshot);
+            updatePlayModeButton();
+            await loadTrack(snapshot.trackId, false, snapshot.currentTime, false, true);
+          } else if (savedState?.lastTrackId && state.tracks.some((t) => t.id === savedState.lastTrackId)) {
+            await loadTrack(savedState.lastTrackId, false, savedState.lastTime || 0, false, true);
+          } else if (state.queue.length) {
+            await loadTrack(state.queue[0], false, 0, false, true);
+          } else if (state.tracks.length) {
+            await loadTrack(state.tracks[0].id, false, 0, false, true);
+          }
+          if (!snapshot?.live) {
+            const lateLive = readAndroidPlayback();
+            if (lateLive?.live) adoptAndroidPlayback(lateLive, true);
+          }
+        } catch {} finally { androidWebReady(); }
+      }
+
+      async function bootstrap() {
+        syncFullScreenViewport();
+        const scheduleViewportSync = () => {
+          if (!viewportSyncFrame) viewportSyncFrame = requestAnimationFrame(syncFullScreenViewport);
+        };
+        window.addEventListener('resize', scheduleViewportSync);
+        window.addEventListener('orientationchange', () => setTimeout(scheduleViewportSync, 120));
+
+        const runningNative = isCapacitorNative() || hasNativeFolderPicker();
+        if (!runningNative && 'serviceWorker' in navigator && /^https?:$/i.test(location.protocol)) {
+          const worker = document.querySelector('link[rel="manifest"]')?.dataset.worker;
+          if (worker) navigator.serviceWorker.register(worker).catch(err => console.warn('离线缓存注册失败', sanitizeSensitiveText(err?.message || err)));
+        }
+
+        $('mini-cover').src = DEFAULT_APP_COVER;
+        $('np-cover-img-rounded').src = DEFAULT_APP_COVER;
+        $('np-cover-img-vinyl').src = DEFAULT_APP_COVER;
+        $('np-cover-img-disc').src = DEFAULT_APP_COVER;
+        syncAmbientCoverGlow(DEFAULT_APP_COVER);
+
+        bindEvents();
+        if (hasOnlineSources() && typeof OnlineBridge.bindEvents === 'function') OnlineBridge.bindEvents();
+        if (typeof bindMotionPosterEventsOnce === 'function') bindMotionPosterEventsOnce();
+        initGlobalBackGesture();
+        setupInteractiveCoverStage();
+        initRhythmWaves();
+        initPlayerParticles();
+
+        let savedState = null;
+        try {
+          // Targeted kv reads avoid loading multi-10MB motion_cover_* video blobs into memory on cold start!
+          const [rawStoredTracks, appStateRec, homeBgItem, homeBgLandItem, playerBgItem, playerBgLandItem] = await Promise.all([
+            dbGetAll('tracks'),
+            dbGet('kv', 'appState'),
+            dbGet('kv', 'homeBgDataUrl'),
+            dbGet('kv', 'homeBgLandscapeDataUrl'),
+            dbGet('kv', 'playerBgDataUrl'),
+            dbGet('kv', 'playerBgLandscapeDataUrl')
+          ]);
+          const storedTracks = [];
+          for (const st of (rawStoredTracks || [])) {
+            if (st && (st.isRemote || isCloudSourceTrack(st))) {
+              if (st.id) dbDelete('tracks', st.id).catch(() => {});
+              continue;
+            }
+            storedTracks.push(st);
+          }
+
+          savedState = appStateRec || null;
+          if (savedState) {
+            state.playlists = savedState.playlists || [];
+            if (savedState.queueContext && typeof savedState.queueContext === 'object') {
+              state.queueContext = {
+                type: savedState.queueContext.type || 'library',
+                id: savedState.queueContext.id || '',
+                label: savedState.queueContext.label || ''
+              };
+            }
+            state.stats = {
+              totalSeconds: 0,
+              totalPlays: 0,
+              trackPlays: {},
+              recentPlays: [],
+              playHistory: [],
+              dailySeconds: {},
+              ...(savedState.stats || {})
+            };
+            if (!state.stats.playHistory.length && state.stats.recentPlays.length) {
+              state.stats.playHistory = [...state.stats.recentPlays];
+            }
+            state.lyricOffsets = savedState.lyricOffsets || {};
+            state.customMeta = savedState.customMeta || {};
+            state.customLyrics = savedState.customLyrics || {};
+            state.lyricNotes = (savedState.lyricNotes && typeof savedState.lyricNotes === 'object') ? savedState.lyricNotes : {};
+            state.pendingBackupManifest = (savedState.pendingBackupManifest && typeof savedState.pendingBackupManifest === 'object') ? savedState.pendingBackupManifest : {};
+            if (savedState.diy) {
+              state.diy = { ...state.diy, ...savedState.diy };
+              if (savedState.diy.accentMode === 'glass' || savedState.diy.accentMode === 'cover' || savedState.diy.accentMode === 'ice') {
+                state.diy.accentMode = savedState.diy.accentMode;
+              } else if (typeof savedState.diy.dynamicAccent === 'boolean') {
+                state.diy.accentMode = savedState.diy.dynamicAccent ? 'cover' : 'ice';
+              } else {
+                state.diy.accentMode = 'glass';
+              }
+              state.diy.dynamicAccent = state.diy.accentMode === 'cover';
+              if (savedState.diy.showWaves === false) state.diy.waveStyle = 'off';
+              delete state.diy.showWaves;
+            }
+            if (savedState.playMode) state.playMode = savedState.playMode;
+            if (savedState.audioFx && typeof savedState.audioFx === 'object') {
+              const nextFx = {
+                ...state.audioFx,
+                fadeEnabled: Boolean(savedState.audioFx.fadeEnabled),
+                fadeSecs: Number(savedState.audioFx.fadeSecs) > 0 ? Number(savedState.audioFx.fadeSecs) : state.audioFx.fadeSecs,
+                eqEnabled: Boolean(savedState.audioFx.eqEnabled),
+                eqPreset: savedState.audioFx.eqPreset || state.audioFx.eqPreset || 'flat',
+                reverbPreset: REVERB_PRESETS[savedState.audioFx.reverbPreset] ? savedState.audioFx.reverbPreset : 'off',
+                loudnessEnabled: savedState.audioFx.loudnessEnabled !== false,
+                gaplessEnabled: savedState.audioFx.gaplessEnabled !== false,
+                eqGains: Array.isArray(savedState.audioFx.eqGains) && savedState.audioFx.eqGains.length === 5
+                  ? savedState.audioFx.eqGains.map((v) => Math.max(-12, Math.min(12, Number(v) || 0)))
+                  : [0, 0, 0, 0, 0]
+              };
+              if (hasOnlineSources() && typeof OnlineBridge.restoreAudioFxExtra === 'function') {
+                OnlineBridge.restoreAudioFxExtra(nextFx, savedState.audioFx);
+              }
+              state.audioFx = nextFx;
+            }
+            if (savedState.trackLoudness && typeof savedState.trackLoudness === 'object') {
+              state.trackLoudness = savedState.trackLoudness;
+            }
+            if (savedState.sortMode) state.sortMode = savedState.sortMode;
+            if (savedState.libViewMode === 'canvas' || savedState.libViewMode === 'coverflow' || savedState.libViewMode === 'list') state.libViewMode = savedState.libViewMode;
+            if (savedState.albumSortMode) state.albumSortMode = savedState.albumSortMode;
+            if (savedState.artistSortMode) state.artistSortMode = savedState.artistSortMode;
+            if (Array.isArray(savedState.customTrackOrder)) state.customTrackOrder = savedState.customTrackOrder;
+            if (Array.isArray(savedState.customAlbumOrder)) state.customAlbumOrder = savedState.customAlbumOrder;
+            if (Array.isArray(savedState.customArtistOrder)) state.customArtistOrder = savedState.customArtistOrder;
+            if (Array.isArray(savedState.favoriteAlbums)) state.favoriteAlbums = savedState.favoriteAlbums;
+            if (Array.isArray(savedState.favoriteArtists)) state.favoriteArtists = savedState.favoriteArtists;
+            if (Array.isArray(savedState.favoriteTrackIds)) state.favoriteTrackIds = savedState.favoriteTrackIds;
+            if (hasOnlineSources() && typeof OnlineBridge.restoreSavedState === 'function') {
+              OnlineBridge.restoreSavedState(savedState);
+            }
+          }
+
+          if (homeBgItem?.value) state.diy.homeBgUrl = homeBgItem.value;
+          if (homeBgLandItem?.value) state.diy.homeBgLandscapeUrl = homeBgLandItem.value;
+          if (playerBgItem?.value) state.diy.playerBgUrl = playerBgItem.value;
+          if (playerBgLandItem?.value) state.diy.playerBgLandscapeUrl = playerBgLandItem.value;
+
+          if (storedTracks.length) {
+            storedTracks.sort((a, b) => (b.addedAt || 0) - (a.addedAt || 0));
+            const seenNativeKeys = new Set();
+            for (const trk of storedTracks) {
+              const dedupeKey = trk.isNativeDoc ? (trk.nativeUri || trk.nativePath || trk.fileName) : null;
+              if (dedupeKey) {
+                if (seenNativeKeys.has(dedupeKey)) {
+                  await dbDelete('tracks', trk.id);
+                  continue;
+                }
+                seenNativeKeys.add(dedupeKey);
+              }
+              state.tracks.push(trk);
+            }
+          }
+        } catch {}
+
+        if (!runningNative && /^https?:$/i.test(location.protocol)) {
+          try {
+            const resp = await fetch('./songs.json', { cache: 'no-cache' });
+            if (resp.ok) {
+              const remoteList = await resp.json();
+              if (Array.isArray(remoteList)) {
+                for (let i = 0; i < remoteList.length; i++) {
+                  const item = remoteList[i];
+                  if (!item || !item.src) continue;
+                  let lrcText = '';
+                  if (item.lrc) {
+                    try {
+                      const lr = await fetch(item.lrc);
+                      if (lr.ok) lrcText = await lr.text();
+                    } catch {}
+                  }
+                  state.tracks.push({
+                    id: `remote_${i}_${item.title || 'song'}`,
+                    title: item.title || '在线曲目',
+                    artist: item.artist || '未知歌手',
+                    album: item.album || '在线曲库',
+                    cover: item.cover || DEFAULT_APP_COVER,
+                    lrc: lrcText,
+                    src: item.src,
+                    isRemote: true,
+                    addedAt: 0
+                  });
+                }
+              }
+            }
+          } catch {}
+        }
+
+        try {
+          if (isCapacitorNative()) {
+            await scanNativeDocumentsFolder(false);
+          }
+
+          if (hasAndroidFolderBridge()) {
+            try {
+              const autoScanKey = 'feng_android_autoscan_v1';
+              if (!localStorage.getItem(autoScanKey)) {
+                localStorage.setItem(autoScanKey, '1');
+                if (state.tracks.length === 0) {
+                  triggerAndroidUnifiedScan();
+                } else {
+                  postFolderMessage({ action: 'rescanBookmarks', silent: true });
+                }
+              } else {
+                postFolderMessage({ action: 'rescanBookmarks', silent: true });
+              }
+            } catch {}
+          } else if (hasNativeFolderPicker()) {
+            try {
+              postFolderMessage({ action: 'rescanBookmarks', silent: true });
+            } catch {}
+          }
+        } catch {}
+
+        if (hasOnlineSources() && typeof OnlineBridge.init === 'function') {
+          try { await OnlineBridge.init(); } catch {}
+        } else {
+          state.musicSource = 'local';
+          state.libraryMode = 'local';
+        }
+
+        applyDiySettings();
+        if (typeof applyAudioFxUI === 'function') applyAudioFxUI();
+
+        // Restore persisted playback queue & shuffle state (so playlists/albums/cloud queues survive restarts!)
+        const allValidTrackIds = new Set(state.tracks.map((t) => t.id));
+        const restoredQueue = Array.isArray(savedState?.queue)
+          ? [...new Set(savedState.queue.filter((id) => allValidTrackIds.has(id)))]
+          : [];
+        if (restoredQueue.length) {
+          state.queue = restoredQueue;
+          state.queueContext = savedState.queueContext && typeof savedState.queueContext === 'object'
+            ? {
+                type: savedState.queueContext.type || 'custom',
+                id: savedState.queueContext.id || '',
+                label: savedState.queueContext.label || ''
+              }
+            : { type: 'custom', id: '', label: '上次播放列表' };
+          const rqSet = new Set(restoredQueue);
+          state.shuffleBag = Array.isArray(savedState.shuffleBag)
+            ? savedState.shuffleBag.filter((id) => rqSet.has(id))
+            : [];
+          state.shuffleBagPlayed = Array.isArray(savedState.shuffleBagPlayed)
+            ? savedState.shuffleBagPlayed.filter((id) => rqSet.has(id))
+            : [];
+          state.shuffleBagSignature = restoredQueue.join(',');
+        } else if (savedState?.queueContext?.type === 'playlist' && savedState.queueContext.id) {
+          const savedPl = findPlaylistById(savedState.queueContext.id);
+          const plValid = (savedPl?.trackIds || []).filter((id) => allValidTrackIds.has(id));
+          if (plValid.length) {
+            state.queue = plValid;
+            state.queueContext = { type: 'playlist', id: savedPl.id, label: savedPl.name || savedState.queueContext.label || '歌单' };
+          } else {
+            state.queue = getSortedTracks().map((t) => t.id);
+            state.queueContext = { type: 'library', id: '', label: '全部曲库' };
+          }
+        } else {
+          state.queue = getSortedTracks().map((t) => t.id);
+          state.queueContext = { type: 'library', id: '', label: '全部曲库' };
+        }
+
+        if (state.playMode === 'shuffle' && state.queue.length > 1) {
+          syncShuffleBag(savedState?.lastTrackId || state.queue[0]);
+        }
+        updatePlayModeButton();
+        setLibraryTab(state.libTab || 'songs');
+        if (state.libViewMode === 'canvas') {
+          requestAnimationFrame(() => {
+            refreshCanvasViewportMetrics();
+            paintCanvasFrame();
+          });
+        } else if (state.libViewMode === 'coverflow' && typeof paintCoverFlow === 'function') {
+          requestAnimationFrame(() => paintCoverFlow());
+        }
+
+        await restorePlaybackOnStartup(savedState);
+      }
+
+

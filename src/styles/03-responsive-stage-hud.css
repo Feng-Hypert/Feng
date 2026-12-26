@@ -99,11 +99,11 @@
         height: auto !important;
         padding: 7px 5px !important;
         border-radius: 9999px !important;
-        background: linear-gradient(180deg, rgba(255, 255, 255, 0.20) 0%, rgba(255, 255, 255, 0.10) 50%, rgba(255, 255, 255, 0.15) 100%) !important;
+        background: linear-gradient(180deg, rgba(255, 255, 255, 0.20) 0%, rgba(255, 255, 255, 0.09) 50%, rgba(255, 255, 255, 0.15) 100%) !important;
         backdrop-filter: blur(28px) saturate(190%) !important;
         -webkit-backdrop-filter: blur(28px) saturate(190%) !important;
         border: 1px solid rgba(255, 255, 255, 0.26) !important;
-        box-shadow: 0 14px 36px rgba(0, 0, 0, 0.44), inset 0 1px 0 rgba(255, 255, 255, 0.42), inset 0 -1px 0 rgba(255, 255, 255, 0.12) !important;
+        box-shadow: 0 14px 36px rgba(0, 0, 0, 0.44), inset 0 1px 0 rgba(255, 255, 255, 0.44), inset 0 -1px 0 rgba(255, 255, 255, 0.12) !important;
       }
       /* Never hide the other 3 nav tabs in landscape when scrolled */
       html.dock-collapsed #bottom-tab-dock .dock-nav-btn:not(.is-active-tab) {
@@ -125,11 +125,13 @@
       #bottom-tab-dock .dock-nav-btn span {
         display: none !important;
       }
+      /* Landscape right-side dock active tab: clean neutral liquid glass + sky-blue icon (zero outer halo) */
+      #bottom-tab-dock .dock-nav-btn.is-active-tab,
       #bottom-tab-dock .dock-nav-btn.bg-white\/15,
       html.dock-collapsed #bottom-tab-dock .dock-nav-btn.is-active-tab {
-        background: radial-gradient(circle at 30% 25%, rgba(125, 211, 252, 0.96), rgba(56, 189, 248, 0.82)) !important;
-        color: #ffffff !important;
-        box-shadow: 0 0 16px rgba(56, 189, 248, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.65) !important;
+        background: linear-gradient(155deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0.09) 100%) !important;
+        color: #38bdf8 !important;
+        box-shadow: inset 0 1px 0.6px rgba(255, 255, 255, 0.50), 0 4px 12px rgba(0, 0, 0, 0.22) !important;
       }
       /* Reserve right-side Dock clearance ONLY on the 4 main tabs (adapts to notch-left vs notch-right automatically!) */
       #view-library > div:not(.collapsible-expanded-area):not(.collapsible-compact-bar):not(.editing-floating-bar):not(#library-canvas-stage):not(#lib-canvas):not(#lib-coverflow),
@@ -315,7 +317,7 @@
         font-size: 12px !important;
         line-height: 1.45 !important;
       }
-      #fortune-card-inner .bg-white\/7 {
+      #fortune-card-inner .bg-white\/\[0\.07\] {
         padding: 10px 13px !important;
       }
       /* EQ Studio: preserve 1:1 round dot-matrix aspect ratio & full-width scroll viewport */
@@ -927,6 +929,48 @@
       box-shadow:
         0 10px 24px rgba(0, 0, 0, 0.38),
         inset 0 1px 1px rgba(255, 255, 255, 0.54);
+    }
+    /* Adaptive Liquid Glass Top Dropdown Menu in Now Playing (follows global dynamic accent / liquid glass mode) */
+    #now-playing-modal .np-top-adaptive-menu {
+      color: var(--np-top-ink, rgb(240, 249, 255));
+      background: linear-gradient(
+        155deg,
+        rgba(var(--np-top-glow-rgb, 147, 217, 252), 0.28) 0%,
+        rgba(var(--np-top-bg1-rgb, 38, 118, 168), 0.56) 46%,
+        rgba(var(--np-top-bg2-rgb, 28, 40, 82), 0.78) 100%
+      );
+      border: 1px solid rgba(var(--np-top-glow-rgb, 147, 217, 252), 0.46);
+      border-top-color: rgba(255, 255, 255, 0.48);
+      box-shadow:
+        0 18px 42px rgba(0, 0, 0, 0.46),
+        0 0 22px rgba(var(--np-top-glow-rgb, 147, 217, 252), 0.22),
+        inset 0 1px 1px rgba(255, 255, 255, 0.44),
+        inset 0 -1px 1px rgba(0, 0, 0, 0.22);
+      backdrop-filter: blur(24px) saturate(185%);
+      -webkit-backdrop-filter: blur(24px) saturate(185%);
+      transition: background 0.45s ease, border-color 0.45s ease, box-shadow 0.45s ease, color 0.4s ease;
+    }
+    html.fg-accent-mode-glass #now-playing-modal .np-top-adaptive-menu {
+      color: rgba(255, 255, 255, 0.96);
+      background: linear-gradient(
+        155deg,
+        rgba(255, 255, 255, 0.24) 0%,
+        rgba(28, 34, 48, 0.44) 48%,
+        rgba(14, 18, 28, 0.60) 100%
+      );
+      border-color: rgba(255, 255, 255, 0.36);
+      border-top-color: rgba(255, 255, 255, 0.56);
+      box-shadow:
+        0 18px 42px rgba(0, 0, 0, 0.44),
+        inset 0 1px 1px rgba(255, 255, 255, 0.52),
+        inset 0 -1px 1px rgba(0, 0, 0, 0.24);
+    }
+    body.is-native-android #now-playing-modal .np-top-adaptive-menu {
+      background: linear-gradient(
+        155deg,
+        rgba(var(--np-top-bg1-rgb, 38, 118, 168), 0.86) 0%,
+        rgba(var(--np-top-bg2-rgb, 20, 28, 46), 0.94) 100%
+      );
     }
     html.fg-accent-mode-glass .np-fan-item-primary {
       background: linear-gradient(

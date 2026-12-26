@@ -84,13 +84,13 @@
       <div id="library-multiselect-bar" class="hidden editing-floating-bar px-4 sm:px-6">
         <div class="liquid-panel rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2">
           <div class="flex items-center gap-2.5 min-w-0">
-            <button id="btn-ms-select-all" class="px-2.5 py-1 rounded-lg bg-white/12 hover:bg-white/20 text-xs font-medium text-white shrink-0">全选</button>
+            <button id="btn-ms-select-all" class="px-2.5 py-1 rounded-lg bg-white/[0.12] hover:bg-white/20 text-xs font-medium text-white shrink-0">全选</button>
             <span id="ms-selected-count" class="text-xs font-medium text-sky-300 tabular-nums truncate">已选 0 首</span>
           </div>
           <div class="flex items-center gap-1.5 shrink-0">
             <button id="btn-ms-add-playlist" class="px-2.5 py-1 rounded-lg bg-sky-500/25 hover:bg-sky-500/35 text-xs font-medium text-sky-200">加歌单</button>
             <button id="btn-ms-delete" class="px-2.5 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 text-xs font-medium text-rose-300">删除</button>
-            <button id="btn-ms-cancel" class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/18 text-xs font-medium text-white/80">完成</button>
+            <button id="btn-ms-cancel" class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/[0.18] text-xs font-medium text-white/80">完成</button>
           </div>
         </div>
       </div>
@@ -163,20 +163,20 @@
               <path d="M 18 0 A 18 18 0 0 1 36 18 L 36 78 A 18 18 0 0 1 0 78 L 0 18 A 18 18 0 0 1 18 0 Z" fill="none" stroke="rgba(255,255,255,0.18)" stroke-width="1.3" />
               <path id="canvas-transport-progress-ring" pathLength="100" d="M 18 0 A 18 18 0 0 1 36 18 L 36 78 A 18 18 0 0 1 0 78 L 0 18 A 18 18 0 0 1 18 0 Z" fill="none" stroke="url(#canvasTransportProgGrad)" stroke-width="2" stroke-linecap="round" stroke-dasharray="100" stroke-dashoffset="100" style="opacity: 0; filter: drop-shadow(0 0 3px rgba(125,211,252,0.55)); transition: stroke-dashoffset 0.22s linear, opacity 0.16s ease;" />
             </svg>
-            <button id="btn-canvas-prev" class="relative z-[1] w-7 h-7 rounded-full flex items-center justify-center text-white/80 hover:text-white hover:bg-white/12 transition active:scale-90" title="上一首" aria-label="上一首">
+            <button id="btn-canvas-prev" class="relative z-[1] w-7 h-7 rounded-full flex items-center justify-center text-white/80 hover:text-white hover:bg-white/[0.12] transition active:scale-90" title="上一首" aria-label="上一首">
               <svg class="w-3.5 h-3.5 rotate-90" viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg>
             </button>
-            <button id="btn-canvas-playpause" class="relative z-[1] w-7 h-7 rounded-full bg-white/18 hover:bg-white/28 flex items-center justify-center text-white transition active:scale-90" title="播放 / 暂停" aria-label="播放或暂停">
+            <button id="btn-canvas-playpause" class="relative z-[1] w-7 h-7 rounded-full bg-white/[0.18] hover:bg-white/[0.28] flex items-center justify-center text-white transition active:scale-90" title="播放 / 暂停" aria-label="播放或暂停">
               <svg id="canvas-play-icon" class="w-3.5 h-3.5 translate-x-[0.5px]" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
               <svg id="canvas-pause-icon" class="w-3.5 h-3.5 hidden" viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>
             </button>
-            <button id="btn-canvas-next" class="relative z-[1] w-7 h-7 rounded-full flex items-center justify-center text-white/80 hover:text-white hover:bg-white/12 transition active:scale-90" title="下一首" aria-label="下一首">
+            <button id="btn-canvas-next" class="relative z-[1] w-7 h-7 rounded-full flex items-center justify-center text-white/80 hover:text-white hover:bg-white/[0.12] transition active:scale-90" title="下一首" aria-label="下一首">
               <svg class="w-3.5 h-3.5 rotate-90" viewBox="0 0 24 24" fill="currentColor"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/></svg>
             </button>
           </div>
 
           <button id="btn-canvas-np" title="打开正在播放" aria-label="打开正在播放">
-            <img id="canvas-np-cover" src="/icon-512.png" alt="" class="w-full h-full object-cover opacity-45" />
+            <img id="canvas-np-cover" src="./icon-512.png" alt="" class="w-full h-full object-cover opacity-45" />
           </button>
           <button id="btn-canvas-search" class="canvas-spine-icon-btn fg-adaptive-orb" title="搜索" aria-label="搜索">
             <svg class="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="M20 20l-3.5-3.5"/></svg>
@@ -206,7 +206,7 @@
         <div id="canvas-edge-tech-flash" aria-hidden="true"></div>
         <div id="canvas-playlist-banner" class="hidden" aria-label="当前歌单画布">
           <span id="canvas-playlist-banner-title" class="text-xs font-semibold text-white truncate"></span>
-          <button id="btn-canvas-playlist-clear" class="w-5 h-5 rounded-full bg-white/12 hover:bg-white/24 flex items-center justify-center text-white/80 text-[11px] shrink-0 transition" title="返回全部曲库" aria-label="返回全部曲库">✕</button>
+          <button id="btn-canvas-playlist-clear" class="w-5 h-5 rounded-full bg-white/[0.12] hover:bg-white/[0.24] flex items-center justify-center text-white/80 text-[11px] shrink-0 transition" title="返回全部曲库" aria-label="返回全部曲库">✕</button>
         </div>
         <div id="canvas-search-capsule" role="search" aria-label="画布定位搜索">
           <svg class="w-4 h-4 fg-accent-text shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="M20 20l-3.5-3.5"/></svg>
@@ -731,7 +731,7 @@
       <div class="collapsible-expanded-area shrink-0">
       <header class="px-4 sm:px-6 pb-2 flex items-center justify-between gap-2 shrink-0" style="padding-top: calc(var(--safe-top) + 12px);">
         <div class="flex items-center gap-3 min-w-0">
-          <button id="btn-playlist-back" class="w-10 h-10 rounded-full liquid-pill flex items-center justify-center text-white shrink-0">
+          <button id="btn-playlist-back" aria-label="返回歌单列表" class="w-10 h-10 rounded-full liquid-pill flex items-center justify-center text-white shrink-0">
             <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" /></svg>
           </button>
           <div class="min-w-0">
@@ -782,13 +782,13 @@
       <div id="playlist-multiselect-bar" class="hidden editing-floating-bar px-4 sm:px-6">
         <div class="liquid-panel rounded-2xl px-3.5 py-2 flex items-center justify-between gap-2">
           <div class="flex items-center gap-2.5 min-w-0">
-            <button id="btn-pl-ms-select-all" class="px-2.5 py-1 rounded-lg bg-white/12 hover:bg-white/20 text-xs font-medium text-white shrink-0">全选</button>
+            <button id="btn-pl-ms-select-all" class="px-2.5 py-1 rounded-lg bg-white/[0.12] hover:bg-white/20 text-xs font-medium text-white shrink-0">全选</button>
             <span id="pl-ms-selected-count" class="text-xs font-medium text-sky-300 tabular-nums truncate">已选 0 首</span>
           </div>
           <div class="flex items-center gap-1.5 shrink-0">
             <button id="btn-pl-ms-add-playlist" class="px-2.5 py-1 rounded-lg bg-sky-500/25 hover:bg-sky-500/35 text-xs font-medium text-sky-200">加歌单</button>
             <button id="btn-pl-ms-remove" class="px-2.5 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 text-xs font-medium text-rose-300">移出</button>
-            <button id="btn-pl-ms-cancel" class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/18 text-xs font-medium text-white/80">完成</button>
+            <button id="btn-pl-ms-cancel" class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/[0.18] text-xs font-medium text-white/80">完成</button>
           </div>
         </div>
       </div>
@@ -817,7 +817,7 @@
       </div>
       <div class="collapsible-expanded-area shrink-0">
       <header class="px-4 sm:px-6 pb-3 flex items-center gap-2.5 shrink-0" style="padding-top: calc(var(--safe-top) + 12px);">
-        <button id="btn-search-back" class="w-10 h-10 rounded-full liquid-pill flex items-center justify-center text-white shrink-0">
+        <button id="btn-search-back" aria-label="返回" class="w-10 h-10 rounded-full liquid-pill flex items-center justify-center text-white shrink-0">
           <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" /></svg>
         </button>
         <div class="flex-1 liquid-panel rounded-2xl px-3.5 py-2.5 flex items-center gap-2">
@@ -927,7 +927,7 @@
         <div class="flex items-center gap-3">
           <div>
             <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-white">界面 DIY 设置</h1>
-            <p id="diy-app-version" class="text-xs text-white/55 select-none">FENG MUSIC v1.0.0</p>
+            <p id="diy-app-version" class="text-xs text-white/55 select-none">FENG MUSIC v__FENG_APP_VERSION__</p>
           </div>
         </div>
       </header>
@@ -942,14 +942,14 @@
           </div>
           <div class="grid grid-cols-3 gap-2">
             <button data-orient-mode="auto" class="diy-orient-btn py-2 px-2 rounded-xl text-xs font-medium bg-white/20 text-white border border-white/25 transition">自动识别</button>
-            <button data-orient-mode="portrait" class="diy-orient-btn py-2 px-2 rounded-xl text-xs font-medium bg-white/8 text-white/70 border border-transparent transition">锁定竖屏</button>
-            <button data-orient-mode="landscape" class="diy-orient-btn py-2 px-2 rounded-xl text-xs font-medium bg-white/8 text-white/70 border border-transparent transition">锁定横屏</button>
+            <button data-orient-mode="portrait" class="diy-orient-btn py-2 px-2 rounded-xl text-xs font-medium bg-white/[0.08] text-white/70 border border-transparent transition">锁定竖屏</button>
+            <button data-orient-mode="landscape" class="diy-orient-btn py-2 px-2 rounded-xl text-xs font-medium bg-white/[0.08] text-white/70 border border-transparent transition">锁定横屏</button>
           </div>
         </div>
 
         <!-- 1 & 2. Minimal Background Settings Entries (Open Dedicated Secondary Sub-Sheets) -->
         <div class="liquid-panel rounded-3xl p-2 space-y-1">
-          <button id="btn-open-home-bg-settings" type="button" class="w-full px-3.5 py-3 rounded-2xl hover:bg-white/8 active:scale-[0.985] flex items-center justify-between gap-3 text-left transition">
+          <button id="btn-open-home-bg-settings" type="button" class="w-full px-3.5 py-3 rounded-2xl hover:bg-white/[0.08] active:scale-[0.985] flex items-center justify-between gap-3 text-left transition">
             <span class="text-sm font-semibold text-white truncate">主页背景设置</span>
             <div class="flex items-center gap-1.5 shrink-0">
               <span id="diy-home-bg-summary" class="px-2 py-0.5 rounded-full bg-white/10 text-[10.5px] font-medium fg-accent-text max-w-[104px] truncate">默认流光</span>
@@ -957,9 +957,9 @@
             </div>
           </button>
 
-          <div class="mx-3.5 border-t border-white/8"></div>
+          <div class="mx-3.5 border-t border-white/[0.08]"></div>
 
-          <button id="btn-open-player-bg-settings" type="button" class="w-full px-3.5 py-3 rounded-2xl hover:bg-white/8 active:scale-[0.985] flex items-center justify-between gap-3 text-left transition">
+          <button id="btn-open-player-bg-settings" type="button" class="w-full px-3.5 py-3 rounded-2xl hover:bg-white/[0.08] active:scale-[0.985] flex items-center justify-between gap-3 text-left transition">
             <span class="text-sm font-semibold text-white truncate">播放页背景设置</span>
             <div class="flex items-center gap-1.5 shrink-0">
               <span id="diy-player-bg-summary" class="px-2 py-0.5 rounded-full bg-white/10 text-[10.5px] font-medium fg-accent-text max-w-[104px] truncate">封面流光溢彩</span>
@@ -967,7 +967,7 @@
             </div>
           </button>
 
-          <div class="mx-3.5 border-t border-white/8"></div>
+          <div class="mx-3.5 border-t border-white/[0.08]"></div>
 
           <div class="px-3.5 py-3 space-y-2.5">
             <button id="btn-diy-dynamic-accent" type="button" class="w-full flex items-center justify-between gap-3 text-left active:opacity-80 transition">
@@ -979,14 +979,25 @@
             </button>
             <div class="grid grid-cols-3 gap-2">
               <button type="button" data-accent-mode="glass" class="diy-accent-mode-btn py-2 px-2 rounded-xl text-xs font-medium bg-white/20 text-white border border-white/25 transition">液态玻璃</button>
-              <button type="button" data-accent-mode="cover" class="diy-accent-mode-btn py-2 px-2 rounded-xl text-xs font-medium bg-white/8 text-white/70 border border-transparent transition">跟随封面</button>
-              <button type="button" data-accent-mode="ice" class="diy-accent-mode-btn py-2 px-2 rounded-xl text-xs font-medium bg-white/8 text-white/70 border border-transparent transition">经典冰蓝</button>
+              <button type="button" data-accent-mode="cover" class="diy-accent-mode-btn py-2 px-2 rounded-xl text-xs font-medium bg-white/[0.08] text-white/70 border border-transparent transition">跟随封面</button>
+              <button type="button" data-accent-mode="ice" class="diy-accent-mode-btn py-2 px-2 rounded-xl text-xs font-medium bg-white/[0.08] text-white/70 border border-transparent transition">经典冰蓝</button>
             </div>
             <button id="btn-diy-haptics" type="button" role="switch" aria-checked="true" aria-label="按键震动" class="w-full flex items-center justify-between gap-3 pt-2.5 border-t border-white/10 text-left active:opacity-80 transition">
               <span class="text-sm font-semibold text-white">按键震动</span>
               <span id="diy-haptics-pill" class="px-2.5 py-1 rounded-full text-[10.5px] font-semibold fg-accent-pill">已开启</span>
             </button>
           </div>
+        </div>
+
+        <div id="android-playback-settings" class="hidden liquid-panel rounded-3xl p-4 space-y-3">
+          <h2 class="text-sm font-semibold text-white">后台播放</h2>
+          <button id="btn-android-keep-playing" type="button" role="switch" aria-checked="false" aria-label="划掉应用后继续播放" aria-describedby="android-keep-playing-description" class="w-full flex items-center justify-between gap-3 text-left active:opacity-80 transition">
+            <span class="min-w-0">
+              <span class="block text-sm font-semibold text-white">划掉应用后继续播放</span>
+              <span id="android-keep-playing-description" class="block text-[11px] text-white/50 mt-0.5">从最近任务划掉应用时，停止播放并记住进度。</span>
+            </span>
+            <span id="android-keep-playing-status" class="px-2.5 py-1 rounded-full text-[10.5px] font-semibold fg-accent-pill shrink-0">已关闭</span>
+          </button>
         </div>
 
         <!-- 5. Utilities & Library Health -->
@@ -1004,7 +1015,7 @@
             <button id="btn-diy-backup" class="col-span-2 liquid-pill py-3 px-3 rounded-2xl text-xs font-medium text-sky-200 flex items-center justify-center gap-1.5">
               <span>备份空间</span>
             </button>
-            <button id="btn-diy-library-health" class="col-span-2 py-3 px-3.5 rounded-2xl bg-emerald-500/14 hover:bg-emerald-500/22 border border-emerald-300/28 text-xs font-semibold text-emerald-100 flex items-center justify-between gap-2 transition active:scale-[0.98]">
+            <button id="btn-diy-library-health" class="col-span-2 py-3 px-3.5 rounded-2xl bg-emerald-500/[0.14] hover:bg-emerald-500/[0.22] border border-emerald-300/[0.28] text-xs font-semibold text-emerald-100 flex items-center justify-between gap-2 transition active:scale-[0.98]">
               <div class="flex items-center gap-2 min-w-0">
                 <svg class="w-4 h-4 text-emerald-300 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                 <span class="truncate">曲库健康体检 & 同名整理</span>
@@ -1090,7 +1101,7 @@
               <input id="chk-bk-lyrics" type="checkbox" checked class="w-4 h-4 accent-sky-400 rounded" />
             </label>
             <label class="flex items-center justify-between gap-2 px-3 py-2 rounded-2xl bg-white/5 border border-white/10 cursor-pointer">
-              <span class="text-xs text-white/85">视觉 DIY、音效 EQ 与响度配置</span>
+              <span class="text-xs text-white/85">视觉 DIY 与音效 EQ（同时选曲目数据时含响度）</span>
               <input id="chk-bk-diy" type="checkbox" checked class="w-4 h-4 accent-sky-400 rounded" />
             </label>
             <label class="flex items-center justify-between gap-2 px-3 py-2 rounded-2xl bg-white/5 border border-white/10 cursor-pointer">
@@ -1149,7 +1160,7 @@
             </label>
             <div class="flex items-center gap-2">
               <input id="wd-filename" type="text" value="feng-music-backup.json" placeholder="备份文件名（默认 feng-music-backup.json）" class="flex-1 rounded-xl bg-black/30 border border-white/15 px-3 py-2 text-xs text-white placeholder-white/40 outline-none" />
-              <button id="btn-wd-test" class="px-3 py-2 rounded-xl bg-white/12 hover:bg-white/20 text-xs font-medium text-sky-200 shrink-0 transition">保存并测试</button>
+              <button id="btn-wd-test" class="px-3 py-2 rounded-xl bg-white/[0.12] hover:bg-white/20 text-xs font-medium text-sky-200 shrink-0 transition">保存并测试</button>
             </div>
           </div>
 
@@ -1158,8 +1169,8 @@
             <button id="btn-wd-restore" class="liquid-pill py-2.5 px-3 rounded-2xl text-xs font-medium text-white active:scale-95 transition">拉取最新恢复</button>
           </div>
           <div class="grid grid-cols-2 gap-2">
-            <button id="btn-wd-upload-dated" class="py-2 px-3 rounded-2xl bg-white/8 hover:bg-white/15 text-[11px] font-medium text-white/85 transition">另存为日期快照</button>
-            <button id="btn-wd-list" class="py-2 px-3 rounded-2xl bg-white/8 hover:bg-white/15 text-[11px] font-medium text-sky-200 transition">刷新云端备份列表</button>
+            <button id="btn-wd-upload-dated" class="py-2 px-3 rounded-2xl bg-white/[0.08] hover:bg-white/15 text-[11px] font-medium text-white/85 transition">另存为日期快照</button>
+            <button id="btn-wd-list" class="py-2 px-3 rounded-2xl bg-white/[0.08] hover:bg-white/15 text-[11px] font-medium text-sky-200 transition">刷新云端备份列表</button>
           </div>
 
           <!-- Scheduled Auto-Backup -->
@@ -1168,11 +1179,12 @@
               <span class="text-xs font-semibold text-white">按日期自动备份</span>
               <span id="wd-auto-next-hint" class="text-[10px] text-white/50 truncate">已关闭</span>
             </div>
+            <p class="text-[11px] text-white/60">选择周期时保存上方备份范围。手动导出不会改变计划，重新点击周期可更新范围。仅清理本设备生成的新自动快照。</p>
             <div class="grid grid-cols-4 gap-1.5">
               <button type="button" data-wd-auto-days="0" class="wd-auto-days-btn py-1.5 rounded-xl text-[11px] font-semibold bg-white text-zinc-950 transition">关闭</button>
-              <button type="button" data-wd-auto-days="1" class="wd-auto-days-btn py-1.5 rounded-xl text-[11px] font-semibold bg-white/8 text-white/75 transition">每天</button>
-              <button type="button" data-wd-auto-days="3" class="wd-auto-days-btn py-1.5 rounded-xl text-[11px] font-semibold bg-white/8 text-white/75 transition">每3天</button>
-              <button type="button" data-wd-auto-days="7" class="wd-auto-days-btn py-1.5 rounded-xl text-[11px] font-semibold bg-white/8 text-white/75 transition">每周</button>
+              <button type="button" data-wd-auto-days="1" class="wd-auto-days-btn py-1.5 rounded-xl text-[11px] font-semibold bg-white/[0.08] text-white/75 transition">每天</button>
+              <button type="button" data-wd-auto-days="3" class="wd-auto-days-btn py-1.5 rounded-xl text-[11px] font-semibold bg-white/[0.08] text-white/75 transition">每3天</button>
+              <button type="button" data-wd-auto-days="7" class="wd-auto-days-btn py-1.5 rounded-xl text-[11px] font-semibold bg-white/[0.08] text-white/75 transition">每周</button>
             </div>
             <label class="flex items-center justify-between gap-2 cursor-pointer">
               <span class="text-[11px] text-white/75">自动备份按日期保存独立快照（防覆盖）</span>
@@ -1185,10 +1197,10 @@
             <div class="flex items-center justify-between gap-2 pt-0.5">
               <span class="text-[11px] text-white/65">云端快照保留数量</span>
               <div class="flex items-center gap-1">
-                <button type="button" data-wd-keep="0" class="wd-auto-keep-btn px-2 py-1 rounded-lg text-[10px] font-semibold bg-white/8 text-white/70 transition">不限</button>
-                <button type="button" data-wd-keep="5" class="wd-auto-keep-btn px-2 py-1 rounded-lg text-[10px] font-semibold bg-white/8 text-white/70 transition">5份</button>
+                <button type="button" data-wd-keep="0" class="wd-auto-keep-btn px-2 py-1 rounded-lg text-[10px] font-semibold bg-white/[0.08] text-white/70 transition">不限</button>
+                <button type="button" data-wd-keep="5" class="wd-auto-keep-btn px-2 py-1 rounded-lg text-[10px] font-semibold bg-white/[0.08] text-white/70 transition">5份</button>
                 <button type="button" data-wd-keep="10" class="wd-auto-keep-btn px-2 py-1 rounded-lg text-[10px] font-semibold bg-white text-zinc-950 transition">10份</button>
-                <button type="button" data-wd-keep="20" class="wd-auto-keep-btn px-2 py-1 rounded-lg text-[10px] font-semibold bg-white/8 text-white/70 transition">20份</button>
+                <button type="button" data-wd-keep="20" class="wd-auto-keep-btn px-2 py-1 rounded-lg text-[10px] font-semibold bg-white/[0.08] text-white/70 transition">20份</button>
               </div>
             </div>
           </div>
@@ -1295,10 +1307,10 @@
           <circle cx="25" cy="25" r="22" fill="none" stroke="rgba(255,255,255,0.16)" stroke-width="2" />
           <circle id="dock-land-np-ring" cx="25" cy="25" r="22" fill="none" stroke="url(#dockLandNpGrad)" stroke-width="2.4" stroke-linecap="round" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100" style="filter: drop-shadow(0 0 4px var(--aurora-1, rgba(56,189,248,0.75))); transition: stroke-dashoffset 0.22s linear;" />
         </svg>
-        <img id="dock-land-np-cover" src="/icon-512.png" alt="" class="w-9 h-9 rounded-full object-cover border border-white/25 bg-white/10 shadow-inner" />
+        <img id="dock-land-np-cover" src="./icon-512.png" alt="" class="w-9 h-9 rounded-full object-cover border border-white/25 bg-white/10 shadow-inner" />
         <span class="pointer-events-none absolute w-2 h-2 rounded-full bg-black/55 border border-white/45 shadow-sm"></span>
       </div>
-      <div id="bottom-tab-dock-pill" class="liquid-dock pointer-events-auto max-w-md mx-auto rounded-full px-2 py-1.5 grid grid-cols-4 gap-1">
+      <div id="bottom-tab-dock-pill" class="liquid-dock glass-sky-sweep pointer-events-auto max-w-md mx-auto rounded-full px-2 py-1.5 grid grid-cols-4 gap-1">
         <button data-nav="library" class="dock-nav-btn is-active-tab flex flex-col items-center justify-center py-1 rounded-full text-white bg-white/15 transition">
           <svg class="w-4 h-4 mb-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2z"/></svg>
           <span class="text-[10px] font-semibold leading-none">曲库</span>

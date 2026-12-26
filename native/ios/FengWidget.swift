@@ -3,6 +3,8 @@ import SwiftUI
 import UIKit
 import AppIntents
 
+private let fengURLScheme = Bundle.main.object(forInfoDictionaryKey: "FengURLScheme") as? String ?? "fengmusic"
+
 private func fengWidgetGroupID() -> String {
     if let id = Bundle.main.object(forInfoDictionaryKey: "FengAppGroup") as? String, !id.isEmpty {
         return id
@@ -10,38 +12,39 @@ private func fengWidgetGroupID() -> String {
     return "group.78G3Q25PQG.1iKc"
 }
 
-private func postDarwinWidgetCommand(_ suffix: String) {
+// Darwin notifications carry no payload. The request ID distinguishes a fresh
+// delivery from a delayed notification, and only the app publishes playback state.
+@MainActor
+private func postDarwinWidgetCommand(_ suffix: String) async {
     let groupID = fengWidgetGroupID()
-    if let defaults = UserDefaults(suiteName: groupID) {
-        let nowTs = Date().timeIntervalSince1970
-        let lastHb = defaults.double(forKey: "widget_heartbeatAt")
-        let isLikelyAlive = (lastHb > 0 && (nowTs - lastHb) < 3600.0)
-        if suffix == "toggle" && isLikelyAlive {
-            let cur = defaults.bool(forKey: "widget_isPlaying")
-            let savedElapsed = defaults.double(forKey: "widget_elapsed")
-            let savedAt = defaults.double(forKey: "widget_updatedAt")
-            let dur = defaults.double(forKey: "widget_duration")
-            let liveElapsed = cur && savedAt > 0 ? min(dur > 0 ? dur : savedElapsed, savedElapsed + max(0, nowTs - savedAt)) : savedElapsed
-            defaults.set(!cur, forKey: "widget_isPlaying")
-            defaults.set(liveElapsed, forKey: "widget_elapsed")
-            defaults.set(nowTs, forKey: "widget_updatedAt")
-            defaults.synchronize()
-        } else if (suffix == "seekback" || suffix == "seekfwd") && isLikelyAlive {
-            let isPlaying = defaults.bool(forKey: "widget_isPlaying")
-            let savedElapsed = defaults.double(forKey: "widget_elapsed")
-            let savedAt = defaults.double(forKey: "widget_updatedAt")
-            let dur = defaults.double(forKey: "widget_duration")
-            let liveElapsed = isPlaying && savedAt > 0 ? (savedElapsed + max(0, nowTs - savedAt)) : savedElapsed
-            let delta: Double = (suffix == "seekfwd") ? 15.0 : -15.0
-            let target = max(0.0, min(max(0.0, dur - 0.5), liveElapsed + delta))
-            defaults.set(target, forKey: "widget_elapsed")
-            defaults.set(nowTs, forKey: "widget_updatedAt")
-            defaults.synchronize()
-        }
+    guard let defaults = UserDefaults(suiteName: groupID) else { return }
+    let token = UUID().uuidString
+    let key = "widget_request_" + suffix
+    // A second tap must not overwrite a request the app has yet to read.
+    // Keep the check and write on the same actor, without suspending between them.
+    let deadline = Date().addingTimeInterval(0.9)
+    while let previous = defaults.dictionary(forKey: key),
+          let previousID = previous["id"] as? String,
+          let previousTime = previous["sent"] as? Double,
+          Date().timeIntervalSince1970 - previousTime < 0.9,
+          defaults.string(forKey: "widget_ack_" + suffix) != previousID {
+        guard !Task.isCancelled, Date() < deadline else { return }
+        try? await Task.sleep(nanoseconds: 25_000_000)
     }
-    let center = CFNotificationCenterGetDarwinNotifyCenter()
+    guard !Task.isCancelled else { return }
+    let sent = Date().timeIntervalSince1970
+    let request: [String: Any] = ["id": token, "sent": sent]
+    defaults.set(request, forKey: key)
+    defaults.synchronize()
     let name = CFNotificationName("\(groupID).widget.\(suffix)" as CFString)
-    CFNotificationCenterPostNotification(center, name, nil, nil, true)
+    CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), name, nil, nil, true)
+    for _ in 0..<12 {
+        try? await Task.sleep(nanoseconds: 75_000_000)
+        if Task.isCancelled || (defaults.dictionary(forKey: key)?["id"] as? String) != token { return }
+        if defaults.string(forKey: "widget_ack_" + suffix) == token { return }
+    }
+    defaults.set(sent, forKey: "widget_unansweredAt")
+    WidgetCenter.shared.reloadTimelines(ofKind: "FengNowPlayingWidget")
 }
 
 private func loadBundledAppIcon() -> UIImage? {
@@ -57,7 +60,7 @@ struct FengTogglePlayIntent: AppIntent {
     static var openAppWhenRun: Bool = false
 
     func perform() async throws -> some IntentResult {
-        postDarwinWidgetCommand("toggle")
+        await postDarwinWidgetCommand("toggle")
         return .result()
     }
 }
@@ -68,8 +71,7 @@ struct FengNextTrackIntent: AppIntent {
     static var openAppWhenRun: Bool = false
 
     func perform() async throws -> some IntentResult {
-        postDarwinWidgetCommand("next")
-        try? await Task.sleep(nanoseconds: 550_000_000)
+        await postDarwinWidgetCommand("next")
         return .result()
     }
 }
@@ -80,8 +82,7 @@ struct FengPrevTrackIntent: AppIntent {
     static var openAppWhenRun: Bool = false
 
     func perform() async throws -> some IntentResult {
-        postDarwinWidgetCommand("prev")
-        try? await Task.sleep(nanoseconds: 550_000_000)
+        await postDarwinWidgetCommand("prev")
         return .result()
     }
 }
@@ -92,8 +93,7 @@ struct FengSeekBackIntent: AppIntent {
     static var openAppWhenRun: Bool = false
 
     func perform() async throws -> some IntentResult {
-        postDarwinWidgetCommand("seekback")
-        try? await Task.sleep(nanoseconds: 220_000_000)
+        await postDarwinWidgetCommand("seekback")
         return .result()
     }
 }
@@ -104,8 +104,7 @@ struct FengSeekForwardIntent: AppIntent {
     static var openAppWhenRun: Bool = false
 
     func perform() async throws -> some IntentResult {
-        postDarwinWidgetCommand("seekfwd")
-        try? await Task.sleep(nanoseconds: 220_000_000)
+        await postDarwinWidgetCommand("seekfwd")
         return .result()
     }
 }
@@ -127,6 +126,8 @@ struct FengWidgetEntry: TimelineEntry {
     let elapsed: Double
     let duration: Double
     let updatedAt: Double
+    let rate: Double
+    let needsApp: Bool
 }
 
 struct FengWidgetProvider: TimelineProvider {
@@ -137,7 +138,16 @@ struct FengWidgetProvider: TimelineProvider {
         let syncedArtist = (defaults?.string(forKey: "widget_artist") ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         let syncedAlbum = (defaults?.string(forKey: "widget_album") ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         let syncedQuality = (defaults?.string(forKey: "widget_qualityBadge") ?? "LOSSLESS").trimmingCharacters(in: .whitespacesAndNewlines)
-        let isPlaying = defaults?.bool(forKey: "widget_isPlaying") ?? false
+        let now = date.timeIntervalSince1970
+        let heartbeat = defaults?.double(forKey: "widget_heartbeatAt") ?? 0
+        let unanswered = defaults?.double(forKey: "widget_unansweredAt") ?? 0
+        let expectedEnd = defaults?.double(forKey: "widget_expectedEndAt") ?? 0
+        let reportedPlaying = defaults?.bool(forKey: "widget_isPlaying") ?? false
+        let expired = now - heartbeat > 60 || (expectedEnd > 0 && now >= expectedEnd + 1.5)
+        let needsApp = unanswered > heartbeat || (reportedPlaying && expired)
+        let isPlaying = reportedPlaying && !needsApp
+        let savedRate = defaults?.double(forKey: "widget_rate") ?? 0
+        let rate = savedRate > 0 ? min(2, max(0.25, savedRate)) : 1.0
 
         var cover: UIImage? = nil
         if let containerURL = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: groupID) {
@@ -162,6 +172,8 @@ struct FengWidgetProvider: TimelineProvider {
         let elapsedVal = defaults?.double(forKey: "widget_elapsed") ?? 0
         let durationVal = defaults?.double(forKey: "widget_duration") ?? 0
         let updatedAtVal = defaults?.double(forKey: "widget_updatedAt") ?? date.timeIntervalSince1970
+        let delta = isPlaying && updatedAtVal > 0 ? max(0, now - updatedAtVal) * rate : 0
+        let projected = max(0, elapsedVal + delta)
         return FengWidgetEntry(
             date: date,
             title: hasLive ? syncedTitle : "FENG MUSIC",
@@ -170,9 +182,11 @@ struct FengWidgetProvider: TimelineProvider {
             isPlaying: isPlaying,
             hasLiveSync: hasLive,
             coverImage: cover ?? loadBundledAppIcon(),
-            elapsed: elapsedVal,
+            elapsed: durationVal > 0 ? min(durationVal, projected) : projected,
             duration: durationVal,
-            updatedAt: updatedAtVal > 0 ? updatedAtVal : date.timeIntervalSince1970
+            updatedAt: now,
+            rate: rate,
+            needsApp: needsApp
         )
     }
 
@@ -192,12 +206,25 @@ struct FengWidgetProvider: TimelineProvider {
         let expectedEndTs = defaults?.double(forKey: "widget_expectedEndAt") ?? 0
         let defaultNext = Calendar.current.date(byAdding: .minute, value: 15, to: now) ?? now.addingTimeInterval(900)
         let nextRefresh: Date
-        if entry.isPlaying && entry.duration > 1.0 && expectedEndTs > now.timeIntervalSince1970 + 1.5 {
-            nextRefresh = min(defaultNext, Date(timeIntervalSince1970: expectedEndTs))
+        if entry.isPlaying && entry.duration > 1.0 && expectedEndTs > now.timeIntervalSince1970 - 1.0 {
+            nextRefresh = min(defaultNext, Date(timeIntervalSince1970: max(now.timeIntervalSince1970 + 2.0, expectedEndTs + 2.5)))
         } else {
             nextRefresh = defaultNext
         }
-        completion(Timeline(entries: [entry], policy: .after(nextRefresh)))
+        // SwiftUI timers tick at wall-clock speed. For other rates, use sampled
+        // labels and a continuous progress interval scaled to the media rate.
+        var entries = [entry]
+        if entry.isPlaying && entry.rate != 1 && entry.duration > entry.elapsed {
+            let span = min(nextRefresh.timeIntervalSince(now), (entry.duration - entry.elapsed) / entry.rate)
+            for offset in stride(from: 15.0, to: span, by: 15.0) {
+                let stamp = now.addingTimeInterval(offset)
+                entries.append(FengWidgetEntry(date: stamp, title: entry.title, subtitle: entry.subtitle,
+                    qualityBadge: entry.qualityBadge, isPlaying: true, hasLiveSync: entry.hasLiveSync,
+                    coverImage: entry.coverImage, elapsed: entry.elapsed + offset * entry.rate,
+                    duration: entry.duration, updatedAt: stamp.timeIntervalSince1970, rate: entry.rate, needsApp: false))
+            }
+        }
+        completion(Timeline(entries: entries, policy: .after(nextRefresh)))
     }
 }
 
@@ -526,7 +553,7 @@ struct FengWidgetEntryView: View {
                 mediumBody
             }
         }
-        .widgetURL(URL(string: "fengmusic://nowplaying"))
+        .widgetURL(URL(string: "\(fengURLScheme)://nowplaying"))
         .modifier(AlbumAdaptiveContainerBackground(
             coverImage: entry.coverImage,
             hasLiveSync: entry.hasLiveSync,
@@ -559,7 +586,7 @@ struct FengWidgetEntryView: View {
 
             Spacer(minLength: 2)
 
-            Text(entry.hasLiveSync ? entry.title : "FENG MUSIC")
+            Text(entry.needsApp ? "请打开 FENG MUSIC" : (entry.hasLiveSync ? entry.title : "FENG MUSIC"))
                 .font(.system(size: 13.5, weight: .bold))
                 .foregroundColor(.white)
                 .lineLimit(1)
@@ -615,7 +642,7 @@ struct FengWidgetEntryView: View {
                         Circle()
                             .fill(entry.isPlaying ? FengGlass.aqua : Color.white.opacity(0.45))
                             .frame(width: 5, height: 5)
-                        Text(entry.isPlaying ? entry.qualityBadge : "PAUSED")
+                        Text(entry.needsApp ? "请打开应用" : (entry.isPlaying ? entry.qualityBadge : "PAUSED"))
                             .font(.system(size: 9.5, weight: .bold, design: .rounded))
                             .tracking(0.8)
                             .foregroundColor(.white.opacity(0.88))
@@ -652,13 +679,13 @@ struct FengWidgetEntryView: View {
                 // Real-Time Progress Bar + Live Ticking Elapsed / Total Duration (tap left/right time to seek -15s/+15s on iOS 17+)
                 Group {
                     if entry.hasLiveSync && entry.duration > 1.0 {
-                        let start = Date(timeIntervalSince1970: max(0, entry.updatedAt - entry.elapsed))
-                        let end = start.addingTimeInterval(max(1.0, entry.duration))
+                        let start = Date(timeIntervalSince1970: max(0, entry.updatedAt - entry.elapsed / entry.rate))
+                        let end = start.addingTimeInterval(entry.duration / entry.rate)
                         HStack(spacing: 5) {
                             if #available(iOS 17.0, *) {
                                 Button(intent: FengSeekBackIntent()) {
                                     Group {
-                                        if entry.isPlaying, #available(iOS 16.0, *) {
+                                        if entry.isPlaying && entry.rate == 1, #available(iOS 16.0, *) {
                                             Text(timerInterval: start...end, countsDown: false)
                                                 .foregroundColor(.white.opacity(0.82))
                                         } else {

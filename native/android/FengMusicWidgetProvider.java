@@ -26,6 +26,7 @@ public class FengWidgetProvider extends AppWidgetProvider {
     private static final String SUFFIX_PREV = ".WIDGET_PREV";
     private static final String SUFFIX_TOGGLE = ".WIDGET_TOGGLE";
     private static final String SUFFIX_NEXT = ".WIDGET_NEXT";
+    static final Object COVER_FILE_LOCK = new Object();
     private static volatile Bitmap cachedVinylBitmap = null;
     private static volatile String cachedVinylKey = "";
 
@@ -67,10 +68,15 @@ public class FengWidgetProvider extends AppWidgetProvider {
         } else if ((pkg + SUFFIX_NEXT).equals(act)) {
             cmd = "next";
         }
+        if ((pkg + ".WIDGET_STOP").equals(act)) {
+            FengMediaKeepAliveService.dispatchWidgetCommand("stop");
+            return;
+        }
         if (cmd != null) {
-            boolean delivered = MainActivity.dispatchWidgetCommand(cmd);
+            boolean delivered = FengMediaKeepAliveService.dispatchWidgetCommand(cmd);
             if (!delivered) {
                 Intent launch = new Intent(context, MainActivity.class);
+                launch.putExtra(MainActivity.EXTRA_WIDGET_CMD, cmd);
                 launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
                 context.startActivity(launch);
             }
@@ -86,7 +92,7 @@ public class FengWidgetProvider extends AppWidgetProvider {
         String album = sp.getString("w_album", "");
         String quality = sp.getString("w_quality", "LOSSLESS");
         if (quality == null || quality.isEmpty()) quality = "LOSSLESS";
-        boolean isPlaying = sp.getBoolean("w_playing", false);
+        boolean isPlaying = sp.getBoolean("w_playing", false) && FengMediaKeepAliveService.isPlaybackRunning();
         float elapsed = sp.getFloat("w_elapsed", 0f);
         float duration = sp.getFloat("w_duration", 0f);
 
@@ -136,10 +142,11 @@ public class FengWidgetProvider extends AppWidgetProvider {
         if (vinylStage == null || vinylStage.isRecycled() || !coverSig.equals(cachedVinylKey)) {
             Bitmap rawCover = loadRawCoverBitmap(context);
             vinylStage = renderCoverWithPeekingVinyl(context, rawCover, isPlaying);
+            boolean decodedExpected = rawCover != null || !f.exists() || f.length() == 0;
             if (rawCover != null && !rawCover.isRecycled()) rawCover.recycle();
             if (vinylStage != null) {
                 cachedVinylBitmap = vinylStage;
-                cachedVinylKey = coverSig;
+                cachedVinylKey = decodedExpected ? coverSig : "";
             }
         }
         if (vinylStage != null && !vinylStage.isRecycled()) {
@@ -175,24 +182,38 @@ public class FengWidgetProvider extends AppWidgetProvider {
         );
     }
 
-    private static Bitmap loadRawCoverBitmap(Context context) {
+    static Bitmap loadRawCoverBitmap(Context context) {
+        synchronized (COVER_FILE_LOCK) {
+            try {
+                File f = new File(context.getFilesDir(), MainActivity.WIDGET_COVER_FILE);
+                if (f.exists() && f.length() > 0) {
+                    BitmapFactory.Options opts = new BitmapFactory.Options();
+                    opts.inJustDecodeBounds = true;
+                    BitmapFactory.decodeFile(f.getAbsolutePath(), opts);
+                    int maxDim = Math.max(opts.outWidth, opts.outHeight);
+                    if (maxDim > 0) {
+                        int sample = 1;
+                        while (maxDim / sample > 240) sample *= 2;
+                        BitmapFactory.Options decodeOpts = new BitmapFactory.Options();
+                        decodeOpts.inSampleSize = sample;
+                        Bitmap b = BitmapFactory.decodeFile(f.getAbsolutePath(), decodeOpts);
+                        if (b != null) return b;
+                    }
+                }
+            } catch (Exception ignored) {}
+        }
         try {
-            File f = new File(context.getFilesDir(), MainActivity.WIDGET_COVER_FILE);
-            if (f.exists() && f.length() > 0) {
-                BitmapFactory.Options opts = new BitmapFactory.Options();
-                opts.inJustDecodeBounds = true;
-                BitmapFactory.decodeFile(f.getAbsolutePath(), opts);
-                int maxDim = Math.max(opts.outWidth, opts.outHeight);
-                int sample = 1;
-                while (maxDim / sample > 240) sample *= 2;
-                BitmapFactory.Options decodeOpts = new BitmapFactory.Options();
-                decodeOpts.inSampleSize = sample;
-                Bitmap b = BitmapFactory.decodeFile(f.getAbsolutePath(), decodeOpts);
-                if (b != null) return b;
+            Bitmap b = BitmapFactory.decodeResource(context.getResources(), R.mipmap.ic_launcher);
+            if (b != null) return b;
+            android.graphics.drawable.Drawable d = androidx.core.content.ContextCompat.getDrawable(context, R.mipmap.ic_launcher);
+            if (d != null) {
+                Bitmap out = Bitmap.createBitmap(206, 206, Bitmap.Config.ARGB_8888);
+                Canvas canvas = new Canvas(out);
+                d.setBounds(0, 0, out.getWidth(), out.getHeight());
+                d.draw(canvas);
+                return out;
             }
-        } catch (Exception ignored) {}
-        try {
-            return BitmapFactory.decodeResource(context.getResources(), R.mipmap.ic_launcher);
+            return null;
         } catch (Exception ignored) {
             return null;
         }

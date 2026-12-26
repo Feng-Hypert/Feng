@@ -10,6 +10,8 @@ import CoreMedia
 import CoreVideo
 import Security
 
+let fengURLScheme = Bundle.main.object(forInfoDictionaryKey: "FengURLScheme") as? String ?? "fengmusic"
+
 // Native iOS Picture-in-Picture Floating Desktop Lyrics Bar (AVSampleBufferDisplayLayer, 24fps R->L smooth marquee)
 @available(iOS 15.0, *)
 final class FengPiPLyricsManager: NSObject, AVPictureInPictureControllerDelegate, AVPictureInPictureSampleBufferPlaybackDelegate {
@@ -398,12 +400,20 @@ final class FengAudioEnginePlayer {
     private var energyTapInstalled = false
     private var lastEnergyEmitAt: TimeInterval = 0
     private var bassLpState: Float = 0
+    private var configChangeObserver: NSObjectProtocol?
 
     var currentAudioSpec: [String: Any] = [:]
     var onTimeUpdate: ((Double, Double) -> Void)?
     var onEnded: (() -> Void)?
     var onGaplessTransition: ((String, Double) -> Void)?
     var onAudioEnergy: ((Float, Float) -> Void)?
+    var onEngineStartFailed: (() -> Void)?
+
+    deinit {
+        if let obs = configChangeObserver {
+            NotificationCenter.default.removeObserver(obs)
+        }
+    }
 
     func setEnergyMonitoringEnabled(_ enabled: Bool) {
         energyMonitorDesired = enabled
@@ -521,6 +531,59 @@ final class FengAudioEnginePlayer {
         engine.connect(crossfadeMixer, to: eqNode, format: nil)
         engine.connect(eqNode, to: reverbNode, format: nil)
         engine.connect(reverbNode, to: engine.mainMixerNode, format: nil)
+
+        if configChangeObserver == nil {
+            configChangeObserver = NotificationCenter.default.addObserver(
+                forName: .AVAudioEngineConfigurationChange,
+                object: engine,
+                queue: .main
+            ) { [weak self] _ in
+                self?.handleEngineConfigurationChange()
+            }
+        }
+    }
+
+    private func ensureEngineRunning() -> Bool {
+        if engine.isRunning { return true }
+        engine.prepare()
+        do {
+            try engine.start()
+            return engine.isRunning
+        } catch {
+            return false
+        }
+    }
+
+    private func handleEngineConfigurationChange() {
+        guard isConfigured else { return }
+        let wasPlaying = isRunningPlay
+        let savedSec = currentTime
+        cancelCrossfade()
+        removeEnergyTapIfNeeded()
+        timeTimer?.cancel()
+        timeTimer = nil
+        scheduleGeneration += 1
+        playerNode.stop()
+        playerNodeB.stop()
+        isRunningPlay = false
+        guard audioFile != nil, let fmt = currentFormat else { return }
+        seekOffsetFrames = min(
+            max(0, AVAudioFramePosition(savedSec * sampleRate)),
+            max(0, totalFrames - 1)
+        )
+        engine.disconnectNodeOutput(activePlayer)
+        engine.disconnectNodeOutput(activePitch)
+        engine.connect(activePlayer, to: activePitch, format: fmt)
+        engine.connect(activePitch, to: crossfadeMixer, format: fmt)
+        engine.prepare()
+        if wasPlaying {
+            if ensureEngineRunning(), scheduleFromOffset(autoPlay: true) {
+                startTimeTimer()
+                installEnergyTapIfNeeded()
+            } else {
+                onEngineStartFailed?()
+            }
+        }
     }
 
     private func buildAudioSpec(url: URL, file: AVAudioFile, fmt: AVAudioFormat) -> [String: Any] {
@@ -624,13 +687,15 @@ final class FengAudioEnginePlayer {
             engine.connect(playerNode, to: timePitch, format: fmt)
             engine.connect(timePitch, to: crossfadeMixer, format: fmt)
             engine.prepare()
-            if !engine.isRunning {
-                try engine.start()
-            }
-            scheduleFromOffset(autoPlay: autoPlay)
             if autoPlay {
-                startTimeTimer()
-                installEnergyTapIfNeeded()
+                if ensureEngineRunning() && scheduleFromOffset(autoPlay: true) {
+                    startTimeTimer()
+                    installEnergyTapIfNeeded()
+                } else {
+                    scheduleFromOffset(autoPlay: false)
+                }
+            } else {
+                scheduleFromOffset(autoPlay: false)
             }
             return true
         } catch {
@@ -774,7 +839,17 @@ final class FengAudioEnginePlayer {
         if let nu = nextURL {
             currentAudioSpec = buildAudioSpec(url: nu, file: nextFile, fmt: nextFmt)
         }
-        if !engine.isRunning { try? engine.start() }
+        guard ensureEngineRunning() else {
+            isCrossfading = false
+            isRunningPlay = false
+            timeTimer?.cancel()
+            timeTimer = nil
+            outPlayer.stop()
+            outPlayer.volume = 1.0
+            inPlayer.volume = 1.0
+            onEngineStartFailed?()
+            return
+        }
         inPlayer.play()
         isRunningPlay = true
         onGaplessTransition?(nextTid, duration)
@@ -801,8 +876,9 @@ final class FengAudioEnginePlayer {
         crossfadeTimer = timer
     }
 
-    private func scheduleFromOffset(autoPlay: Bool) {
-        guard let file = audioFile else { return }
+    @discardableResult
+    private func scheduleFromOffset(autoPlay: Bool) -> Bool {
+        guard let file = audioFile else { return false }
         resetArmedNextMetadata()
         scheduleGeneration += 1
         let myGen = scheduleGeneration
@@ -810,7 +886,7 @@ final class FengAudioEnginePlayer {
         let remaining = max(0, totalFrames - seekOffsetFrames)
         guard remaining > 0 else {
             isRunningPlay = false
-            return
+            return false
         }
         activePlayer.scheduleSegment(
             file,
@@ -846,25 +922,38 @@ final class FengAudioEnginePlayer {
             }
         }
         if autoPlay {
-            if !engine.isRunning { try? engine.start() }
+            guard ensureEngineRunning() else {
+                isRunningPlay = false
+                return false
+            }
             activePlayer.play()
             isRunningPlay = true
+            return true
         } else {
             isRunningPlay = false
+            return true
         }
     }
 
-    func play() {
-        guard audioFile != nil else { return }
+    @discardableResult
+    func play() -> Bool {
+        guard audioFile != nil else { return false }
+        if totalFrames > 0 && seekOffsetFrames >= totalFrames {
+            seekOffsetFrames = 0
+        }
         try? AVAudioSession.sharedInstance().setActive(true)
-        if !engine.isRunning { try? engine.start() }
+        guard ensureEngineRunning() else {
+            isRunningPlay = false
+            return false
+        }
         if !isRunningPlay {
-            scheduleFromOffset(autoPlay: true)
+            guard scheduleFromOffset(autoPlay: true) else { return false }
         } else if !activePlayer.isPlaying {
             activePlayer.play()
         }
         startTimeTimer()
         installEnergyTapIfNeeded()
+        return true
     }
 
     func pause() {
@@ -1032,6 +1121,11 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
     private var energyMonitorRequested: Bool = false
     private var isAppForeground: Bool = true
     private var currentTrackId: String = ""
+    // AVPlayer can already report zero rate by the time iOS delivers .began.
+    private var playbackRequested = false
+    private var interruptedTrackId: String?
+    private var lastWidgetSample: TimeInterval = 0
+    private var pendingWidgetSeek: (id: UUID, target: Double)?
     private var nextUpPayload: [String: Any]? = nil
     private var endedBgTask: UIBackgroundTaskIdentifier = .invalid
 
@@ -1139,6 +1233,7 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
     private var animatedTask1x1: URLSessionDownloadTask?
     private var widgetDarwinRegistered = false
     private var widgetReloadWorkItem: DispatchWorkItem?
+    private var pendingOpenNowPlaying = false
 
     // Native iOS UITabBar Liquid Glass Dock + Collapsed Circle Pill
     private var nativeTabBar: UITabBar?
@@ -1216,6 +1311,7 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
 
         cmd.previousTrackCommand.addTarget { [weak self] _ in
             DispatchQueue.main.async {
+                self?.interruptedTrackId = nil
                 self?.webView?.evaluateJavaScript("window.__fengPrevTrack && window.__fengPrevTrack()", completionHandler: nil)
             }
             return .success
@@ -1223,42 +1319,19 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
 
         cmd.nextTrackCommand.addTarget { [weak self] _ in
             DispatchQueue.main.async {
+                self?.interruptedTrackId = nil
                 self?.webView?.evaluateJavaScript("window.__fengNextTrack && window.__fengNextTrack()", completionHandler: nil)
             }
             return .success
         }
 
         cmd.playCommand.addTarget { [weak self] _ in
-            DispatchQueue.main.async {
-                guard let self = self else { return }
-                if self.useEnginePlayer {
-                    self.enginePlayer.play()
-                    self.updateNowPlayingInfo()
-                    self.sendEvent("play", extra: [:])
-                } else if let p = self.player {
-                    try? AVAudioSession.sharedInstance().setActive(true)
-                    p.play()
-                    p.rate = self.currentRate
-                    self.updateNowPlayingInfo()
-                    self.sendEvent("play", extra: [:])
-                }
-            }
+            DispatchQueue.main.async { self?.setPlaybackRequested(true) }
             return .success
         }
 
         cmd.pauseCommand.addTarget { [weak self] _ in
-            DispatchQueue.main.async {
-                guard let self = self else { return }
-                if self.useEnginePlayer {
-                    self.enginePlayer.pause()
-                    self.updateNowPlayingInfo()
-                    self.sendEvent("pause", extra: [:])
-                } else if let p = self.player {
-                    p.pause()
-                    self.updateNowPlayingInfo()
-                    self.sendEvent("pause", extra: [:])
-                }
-            }
+            DispatchQueue.main.async { self?.setPlaybackRequested(false) }
             return .success
         }
 
@@ -1273,55 +1346,88 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
             if self.useEnginePlayer {
                 DispatchQueue.main.async {
                     self.enginePlayer.seek(to: posEvent.positionTime)
-                    self.updateNowPlayingInfo()
+                    self.updateNowPlayingInfo(forceWidgetReload: true)
                     self.sendEvent("timeupdate", extra: ["currentTime": posEvent.positionTime, "duration": self.currentDuration])
                 }
                 return .success
             }
             guard let p = self.player else { return .commandFailed }
-            let target = CMTime(seconds: posEvent.positionTime, preferredTimescale: 600)
-            p.seek(to: target) { _ in
+            let targetSec = posEvent.positionTime
+            let seekID = UUID()
+            self.pendingWidgetSeek = (seekID, targetSec)
+            let target = CMTime(seconds: targetSec, preferredTimescale: 600)
+            p.seek(to: target) { [weak self] finished in
                 DispatchQueue.main.async {
-                    self.updateNowPlayingInfo()
-                    self.sendEvent("timeupdate", extra: ["currentTime": posEvent.positionTime, "duration": self.currentDuration])
+                    guard let self = self, self.pendingWidgetSeek?.id == seekID else { return }
+                    self.pendingWidgetSeek = nil
+                    guard finished else { return }
+                    self.updateNowPlayingInfo(forceWidgetReload: true)
+                    self.sendEvent("timeupdate", extra: ["currentTime": targetSec, "duration": self.currentDuration])
                 }
             }
             return .success
         }
     }
 
+    private func setPlaybackRequested(_ play: Bool, notifyWeb: Bool = true) {
+        interruptedTrackId = nil
+        guard useEnginePlayer || player != nil else {
+            playbackRequested = false
+            return
+        }
+        if play {
+            do {
+                try AVAudioSession.sharedInstance().setActive(true)
+            } catch {
+                playbackRequested = false
+                updateNowPlayingInfo()
+                sendEvent("pause", extra: [:])
+                return
+            }
+            if useEnginePlayer {
+                guard enginePlayer.play() else {
+                    playbackRequested = false
+                    updateNowPlayingInfo()
+                    if notifyWeb { sendEvent("pause", extra: [:]) }
+                    return
+                }
+            } else if let p = player {
+                let cur = CMTimeGetSeconds(p.currentTime())
+                if currentDuration > 0 && cur.isFinite && cur >= currentDuration - 0.15 {
+                    p.seek(to: .zero)
+                }
+                p.rate = currentRate
+            }
+        } else if useEnginePlayer {
+            enginePlayer.pause()
+        } else {
+            player?.pause()
+        }
+        playbackRequested = play
+        updateNowPlayingInfo()
+        if notifyWeb { sendEvent(play ? "play" : "pause", extra: [:]) }
+    }
+
     @objc private func handleAudioInterruption(_ notification: Notification) {
         guard let info = notification.userInfo,
               let typeVal = info[AVAudioSessionInterruptionTypeKey] as? UInt,
               let type = AVAudioSession.InterruptionType(rawValue: typeVal) else { return }
+        let options = AVAudioSession.InterruptionOptions(rawValue: (info[AVAudioSessionInterruptionOptionKey] as? UInt) ?? 0)
         DispatchQueue.main.async {
             switch type {
             case .began:
-                if self.useEnginePlayer {
-                    self.enginePlayer.pause()
-                } else {
-                    self.player?.pause()
-                }
-                self.updateNowPlayingInfo()
-                self.sendEvent("pause", extra: [:])
+                guard self.playbackRequested, !self.didSendError else { return }
+                self.setPlaybackRequested(false)
+                self.interruptedTrackId = self.currentTrackId
+                self.idleReleaseWork?.cancel()
+                self.idleReleaseWork = nil
             case .ended:
-                let optVal = (info[AVAudioSessionInterruptionOptionKey] as? UInt) ?? 0
-                let options = AVAudioSession.InterruptionOptions(rawValue: optVal)
-                if options.contains(.shouldResume) {
-                    if self.useEnginePlayer {
-                        self.enginePlayer.play()
-                        self.updateNowPlayingInfo()
-                        self.sendEvent("play", extra: [:])
-                    } else if let p = self.player {
-                        try? AVAudioSession.sharedInstance().setActive(true)
-                        p.play()
-                        p.rate = self.currentRate
-                        self.updateNowPlayingInfo()
-                        self.sendEvent("play", extra: [:])
-                    }
-                }
-            @unknown default:
-                break
+                let previous = self.interruptedTrackId
+                self.interruptedTrackId = nil
+                guard let trackId = previous, trackId == self.currentTrackId,
+                      !self.didSendError, options.contains(.shouldResume) else { return }
+                self.setPlaybackRequested(true)
+            @unknown default: break
             }
         }
     }
@@ -1333,7 +1439,11 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
 
     @objc private func handleAppWillEnterForeground() {
         isAppForeground = true
+        if let defaults = UserDefaults(suiteName: resolvedAppGroupID()) {
+            defaults.removeObject(forKey: "widget_unansweredAt")
+        }
         enginePlayer.setEnergyMonitoringEnabled(useEnginePlayer && energyMonitorRequested)
+        flushPendingOpenNowPlaying()
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { [weak self] in
             self?.webView?.evaluateJavaScript("window.__fengAppForegroundResume && window.__fengAppForegroundResume()", completionHandler: nil)
         }
@@ -1345,17 +1455,8 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
               let reason = AVAudioSession.RouteChangeReason(rawValue: reasonVal) else { return }
         if reason == .oldDeviceUnavailable {
             DispatchQueue.main.async {
-                if self.useEnginePlayer {
-                    guard self.enginePlayer.isPlaying else { return }
-                    self.enginePlayer.pause()
-                    self.updateNowPlayingInfo()
-                    self.sendEvent("pause", extra: [:])
-                } else {
-                    guard let p = self.player, p.rate > 0 else { return }
-                    p.pause()
-                    self.updateNowPlayingInfo()
-                    self.sendEvent("pause", extra: [:])
-                }
+                self.interruptedTrackId = nil
+                if self.playbackRequested { self.setPlaybackRequested(false) }
             }
         }
     }
@@ -1435,8 +1536,12 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
         if let pill = collapsedPillView {
             bridgeVC.view.bringSubviewToFront(pill)
         }
+        if let defaults = UserDefaults(suiteName: resolvedAppGroupID()) {
+            defaults.removeObject(forKey: "widget_unansweredAt")
+        }
         syncDockInsetToWeb()
         pushBoundFoldersSummary()
+        flushPendingOpenNowPlaying()
     }
 
     private func syncDockInsetToWeb() {
@@ -1724,11 +1829,11 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
             do {
                 try content.write(to: tmpURL, atomically: true, encoding: .utf8)
             } catch {
-                self.reportExportResult(false)
+                self.dispatchJSONToWeb("__fengExportResult", payload: "error")
                 return
             }
             guard let presenter = self.topMostViewController() else {
-                self.reportExportResult(false)
+                self.dispatchJSONToWeb("__fengExportResult", payload: "error")
                 return
             }
             if #available(iOS 14.0, *) {
@@ -1739,6 +1844,13 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
             } else {
                 let share = UIActivityViewController(activityItems: [tmpURL], applicationActivities: nil)
                 share.popoverPresentationController?.sourceView = presenter.view
+                share.completionWithItemsHandler = { [weak self] _, completed, _, error in
+                    if error != nil {
+                        self?.dispatchJSONToWeb("__fengExportResult", payload: "error")
+                    } else {
+                        self?.reportExportResult(completed)
+                    }
+                }
                 presenter.present(share, animated: true, completion: nil)
             }
         }
@@ -2339,17 +2451,18 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
         let callback: CFNotificationCallback = { _, observer, name, _, _ in
             guard let observer = observer, let cfName = name else { return }
             let bridge = Unmanaged<FengRemoteMediaBridge>.fromOpaque(observer).takeUnretainedValue()
-            let str = cfName.rawValue as String
-            if str.hasSuffix(".toggle") {
-                bridge.executeWidgetCommand("toggle")
-            } else if str.hasSuffix(".next") {
-                bridge.executeWidgetCommand("next")
-            } else if str.hasSuffix(".prev") {
-                bridge.executeWidgetCommand("prev")
-            } else if str.hasSuffix(".seekback") {
-                bridge.executeWidgetCommand("seekback")
-            } else if str.hasSuffix(".seekfwd") {
-                bridge.executeWidgetCommand("seekfwd")
+            guard let suffix = (cfName.rawValue as String).split(separator: ".").last else { return }
+            DispatchQueue.main.async {
+                let cmd = String(suffix)
+                guard let defaults = UserDefaults(suiteName: bridge.resolvedAppGroupID()),
+                      let request = defaults.dictionary(forKey: "widget_request_" + cmd),
+                      let id = request["id"] as? String, let sent = request["sent"] as? Double,
+                      (-2.0..<0.9).contains(Date().timeIntervalSince1970 - sent),
+                      defaults.string(forKey: "widget_ack_" + cmd) != id else { return }
+                bridge.executeWidgetCommand(cmd)
+                defaults.set(id, forKey: "widget_ack_" + cmd)
+                defaults.removeObject(forKey: "widget_unansweredAt")
+                defaults.synchronize()
             }
         }
         let observerPtr = Unmanaged.passUnretained(self).toOpaque()
@@ -2368,63 +2481,75 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
     }
 
     func executeWidgetCommand(_ cmd: String) {
-        DispatchQueue.main.async {
+        let work = {
             if cmd == "toggle" {
-                if self.useEnginePlayer {
-                    if self.enginePlayer.isPlaying {
-                        self.enginePlayer.pause()
-                        self.updateNowPlayingInfo()
-                        self.sendEvent("pause", extra: [:])
-                    } else {
-                        self.enginePlayer.play()
-                        self.updateNowPlayingInfo()
-                        self.sendEvent("play", extra: [:])
-                    }
-                } else if let p = self.player {
-                    if p.rate > 0 {
-                        p.pause()
-                        self.updateNowPlayingInfo()
-                        self.sendEvent("pause", extra: [:])
-                    } else {
-                        try? AVAudioSession.sharedInstance().setActive(true)
-                        p.play()
-                        p.rate = self.currentRate
-                        self.updateNowPlayingInfo()
-                        self.sendEvent("play", extra: [:])
-                    }
+                if self.useEnginePlayer || self.player != nil {
+                    self.setPlaybackRequested(!self.playbackRequested)
                 } else {
                     self.webView?.evaluateJavaScript("var b = document.getElementById('btn-mini-play'); if (b) b.click();", completionHandler: nil)
                 }
             } else if cmd == "next" {
+                self.interruptedTrackId = nil
                 self.webView?.evaluateJavaScript("window.__fengNextTrack && window.__fengNextTrack()", completionHandler: nil)
             } else if cmd == "prev" {
+                self.interruptedTrackId = nil
                 self.webView?.evaluateJavaScript("window.__fengPrevTrack && window.__fengPrevTrack()", completionHandler: nil)
             } else if cmd == "seekback" || cmd == "seekfwd" {
                 let delta: Double = (cmd == "seekfwd") ? 15.0 : -15.0
-                let cur = self.useEnginePlayer ? self.enginePlayer.currentTime : (self.player.map { CMTimeGetSeconds($0.currentTime()) } ?? 0)
+                let cur = self.useEnginePlayer ? self.enginePlayer.currentTime
+                    : (self.pendingWidgetSeek?.target ?? self.player.map { CMTimeGetSeconds($0.currentTime()) } ?? 0)
                 let target = max(0.0, min(max(0.0, self.currentDuration - 0.5), (cur.isFinite ? cur : 0.0) + delta))
                 if self.useEnginePlayer {
                     self.enginePlayer.seek(to: target)
-                    self.updateNowPlayingInfo()
+                    self.updateNowPlayingInfo(forceWidgetReload: true)
                     self.sendEvent("timeupdate", extra: ["currentTime": target, "duration": self.currentDuration])
                 } else if let p = self.player {
-                    p.seek(to: CMTime(seconds: target, preferredTimescale: 600)) { _ in
+                    // Accumulate taps while AVPlayer is seeking. An older completion
+                    // must not overwrite the newest position or a different track.
+                    let seekID = UUID()
+                    self.pendingWidgetSeek = (seekID, target)
+                    p.seek(to: CMTime(seconds: target, preferredTimescale: 600)) { [weak self] finished in
                         DispatchQueue.main.async {
-                            self.updateNowPlayingInfo()
+                            guard let self = self, self.pendingWidgetSeek?.id == seekID else { return }
+                            self.pendingWidgetSeek = nil
+                            guard finished else { return }
+                            self.updateNowPlayingInfo(forceWidgetReload: true)
                             self.sendEvent("timeupdate", extra: ["currentTime": target, "duration": self.currentDuration])
                         }
                     }
                 }
             }
         }
+        if Thread.isMainThread {
+            work()
+        } else {
+            DispatchQueue.main.async(execute: work)
+        }
     }
 
     func handleDeepLink(_ url: URL) {
-        guard url.scheme?.lowercased() == "fengmusic" else { return }
+        guard url.scheme?.lowercased() == fengURLScheme else { return }
         let host = (url.host ?? "nowplaying").lowercased()
         if host.isEmpty || host == "nowplaying" {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
-                self.webView?.evaluateJavaScript("window.__fengOpenNowPlaying && window.__fengOpenNowPlaying()", completionHandler: nil)
+            pendingOpenNowPlaying = true
+            flushPendingOpenNowPlaying()
+        }
+    }
+
+    private func flushPendingOpenNowPlaying(attempt: Int = 0) {
+        guard pendingOpenNowPlaying else { return }
+        guard let wv = self.webView else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + (attempt == 0 ? 0.12 : 0.25)) { [weak self] in
+            guard let self = self, self.pendingOpenNowPlaying else { return }
+            wv.evaluateJavaScript(
+                "(function(){ if (typeof window.__fengOpenNowPlaying === 'function') { window.__fengOpenNowPlaying(); return 'ok'; } return 'wait'; })()"
+            ) { [weak self] result, _ in
+                guard let self = self else { return }
+                if let text = result as? String, text == "ok" {
+                    self.pendingOpenNowPlaying = false
+                } else if attempt < 20 {
+                    self.flushPendingOpenNowPlaying(attempt: attempt + 1)
+                }
             }
         }
     }
@@ -2465,18 +2590,36 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
         }
     }
 
-    private func syncWidgetState(saveCover: Bool = false) {
+    // Update the shared clock while playing without spending WidgetKit reload
+    // budget on every player tick. Both players call this on the main queue.
+    private func sampleWidgetClock(_ elapsed: Double) {
+        let now = Date().timeIntervalSince1970
+        guard playbackRequested, elapsed.isFinite, now - lastWidgetSample >= 12,
+              let defaults = UserDefaults(suiteName: resolvedAppGroupID()) else { return }
+        lastWidgetSample = now
+        defaults.set(max(0, elapsed), forKey: "widget_elapsed")
+        defaults.set(now, forKey: "widget_updatedAt")
+        defaults.set(now, forKey: "widget_heartbeatAt")
+        if currentDuration > elapsed {
+            defaults.set(now + (currentDuration - elapsed) / Double(currentRate) + 0.6, forKey: "widget_expectedEndAt")
+        }
+    }
+
+    private func syncWidgetState(saveCover: Bool = false, forceReload: Bool = false) {
         let groupID = resolvedAppGroupID()
         guard let defaults = UserDefaults(suiteName: groupID) else { return }
         let isPlaying = useEnginePlayer ? enginePlayer.isPlaying : ((player?.rate ?? 0) > 0)
         let rawElapsed = useEnginePlayer ? enginePlayer.currentTime : (player.map { CMTimeGetSeconds($0.currentTime()) } ?? 0)
         let safeElapsed = rawElapsed.isFinite && rawElapsed >= 0 ? rawElapsed : 0
-        let rateVal = Double(max(currentRate, 0.5))
+        let rateVal = Double(max(currentRate, 0.25))
         let remaining = (isPlaying && currentDuration > safeElapsed + 1.0)
             ? ((currentDuration - safeElapsed) / rateVal)
             : 0
         let nowTs = Date().timeIntervalSince1970
 
+        lastWidgetSample = nowTs
+        defaults.removeObject(forKey: "widget_unansweredAt")
+        defaults.set(rateVal, forKey: "widget_rate")
         defaults.set(currentTitle, forKey: "widget_title")
         defaults.set(currentArtist, forKey: "widget_artist")
         defaults.set(currentAlbum, forKey: "widget_album")
@@ -2528,9 +2671,9 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
             }
         }
         defaults.synchronize()
-        let reloadSig = "\(currentTitle)|\(isPlaying ? 1 : 0)|\(Int(safeElapsed / 5.0))"
+        let reloadSig = "\(currentTrackId)|\(rateVal)|\(currentTitle)|\(isPlaying ? 1 : 0)|\(Int(safeElapsed / 5.0))"
         let nowReload = Date().timeIntervalSince1970
-        if saveCover || reloadSig != lastWidgetReloadSig || (nowReload - lastWidgetReloadAt) >= 4.0 {
+        if saveCover || forceReload || reloadSig != lastWidgetReloadSig || (nowReload - lastWidgetReloadAt) >= 4.0 {
             lastWidgetReloadSig = reloadSig
             lastWidgetReloadAt = nowReload
             triggerTargetedWidgetReloadNow(isTrackChange: saveCover)
@@ -2586,7 +2729,7 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
     }
 
     private func scheduleIdleIslandReleaseIfPaused(isPlayingNow: Bool) {
-        if isPlayingNow {
+        if isPlayingNow || interruptedTrackId != nil {
             idleReleaseWork?.cancel()
             idleReleaseWork = nil
             return
@@ -2596,7 +2739,7 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
             guard let self = self else { return }
             self.idleReleaseWork = nil
             let stillPlaying = self.useEnginePlayer ? self.enginePlayer.isPlaying : ((self.player?.rate ?? 0) > 0)
-            guard !stillPlaying else { return }
+            guard !stillPlaying, self.interruptedTrackId == nil else { return }
             self.enginePlayer.suspendEngine()
             try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
             let center = MPNowPlayingInfoCenter.default()
@@ -2609,12 +2752,15 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
         DispatchQueue.main.asyncAfter(deadline: .now() + 45.0, execute: work)
     }
 
-    private func updateNowPlayingInfo(saveCoverToWidget: Bool = false) {
+    private func updateNowPlayingInfo(saveCoverToWidget: Bool = false, forceWidgetReload: Bool = false) {
         updateNowPlayingMetadataOnly()
-        syncWidgetState(saveCover: saveCoverToWidget)
+        syncWidgetState(saveCover: saveCoverToWidget, forceReload: forceWidgetReload)
     }
 
     private func cleanupPlayer() {
+        pendingWidgetSeek = nil
+        playbackRequested = false
+        interruptedTrackId = nil
         if let obs = timeObserver, let p = player {
             p.removeTimeObserver(obs)
         }
@@ -2673,6 +2819,9 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
     }
 
     private func handleNativePlaybackEnded() {
+        guard playbackRequested else { return }
+        playbackRequested = false
+        interruptedTrackId = nil
         beginEndedBackgroundTask()
         if let next = nextUpPayload,
            let nextTid = next["trackId"] as? String, !nextTid.isEmpty,
@@ -2732,7 +2881,7 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
         if let gp = body["gaplessEnabled"] as? Bool {
             gaplessEnabled = gp
         }
-        currentRate = Float((body["rate"] as? Double) ?? 1.0)
+        currentRate = max(0.25, min(2.0, Float((body["rate"] as? Double) ?? 1.0)))
         pendingResumeTime = isAutoAdvance ? 0 : ((body["resumeTime"] as? Double) ?? 0)
         currentDuration = (body["duration"] as? Double) ?? 0
         didSendMeta = false
@@ -2766,10 +2915,12 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
             }
         }
         let autoPlay = isAutoAdvance ? true : ((body["autoPlay"] as? Bool) ?? false)
+        playbackRequested = autoPlay
         let url = rawUrl
 
         enginePlayer.onTimeUpdate = { [weak self] cur, dur in
             guard let self = self, self.useEnginePlayer else { return }
+            self.sampleWidgetClock(cur)
             self.updateNativeLyricForTime(cur, force: false)
             self.sendEvent("timeupdate", extra: ["currentTime": cur, "duration": dur])
         }
@@ -2783,9 +2934,16 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
             guard let self = self, self.useEnginePlayer else { return }
             self.handleNativePlaybackEnded()
         }
+        enginePlayer.onEngineStartFailed = { [weak self] in
+            guard let self = self, self.useEnginePlayer else { return }
+            self.playbackRequested = false
+            self.updateNowPlayingInfo(forceWidgetReload: true)
+            self.sendEvent("pause", extra: [:])
+        }
         enginePlayer.onGaplessTransition = { [weak self] nextTid, nextDur in
             guard let self = self, self.useEnginePlayer else { return }
             if let next = self.nextUpPayload, (next["trackId"] as? String) == nextTid {
+                self.interruptedTrackId = nil
                 self.currentTrackId = nextTid
                 self.currentTitle = (next["title"] as? String) ?? "FENG MUSIC"
                 self.currentArtist = (next["artist"] as? String) ?? ""
@@ -2808,6 +2966,8 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
         }
         if enginePlayer.load(url: url, resumeTime: pendingResumeTime, rate: currentRate, autoPlay: autoPlay) {
             useEnginePlayer = true
+            let actuallyPlaying = autoPlay && enginePlayer.isPlaying
+            playbackRequested = actuallyPlaying
             currentDuration = enginePlayer.duration
             didSendMeta = true
             enginePlayer.applyFx(
@@ -2832,13 +2992,15 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
             }
             if isAutoAdvance {
                 updateNowPlayingInfo(saveCoverToWidget: true)
-                sendEvent("autoAdvanced", extra: ["trackId": incomingTid, "duration": currentDuration])
+                sendEvent("autoAdvanced", extra: ["trackId": incomingTid, "duration": currentDuration, "isPlaying": actuallyPlaying])
             } else {
                 sendEvent("loadedmetadata", extra: ["duration": currentDuration])
                 updateNowPlayingInfo(saveCoverToWidget: true)
-                if autoPlay {
+                if actuallyPlaying {
                     sendEvent("play", extra: [:])
                     sendEvent("playing", extra: [:])
+                } else if autoPlay {
+                    sendEvent("pause", extra: [:])
                 }
             }
             return
@@ -2869,12 +3031,14 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
         self.player = newPlayer
 
         endObserver = NotificationCenter.default.addObserver(forName: .AVPlayerItemDidPlayToEndTime, object: item, queue: .main) { [weak self] _ in
-            guard let self = self else { return }
+            guard let self = self, self.player?.currentItem === item else { return }
             self.handleNativePlaybackEnded()
         }
 
         failedObserver = NotificationCenter.default.addObserver(forName: .AVPlayerItemFailedToPlayToEndTime, object: item, queue: .main) { [weak self] note in
-            guard let self = self, !self.didSendError else { return }
+            guard let self = self, self.player?.currentItem === item, !self.didSendError else { return }
+            self.playbackRequested = false
+            self.interruptedTrackId = nil
             self.didSendError = true
             let errMsg = (note.userInfo?[AVPlayerItemFailedToPlayToEndTimeErrorKey] as? Error)?.localizedDescription ?? "音频播放失败"
             self.updateNowPlayingInfo()
@@ -2882,8 +3046,10 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
         }
 
         timeObserver = newPlayer.addPeriodicTimeObserver(forInterval: CMTime(seconds: 0.25, preferredTimescale: 600), queue: .main) { [weak self] cmTime in
-            guard let self = self else { return }
+            guard let self = self, self.player?.currentItem === item else { return }
             if !self.didSendError && item.status == .failed {
+                self.playbackRequested = false
+                self.interruptedTrackId = nil
                 self.didSendError = true
                 let errMsg = item.error?.localizedDescription ?? "无法解码该音频文件或授权已失效"
                 self.updateNowPlayingInfo()
@@ -2908,6 +3074,7 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
             }
             let cur = CMTimeGetSeconds(cmTime)
             if cur.isFinite {
+                self.sampleWidgetClock(cur)
                 self.updateNativeLyricForTime(cur, force: false)
                 self.sendEvent("timeupdate", extra: ["currentTime": cur, "duration": self.currentDuration])
             }
@@ -3417,21 +3584,11 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
             endEndedBackgroundTask()
             loadTrackFromPayload(body, isAutoAdvance: false)
         } else if action == "play" {
-            if useEnginePlayer {
-                enginePlayer.play()
-            } else {
-                player?.play()
-                player?.rate = currentRate
-            }
-            updateNowPlayingInfo()
+            setPlaybackRequested(true, notifyWeb: false)
         } else if action == "pause" {
-            if useEnginePlayer {
-                enginePlayer.pause()
-            } else {
-                player?.pause()
-            }
-            updateNowPlayingInfo()
+            setPlaybackRequested(false, notifyWeb: false)
         } else if action == "seek" {
+            pendingWidgetSeek = nil
             let t = (body["time"] as? Double) ?? 0
             if useEnginePlayer {
                 enginePlayer.seek(to: t)
@@ -3442,7 +3599,7 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
                 }
             }
         } else if action == "rate" {
-            currentRate = Float((body["rate"] as? Double) ?? 1.0)
+            currentRate = max(0.25, min(2.0, Float((body["rate"] as? Double) ?? 1.0)))
             if useEnginePlayer {
                 enginePlayer.setRate(currentRate)
             } else if (player?.rate ?? 0) != 0 {
@@ -3565,6 +3722,14 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
             idleReleaseWork = nil
             clearAnimatedArtworkState()
             cleanupPlayer()
+            currentCoverImage = nil
+            currentArtwork = nil
+            currentDuration = 0
+            currentTitle = "FENG MUSIC"
+            currentTrackId = ""
+            currentArtist = ""
+            currentAlbum = ""
+            syncWidgetState(saveCover: true, forceReload: true)
             endPiPLyrics()
             try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
             let center = MPNowPlayingInfoCenter.default()
@@ -3660,7 +3825,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     }
 
     func application(_ app: UIApplication, open url: URL, options: [UIApplication.OpenURLOptionsKey: Any] = [:]) -> Bool {
-        if url.scheme?.lowercased() == "fengmusic" {
+        if url.scheme?.lowercased() == fengURLScheme {
             if FengRemoteMediaBridge.optionalURLHandler?(url) == true {
                 return true
             }

@@ -6,14 +6,18 @@ permissions:
 on:
   workflow_dispatch:
     inputs:
+      coexist:
+        description: '并存测试包（独立包名、App Group 和打开链接，需匹配的签名配置）'
+        type: boolean
+        default: false
       bundle_id:
-        description: 'iOS/Android 主包名（小组件会自动使用 <bundle_id>.widget）'
+        description: '自定义主包名（留空使用所选模式预设，小组件自动追加 .widget）'
         required: false
-        default: 'com.feng.music'
+        type: string
       app_group_id:
-        description: 'iOS App Group ID（供主 App 与桌面小组件共享播放状态，需与 p12 描述文件匹配）'
+        description: '自定义 iOS App Group（留空使用所选模式预设，需匹配描述文件）'
         required: false
-        default: 'group.78G3Q25PQG.1iKc'
+        type: string
       allow_ephemeral_signing:
         description: '仅限测试包：未配置 ANDROID_KEYSTORE_BASE64 时允许生成临时 Android 签名密钥（默认关闭，防覆盖安装签名冲突）'
         required: false
@@ -23,41 +27,43 @@ on:
 jobs:
   build-android:
     runs-on: ubuntu-latest
+    timeout-minutes: 35
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
         with:
-          node-version: 20
-      - uses: actions/setup-java@v4
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 17
 
-      - name: Prepare Web Assets & Android
+      - name: Resolve version and install identity
         env:
-          BUNDLE_ID: ${{ inputs.bundle_id || 'com.feng.music' }}
+          COEXIST: ${{ inputs.coexist }}
+          INPUT_BUNDLE_ID: ${{ inputs.bundle_id }}
+          INPUT_APP_GROUP: ${{ inputs.app_group_id }}
+        run: node scripts/release.mjs --variant public
+
+      - name: Prepare Web Assets & Android
         run: |
-          if [ -f "scripts/build-radio.mjs" ] && [ -d "src" ]; then
-            node scripts/build-radio.mjs --variant public --out radio.html
-          fi
+          node scripts/build-radio.mjs --variant public --check
+          npm ci --ignore-scripts --no-audit --no-fund
           mkdir -p www
           cp radio.html www/index.html
           cp icon-512.png www/icon-512.png
-          sed -i 's|"/icon-512.png"|"./icon-512.png"|g' www/index.html
           node -e '
             const fs = require("fs");
             const cfg = {
-              appId: process.env.BUNDLE_ID || "com.feng.music",
-              appName: "FENG MUSIC",
+              appId: process.env.BUNDLE_ID,
+              appName: process.env.APP_NAME,
               webDir: "www",
-              bundledWebRuntime: false,
               plugins: { CapacitorHttp: { enabled: true } }
             };
             fs.writeFileSync("capacitor.config.json", JSON.stringify(cfg, null, 2));
           '
-          npm init -y
-          npm install --no-audit --no-fund @capacitor/core@6.1.2 @capacitor/cli@6.1.2 @capacitor/android@6.1.2 @capacitor/filesystem@6.0.1
-          npm install -D --no-audit --no-fund tailwindcss@3.4.14
           printf '@tailwind base;\n@tailwind components;\n@tailwind utilities;\n' > tailwind.input.css
           npx tailwindcss -i tailwind.input.css -o www/app.css --content ./www/index.html --minify
           node -e 'const fs=require("fs"); let h=fs.readFileSync("www/index.html","utf8"); h=h.replace(/<!-- TAILWIND_CDN_TAG -->[\s\S]*?<!-- \/TAILWIND_CDN_TAG -->/, "<link rel=\"stylesheet\" href=\"./app.css\" />"); fs.writeFileSync("www/index.html",h,"utf8");'
@@ -88,13 +94,8 @@ jobs:
           cp android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
 
       - name: Inject Android Folder & MediaStore Bridge (SAF + MediaStore + Batch Import)
-        env:
-          BUNDLE_ID: ${{ inputs.bundle_id || 'com.feng.music' }}
-          BUILD_NUM: ${{ github.run_number }}
         run: |
-          # 0. Stamp Android app versionName "1.0.0" and versionCode
-          sed -i 's/versionName "[^"]*"/versionName "1.0.0"/' android/app/build.gradle
-          sed -i "s/versionCode [0-9][0-9]*/versionCode ${BUILD_NUM}/" android/app/build.gradle
+          node scripts/stamp-android.mjs
 
           # 1. Add androidx.documentfile and androidx.core dependencies to android/app/build.gradle
           if ! grep -q "androidx.documentfile:documentfile" android/app/build.gradle; then
@@ -110,29 +111,35 @@ jobs:
             sed -i '/<manifest /a\    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />\n    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />' "$MANIFEST"
           fi
           if ! grep -q "FengWidgetProvider" "$MANIFEST"; then
-            sed -i 's|</application>|    <receiver android:name=".FengWidgetProvider" android:exported="true" android:label="FENG MUSIC">\n            <intent-filter>\n                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />\n            </intent-filter>\n            <meta-data android:name="android.appwidget.provider" android:resource="@xml/feng_widget_info" />\n        </receiver>\n    </application>|' "$MANIFEST"
+            sed -i 's|</application>|    <receiver android:name=".FengWidgetProvider" android:exported="false" android:label="@string/app_name">\n            <intent-filter>\n                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />\n            </intent-filter>\n            <meta-data android:name="android.appwidget.provider" android:resource="@xml/feng_widget_info" />\n        </receiver>\n    </application>|' "$MANIFEST"
           fi
           if ! grep -q "FOREGROUND_SERVICE_MEDIA_PLAYBACK" "$MANIFEST"; then
             sed -i '/<manifest /a\    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />\n    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />\n    <uses-permission android:name="android.permission.WAKE_LOCK" />\n    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />' "$MANIFEST"
           fi
           if ! grep -q "FengMediaKeepAliveService" "$MANIFEST"; then
-            sed -i 's|</application>|    <service android:name=".FengMediaKeepAliveService" android:exported="false" android:foregroundServiceType="mediaPlayback" />\n    </application>|' "$MANIFEST"
+            sed -i 's|</application>|    <service android:name=".FengMediaKeepAliveService" android:exported="false" android:stopWithTask="false" android:foregroundServiceType="mediaPlayback" />\n    </application>|' "$MANIFEST"
           fi
-          # 2.5 Allow cleartext HTTP media fallback for KuGou dynamic cover CDN subdomains
+          # 2.5 Separate cleartext rules: enforce HTTPS-only on cloud WebDAV & metadata APIs
+          # while keeping LAN HTTP WebDAV (user-confirmed) & dynamic cover media fallback compatible.
           mkdir -p android/app/src/main/res/xml
           cat << 'NSECEOF' > android/app/src/main/res/xml/network_security_config.xml
           <?xml version="1.0" encoding="utf-8"?>
           <network-security-config>
-              <domain-config cleartextTrafficPermitted="true">
-                  <domain includeSubdomains="true">kugou.com</domain>
+              <base-config cleartextTrafficPermitted="true" />
+              <domain-config cleartextTrafficPermitted="false">
+                  <domain includeSubdomains="true">dav.jianguoyun.com</domain>
+                  <domain includeSubdomains="true">itunes.apple.com</domain>
+                  <domain includeSubdomains="true">music.apple.com</domain>
+                  <domain includeSubdomains="true">musicbrainz.org</domain>
+                  <domain includeSubdomains="true">coverartarchive.org</domain>
+                  <domain includeSubdomains="true">wikidata.org</domain>
+                  <domain includeSubdomains="false">songsearch.kugou.com</domain>
+                  <domain includeSubdomains="false">kmrcdn.service.kugou.com</domain>
               </domain-config>
           </network-security-config>
           NSECEOF
           if ! grep -q "android.permission.INTERNET" "$MANIFEST"; then
             sed -i '/<manifest /a\    <uses-permission android:name="android.permission.INTERNET" />' "$MANIFEST"
-          fi
-          if ! grep -q 'android:scheme="fengmusic"' "$MANIFEST"; then
-            sed -i 's|</activity>|            <intent-filter>\n                <action android:name="android.intent.action.VIEW" />\n                <category android:name="android.intent.category.DEFAULT" />\n                <category android:name="android.intent.category.BROWSABLE" />\n                <data android:scheme="fengmusic" />\n            </intent-filter>\n        </activity>|' "$MANIFEST"
           fi
           if ! grep -q "networkSecurityConfig" "$MANIFEST"; then
             sed -i 's|<application |<application android:networkSecurityConfig="@xml/network_security_config" |' "$MANIFEST"
@@ -151,10 +158,12 @@ jobs:
           echo "package ${BUNDLE_ID};" > "$WIDGET_ACT"
           cat native/android/FengMusicWidgetProvider.java >> "$WIDGET_ACT"
 
-          # 4.5 Write FengMediaKeepAliveService.java (MediaSession + Notification.MediaStyle Foreground Service)
-          KEEPALIVE_ACT="android/app/src/main/java/${PKG_PATH}/FengMediaKeepAliveService.java"
-          echo "package ${BUNDLE_ID};" > "$KEEPALIVE_ACT"
-          cat native/android/FengMediaKeepAliveService.java >> "$KEEPALIVE_ACT"
+          # 4.5 Keep the service, player and queue in the selected app package.
+          for source in native/android/FengMediaKeepAliveService.java native/android/FengPlaybackEngine.java native/android/FengPlaybackQueue.java; do
+            target="android/app/src/main/java/${PKG_PATH}/${source##*/}"
+            echo "package ${BUNDLE_ID};" > "$target"
+            cat "$source" >> "$target"
+          done
 
           # 5. Write Android Widget Resources (1-to-1 iOS Liquid Glass Layout, Pill, Progress Bar & Capsule Dock)
           mkdir -p android/app/src/main/res/layout android/app/src/main/res/drawable android/app/src/main/res/xml
@@ -544,55 +553,55 @@ jobs:
           cd android
           chmod +x gradlew
           ./gradlew assembleRelease
+          node ../scripts/stamp-android.mjs --check-output
 
       - name: Upload Android APK
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: FENG_MUSIC_Android_APK
           path: android/app/build/outputs/apk/release/app-release.apk
 
   build-ios:
     runs-on: macos-latest
+    timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
         with:
-          node-version: 20
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+
+      - name: Resolve version and install identity
+        env:
+          COEXIST: ${{ inputs.coexist }}
+          INPUT_BUNDLE_ID: ${{ inputs.bundle_id }}
+          INPUT_APP_GROUP: ${{ inputs.app_group_id }}
+        run: node scripts/release.mjs --variant public
 
       - name: Prepare Web Assets & Capacitor iOS
-        env:
-          BUNDLE_ID: ${{ inputs.bundle_id || 'com.feng.music' }}
         run: |
-          if [ -f "scripts/build-radio.mjs" ] && [ -d "src" ]; then
-            node scripts/build-radio.mjs --variant public --out radio.html
-          fi
+          node scripts/build-radio.mjs --variant public --check
+          npm ci --ignore-scripts --no-audit --no-fund
           mkdir -p www
           cp radio.html www/index.html
           cp icon-512.png www/icon-512.png
-          sed -i '' 's|"/icon-512.png"|"./icon-512.png"|g' www/index.html
           node -e '
             const fs = require("fs");
             const cfg = {
-              appId: process.env.BUNDLE_ID || "com.feng.music",
-              appName: "FENG MUSIC",
+              appId: process.env.BUNDLE_ID,
+              appName: process.env.APP_NAME,
               webDir: "www",
-              bundledWebRuntime: false,
               plugins: { CapacitorHttp: { enabled: true } }
             };
             fs.writeFileSync("capacitor.config.json", JSON.stringify(cfg, null, 2));
           '
-          npm init -y
-          npm install --no-audit --no-fund @capacitor/core@6.1.2 @capacitor/cli@6.1.2 @capacitor/ios@6.1.2 @capacitor/filesystem@6.0.1
-          npm install -D --no-audit --no-fund tailwindcss@3.4.14
           printf '@tailwind base;\n@tailwind components;\n@tailwind utilities;\n' > tailwind.input.css
           npx tailwindcss -i tailwind.input.css -o www/app.css --content ./www/index.html --minify
           node -e 'const fs=require("fs"); let h=fs.readFileSync("www/index.html","utf8"); h=h.replace(/<!-- TAILWIND_CDN_TAG -->[\s\S]*?<!-- \/TAILWIND_CDN_TAG -->/, "<link rel=\"stylesheet\" href=\"./app.css\" />"); fs.writeFileSync("www/index.html",h,"utf8");'
           npx cap add ios
 
       - name: Configure iOS Files App Sharing & Background Audio
-        env:
-          APP_GROUP: ${{ inputs.app_group_id || 'group.78G3Q25PQG.1iKc' }}
-          BUNDLE_ID: ${{ inputs.bundle_id || 'com.feng.music' }}
         run: |
           PLIST="ios/App/App/Info.plist"
           /usr/libexec/PlistBuddy -c "Add :UIFileSharingEnabled bool true" "$PLIST" || /usr/libexec/PlistBuddy -c "Set :UIFileSharingEnabled true" "$PLIST"
@@ -604,20 +613,16 @@ jobs:
           /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:0 dict" "$PLIST" || true
           /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:0:CFBundleURLName string ${BUNDLE_ID}.url" "$PLIST" || true
           /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:0:CFBundleURLSchemes array" "$PLIST" || true
-          /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:0:CFBundleURLSchemes:0 string fengmusic" "$PLIST" || true
+          /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:0:CFBundleURLSchemes:0 string $URL_SCHEME" "$PLIST"
+          /usr/libexec/PlistBuddy -c "Add :FengURLScheme string $URL_SCHEME" "$PLIST"
           /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity dict" "$PLIST" || true
+          /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity:NSAllowsLocalNetworking bool true" "$PLIST" || /usr/libexec/PlistBuddy -c "Set :NSAppTransportSecurity:NSAllowsLocalNetworking true" "$PLIST"
           /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity:NSAllowsArbitraryLoadsForMedia bool true" "$PLIST" || /usr/libexec/PlistBuddy -c "Set :NSAppTransportSecurity:NSAllowsArbitraryLoadsForMedia true" "$PLIST"
-          /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity:NSExceptionDomains dict" "$PLIST" || true
-          /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity:NSExceptionDomains:kugou.com dict" "$PLIST" || true
-          /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity:NSExceptionDomains:kugou.com:NSIncludesSubdomains bool true" "$PLIST" || /usr/libexec/PlistBuddy -c "Set :NSAppTransportSecurity:NSExceptionDomains:kugou.com:NSIncludesSubdomains true" "$PLIST"
-          /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity:NSExceptionDomains:kugou.com:NSExceptionAllowsInsecureHTTPLoads bool true" "$PLIST" || /usr/libexec/PlistBuddy -c "Set :NSAppTransportSecurity:NSExceptionDomains:kugou.com:NSExceptionAllowsInsecureHTTPLoads true" "$PLIST"
 
       - name: Stamp Build Version
-        env:
-          BUILD_NUM: ${{ github.run_number }}
         run: |
           PLIST="ios/App/App/Info.plist"
-          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString 1.0.0" "$PLIST" || /usr/libexec/PlistBuddy -c "Add :CFBundleShortVersionString string 1.0.0" "$PLIST"
+          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString ${APP_VERSION}" "$PLIST" || /usr/libexec/PlistBuddy -c "Add :CFBundleShortVersionString string ${APP_VERSION}" "$PLIST"
           /usr/libexec/PlistBuddy -c "Set :CFBundleVersion ${BUILD_NUM}" "$PLIST" || /usr/libexec/PlistBuddy -c "Add :CFBundleVersion string ${BUILD_NUM}" "$PLIST"
 
       - name: Enable Native iOS AVPlayer, Lock Screen Controls, UITabBar Liquid Glass Dock & Security-Scoped Bookmarks
@@ -652,12 +657,7 @@ jobs:
           EOF
 
       - name: Add iOS Home Screen Widget Extension (WidgetKit + iOS 17 Interactive Controls)
-        env:
-          BUNDLE_ID: ${{ inputs.bundle_id || 'com.feng.music' }}
-          APP_GROUP: ${{ inputs.app_group_id || 'group.78G3Q25PQG.1iKc' }}
-          BUILD_NUM: ${{ github.run_number }}
         run: |
-          WIDGET_BUNDLE_ID="${BUNDLE_ID}.widget"
 
           mkdir -p ios/App/FengWidgetExtension
           sips -s format png -z 320 320 icon-512.png --out ios/App/FengWidgetExtension/widget-icon.png
@@ -696,7 +696,7 @@ jobs:
             <key>CFBundleDevelopmentRegion</key>
             <string>zh_CN</string>
             <key>CFBundleDisplayName</key>
-            <string>FENG MUSIC</string>
+            <string>${APP_NAME}</string>
             <key>CFBundleExecutable</key>
             <string>\$(EXECUTABLE_NAME)</string>
             <key>CFBundleIdentifier</key>
@@ -708,9 +708,11 @@ jobs:
             <key>CFBundlePackageType</key>
             <string>XPC!</string>
             <key>CFBundleShortVersionString</key>
-            <string>1.0.0</string>
+            <string>${APP_VERSION}</string>
             <key>CFBundleVersion</key>
             <string>${BUILD_NUM}</string>
+            <key>FengURLScheme</key>
+            <string>${URL_SCHEME}</string>
             <key>FengAppGroup</key>
             <string>${APP_GROUP}</string>
             <key>NSExtension</key>
@@ -727,10 +729,7 @@ jobs:
           cp native/ios/FengWidget.swift ios/App/FengWidgetExtension/FengWidget.swift
 
       - name: Register FengWidgetExtension Target in Xcode
-        env:
-          BUNDLE_ID: ${{ inputs.bundle_id || 'com.feng.music' }}
         run: |
-          WIDGET_BUNDLE_ID="${BUNDLE_ID}.widget"
           gem list -i xcodeproj || sudo gem install xcodeproj --no-document || gem install --user-install xcodeproj --no-document
 
           cat << 'EOF' > add_widget_target.rb
@@ -738,8 +737,8 @@ jobs:
 
           project_path = 'ios/App/App.xcodeproj'
           project = Xcodeproj::Project.open(project_path)
-          bundle_id = ENV['BUNDLE_ID'] || 'com.feng.music'
-          widget_bundle_id = ENV['WIDGET_BUNDLE_ID'] || "#{bundle_id}.widget"
+          bundle_id = ENV.fetch('BUNDLE_ID')
+          widget_bundle_id = ENV.fetch('WIDGET_BUNDLE_ID')
 
           app_target = project.targets.find { |t| t.name == 'App' }
           raise 'App target not found' unless app_target
@@ -747,6 +746,8 @@ jobs:
           app_group = project.main_group.find_subpath('App', true)
           app_ent_ref = app_group.files.find { |f| f.path == 'App.entitlements' } || app_group.new_file('App.entitlements')
           app_target.build_configurations.each do |config|
+            config.build_settings['MARKETING_VERSION'] = ENV.fetch('APP_VERSION')
+            config.build_settings['CURRENT_PROJECT_VERSION'] = ENV.fetch('BUILD_NUM')
             config.build_settings['PRODUCT_BUNDLE_IDENTIFIER'] = bundle_id
             config.build_settings['CODE_SIGN_ENTITLEMENTS'] = 'App/App.entitlements'
           end
@@ -771,6 +772,8 @@ jobs:
             config.build_settings['PRODUCT_NAME'] = '$(TARGET_NAME)'
             config.build_settings['WRAPPER_EXTENSION'] = 'appex'
             config.build_settings['PRODUCT_BUNDLE_PACKAGE_TYPE'] = 'XPC!'
+            config.build_settings['MARKETING_VERSION'] = ENV.fetch('APP_VERSION')
+            config.build_settings['CURRENT_PROJECT_VERSION'] = ENV.fetch('BUILD_NUM')
             config.build_settings['PRODUCT_BUNDLE_IDENTIFIER'] = widget_bundle_id
             config.build_settings['INFOPLIST_FILE'] = 'FengWidgetExtension/Info.plist'
             config.build_settings['CODE_SIGN_ENTITLEMENTS'] = 'FengWidgetExtension/FengWidgetExtension.entitlements'
@@ -799,7 +802,7 @@ jobs:
           puts "Successfully added FengWidgetExtension (#{widget_bundle_id}) to #{project_path}"
           EOF
 
-          BUNDLE_ID="$BUNDLE_ID" WIDGET_BUNDLE_ID="$WIDGET_BUNDLE_ID" ruby add_widget_target.rb
+          ruby add_widget_target.rb
 
       - name: Build Unsigned iOS IPA
         run: |
@@ -819,13 +822,22 @@ jobs:
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGNING_ALLOWED=NO \
             clean build | tee xcodebuild.log
+          APP=build/Build/Products/Release-iphoneos/App.app
+          for PLIST in "$APP/Info.plist" "$APP/PlugIns/FengWidgetExtension.appex/Info.plist"; do
+            test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$PLIST")" = "$APP_VERSION"
+            test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$PLIST")" = "$BUILD_NUM"
+            test "$(/usr/libexec/PlistBuddy -c 'Print :FengAppGroup' "$PLIST")" = "$APP_GROUP"
+            test "$(/usr/libexec/PlistBuddy -c 'Print :FengURLScheme' "$PLIST")" = "$URL_SCHEME"
+          done
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist")" = "$BUNDLE_ID"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/PlugIns/FengWidgetExtension.appex/Info.plist")" = "$WIDGET_BUNDLE_ID"
           mkdir -p Payload
           cp -r build/Build/Products/Release-iphoneos/App.app Payload/
           ls -la Payload/App.app/PlugIns/ || true
           zip -qr FENG_MUSIC_iOS.ipa Payload
 
       - name: Upload iOS IPA
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: FENG_MUSIC_iOS_IPA
           path: FENG_MUSIC_iOS.ipa
