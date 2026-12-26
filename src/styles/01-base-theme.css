@@ -769,7 +769,7 @@
       transform: scale(0.95);
     }
 
-    /* The resting tab remains clean neutral glass. Lift a crystal magnifying droplet with internal curved-edge chromatic dispersion while sliding. */
+    /* The resting tab remains clean neutral glass. Lift a crystal-clear translucent glass pill while sliding. */
     .glass-selector {
       position: relative;
       isolation: isolate;
@@ -787,112 +787,40 @@
     }
     .glass-selector-lens {
       position: absolute;
-      z-index: 4;
+      z-index: 2;
       border-radius: 999px;
       pointer-events: none;
       opacity: 0;
       will-change: transform, width, opacity;
     }
-    /* Scheme A — Micro-Prism Fresnel droplet: 90% crystal-clear center + razor dark TIR meniscus + tight 4-shoulder micro-prism dispersion (zero outer halo) */
+    /* Pure crystal-clear liquid glass droplet (zero chromatic dispersion or outer halo) */
     .glass-selector-lens::before {
       content: '';
       position: absolute;
       inset: 0;
       border-radius: inherit;
       background:
-        /* Top & bottom razor-thin Total Internal Reflection dark meniscus */
-        radial-gradient(56% 10% at 50% 0.6%, rgba(4, 7, 14, 0.88) 0%, rgba(4, 7, 14, 0.36) 48%, transparent 100%),
-        radial-gradient(56% 10% at 50% 99.4%, rgba(4, 7, 14, 0.86) 0%, rgba(4, 7, 14, 0.34) 48%, transparent 100%),
-        /* 4 tight corner-shoulder micro-prisms clinging right along the outer curvature bend */
-        radial-gradient(12% 10% at 21% 2.5%, rgba(251, 146, 60, 0.44) 0%, rgba(52, 211, 153, 0.34) 45%, rgba(56, 189, 248, 0.18) 72%, transparent 100%),
-        radial-gradient(12% 10% at 79% 2.5%, rgba(251, 113, 133, 0.42) 0%, rgba(74, 222, 128, 0.32) 45%, rgba(56, 189, 248, 0.18) 72%, transparent 100%),
-        radial-gradient(12% 10% at 21% 97.5%, rgba(52, 211, 153, 0.40) 0%, rgba(56, 189, 248, 0.32) 46%, rgba(192, 132, 252, 0.16) 74%, transparent 100%),
-        radial-gradient(12% 10% at 79% 97.5%, rgba(244, 114, 182, 0.40) 0%, rgba(251, 146, 60, 0.28) 46%, rgba(52, 211, 153, 0.20) 74%, transparent 100%),
-        /* Razor-thin vertical specular dome preserving a pure crystal center */
-        linear-gradient(180deg, rgba(255, 255, 255, 0.18) 0%, rgba(255, 255, 255, 0.02) 12%, transparent 28%, transparent 76%, rgba(255, 255, 255, 0.02) 90%, rgba(255, 255, 255, 0.14) 100%);
+        linear-gradient(
+          155deg,
+          rgba(255, 255, 255, 0.34) 0%,
+          rgba(255, 255, 255, 0.08) 46%,
+          rgba(255, 255, 255, 0.18) 100%
+        );
       box-shadow:
-        inset 0 0.85px 0.55px rgba(255, 255, 255, 0.94),
-        inset 0 -0.85px 0.55px rgba(255, 255, 255, 0.78),
-        inset 0 2.2px 1.4px rgba(3, 6, 14, 0.58),
-        inset 0 -2.2px 1.4px rgba(3, 6, 14, 0.54),
-        inset 1.3px 0 1.0px rgba(56, 232, 255, 0.70),
-        inset -1.3px 0 1.0px rgba(56, 189, 248, 0.72),
-        inset 2.4px 0 1.5px rgba(232, 121, 249, 0.30),
-        inset -2.4px 0 1.5px rgba(251, 146, 60, 0.28),
-        0 0 0 0.55px rgba(255, 255, 255, 0.36),
-        0 8px 20px rgba(0, 0, 0, 0.30);
-      -webkit-backdrop-filter: blur(0.5px) saturate(160%) contrast(1.05) brightness(1.06);
-      backdrop-filter: blur(0.5px) saturate(160%) contrast(1.05) brightness(1.06);
-      transition: transform .18s cubic-bezier(.22,1.5,.36,1);
-    }
-    /* Hairline 1.1px asymmetric optical spectral edge strictly clipped inside the lens boundary */
-    .glass-selector-lens::after {
-      content: '';
-      position: absolute;
-      inset: 0;
-      border-radius: inherit;
-      padding: 1.1px;
-      pointer-events: none;
-      background: conic-gradient(
-        from 0deg at 50% 50%,
-        rgba(255, 255, 255, 0.62) 0deg,
-        rgba(12, 18, 28, 0.55) 14deg,
-        rgba(251, 146, 60, 0.85) 34deg,
-        rgba(52, 211, 153, 0.86) 52deg,
-        rgba(56, 224, 255, 0.92) 72deg,
-        rgba(255, 255, 255, 0.88) 90deg,
-        rgba(244, 114, 182, 0.84) 114deg,
-        rgba(251, 146, 60, 0.72) 136deg,
-        rgba(12, 18, 28, 0.55) 164deg,
-        rgba(255, 255, 255, 0.58) 180deg,
-        rgba(12, 18, 28, 0.55) 196deg,
-        rgba(52, 211, 153, 0.84) 222deg,
-        rgba(56, 224, 255, 0.92) 248deg,
-        rgba(255, 255, 255, 0.88) 270deg,
-        rgba(192, 132, 252, 0.82) 296deg,
-        rgba(251, 146, 60, 0.74) 326deg,
-        rgba(12, 18, 28, 0.55) 346deg,
-        rgba(255, 255, 255, 0.62) 360deg
-      );
-      -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-      -webkit-mask-composite: xor;
-      mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-      mask-composite: exclude;
-      opacity: 0.94;
-      transition: transform .18s cubic-bezier(.22,1.5,.36,1);
-    }
-    /* Secondary 0.8px inner caustic filament hugging the left/right curved bevels */
-    .glass-selector-lens-inner {
-      position: absolute;
-      inset: 1.6px;
-      border-radius: inherit;
-      padding: 0.8px;
-      pointer-events: none;
-      background: linear-gradient(
-        90deg,
-        rgba(186, 245, 255, 0.68) 0%,
-        rgba(52, 211, 153, 0.24) 8%,
-        transparent 18%,
-        transparent 82%,
-        rgba(244, 114, 182, 0.26) 92%,
-        rgba(224, 242, 254, 0.70) 100%
-      );
-      -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-      -webkit-mask-composite: xor;
-      mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-      mask-composite: exclude;
+        inset 0 1px 1px rgba(255, 255, 255, 0.85),
+        inset 0 -1px 1px rgba(255, 255, 255, 0.38),
+        0 4px 14px rgba(0, 0, 0, 0.22),
+        0 0 0 0.6px rgba(255, 255, 255, 0.28);
+      -webkit-backdrop-filter: saturate(175%) blur(6px);
+      backdrop-filter: saturate(175%) blur(6px);
       transition: transform .18s cubic-bezier(.22,1.5,.36,1);
     }
     .glass-selector.is-tracking .glass-selector-lens {
       opacity: 1;
       transition: none;
     }
-    .glass-selector.is-tracking .glass-selector-lens::before,
-    .glass-selector.is-tracking .glass-selector-lens::after,
-    .glass-selector.is-tracking .glass-selector-lens-inner { transform: scale(1.08,1.36); }
-    #bottom-tab-dock-pill.is-tracking .glass-selector-lens::before,
-    #bottom-tab-dock-pill.is-tracking .glass-selector-lens::after,
-    #bottom-tab-dock-pill.is-tracking .glass-selector-lens-inner { transform: scale(1.12,1.30); }
+    .glass-selector.is-tracking .glass-selector-lens::before { transform: scale(1.08,1.36); }
+    #bottom-tab-dock-pill.is-tracking .glass-selector-lens::before { transform: scale(1.12,1.26); }
     .glass-selector.is-settling .glass-selector-lens {
       opacity: 0;
       transition: transform .22s cubic-bezier(.22,1.28,.36,1), width .22s cubic-bezier(.22,1.28,.36,1), height .22s cubic-bezier(.22,1.28,.36,1), opacity .14s .06s;
@@ -911,7 +839,7 @@
       text-shadow: 0 1px 4px rgba(0,0,0,.6);
       transform: scale(1.07);
     }
-    /* Sky-Blue Sweep & Optical Lens Magnification + micro RGB rim chromatic split as the droplet edge crosses icons */
+    /* Sky-Blue Sweep & gentle glass magnification as the clear pill passes over icons */
     .glass-selector.glass-sky-sweep.is-tracking > button,
     html #bottom-tab-dock #bottom-tab-dock-pill.is-tracking > .dock-nav-btn {
       color: rgb(var(--glass-icon-rgb, 255, 255, 255)) !important;
@@ -922,10 +850,8 @@
     html #bottom-tab-dock #bottom-tab-dock-pill.is-tracking > .dock-nav-btn svg {
       color: rgb(var(--glass-icon-rgb, 255, 255, 255)) !important;
       filter:
-        drop-shadow(calc(var(--glass-rim, 0) * -0.85px) 0 0 rgba(56, 232, 255, calc(var(--glass-rim, 0) * 0.62)))
-        drop-shadow(calc(var(--glass-rim, 0) * 0.85px) 0 0 rgba(244, 114, 182, calc(var(--glass-rim, 0) * 0.52)))
-        drop-shadow(0 1px 2px rgba(2, 12, 27, 0.40))
-        drop-shadow(0 0 calc(var(--glass-hit, 0) * 6px) rgba(56, 189, 248, calc(var(--glass-hit, 0) * 0.48))) !important;
+        drop-shadow(0 1px 2px rgba(2, 12, 27, 0.36))
+        drop-shadow(0 0 calc(var(--glass-hit, 0) * 6px) rgba(56, 189, 248, calc(var(--glass-hit, 0) * 0.44))) !important;
       transition: none !important;
     }
     .glass-selector.glass-sky-sweep.is-tracking > button span,
@@ -936,80 +862,14 @@
     .glass-selector.glass-sky-sweep.is-tracking > button.glass-preview,
     html #bottom-tab-dock #bottom-tab-dock-pill.is-tracking > .dock-nav-btn.glass-preview {
       color: rgb(var(--glass-icon-rgb, 56, 189, 248)) !important;
-      text-shadow: 0 1px 3px rgba(2, 12, 27, 0.42), 0 0 8px rgba(56, 189, 248, 0.32) !important;
+      text-shadow: 0 1px 3px rgba(2, 12, 27, 0.42), 0 0 8px rgba(56, 189, 248, 0.30) !important;
     }
     @media (orientation: landscape) and (max-height: 520px) {
       #bottom-tab-dock-pill.glass-selector { touch-action: none; }
-      #bottom-tab-dock-pill.is-tracking .glass-selector-lens::before,
-      #bottom-tab-dock-pill.is-tracking .glass-selector-lens::after,
-      #bottom-tab-dock-pill.is-tracking .glass-selector-lens-inner { transform: scale(1.36,1.16); }
-      #bottom-tab-dock-pill .glass-selector-lens::before {
-        background:
-          radial-gradient(10% 56% at 0.6% 50%, rgba(4, 7, 14, 0.88) 0%, rgba(4, 7, 14, 0.36) 48%, transparent 100%),
-          radial-gradient(10% 56% at 99.4% 50%, rgba(4, 7, 14, 0.86) 0%, rgba(4, 7, 14, 0.34) 48%, transparent 100%),
-          radial-gradient(10% 12% at 2.5% 21%, rgba(251, 146, 60, 0.44) 0%, rgba(52, 211, 153, 0.34) 45%, rgba(56, 189, 248, 0.18) 72%, transparent 100%),
-          radial-gradient(10% 12% at 2.5% 79%, rgba(251, 113, 133, 0.42) 0%, rgba(74, 222, 128, 0.32) 45%, rgba(56, 189, 248, 0.18) 72%, transparent 100%),
-          radial-gradient(10% 12% at 97.5% 21%, rgba(52, 211, 153, 0.40) 0%, rgba(56, 189, 248, 0.32) 46%, rgba(192, 132, 252, 0.16) 74%, transparent 100%),
-          radial-gradient(10% 12% at 97.5% 79%, rgba(244, 114, 182, 0.40) 0%, rgba(251, 146, 60, 0.28) 46%, rgba(52, 211, 153, 0.20) 74%, transparent 100%),
-          linear-gradient(90deg, rgba(255, 255, 255, 0.18) 0%, rgba(255, 255, 255, 0.02) 12%, transparent 28%, transparent 76%, rgba(255, 255, 255, 0.02) 90%, rgba(255, 255, 255, 0.14) 100%);
-        box-shadow:
-          inset 0.85px 0 0.55px rgba(255, 255, 255, 0.94),
-          inset -0.85px 0 0.55px rgba(255, 255, 255, 0.78),
-          inset 2.2px 0 1.4px rgba(3, 6, 14, 0.58),
-          inset -2.2px 0 1.4px rgba(3, 6, 14, 0.54),
-          inset 0 1.3px 1.0px rgba(56, 232, 255, 0.70),
-          inset 0 -1.3px 1.0px rgba(56, 189, 248, 0.72),
-          inset 0 2.4px 1.5px rgba(232, 121, 249, 0.30),
-          inset 0 -2.4px 1.5px rgba(251, 146, 60, 0.28),
-          0 0 0 0.55px rgba(255, 255, 255, 0.36),
-          0 8px 20px rgba(0, 0, 0, 0.32);
-      }
-      #bottom-tab-dock-pill .glass-selector-lens::after {
-        background: conic-gradient(
-          from 90deg at 50% 50%,
-          rgba(255, 255, 255, 0.62) 0deg,
-          rgba(12, 18, 28, 0.55) 14deg,
-          rgba(251, 146, 60, 0.85) 34deg,
-          rgba(52, 211, 153, 0.86) 52deg,
-          rgba(56, 224, 255, 0.92) 72deg,
-          rgba(255, 255, 255, 0.88) 90deg,
-          rgba(244, 114, 182, 0.84) 114deg,
-          rgba(251, 146, 60, 0.72) 136deg,
-          rgba(12, 18, 28, 0.55) 164deg,
-          rgba(255, 255, 255, 0.58) 180deg,
-          rgba(12, 18, 28, 0.55) 196deg,
-          rgba(52, 211, 153, 0.84) 222deg,
-          rgba(56, 224, 255, 0.92) 248deg,
-          rgba(255, 255, 255, 0.88) 270deg,
-          rgba(192, 132, 252, 0.82) 296deg,
-          rgba(251, 146, 60, 0.74) 326deg,
-          rgba(12, 18, 28, 0.55) 346deg,
-          rgba(255, 255, 255, 0.62) 360deg
-        );
-      }
-      #bottom-tab-dock-pill .glass-selector-lens-inner {
-        background: linear-gradient(
-          180deg,
-          rgba(186, 245, 255, 0.68) 0%,
-          rgba(52, 211, 153, 0.24) 8%,
-          transparent 18%,
-          transparent 82%,
-          rgba(244, 114, 182, 0.26) 92%,
-          rgba(224, 242, 254, 0.70) 100%
-        );
-      }
-      html #bottom-tab-dock #bottom-tab-dock-pill.is-tracking > .dock-nav-btn svg {
-        filter:
-          drop-shadow(0 calc(var(--glass-rim, 0) * -0.85px) 0 rgba(56, 232, 255, calc(var(--glass-rim, 0) * 0.62)))
-          drop-shadow(0 calc(var(--glass-rim, 0) * 0.85px) 0 rgba(244, 114, 182, calc(var(--glass-rim, 0) * 0.52)))
-          drop-shadow(0 1px 2px rgba(2, 12, 27, 0.40))
-          drop-shadow(0 0 calc(var(--glass-hit, 0) * 6px) rgba(56, 189, 248, calc(var(--glass-hit, 0) * 0.48))) !important;
-      }
+      #bottom-tab-dock-pill.is-tracking .glass-selector-lens::before { transform: scale(1.36,1.14); }
     }
     @media (prefers-reduced-motion: reduce) {
       .glass-selector .glass-selector-lens::before,
-      .glass-selector .glass-selector-lens::after,
-      .glass-selector .glass-selector-lens-inner,
       .glass-selector.is-settling .glass-selector-lens {
         transition: none;
       }

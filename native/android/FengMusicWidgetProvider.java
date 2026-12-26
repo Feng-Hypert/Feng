@@ -16,6 +16,8 @@ import android.graphics.Paint;
 import android.graphics.RadialGradient;
 import android.graphics.RectF;
 import android.graphics.Shader;
+import android.os.Build;
+import android.os.PowerManager;
 import android.view.View;
 import android.widget.RemoteViews;
 
@@ -29,9 +31,26 @@ public class FengWidgetProvider extends AppWidgetProvider {
     static final Object COVER_FILE_LOCK = new Object();
     private static volatile Bitmap cachedVinylBitmap = null;
     private static volatile String cachedVinylKey = "";
+    private static volatile boolean hasFullRender = false;
+    private static volatile boolean skippedWhileScreenOff = false;
 
     public static void invalidateCoverCache() {
         cachedVinylKey = "";
+    }
+
+    private static boolean isScreenInteractive(Context context) {
+        try {
+            PowerManager pm = (PowerManager) context.getSystemService(Context.POWER_SERVICE);
+            if (pm == null) return true;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT_WATCH) {
+                return pm.isInteractive();
+            }
+            @SuppressWarnings("deprecation")
+            boolean on = pm.isScreenOn();
+            return on;
+        } catch (Throwable ignored) {
+            return true;
+        }
     }
 
     public static void refreshAll(Context context) {
@@ -41,14 +60,50 @@ public class FengWidgetProvider extends AppWidgetProvider {
         int[] ids = mgr.getAppWidgetIds(cn);
         if (ids == null || ids.length == 0) return;
         RemoteViews views = buildViews(context);
+        hasFullRender = true;
+        skippedWhileScreenOff = false;
         for (int id : ids) {
             mgr.updateAppWidget(id, views);
         }
     }
 
+    /**
+     * Ultra-lightweight (<1 KB Binder IPC) 1-second progress & elapsed time partial update.
+     * Avoids re-sending the cover bitmap and skips IPC entirely while the screen is off.
+     */
+    public static void refreshProgressOnly(Context context, double elapsedSec, double durationSec) {
+        if (context == null || durationSec <= 1.0) return;
+        if (!isScreenInteractive(context)) {
+            skippedWhileScreenOff = true;
+            return;
+        }
+        AppWidgetManager mgr = AppWidgetManager.getInstance(context);
+        ComponentName cn = new ComponentName(context, FengWidgetProvider.class);
+        int[] ids = mgr.getAppWidgetIds(cn);
+        if (ids == null || ids.length == 0) return;
+        if (!hasFullRender || skippedWhileScreenOff) {
+            refreshAll(context);
+            return;
+        }
+        float safeElapsed = (float) Math.max(0.0, Math.min(durationSec, elapsedSec));
+        float safeDuration = (float) durationSec;
+        int pct = Math.max(0, Math.min(1000, Math.round((safeElapsed / safeDuration) * 1000f)));
+        int eSec = Math.max(0, (int) Math.floor(safeElapsed));
+        int dSec = Math.max(0, Math.round(safeDuration));
+        RemoteViews partial = new RemoteViews(context.getPackageName(), R.layout.feng_widget);
+        partial.setProgressBar(R.id.widget_progress, 1000, pct, false);
+        partial.setTextViewText(R.id.widget_time_elapsed, String.format(java.util.Locale.US, "%d:%02d", eSec / 60, eSec % 60));
+        partial.setTextViewText(R.id.widget_time_total, String.format(java.util.Locale.US, "%d:%02d", dSec / 60, dSec % 60));
+        partial.setViewVisibility(R.id.widget_progress_row, View.VISIBLE);
+        partial.setViewVisibility(R.id.widget_idle_line, View.GONE);
+        mgr.partiallyUpdateAppWidget(ids, partial);
+    }
+
     @Override
     public void onUpdate(Context context, AppWidgetManager appWidgetManager, int[] appWidgetIds) {
         RemoteViews views = buildViews(context);
+        hasFullRender = true;
+        skippedWhileScreenOff = false;
         for (int appWidgetId : appWidgetIds) {
             appWidgetManager.updateAppWidget(appWidgetId, views);
         }
@@ -117,7 +172,7 @@ public class FengWidgetProvider extends AppWidgetProvider {
         if (hasLive && duration > 1f) {
             int pct = Math.max(0, Math.min(1000, Math.round((elapsed / duration) * 1000f)));
             views.setProgressBar(R.id.widget_progress, 1000, pct, false);
-            int eSec = Math.max(0, Math.round(elapsed));
+            int eSec = Math.max(0, (int) Math.floor(elapsed));
             int dSec = Math.max(0, Math.round(duration));
             views.setTextViewText(R.id.widget_time_elapsed, String.format(java.util.Locale.US, "%d:%02d", eSec / 60, eSec % 60));
             views.setTextViewText(R.id.widget_time_total, String.format(java.util.Locale.US, "%d:%02d", dSec / 60, dSec % 60));

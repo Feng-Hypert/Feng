@@ -813,9 +813,28 @@ final class FengPlaybackEngine extends android.content.ContextWrapper {
     }
 
     private int widgetPositionBucket = -1;
+    private int widgetSecondBucket = -1;
+
+    private void syncWidgetProgressTick(double curSec, double durSec) {
+        if (durSec <= 1.0) return;
+        int secBucket = Math.max(0, (int) Math.floor(curSec));
+        if (secBucket != widgetSecondBucket) {
+            widgetSecondBucket = secBucket;
+            // Persist elapsed every 5s so launcher onUpdate stays fresh without 1Hz SharedPreferences churn
+            if (secBucket % 5 == 0) {
+                getSharedPreferences(MainActivity.WIDGET_PREF_NAME, MODE_PRIVATE)
+                    .edit()
+                    .putFloat("w_elapsed", (float) Math.max(0.0, curSec))
+                    .putFloat("w_duration", (float) Math.max(0.0, durSec))
+                    .apply();
+            }
+            FengWidgetProvider.refreshProgressOnly(getApplicationContext(), curSec, durSec);
+        }
+    }
 
     private void startAudioTimeTicker() {
         widgetPositionBucket = -1;
+        widgetSecondBucket = -1;
         stopAudioTimeTicker();
         audioTimeTicker = new Runnable() {
             @Override
@@ -848,10 +867,9 @@ final class FengPlaybackEngine extends android.content.ContextWrapper {
                     if (widgetPositionBucket >= 0 && bucket != widgetPositionBucket) {
                         service.publish(true, nativeCurrentTitle, nativeCurrentArtist, nativeCurrentAlbum,
                             curSec, durSec, nativePlaybackRate, false);
-                        scheduleWidgetSync(nativeCurrentTitle, nativeCurrentArtist, nativeCurrentAlbum, true,
-                            curSec, durSec, false, null, nativeCurrentQuality);
                     }
                     widgetPositionBucket = bucket;
+                    syncWidgetProgressTick(curSec, durSec);
                     updateAndroidNativeLyricsForTime(curSec, false);
                     try {
                         JSONObject extra = new JSONObject();
@@ -1456,10 +1474,9 @@ final class FengPlaybackEngine extends android.content.ContextWrapper {
                         if (widgetPositionBucket >= 0 && bucket != widgetPositionBucket) {
                             service.publish(true, nativeCurrentTitle, nativeCurrentArtist, nativeCurrentAlbum,
                                 posSec, nativeCurrentDurationSec, nativePlaybackRate, false);
-                            scheduleWidgetSync(nativeCurrentTitle, nativeCurrentArtist, nativeCurrentAlbum, true,
-                                posSec, nativeCurrentDurationSec, false, null, nativeCurrentQuality);
                         }
                         widgetPositionBucket = bucket;
+                        syncWidgetProgressTick(posSec, nativeCurrentDurationSec);
                         updateAndroidNativeLyricsForTime(posSec, false);
                         try {
                             JSONObject extra = new JSONObject();
@@ -1849,6 +1866,7 @@ final class FengPlaybackEngine extends android.content.ContextWrapper {
     private String pendingWidgetCover = null;
 
     private void scheduleWidgetSync(String title, String artist, String album, boolean isPlaying, double elapsed, double duration, boolean newCover, String newCoverData, String qualityBadge) {
+        widgetSecondBucket = -1;
         final int revision = ++widgetRevision;
         final int generation = audioLoadGeneration;
         if (newCover) {
@@ -1978,6 +1996,14 @@ final class FengPlaybackEngine extends android.content.ContextWrapper {
                 }
                 double wElapsed = msg.optDouble("elapsed", 0.0);
                 double wDuration = msg.optDouble("duration", 0.0);
+                boolean progressOnly = msg.optBoolean("progressOnly", false);
+                if (progressOnly) {
+                    // When native playback is active, native's own 1s ticker drives partial progress updates directly.
+                    if (!nativeAudioActive) {
+                        syncWidgetProgressTick(wElapsed, wDuration);
+                    }
+                    return;
+                }
                 if (nativeAudioActive) {
                     if (!hasSession()) return;
                     if (!wTitle.isEmpty()) nativeCurrentTitle = wTitle;

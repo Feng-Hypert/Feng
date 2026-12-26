@@ -145,8 +145,9 @@
         }
       };
 
-      // §13 Android Home Screen Widget sync & command bridge (aligned with iOS widget, throttled to 10s progress buckets)
-      let lastAndroidWidgetSig = '';
+      // §13 Android Home Screen Widget sync & command bridge (full sync on track/state change; 1s partial progress updates)
+      let lastAndroidWidgetMetaSig = '';
+      let lastAndroidWidgetSecBucket = -1;
       let lastAndroidWidgetCoverKey = '';
       function syncAndroidWidgetState(force = false) {
         if (!hasAndroidFolderBridge() || androidPlaybackInitializing || isUnlistedAndroidSession()) return;
@@ -166,10 +167,13 @@
         const coverSig = cover ? `${cover.length}:${cover.slice(0, 48)}:${cover.slice(-32)}` : '';
         const coverKey = `${disp ? disp.id : ''}|${coverSig}`;
         const coverChanged = force || coverKey !== lastAndroidWidgetCoverKey;
-        const progressBucket = duration > 1 ? Math.floor(elapsed / 10) : 0;
-        const sig = `${disp ? disp.id : ''}|${title}|${artist}|${album}|${qualityBadge}|${isPlaying ? 1 : 0}|${coverSig}|${progressBucket}`;
-        if (!force && sig === lastAndroidWidgetSig) return;
-        lastAndroidWidgetSig = sig;
+        const hasDur = duration > 1 ? 1 : 0;
+        const metaSig = `${disp ? disp.id : ''}|${title}|${artist}|${album}|${qualityBadge}|${isPlaying ? 1 : 0}|${coverSig}|${hasDur}`;
+        const secBucket = duration > 1 ? Math.floor(elapsed) : 0;
+        const metaChanged = force || metaSig !== lastAndroidWidgetMetaSig;
+        if (!metaChanged && secBucket === lastAndroidWidgetSecBucket) return;
+        lastAndroidWidgetMetaSig = metaSig;
+        lastAndroidWidgetSecBucket = secBucket;
         if (coverChanged) lastAndroidWidgetCoverKey = coverKey;
         const payload = {
           action: 'widgetSync',
@@ -181,9 +185,10 @@
           isPlaying,
           elapsed,
           duration,
-          coverChanged
+          coverChanged: metaChanged && coverChanged,
+          progressOnly: !metaChanged
         };
-        if (coverChanged) payload.cover = cover;
+        if (metaChanged && coverChanged) payload.cover = cover;
         postFolderMessage(payload);
       }
 

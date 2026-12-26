@@ -742,7 +742,10 @@
           nativeAudioState.ended = false;
           nativeAudioState.currentTime = resumeTime || 0;
           nativeAudioState.lastTimeSyncPerf = performance.now();
-          nativeAudioState.duration = 0;
+          const initialDuration = Number.isFinite(Number(meta.duration)) && Number(meta.duration) > 0
+            ? Number(meta.duration)
+            : 0;
+          nativeAudioState.duration = initialDuration;
           const qBadge = typeof getTrackQualityBadge === 'function' ? getTrackQualityBadge(meta) : 'LOSSLESS';
           postNativeAudioMessage({
             action: 'load',
@@ -754,6 +757,7 @@
             album: meta.album || '',
             cover: meta.cover || '',
             qualityBadge: qBadge,
+            duration: initialDuration,
             autoPlay: Boolean(autoPlay),
             resumeTime: Number(resumeTime) || 0,
             rate: nativeAudioState.playbackRate || 1,

@@ -1115,6 +1115,7 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
     private var pipLyricsStorage: Any? = nil
     private var lastWidgetReloadAt: TimeInterval = 0
     private var lastWidgetReloadSig: String = ""
+    private var lastWidgetNextSig: String = ""
     private var pendingWidgetReloadWork: DispatchWorkItem? = nil
     private var pendingEndedWidgetSyncWork: DispatchWorkItem? = nil
     private var idleReleaseWork: DispatchWorkItem? = nil
@@ -2567,26 +2568,114 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
             if #available(iOS 14.0, *) {
                 WidgetCenter.shared.reloadTimelines(ofKind: "FengNowPlayingWidget")
             }
-            if isTrackChange {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
-                    if #available(iOS 14.0, *) {
-                        WidgetCenter.shared.reloadTimelines(ofKind: "FengNowPlayingWidget")
-                    }
-                }
-            }
-            DispatchQueue.main.asyncAfter(deadline: .now() + (isTrackChange ? 2.6 : 0.9)) {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
                 if bgTask != .invalid {
                     UIApplication.shared.endBackgroundTask(bgTask)
                     bgTask = .invalid
                 }
             }
         }
-        if isTrackChange {
+        // Fire immediately in background so track changes never miss bg task windows; coalesce rapid foreground bursts to preserve WidgetKit reload budget.
+        if isTrackChange && !isAppForeground {
+            pendingWidgetReloadWork = nil
             fireReload()
         } else {
             let work = DispatchWorkItem(block: fireReload)
             pendingWidgetReloadWork = work
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.14, execute: work)
+            DispatchQueue.main.asyncAfter(deadline: .now() + (isTrackChange ? 0.18 : 0.14), execute: work)
+        }
+    }
+
+    private func writeWidgetCoverImage(_ img: UIImage?, prefix: String, defaultsKey: String, fallbackName: String, defaults: UserDefaults, groupID: String) {
+        guard let containerURL = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: groupID) else { return }
+        let prevFile = defaults.string(forKey: defaultsKey)
+        if let img = img {
+            let maxDim: CGFloat = 300
+            let maxSide = max(img.size.width, img.size.height)
+            let scale = maxSide > maxDim ? (maxDim / maxSide) : 1.0
+            let targetSize = CGSize(
+                width: max(1, round(img.size.width * scale)),
+                height: max(1, round(img.size.height * scale))
+            )
+            let renderer = UIGraphicsImageRenderer(size: targetSize)
+            let resized = renderer.image { _ in
+                img.draw(in: CGRect(origin: .zero, size: targetSize))
+            }
+            if let data = resized.jpegData(compressionQuality: 0.78) {
+                let newName = "\(prefix)_\(Int(Date().timeIntervalSince1970 * 1000)).jpg"
+                let newURL = containerURL.appendingPathComponent(newName)
+                if (try? data.write(to: newURL, options: .atomic)) != nil {
+                    defaults.set(newName, forKey: defaultsKey)
+                    if let old = prevFile, old != newName {
+                        try? FileManager.default.removeItem(at: containerURL.appendingPathComponent(old))
+                    }
+                    try? data.write(to: containerURL.appendingPathComponent(fallbackName), options: .atomic)
+                }
+            }
+        } else {
+            defaults.removeObject(forKey: defaultsKey)
+            if let old = prevFile {
+                try? FileManager.default.removeItem(at: containerURL.appendingPathComponent(old))
+            }
+            try? FileManager.default.removeItem(at: containerURL.appendingPathComponent(fallbackName))
+        }
+    }
+
+    private func decodeCoverUIImage(from coverStr: String) -> UIImage? {
+        guard coverStr.hasPrefix("data:image"),
+              let comma = coverStr.firstIndex(of: ",") else { return nil }
+        let b64 = String(coverStr[coverStr.index(after: comma)...])
+        guard let data = Data(base64Encoded: b64, options: .ignoreUnknownCharacters) else { return nil }
+        return UIImage(data: data)
+    }
+
+    private func syncWidgetNextUpToAppGroup(reloadTimelineIfPlaying: Bool = true) {
+        let groupID = resolvedAppGroupID()
+        guard let defaults = UserDefaults(suiteName: groupID) else { return }
+        if let next = nextUpPayload,
+           let nextTid = next["trackId"] as? String, !nextTid.isEmpty,
+           let nextTitle = next["title"] as? String, !nextTitle.isEmpty {
+            let forTid = (next["forTrackId"] as? String) ?? ""
+            if forTid.isEmpty || currentTrackId.isEmpty || forTid == currentTrackId {
+                let nextArtist = (next["artist"] as? String) ?? ""
+                let nextAlbum = (next["album"] as? String) ?? ""
+                let nextQuality = (next["qualityBadge"] as? String) ?? "LOSSLESS"
+                let nextDur = max(0.0, (next["duration"] as? Double) ?? 0.0)
+                let boundForId = forTid.isEmpty ? currentTrackId : forTid
+                let nextSig = "\(boundForId)|\(nextTid)|\(nextTitle)|\(Int(nextDur.rounded()))"
+                defaults.set(boundForId, forKey: "widget_next_forTrackId")
+                defaults.set(nextTid, forKey: "widget_next_trackId")
+                defaults.set(nextTitle, forKey: "widget_next_title")
+                defaults.set(nextArtist, forKey: "widget_next_artist")
+                defaults.set(nextAlbum, forKey: "widget_next_album")
+                defaults.set(nextQuality.isEmpty ? "LOSSLESS" : nextQuality, forKey: "widget_next_qualityBadge")
+                defaults.set(nextDur, forKey: "widget_next_duration")
+                if nextSig != lastWidgetNextSig {
+                    let nextCoverImg = decodeCoverUIImage(from: (next["cover"] as? String) ?? "")
+                    writeWidgetCoverImage(nextCoverImg, prefix: "widget_next_cover", defaultsKey: "widget_next_cover_file", fallbackName: "widget_next_cover.jpg", defaults: defaults, groupID: groupID)
+                    lastWidgetNextSig = nextSig
+                    defaults.synchronize()
+                    let isPlayingNow = useEnginePlayer ? enginePlayer.isPlaying : ((player?.rate ?? 0) > 0)
+                    if reloadTimelineIfPlaying && isPlayingNow && currentDuration > 1.0 {
+                        triggerTargetedWidgetReloadNow(isTrackChange: false)
+                    }
+                } else {
+                    defaults.synchronize()
+                }
+                return
+            }
+        }
+        if !lastWidgetNextSig.isEmpty || defaults.string(forKey: "widget_next_title") != nil {
+            defaults.removeObject(forKey: "widget_next_forTrackId")
+            defaults.removeObject(forKey: "widget_next_trackId")
+            defaults.removeObject(forKey: "widget_next_title")
+            defaults.removeObject(forKey: "widget_next_artist")
+            defaults.removeObject(forKey: "widget_next_album")
+            defaults.removeObject(forKey: "widget_next_qualityBadge")
+            defaults.removeObject(forKey: "widget_next_duration")
+            writeWidgetCoverImage(nil, prefix: "widget_next_cover", defaultsKey: "widget_next_cover_file", fallbackName: "widget_next_cover.jpg", defaults: defaults, groupID: groupID)
+            lastWidgetNextSig = ""
+            defaults.synchronize()
         }
     }
 
@@ -2619,6 +2708,7 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
 
         lastWidgetSample = nowTs
         defaults.removeObject(forKey: "widget_unansweredAt")
+        defaults.set(currentTrackId, forKey: "widget_trackId")
         defaults.set(rateVal, forKey: "widget_rate")
         defaults.set(currentTitle, forKey: "widget_title")
         defaults.set(currentArtist, forKey: "widget_artist")
@@ -2636,42 +2726,12 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
             defaults.removeObject(forKey: "widget_expectedEndAt")
         }
 
-        if saveCover,
-           let containerURL = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: groupID) {
-            let prevFile = defaults.string(forKey: "widget_cover_file")
-            if let img = currentCoverImage {
-                let maxDim: CGFloat = 300
-                let maxSide = max(img.size.width, img.size.height)
-                let scale = maxSide > maxDim ? (maxDim / maxSide) : 1.0
-                let targetSize = CGSize(
-                    width: max(1, round(img.size.width * scale)),
-                    height: max(1, round(img.size.height * scale))
-                )
-                let renderer = UIGraphicsImageRenderer(size: targetSize)
-                let resized = renderer.image { _ in
-                    img.draw(in: CGRect(origin: .zero, size: targetSize))
-                }
-                if let data = resized.jpegData(compressionQuality: 0.78) {
-                    let newName = "widget_cover_\(Int(Date().timeIntervalSince1970 * 1000)).jpg"
-                    let newURL = containerURL.appendingPathComponent(newName)
-                    if (try? data.write(to: newURL, options: .atomic)) != nil {
-                        defaults.set(newName, forKey: "widget_cover_file")
-                        if let old = prevFile, old != newName {
-                            try? FileManager.default.removeItem(at: containerURL.appendingPathComponent(old))
-                        }
-                        try? data.write(to: containerURL.appendingPathComponent("widget_cover.jpg"), options: .atomic)
-                    }
-                }
-            } else {
-                defaults.removeObject(forKey: "widget_cover_file")
-                if let old = prevFile {
-                    try? FileManager.default.removeItem(at: containerURL.appendingPathComponent(old))
-                }
-                try? FileManager.default.removeItem(at: containerURL.appendingPathComponent("widget_cover.jpg"))
-            }
+        if saveCover {
+            writeWidgetCoverImage(currentCoverImage, prefix: "widget_cover", defaultsKey: "widget_cover_file", fallbackName: "widget_cover.jpg", defaults: defaults, groupID: groupID)
+            syncWidgetNextUpToAppGroup(reloadTimelineIfPlaying: false)
         }
         defaults.synchronize()
-        let reloadSig = "\(currentTrackId)|\(rateVal)|\(currentTitle)|\(isPlaying ? 1 : 0)|\(Int(safeElapsed / 5.0))"
+        let reloadSig = "\(currentTrackId)|\(rateVal)|\(currentTitle)|\(Int(currentDuration.rounded()))|\(isPlaying ? 1 : 0)|\(Int(safeElapsed / 5.0))"
         let nowReload = Date().timeIntervalSince1970
         if saveCover || forceReload || reloadSig != lastWidgetReloadSig || (nowReload - lastWidgetReloadAt) >= 4.0 {
             lastWidgetReloadSig = reloadSig
@@ -2834,7 +2894,7 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
                     nextUpPayload = nil
                 }
                 loadTrackFromPayload(next, isAutoAdvance: true)
-                DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) { [weak self] in
+                DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { [weak self] in
                     self?.endEndedBackgroundTask()
                 }
                 return
@@ -2848,12 +2908,12 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
             guard let self = self else { return }
             let playingNow = self.useEnginePlayer ? self.enginePlayer.isPlaying : ((self.player?.rate ?? 0) > 0)
             if !playingNow {
-                self.syncWidgetState(saveCover: false)
+                self.syncWidgetState(saveCover: false, forceReload: true)
             }
             self.endEndedBackgroundTask()
         }
         pendingEndedWidgetSyncWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 3.0, execute: work)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 6.0, execute: work)
     }
 
     private func loadTrackFromPayload(_ body: [String: Any], isAutoAdvance: Bool) {
@@ -2960,7 +3020,7 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
                     self.currentLyricLine = ""
                     self.syncPiPLyrics()
                 }
-                self.updateNowPlayingInfo(saveCoverToWidget: true)
+                self.updateNowPlayingInfo(saveCoverToWidget: true, forceWidgetReload: true)
                 self.sendEvent("autoAdvanced", extra: ["trackId": nextTid, "duration": nextDur, "gapless": true])
             }
         }
@@ -3056,21 +3116,26 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
                 self.sendEvent("error", extra: ["message": errMsg])
                 return
             }
-            if !self.didSendMeta && item.status == .readyToPlay {
-                let dur = CMTimeGetSeconds(item.duration)
-                if dur.isFinite && dur > 0 {
-                    self.didSendMeta = true
-                    self.currentDuration = dur
-                    if self.pendingResumeTime > 0 && self.pendingResumeTime < dur - 1 {
-                        newPlayer.seek(to: CMTime(seconds: self.pendingResumeTime, preferredTimescale: 600)) { [weak self] _ in
-                            DispatchQueue.main.async { self?.updateNowPlayingInfo() }
-                        }
-                        self.pendingResumeTime = 0
-                    } else {
-                        self.updateNowPlayingInfo(saveCoverToWidget: true)
+            let resolvedDur = self.resolveItemDuration(item)
+            if !self.didSendMeta && item.status == .readyToPlay && resolvedDur > 0 {
+                self.didSendMeta = true
+                let durChanged = self.currentDuration <= 1.0 || abs(resolvedDur - self.currentDuration) >= 1.0
+                self.currentDuration = resolvedDur
+                if self.pendingResumeTime > 0 && self.pendingResumeTime < resolvedDur - 1 {
+                    newPlayer.seek(to: CMTime(seconds: self.pendingResumeTime, preferredTimescale: 600)) { [weak self] _ in
+                        DispatchQueue.main.async { self?.updateNowPlayingInfo(forceWidgetReload: true) }
                     }
-                    self.sendEvent("loadedmetadata", extra: ["duration": dur])
+                    self.pendingResumeTime = 0
+                } else if durChanged {
+                    self.updateNowPlayingInfo(saveCoverToWidget: false, forceWidgetReload: true)
+                } else {
+                    self.updateNowPlayingMetadataOnly()
                 }
+                self.sendEvent("loadedmetadata", extra: ["duration": resolvedDur])
+            } else if resolvedDur > 1.0 && (self.currentDuration <= 1.0 || abs(resolvedDur - self.currentDuration) >= 2.0) {
+                self.currentDuration = resolvedDur
+                self.updateNowPlayingInfo(saveCoverToWidget: false, forceWidgetReload: true)
+                self.sendEvent("loadedmetadata", extra: ["duration": resolvedDur])
             }
             let cur = CMTimeGetSeconds(cmTime)
             if cur.isFinite {
@@ -3095,6 +3160,18 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
                 sendEvent("autoAdvanced", extra: ["trackId": incomingTid, "duration": currentDuration, "isPlaying": false])
             }
         }
+    }
+
+    private func resolveItemDuration(_ item: AVPlayerItem) -> Double {
+        let d = CMTimeGetSeconds(item.duration)
+        if d.isFinite && d > 1.0 { return d }
+        if let lastRange = item.seekableTimeRanges.last?.timeRangeValue {
+            let endSec = CMTimeGetSeconds(CMTimeRangeGetEnd(lastRange))
+            if endSec.isFinite && endSec > 1.0 { return endSec }
+        }
+        let ad = CMTimeGetSeconds(item.asset.duration)
+        if ad.isFinite && ad > 1.0 { return ad }
+        return 0
     }
 
     private func canonicalAnimatedCacheKey(urlStr: String, artId: String, slotTag: String) -> String {
@@ -3580,9 +3657,14 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
                 nextUpPayload = nil
                 enginePlayer.clearArmedNext()
             }
+            syncWidgetNextUpToAppGroup(reloadTimelineIfPlaying: true)
         } else if action == "load" {
-            endEndedBackgroundTask()
             loadTrackFromPayload(body, isAutoAdvance: false)
+            if endedBgTask != .invalid {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { [weak self] in
+                    self?.endEndedBackgroundTask()
+                }
+            }
         } else if action == "play" {
             setPlaybackRequested(true, notifyWeb: false)
         } else if action == "pause" {
@@ -3722,6 +3804,7 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
             idleReleaseWork = nil
             clearAnimatedArtworkState()
             cleanupPlayer()
+            nextUpPayload = nil
             currentCoverImage = nil
             currentArtwork = nil
             currentDuration = 0
@@ -3729,6 +3812,7 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
             currentTrackId = ""
             currentArtist = ""
             currentAlbum = ""
+            syncWidgetNextUpToAppGroup(reloadTimelineIfPlaying: false)
             syncWidgetState(saveCover: true, forceReload: true)
             endPiPLyrics()
             try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)

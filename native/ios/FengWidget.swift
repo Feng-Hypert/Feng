@@ -198,12 +198,66 @@ struct FengWidgetProvider: TimelineProvider {
         completion(loadEntry(for: Date()))
     }
 
+    private func loadPredictiveNextEntry(
+        for transitionDate: Date,
+        rate: Double,
+        currentTrackId: String,
+        defaults: UserDefaults?,
+        groupID: String,
+        fallbackCover: UIImage?
+    ) -> FengWidgetEntry? {
+        guard !currentTrackId.isEmpty, let defaults = defaults else { return nil }
+        let nextForId = (defaults.string(forKey: "widget_next_forTrackId") ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !nextForId.isEmpty, nextForId == currentTrackId else { return nil }
+        let nextTitle = (defaults.string(forKey: "widget_next_title") ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !nextTitle.isEmpty, nextTitle != "FENG MUSIC" else { return nil }
+        let nextArtist = (defaults.string(forKey: "widget_next_artist") ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let nextAlbum = (defaults.string(forKey: "widget_next_album") ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let nextQuality = (defaults.string(forKey: "widget_next_qualityBadge") ?? "LOSSLESS").trimmingCharacters(in: .whitespacesAndNewlines)
+        let nextDur = max(0.0, defaults.double(forKey: "widget_next_duration"))
+
+        var nextCover: UIImage? = nil
+        if let containerURL = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: groupID) {
+            let fileName = defaults.string(forKey: "widget_next_cover_file") ?? "widget_next_cover.jpg"
+            let primaryURL = containerURL.appendingPathComponent(fileName)
+            let fallbackURL = containerURL.appendingPathComponent("widget_next_cover.jpg")
+            if let data = (try? Data(contentsOf: primaryURL)) ?? (try? Data(contentsOf: fallbackURL)) {
+                nextCover = UIImage(data: data)
+            }
+        }
+
+        let sub: String
+        if !nextArtist.isEmpty && !nextAlbum.isEmpty && nextAlbum != "未知专辑" {
+            sub = "\(nextArtist) · \(nextAlbum)"
+        } else if !nextArtist.isEmpty {
+            sub = nextArtist
+        } else {
+            sub = "FENG MUSIC"
+        }
+
+        return FengWidgetEntry(
+            date: transitionDate,
+            title: nextTitle,
+            subtitle: sub,
+            qualityBadge: nextQuality.isEmpty ? "LOSSLESS" : nextQuality,
+            isPlaying: true,
+            hasLiveSync: true,
+            coverImage: nextCover ?? fallbackCover ?? loadBundledAppIcon(),
+            elapsed: 0,
+            duration: nextDur,
+            updatedAt: transitionDate.timeIntervalSince1970,
+            rate: rate,
+            needsApp: false
+        )
+    }
+
     func getTimeline(in context: Context, completion: @escaping (Timeline<FengWidgetEntry>) -> Void) {
         let now = Date()
         let entry = loadEntry(for: now)
         let groupID = fengWidgetGroupID()
         let defaults = UserDefaults(suiteName: groupID)
         let expectedEndTs = defaults?.double(forKey: "widget_expectedEndAt") ?? 0
+        let currentTrackId = (defaults?.string(forKey: "widget_trackId") ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         let defaultNext = Calendar.current.date(byAdding: .minute, value: 15, to: now) ?? now.addingTimeInterval(900)
         let nextRefresh: Date
         if entry.isPlaying && entry.duration > 1.0 && expectedEndTs > now.timeIntervalSince1970 - 1.0 {
@@ -222,6 +276,22 @@ struct FengWidgetProvider: TimelineProvider {
                     qualityBadge: entry.qualityBadge, isPlaying: true, hasLiveSync: entry.hasLiveSync,
                     coverImage: entry.coverImage, elapsed: entry.elapsed + offset * entry.rate,
                     duration: entry.duration, updatedAt: stamp.timeIntervalSince1970, rate: entry.rate, needsApp: false))
+            }
+        }
+        // Predictive transition entry: flips the widget cleanly to the pre-armed next track at track end
+        // even if iOS throttles background WidgetCenter.reloadTimelines.
+        if entry.isPlaying && entry.duration > 1.0 && expectedEndTs > now.timeIntervalSince1970 + 0.5 {
+            let transitionDate = Date(timeIntervalSince1970: expectedEndTs)
+            if (entries.last?.date ?? now) < transitionDate,
+               let nextEntry = loadPredictiveNextEntry(
+                for: transitionDate,
+                rate: entry.rate,
+                currentTrackId: currentTrackId,
+                defaults: defaults,
+                groupID: groupID,
+                fallbackCover: entry.coverImage
+            ) {
+                entries.append(nextEntry)
             }
         }
         completion(Timeline(entries: entries, policy: .after(nextRefresh)))

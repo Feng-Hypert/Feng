@@ -10,10 +10,6 @@
         const lens = document.createElement('i');
         lens.className = 'glass-selector-lens';
         lens.setAttribute('aria-hidden', 'true');
-        const lensInner = document.createElement('span');
-        lensInner.className = 'glass-selector-lens-inner';
-        lensInner.setAttribute('aria-hidden', 'true');
-        lens.append(lensInner);
         rail.classList.add('glass-selector');
         rail.append(lens);
         const skySweep = rail.id === 'bottom-tab-dock-pill' || rail.classList.contains('glass-sky-sweep');
@@ -27,7 +23,6 @@
           if (!skySweep) return;
           for (let i = 0; i < buttons.length; i++) {
             buttons[i].style.removeProperty('--glass-hit');
-            buttons[i].style.removeProperty('--glass-rim');
             buttons[i].style.removeProperty('--glass-icon-rgb');
           }
         };
@@ -99,12 +94,10 @@
               const dist = Math.abs(items[i].center - clamped);
               const rawHit = Math.max(0, Math.min(1, 1 - dist / reach));
               const e = rawHit * rawHit * (3 - 2 * rawHit);
-              const rim = Math.sin(e * Math.PI);
               const r = Math.round(255 + (56 - 255) * e);
               const g = Math.round(255 + (189 - 255) * e);
               const b = Math.round(255 + (248 - 255) * e);
               buttons[i].style.setProperty('--glass-hit', e.toFixed(3));
-              buttons[i].style.setProperty('--glass-rim', rim.toFixed(3));
               buttons[i].style.setProperty('--glass-icon-rgb', `${r}, ${g}, ${b}`);
             }
           }
