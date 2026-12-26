@@ -40,6 +40,8 @@ final class FengPlaybackQueue {
     private String version = "";
     private String mode = "loop";
     private boolean stopAfterTrack;
+    private boolean noWrap;
+    private boolean windowed;
 
     private String trackId = "";
     private double position, duration;
@@ -115,6 +117,8 @@ final class FengPlaybackQueue {
             modeChanged = !mode.equals(nextMode);
             saveSettings = (changed || modeChanged) && current.equals(trackId);
             stopAfterTrack = msg.optBoolean("stopAfterTrack", false);
+            noWrap = msg.optBoolean("noWrap", false);
+            windowed = msg.optBoolean("windowed", false);
             mode = nextMode;
             ids = nextIds;
             order = nextOrder;
@@ -147,6 +151,22 @@ final class FengPlaybackQueue {
         } catch (JSONException ignored) {}
     }
 
+    // Merge additional source chunks for mega-queues (>1000 tracks) without resetting active state.
+    synchronized void appendSources(JSONObject msg) {
+        if (msg == null || ids.isEmpty()) return;
+        Set<String> members = new LinkedHashSet<>(ids);
+        JSONArray items = msg.optJSONArray("items");
+        if (items != null) {
+            for (int i = 0; i < items.length(); i++) {
+                JSONObject item = items.optJSONObject(i);
+                if (item != null && members.contains(item.optString("trackId", ""))) rememberLocked(item);
+            }
+        }
+        if (msg.optBoolean("complete", false)) {
+            windowed = false;
+        }
+    }
+
     synchronized void evict(String id) {
         if (id != null && !id.isEmpty()) sources.remove(id);
     }
@@ -162,12 +182,25 @@ final class FengPlaybackQueue {
         List<String> sequence = order.isEmpty() ? ids : order;
         int index = sequence.indexOf(currentId);
         if (index < 0) return null;
+        boolean blockWrap = automatic && noWrap && !repeatOne();
+        if (blockWrap && (sequence.size() <= 1 || (forward && index >= sequence.size() - 1))) {
+            return null;
+        }
         boolean repeat = (automatic && repeatOne()) || sequence.size() == 1;
         int attempts = repeat ? 1 : sequence.size() - 1;
         for (int i = 0; i < attempts; i++) {
-            if (!repeat) index = (index + (forward ? 1 : -1) + sequence.size()) % sequence.size();
+            if (!repeat) {
+                int next = index + (forward ? 1 : -1);
+                // When noWrap is active (e.g., radio), never cross past the tail/head even while skipping unresolved streams.
+                if (blockWrap && (next < 0 || next >= sequence.size())) return null;
+                index = (next + sequence.size()) % sequence.size();
+            }
             JSONObject source = sources.get(sequence.get(index));
-            if (source == null) continue; // Unresolved streams require the WebView provider.
+            if (source == null) {
+                // While a mega-queue is still partially windowed, never leap hundreds of tracks back to the other end of the cache.
+                if (windowed) return null;
+                continue; // Unresolved streams require the WebView provider.
+            }
             try {
                 return new JSONObject(source, SOURCE_FIELDS)
                     .put("action", "load").put("forTrackId", currentId)
@@ -234,6 +267,8 @@ final class FengPlaybackQueue {
             ids = order = Collections.emptyList();
             version = trackId = "";
             stopAfterTrack = false;
+            noWrap = false;
+            windowed = false;
             mode = "loop";
             position = duration = updatedAt = lastWrite = 0;
             rate = 1f;

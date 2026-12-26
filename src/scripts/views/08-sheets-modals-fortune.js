@@ -1330,6 +1330,11 @@
                 $('mini-artist').textContent = '私人纯享无损音乐空间';
                 $('mini-cover').src = DEFAULT_APP_COVER;
                 updatePlayStateUI();
+                state.queueContext = { type: 'custom', id: '', label: '自定义队列' };
+                if (typeof playbackQueueEpoch === 'number') playbackQueueEpoch++;
+                if (hasOnlineSources() && typeof OnlineBridge.onPlaybackQueueChanged === 'function') {
+                  OnlineBridge.onPlaybackQueueChanged(state.queueContext, state.queue);
+                }
               }
             }
             saveAppState();

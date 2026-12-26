@@ -2110,6 +2110,10 @@
           state.shuffleBag = [];
           state.shuffleBagPlayed = state.currentTrackId ? [state.currentTrackId] : [];
           state.shuffleBagSignature = state.queue.join(',');
+          if (typeof playbackQueueEpoch === 'number') playbackQueueEpoch++;
+          if (hasOnlineSources() && typeof OnlineBridge.onPlaybackQueueChanged === 'function') {
+            OnlineBridge.onPlaybackQueueChanged(state.queueContext, state.queue);
+          }
           saveAppState();
           if (typeof syncNativeNextUp === 'function') syncNativeNextUp();
           renderQueue();

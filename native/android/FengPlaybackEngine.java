@@ -97,6 +97,9 @@ final class FengPlaybackEngine extends android.content.ContextWrapper {
     private volatile String nativeCurrentAlbum = "";
     private volatile String nativeCurrentQuality = "LOSSLESS";
     private volatile double nativeCurrentDurationSec = 0.0;
+    private volatile String lastTransitionFromTrackId = "";
+    private volatile String lastTransitionReason = "";
+    private volatile double lastTransitionPlayedSec = 0.0;
     private volatile JSONObject nextUpSpec = null;
     private volatile boolean nextGaplessArmed = false;
     private volatile boolean nextCrossfadeReady = false;
@@ -267,6 +270,13 @@ final class FengPlaybackEngine extends android.content.ContextWrapper {
                 state.put("title", nativeCurrentTitle);
                 state.put("artist", nativeCurrentArtist);
                 state.put("album", nativeCurrentAlbum);
+                String trFrom = lastTransitionFromTrackId;
+                String trReason = lastTransitionReason;
+                if (trFrom != null && !trFrom.isEmpty() && trReason != null && !trReason.isEmpty()) {
+                    state.put("lastTransitionFromTrackId", trFrom);
+                    state.put("lastTransitionReason", trReason);
+                    state.put("lastTransitionPlayedSec", lastTransitionPlayedSec);
+                }
             } catch (Exception ignored) {}
         }
         return state.toString();
@@ -393,6 +403,7 @@ final class FengPlaybackEngine extends android.content.ContextWrapper {
                 JSONObject spec = forward && !queue.repeatOne() ? nextUpSpec : null;
                 if (spec == null) spec = queue.adjacent(nativeCurrentTrackId, forward, false);
                 if (spec == null) return false;
+                recordTransition(nativeCurrentTrackId, forward ? "manual_next" : "manual_prev", position());
                 detachedErrorRetries = 0;
                 loadNativeAudioFromPayload(spec, true);
                 return true;
@@ -402,6 +413,7 @@ final class FengPlaybackEngine extends android.content.ContextWrapper {
             boolean forward = "next".equals(cmd);
             JSONObject spec = queue.adjacent(nativeCurrentTrackId, forward, false);
             if (spec == null) return false;
+            recordTransition(nativeCurrentTrackId, forward ? "manual_next" : "manual_prev", 0.0);
             detachedErrorRetries = 0;
             loadNativeAudioFromPayload(spec, true);
             return true;
@@ -409,6 +421,12 @@ final class FengPlaybackEngine extends android.content.ContextWrapper {
         if (!webReady || client.get() == null) return false;
         dispatchStringToWeb("__fengWidgetCommand", cmd);
         return true;
+    }
+
+    private void recordTransition(String fromTrackId, String reason, double playedSec) {
+        lastTransitionFromTrackId = fromTrackId != null ? fromTrackId : "";
+        lastTransitionReason = reason != null ? reason : "";
+        lastTransitionPlayedSec = playedSec > 0 && Double.isFinite(playedSec) ? playedSec : 0.0;
     }
 
     private void prepareDetachedNext() {
@@ -644,7 +662,10 @@ final class FengPlaybackEngine extends android.content.ContextWrapper {
         crossfadeInProgress = true;
         try { outgoing.setOnCompletionListener(null); } catch (Exception ignored) {}
         try { outgoing.setOnErrorListener(null); } catch (Exception ignored) {}
+        final String prevTid = nativeCurrentTrackId;
+        final double prevDur = nativeCurrentDurationSec;
         final String nextTid = next.optString("trackId", "");
+        recordTransition(prevTid, "auto_ended", prevDur);
         nextUpSpec = null;
         pendingSeekMs = -1;
         pendingSeekSetNs = 0L;
@@ -1037,7 +1058,10 @@ final class FengPlaybackEngine extends android.content.ContextWrapper {
             }
         }
         if (promoted != null && next != null) {
+            final String prevTid = nativeCurrentTrackId;
+            final double prevDur = nativeCurrentDurationSec;
             final String nextTid = next.optString("trackId", "");
+            recordTransition(prevTid, "auto_ended", prevDur);
             nextUpSpec = null;
             pendingSeekMs = -1;
             pendingSeekSetNs = 0L;
@@ -1086,6 +1110,7 @@ final class FengPlaybackEngine extends android.content.ContextWrapper {
         if (next != null && !next.optString("url", "").isEmpty()) {
             String forTid = next.optString("forTrackId", "");
             if (forTid.isEmpty() || nativeCurrentTrackId.isEmpty() || forTid.equals(nativeCurrentTrackId)) {
+                recordTransition(nativeCurrentTrackId, "auto_ended", nativeCurrentDurationSec);
                 loadNativeAudioFromPayload(next, true);
                 return;
             }
@@ -1119,6 +1144,7 @@ final class FengPlaybackEngine extends android.content.ContextWrapper {
         if (wasDetached && wasAutoOrPlaying && detachedErrorRetries < 5 && !failedTid.isEmpty()) {
             JSONObject fallback = queue.adjacent(failedTid, true, true);
             if (fallback != null && !failedTid.equals(fallback.optString("trackId", ""))) {
+                recordTransition(failedTid, "error_skip", 0.0);
                 detachedErrorRetries++;
                 loadNativeAudioFromPayload(fallback, true);
                 return;
@@ -1696,6 +1722,8 @@ final class FengPlaybackEngine extends android.content.ContextWrapper {
                     nextUpSpec = null;
                     releaseNextGaplessPlayer();
                 }
+            } else if ("appendQueueItems".equals(action)) {
+                queue.appendSources(msg);
             } else if ("widgetSync".equals(action)) {
                 if (nativeAudioActive && !nativeCurrentTrackId.equals(msg.optString("trackId", ""))) return;
                 String wTitle = msg.optString("title", "");

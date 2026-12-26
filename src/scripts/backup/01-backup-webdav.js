@@ -851,9 +851,13 @@
           state.pendingBackupManifest = nextPendingManifest;
 
           let persisted = false;
+          const extraKvRecords = (stagedOnlineExtra && hasOnlineSources() && typeof OnlineBridge.getStagedBackupKvRecords === 'function')
+            ? OnlineBridge.getStagedBackupKvRecords(stagedOnlineExtra)
+            : [];
+          const usedBatch = typeof dbPutBatch === 'function';
           try {
-            const kvRecords = [...wallpaperKvRecords, buildAppStatePayload()];
-            persisted = typeof dbPutBatch === 'function'
+            const kvRecords = [...wallpaperKvRecords, buildAppStatePayload(), ...extraKvRecords];
+            persisted = usedBatch
               ? await dbPutBatch('kv', kvRecords)
               : await saveAppState(true);
           } catch {
@@ -863,16 +867,31 @@
           if (!persisted) {
             Object.assign(state, rollbackSnapshot);
             if (onlineRollback && typeof OnlineBridge.rollbackBackupExtra === 'function') {
-              OnlineBridge.rollbackBackupExtra(onlineRollback);
+              await Promise.resolve(OnlineBridge.rollbackBackupExtra(onlineRollback)).catch(() => {});
             }
             throw new Error('写入本地存储失败（存储空间可能不足）');
           }
 
+          if (stagedOnlineExtra && typeof OnlineBridge.finalizeBackupExtra === 'function') {
+            let finRes = { ok: true };
+            try {
+              finRes = await OnlineBridge.finalizeBackupExtra(stagedOnlineExtra, { idbCommitted: usedBatch, extraKvRecords });
+            } catch (e) {
+              finRes = { ok: false, error: e?.message || '个性化数据写入本地存储失败' };
+            }
+            if (finRes && finRes.ok === false) {
+              Object.assign(state, rollbackSnapshot);
+              if (onlineRollback && typeof OnlineBridge.rollbackBackupExtra === 'function') {
+                await Promise.resolve(OnlineBridge.rollbackBackupExtra(onlineRollback)).catch(() => {});
+              }
+              try {
+                if (typeof saveAppState === 'function') await saveAppState(true);
+              } catch {}
+              throw new Error(finRes.error || '个性化数据写入本地存储失败，已回滚本次恢复');
+            }
+          }
           if (nextPlaylists !== undefined && hasOnlineSources() && typeof OnlineBridge.hydratePlaylistTracks === 'function') {
             OnlineBridge.hydratePlaylistTracks(state.playlists);
-          }
-          if (stagedOnlineExtra && typeof OnlineBridge.finalizeBackupExtra === 'function') {
-            OnlineBridge.finalizeBackupExtra(stagedOnlineExtra);
           }
           if (nextPlayMode !== undefined && typeof updatePlayModeButton === 'function') {
             updatePlayModeButton();
@@ -1681,6 +1700,7 @@
           isFengBackupFilename,
           buildBackupPayload,
           validateBackupPayloadEnvelope,
+          applyBackupPayload,
           loadWebDavConfig,
           persistWebDavConfig,
           saveWebDavConfigFromInputs,
