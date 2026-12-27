@@ -1874,9 +1874,9 @@ final class FengPlaybackEngine extends android.content.ContextWrapper {
                         if (nowMs - lastTapMs[0] < 320L) {
                             setAndroidOverlayLyricsEnabled(false, false);
                             try {
-                                JSONObject ev = new JSONObject();
-                                ev.put("enabled", false);
-                                emitNativeAudioEvent("androidOverlayLyricsChanged", ev);
+                                JSONObject payload = new JSONObject();
+                                payload.put("enabled", false);
+                                emitNativeAudioEvent("androidOverlayLyricsChanged", payload);
                             } catch (Exception ignored) {}
                             lastTapMs[0] = 0L;
                         } else {

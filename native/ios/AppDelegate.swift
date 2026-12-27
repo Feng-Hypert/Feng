@@ -1462,7 +1462,7 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
                 self.interruptedTrackId = nil
                 guard let trackId = previous, trackId == self.currentTrackId,
                       !self.didSendError, options.contains(.shouldResume) else {
-                    self.scheduleIdleIslandReleaseIfPaused()
+                    self.scheduleIdleIslandReleaseIfPaused(isPlayingNow: self.useEnginePlayer ? self.enginePlayer.isPlaying : ((self.player?.rate ?? 0) > 0))
                     return
                 }
                 self.setPlaybackRequested(true)
