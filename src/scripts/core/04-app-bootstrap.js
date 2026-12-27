@@ -140,6 +140,7 @@
             state.pendingBackupManifest = (savedState.pendingBackupManifest && typeof savedState.pendingBackupManifest === 'object') ? savedState.pendingBackupManifest : {};
             if (savedState.diy) {
               state.diy = { ...state.diy, ...savedState.diy };
+              state.diy.islandLyrics = true;
               if (savedState.diy.accentMode === 'glass' || savedState.diy.accentMode === 'cover' || savedState.diy.accentMode === 'ice') {
                 state.diy.accentMode = savedState.diy.accentMode;
               } else if (typeof savedState.diy.dynamicAccent === 'boolean') {

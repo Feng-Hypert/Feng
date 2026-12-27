@@ -201,7 +201,7 @@
             lyricTransMode: model.diy.lyricTransMode || 'trans',
             lyricStagger: Boolean(model.diy.lyricStagger),
             lyric3d: Boolean(model.diy.lyric3d),
-            islandLyrics: model.diy.islandLyrics !== false,
+            islandLyrics: true,
             pipLyrics: Boolean(model.diy.pipLyrics),
             androidOverlayLyrics: Boolean(model.diy.androidOverlayLyrics),
             collapseDuplicates: Boolean(model.diy.collapseDuplicates),

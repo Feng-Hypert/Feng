@@ -335,18 +335,7 @@
           l3dBtn.classList.toggle('bg-white/15', !spatial3dOn);
           l3dBtn.classList.toggle('justify-start', !spatial3dOn);
         }
-        const islandRow = $('row-np-island-lyrics');
-        if (islandRow) {
-          islandRow.classList.toggle('hidden', !hasIosAudioBridge());
-        }
-        const islandBtn = $('btn-np-island-lyrics');
-        if (islandBtn) {
-          const onIsland = state.diy.islandLyrics !== false;
-          islandBtn.classList.toggle('bg-sky-500', onIsland);
-          islandBtn.classList.toggle('justify-end', onIsland);
-          islandBtn.classList.toggle('bg-white/15', !onIsland);
-          islandBtn.classList.toggle('justify-start', !onIsland);
-        }
+        state.diy.islandLyrics = true;
         const pipRow = $('row-np-pip-lyrics');
         if (pipRow) {
           pipRow.classList.toggle('hidden', !hasIosAudioBridge());
@@ -370,6 +359,13 @@
           andOvBtn.classList.toggle('justify-end', onAndOv);
           andOvBtn.classList.toggle('bg-white/15', !onAndOv);
           andOvBtn.classList.toggle('justify-start', !onAndOv);
+        }
+        const lyricsSummaryEl = $('diy-lyrics-summary');
+        if (lyricsSummaryEl) {
+          const parts = [`${state.diy.lyricFontSize || 21}px`];
+          if (state.diy.landscapeStageLyrics !== false) parts.push('巨幕');
+          if ((hasIosAudioBridge() && state.diy.pipLyrics) || (hasAndroidAudioBridge() && state.diy.androidOverlayLyrics)) parts.push('悬浮');
+          lyricsSummaryEl.textContent = parts.join(' · ');
         }
 
         document.querySelectorAll('.lyric-style-opt-btn').forEach((btn) => {

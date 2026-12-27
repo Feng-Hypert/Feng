@@ -445,7 +445,7 @@
           lyrics: (parsedNextLyrics || []).map((item) => ({ t: Number(item.time) || 0, text: String(item.text || '') })),
           lyricOffset: Number(state.lyricOffsets[nextRaw.id] || 0),
           pipLyricsEnabled: Boolean(state.diy?.pipLyrics),
-          islandLyricsEnabled: state.diy?.islandLyrics !== false
+          islandLyricsEnabled: true
         });
       }
 

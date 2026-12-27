@@ -2983,9 +2983,7 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
 
         let incomingLyrics = body["lyrics"] as? [[String: Any]]
         let incomingOffset = body["lyricOffset"] as? Double
-        if let islandPref = body["islandLyricsEnabled"] as? Bool {
-            islandLyricsEnabled = islandPref
-        }
+        islandLyricsEnabled = true
         if let pipPref = body["pipLyricsEnabled"] as? Bool {
             if #available(iOS 15.0, *) {
                 pipManager.setEnabled(pipPref, startNow: false, window: self.webView?.window)
@@ -3791,7 +3789,7 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
         } else if action == "setLyrics" {
             setNativeLyrics(from: body["lyrics"] as? [[String: Any]], offset: body["offset"] as? Double)
         } else if action == "setIslandLyrics" {
-            islandLyricsEnabled = (body["enabled"] as? Bool) ?? true
+            islandLyricsEnabled = true
             updateNowPlayingMetadataOnly()
         } else if action == "setPipLyrics" {
             let enabled = (body["enabled"] as? Bool) ?? false

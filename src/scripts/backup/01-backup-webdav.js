@@ -847,7 +847,7 @@
           if (nextAudioFx !== undefined) state.audioFx = nextAudioFx;
           if (nextTrackLoudness !== undefined) state.trackLoudness = nextTrackLoudness;
           if (nextPlaybackRate !== undefined) state.playbackRate = nextPlaybackRate;
-          if (nextDiy !== undefined) state.diy = nextDiy;
+          if (nextDiy !== undefined) state.diy = { ...nextDiy, islandLyrics: true };
           state.pendingBackupManifest = nextPendingManifest;
 
           let persisted = false;

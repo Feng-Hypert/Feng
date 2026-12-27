@@ -771,7 +771,7 @@
             lyrics: (state.parsedLyrics || []).map((item) => ({ t: Number(item.time) || 0, text: String(item.text || '') })),
             lyricOffset: Number(state.lyricOffsets[state.currentTrackId] || 0),
             pipLyricsEnabled: Boolean(state.diy?.pipLyrics),
-            islandLyricsEnabled: state.diy?.islandLyrics !== false
+            islandLyricsEnabled: true
           });
         },
         async play() {

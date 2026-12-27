@@ -2067,7 +2067,35 @@
           if (!document.hidden && isMotionPosterVisibleOnScreen()) ensureMotionPosterVisible({ fromResume: true });
         });
 
-        on('btn-np-auto-apple-motion', async () => {
+        const setMotionAdvancedOpen = (open) => {
+          const toggleEl = $('btn-np-motion-advanced-toggle');
+          const panelEl = $('np-motion-advanced-panel');
+          const chevronEl = $('icon-np-motion-advanced-chevron');
+          const isOpen = Boolean(open);
+          if (panelEl) {
+            panelEl.classList.toggle('is-open', isOpen);
+            panelEl.setAttribute('aria-hidden', isOpen ? 'false' : 'true');
+          }
+          if (toggleEl) toggleEl.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+          if (chevronEl) chevronEl.classList.toggle('is-open', isOpen);
+        };
+        const motionAdvToggleEl = $('btn-np-motion-advanced-toggle');
+        if (motionAdvToggleEl) {
+          motionAdvToggleEl.addEventListener('click', (e) => {
+            if (e.target && e.target.closest && e.target.closest('#btn-np-auto-apple-motion')) return;
+            const panelEl = $('np-motion-advanced-panel');
+            setMotionAdvancedOpen(!(panelEl && panelEl.classList.contains('is-open')));
+          });
+          motionAdvToggleEl.addEventListener('keydown', (e) => {
+            if (e.key !== 'Enter' && e.key !== ' ') return;
+            if (e.target && e.target.closest && e.target.closest('#btn-np-auto-apple-motion')) return;
+            e.preventDefault();
+            const panelEl = $('np-motion-advanced-panel');
+            setMotionAdvancedOpen(!(panelEl && panelEl.classList.contains('is-open')));
+          });
+        }
+        on('btn-np-auto-apple-motion', async (e) => {
+          if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
           state.diy.autoAppleMotion = state.diy.autoAppleMotion === false;
           applyDiySettings();
           await saveAppState();
@@ -2378,6 +2406,13 @@
         if (lSizeVal) lSizeVal.textContent = `${d.lyricFontSize}px`;
         if (lSizeFill) { lSizeFill.style.left = '0%'; lSizeFill.style.width = `${lSizePct}%`; }
         if (lSizeThumb) lSizeThumb.style.left = `${lSizePct}%`;
+        const lyricsSummaryEl = $('diy-lyrics-summary');
+        if (lyricsSummaryEl) {
+          const parts = [`${d.lyricFontSize || 21}px`];
+          if (d.landscapeStageLyrics !== false) parts.push('巨幕');
+          if ((hasIosAudioBridge() && d.pipLyrics) || (hasAndroidAudioBridge() && d.androidOverlayLyrics)) parts.push('悬浮');
+          lyricsSummaryEl.textContent = parts.join(' · ');
+        }
 
         const alpha = (d.glassAlpha / 100).toFixed(2);
         const borderAlpha = Math.min(0.38, d.glassAlpha / 100 + 0.08).toFixed(2);

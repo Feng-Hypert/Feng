@@ -1217,22 +1217,6 @@
           await saveAppState();
           showToast(state.diy.lyric3d ? '已开启立体歌词效果' : '已关闭立体歌词效果');
         });
-        on('btn-np-island-lyrics', async () => {
-          if (!hasNativeAudioBridge()) {
-            showToast('灵动岛实时歌词仅支持 iOS 客户端');
-            return;
-          }
-          state.diy.islandLyrics = state.diy.islandLyrics === false;
-          applyLyricStyleUI();
-          await saveAppState();
-          try {
-            window.webkit.messageHandlers.fengAudio.postMessage({
-              action: 'setIslandLyrics',
-              enabled: state.diy.islandLyrics !== false
-            });
-          } catch {}
-          showToast(state.diy.islandLyrics !== false ? '已开启系统灵动岛实时歌词' : '已关闭系统灵动岛实时歌词');
-        });
         on('btn-np-pip-lyrics', async () => {
           if (!hasNativeAudioBridge()) {
             showToast('画中画悬浮歌词仅支持 iOS 客户端');
@@ -1322,10 +1306,12 @@
           const w = bar.clientWidth;
           const h = bar.clientHeight;
           if (w < 60 || h < 20) return;
-          const inset = 2;
+          const y = 2.2;
           const r = Math.min(26, Math.floor(h / 2) - 1);
-          const arcR = Math.max(4, r - inset);
-          const d = `M ${inset},${r} A ${arcR},${arcR} 0 0 1 ${r},${inset} L ${w - r},${inset} A ${arcR},${arcR} 0 0 1 ${w - inset},${r}`;
+          const padX = Math.min(Math.floor((w - 40) / 2), Math.max(r + 10, Math.round(w * 0.1)));
+          const x1 = padX;
+          const x2 = Math.max(x1 + 20, w - padX);
+          const d = `M ${x1},${y} L ${x2},${y}`;
           if (fill.getAttribute('d') === d && Number(fill.dataset.totalLen) > 0) return;
           track.setAttribute('d', d);
           if (glow) glow.setAttribute('d', d);
@@ -2237,9 +2223,10 @@
           });
         });
 
-        // UI DIY Settings Controls (Dedicated Secondary Sub-Sheets for Home & Player Backgrounds)
+        // UI DIY Settings Controls (Dedicated Secondary Sub-Sheets for Home, Player Backgrounds & Lyrics)
         on('btn-open-home-bg-settings', () => openBottomSheet('sheet-home-bg-settings'));
         on('btn-open-player-bg-settings', () => openBottomSheet('sheet-player-bg-settings'));
+        on('btn-open-lyrics-settings', () => openBottomSheet('sheet-lyrics-settings'));
         const applyGlobalAccentModeChoice = async (nextMode) => {
           const mode = (nextMode === 'cover' || nextMode === 'ice') ? nextMode : 'glass';
           state.diy.accentMode = mode;

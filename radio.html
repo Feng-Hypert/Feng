@@ -1655,9 +1655,13 @@
     .play-morph-btn {
       position: relative;
       background-color: transparent !important;
+      background: transparent !important;
       color: rgba(255, 255, 255, 0.98) !important;
       box-shadow: none !important;
-      transition: transform 0.18s cubic-bezier(0.2, 0, 0, 1), background-color 0.2s ease-out;
+      outline: none !important;
+      border-color: transparent !important;
+      -webkit-tap-highlight-color: transparent;
+      transition: transform 0.18s cubic-bezier(0.2, 0, 0, 1);
     }
     .play-toggle-btn svg,
     .mini-play-btn svg,
@@ -1666,17 +1670,43 @@
       fill: currentColor;
       display: block;
       filter: drop-shadow(0 2px 10px rgba(0, 0, 0, 0.38)) drop-shadow(0 0 12px rgba(255, 255, 255, 0.24));
+      transition: filter 0.18s ease-out;
     }
     .play-toggle-btn:hover,
     .mini-play-btn:hover,
-    .play-morph-btn:hover {
-      background-color: rgba(255, 255, 255, 0.10) !important;
+    .play-morph-btn:hover,
+    .play-toggle-btn:focus,
+    .mini-play-btn:focus,
+    .play-morph-btn:focus {
+      background-color: transparent !important;
+      background: transparent !important;
+      box-shadow: none !important;
+      outline: none !important;
+    }
+    @media (hover: hover) and (pointer: fine) {
+      .play-toggle-btn:hover svg,
+      .mini-play-btn:hover svg,
+      .play-morph-btn:hover svg {
+        filter: drop-shadow(0 2px 12px rgba(0, 0, 0, 0.42)) drop-shadow(0 0 16px rgba(255, 255, 255, 0.42));
+      }
+    }
+    .play-toggle-btn:focus-visible svg,
+    .mini-play-btn:focus-visible svg,
+    .play-morph-btn:focus-visible svg {
+      filter: drop-shadow(0 0 14px rgba(var(--fg-accent-glow-rgb, 147, 217, 252), 0.72));
     }
     .play-toggle-btn:not(:disabled):active,
     .mini-play-btn:not(:disabled):active,
     .play-morph-btn:not(:disabled):active {
-      background-color: rgba(255, 255, 255, 0.16) !important;
-      transform: scale(0.88);
+      background-color: transparent !important;
+      background: transparent !important;
+      box-shadow: none !important;
+      transform: scale(0.86);
+    }
+    .play-toggle-btn:not(:disabled):active svg,
+    .mini-play-btn:not(:disabled):active svg,
+    .play-morph-btn:not(:disabled):active svg {
+      filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.42)) drop-shadow(0 0 18px rgba(255, 255, 255, 0.52));
     }
     .play-morph-icon {
       position: absolute;
@@ -1867,7 +1897,7 @@
       width: 0%;
       border-radius: 999px;
       background: linear-gradient(90deg, var(--aurora-1, #38bdf8), var(--aurora-2, #818cf8), var(--aurora-3, #2dd4bf));
-      box-shadow: 0 0 12px rgba(56, 189, 248, 0.55);
+      box-shadow: 0 0 12px rgba(var(--fg-accent-pri-rgb, 56, 168, 224), 0.52);
       pointer-events: none;
     }
     .fluid-slider-notch {
@@ -1888,16 +1918,35 @@
       width: 18px;
       height: 18px;
       border-radius: 999px;
-      background: radial-gradient(circle at 35% 35%, #ffffff 0%, #e0f2fe 70%, #bae6fd 100%);
-      border: 1px solid rgba(255, 255, 255, 0.9);
+      background: radial-gradient(circle at 35% 35%, #ffffff 0%, #f0f9ff 72%, rgba(var(--fg-accent-glow-rgb, 147, 217, 252), 0.92) 100%);
+      border: 1px solid rgba(255, 255, 255, 0.92);
       transform: translate(-50%, -50%);
-      box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.25), 0 3px 10px rgba(0, 0, 0, 0.45);
+      box-shadow: 0 0 0 3px rgba(var(--fg-accent-glow-rgb, 147, 217, 252), 0.28), 0 3px 10px rgba(0, 0, 0, 0.45);
       transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.18s ease;
       pointer-events: none;
     }
     .fluid-slider-box:active .fluid-slider-thumb {
       transform: translate(-50%, -50%) scale(1.22);
-      box-shadow: 0 0 0 6px rgba(56, 189, 248, 0.32), 0 4px 14px rgba(0, 0, 0, 0.55);
+      box-shadow: 0 0 0 6px rgba(var(--fg-accent-glow-rgb, 147, 217, 252), 0.34), 0 4px 14px rgba(0, 0, 0, 0.55);
+    }
+    .np-motion-adv-panel {
+      display: grid;
+      grid-template-rows: 0fr;
+      opacity: 0;
+      pointer-events: none;
+      transition: grid-template-rows 240ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease-out;
+    }
+    .np-motion-adv-panel.is-open {
+      grid-template-rows: 1fr;
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .np-motion-adv-inner {
+      overflow: hidden;
+      min-height: 0;
+    }
+    .np-motion-adv-chevron.is-open {
+      transform: rotate(180deg);
     }
     .fluid-slider-input {
       position: absolute;
@@ -3512,47 +3561,8 @@
       transform: translateX(20px);
       background: #ffffff;
     }
-    .usb-range {
-      -webkit-appearance: none;
-      appearance: none;
-      width: 100%;
-      height: 22px;
-      border-radius: 9999px;
-      background: linear-gradient(
-        to right,
-        rgba(56, 189, 248, 0.90) 0%,
-        rgba(45, 212, 191, 0.90) var(--usb-range-pct, 50%),
-        rgba(255, 255, 255, 0.11) var(--usb-range-pct, 50%),
-        rgba(255, 255, 255, 0.11) 100%
-      );
-      outline: none;
-      cursor: pointer;
-    }
-    .usb-range-balance {
-      background: linear-gradient(
-        to right,
-        rgba(255, 255, 255, 0.12) 0%,
-        rgba(56, 189, 248, 0.22) 50%,
-        rgba(255, 255, 255, 0.12) 100%
-      );
-    }
-    .usb-range::-webkit-slider-thumb {
-      -webkit-appearance: none;
-      appearance: none;
-      width: 20px;
-      height: 20px;
-      border-radius: 9999px;
-      background: #ffffff;
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.42);
-      border: 2px solid rgba(56, 189, 248, 0.75);
-    }
-    .usb-range::-moz-range-thumb {
-      width: 20px;
-      height: 20px;
-      border-radius: 9999px;
-      background: #ffffff;
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.42);
-      border: 2px solid rgba(56, 189, 248, 0.75);
+    .usb-slider-box {
+      margin: 0 6px;
     }
     .usb-select {
       background: rgba(255, 255, 255, 0.08);
@@ -9229,6 +9239,16 @@
 
           <div class="mx-3.5 border-t border-white/[0.08]"></div>
 
+          <button id="btn-open-lyrics-settings" type="button" class="w-full px-3.5 py-3 rounded-2xl hover:bg-white/[0.08] active:scale-[0.985] flex items-center justify-between gap-3 text-left transition">
+            <span class="text-sm font-semibold text-white truncate">歌词</span>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <span id="diy-lyrics-summary" class="px-2 py-0.5 rounded-full bg-white/10 text-[10.5px] font-medium fg-accent-text max-w-[120px] truncate">21px · 巨幕</span>
+              <svg class="w-4 h-4 text-white/40 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+            </div>
+          </button>
+
+          <div class="mx-3.5 border-t border-white/[0.08]"></div>
+
           <div class="px-3.5 py-3 space-y-2.5">
             <button id="btn-diy-dynamic-accent" type="button" class="w-full flex items-center justify-between gap-3 text-left active:opacity-80 transition">
               <div class="min-w-0">
@@ -9673,14 +9693,20 @@
             <div class="space-y-2.5">
               <div class="flex items-center justify-between gap-2">
                 <label for="rng-usb-volume" class="text-sm font-semibold text-white">USB 专属高精度音量</label>
-                <span id="usb-vol-readout" class="text-xs font-bold text-sky-200 tabular-nums">50% · -30.0 dB</span>
+                <span id="usb-vol-readout" class="text-xs font-bold fg-accent-text tabular-nums">50% · -30.0 dB</span>
               </div>
               <div class="flex items-center gap-2">
                 <button id="btn-usb-vol-mute" type="button" class="feng-usb-mini-btn w-8 h-8 rounded-full flex items-center justify-center shrink-0" title="静音/恢复" aria-label="静音或恢复">
                   <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5z"/><path stroke-linecap="round" d="M15.5 8.5a5 5 0 010 7"/></svg>
                 </button>
                 <button id="btn-usb-vol-down" type="button" class="feng-usb-mini-btn px-2 h-8 rounded-full text-[11px] font-bold tabular-nums shrink-0" title="降低 0.2 dB" aria-label="降低 0.2 dB">-0.2</button>
-                <input id="rng-usb-volume" type="range" min="0" max="300" step="1" value="150" class="usb-range flex-1" aria-label="USB 专属高精度音量" />
+                <div class="fluid-slider-box usb-slider-box flex-1 min-w-0">
+                  <div class="fluid-slider-rail">
+                    <div class="fluid-slider-fill" style="left: 0%; width: 50%;"></div>
+                    <div class="fluid-slider-thumb" style="left: 50%;"></div>
+                  </div>
+                  <input id="rng-usb-volume" type="range" min="0" max="300" step="1" value="150" class="fluid-slider-input" aria-label="USB 专属高精度音量" />
+                </div>
                 <button id="btn-usb-vol-up" type="button" class="feng-usb-mini-btn px-2 h-8 rounded-full text-[11px] font-bold tabular-nums shrink-0" title="升高 0.2 dB" aria-label="升高 0.2 dB">+0.2</button>
               </div>
             </div>
@@ -9696,7 +9722,14 @@
               </div>
               <div class="flex items-center gap-2">
                 <span class="text-[10px] font-bold text-white/45 w-3 text-center">L</span>
-                <input id="rng-usb-balance" type="range" min="-6" max="6" step="0.5" value="0" class="usb-range usb-range-balance flex-1" aria-label="左右声道平衡" />
+                <div class="fluid-slider-box usb-slider-box flex-1 min-w-0">
+                  <div class="fluid-slider-rail">
+                    <div class="fluid-slider-notch"></div>
+                    <div class="fluid-slider-fill" style="left: 50%; width: 0%;"></div>
+                    <div class="fluid-slider-thumb" style="left: 50%;"></div>
+                  </div>
+                  <input id="rng-usb-balance" type="range" min="-6" max="6" step="0.5" value="0" data-centered="1" class="fluid-slider-input" aria-label="左右声道平衡" />
+                </div>
                 <span class="text-[10px] font-bold text-white/45 w-3 text-center">R</span>
               </div>
             </div>
@@ -9773,17 +9806,29 @@
             <div class="pt-3 border-t border-white/[0.09] space-y-2">
               <div class="flex items-center justify-between gap-2">
                 <label for="rng-usb-fg-buf" class="text-sm font-semibold text-white">前台缓冲区</label>
-                <span id="usb-fg-buf-val" class="text-xs font-semibold text-sky-200 tabular-nums">200 ms</span>
+                <span id="usb-fg-buf-val" class="text-xs font-semibold fg-accent-text tabular-nums">200 ms</span>
               </div>
-              <input id="rng-usb-fg-buf" type="range" min="50" max="500" step="10" value="200" class="usb-range" aria-label="前台缓冲区" />
+              <div class="fluid-slider-box usb-slider-box">
+                <div class="fluid-slider-rail">
+                  <div class="fluid-slider-fill" style="left: 0%; width: 33.3%;"></div>
+                  <div class="fluid-slider-thumb" style="left: 33.3%;"></div>
+                </div>
+                <input id="rng-usb-fg-buf" type="range" min="50" max="500" step="10" value="200" class="fluid-slider-input" aria-label="前台缓冲区" />
+              </div>
             </div>
 
             <div class="pt-3 border-t border-white/[0.09] space-y-2">
               <div class="flex items-center justify-between gap-2">
                 <label for="rng-usb-bg-buf" class="text-sm font-semibold text-white">后台缓冲区</label>
-                <span id="usb-bg-buf-val" class="text-xs font-semibold text-sky-200 tabular-nums">1500 ms</span>
+                <span id="usb-bg-buf-val" class="text-xs font-semibold fg-accent-text tabular-nums">1500 ms</span>
               </div>
-              <input id="rng-usb-bg-buf" type="range" min="300" max="3000" step="50" value="1500" class="usb-range" aria-label="后台缓冲区" />
+              <div class="fluid-slider-box usb-slider-box">
+                <div class="fluid-slider-rail">
+                  <div class="fluid-slider-fill" style="left: 0%; width: 44.4%;"></div>
+                  <div class="fluid-slider-thumb" style="left: 44.4%;"></div>
+                </div>
+                <input id="rng-usb-bg-buf" type="range" min="300" max="3000" step="50" value="1500" class="fluid-slider-input" aria-label="后台缓冲区" />
+              </div>
             </div>
           </div>
         </div>
@@ -10320,7 +10365,7 @@
             <button id="btn-stage-prev" class="w-9 h-9 rounded-full border border-white/45 hover:border-white bg-black/20 flex items-center justify-center text-white transition active:scale-90" aria-label="上一首">
               <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg>
             </button>
-            <button id="btn-stage-play" class="play-morph-btn w-11 h-11 rounded-full hover:bg-white/10 flex items-center justify-center text-white" aria-label="播放或暂停">
+            <button id="btn-stage-play" class="play-morph-btn w-11 h-11 rounded-full flex items-center justify-center text-white" aria-label="播放或暂停">
               <span class="play-morph-icon play-morph-icon-play">
                 <svg id="stage-play-icon" class="w-7 h-7 translate-x-[1.5px]" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8.1 5.04c-1.15-.68-2.6.15-2.6 1.49v10.94c0 1.34 1.45 2.17 2.6 1.49l9.28-5.47c1.13-.67 1.13-2.31 0-2.98L8.1 5.04z"/></svg>
               </span>
@@ -10443,25 +10488,9 @@
       </div>
     </div>
 
-    <!-- 3.5 Synced Lyric Font Size (Moved from DIY Settings for WYSIWYG editing) -->
-    <div class="space-y-2">
-      <div class="flex items-center justify-between text-xs text-white/70">
-        <span>同步歌词字号大小</span>
-        <span id="diy-lyric-size-val" class="text-sky-300 font-medium tabular-nums">21px</span>
-      </div>
-      <div class="fluid-slider-box">
-        <div class="fluid-slider-rail">
-          <div id="lyric-size-fill" class="fluid-slider-fill" style="left: 0%; width: 50%;"></div>
-          <div id="lyric-size-thumb" class="fluid-slider-thumb" style="left: 50%;"></div>
-        </div>
-        <input id="diy-lyric-size" type="range" min="14" max="28" step="1" value="21" class="fluid-slider-input" aria-label="同步歌词字号大小" />
-      </div>
-      <div class="flex justify-between text-[10px] text-white/40 tabular-nums">
-        <span>14px</span>
-        <span>21px</span>
-        <span>28px</span>
-      </div>
-      <div class="grid grid-cols-2 gap-2 pt-1.5">
+    <!-- 3.5 Lyric Visual Style & Playback Dynamic Effects -->
+    <div class="space-y-3">
+      <div class="grid grid-cols-2 gap-2">
         <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-2xl bg-white/[0.08] border border-white/10">
           <span class="text-xs text-white/85">交错滚动</span>
           <button id="btn-np-lyric-stagger" class="w-10 h-5 rounded-full bg-white/15 p-0.5 transition-colors flex items-center justify-start shrink-0" aria-label="开关歌词交错滚动">
@@ -10475,7 +10504,7 @@
           </button>
         </div>
       </div>
-      <div class="space-y-1.5 pt-2">
+      <div class="space-y-1.5">
         <div class="flex items-center justify-between text-xs text-white/70">
           <span>歌词呈现特效</span>
           <span id="np-lyric-style-status" class="text-[11px] text-sky-300 font-medium">流光渐变</span>
@@ -10487,41 +10516,19 @@
           <button type="button" data-lyric-style="bounce" class="lyric-style-opt-btn py-2 px-1 rounded-xl text-[11px] font-medium bg-white/[0.08] text-white/75 truncate">逐字弹跳</button>
         </div>
       </div>
-      <div id="row-np-stage-lyrics" class="flex items-center justify-between gap-2 px-3 py-2.5 mt-1.5 rounded-2xl bg-white/[0.08] border border-white/10">
-        <div class="min-w-0">
-          <div class="text-xs text-white/90 font-medium">横屏巨幕单句歌词</div>
-          <div class="text-[10px] text-white/50 truncate">横屏歌词页自动切换大字舞台与封面动态流光</div>
+      <!-- Playback Dynamic Particle Effects (Directly below Lyric Style Effects) -->
+      <div class="space-y-1.5">
+        <div class="flex justify-between text-xs text-white/70">
+          <span>播放动态特效</span>
+          <span id="player-effect-status" class="text-sky-300 font-medium">关闭</span>
         </div>
-        <button id="btn-np-stage-lyrics" class="w-10 h-5 rounded-full bg-sky-500 p-0.5 transition-colors flex items-center justify-end shrink-0" aria-label="开关横屏巨幕单句歌词">
-          <span class="w-4 h-4 rounded-full bg-white shadow"></span>
-        </button>
-      </div>
-      <div id="row-np-island-lyrics" class="flex items-center justify-between gap-2 px-3 py-2.5 mt-1.5 rounded-2xl bg-white/[0.08] border border-white/10">
-        <div class="min-w-0">
-          <div class="text-xs text-white/90 font-medium">灵动岛 / 锁屏实时歌词</div>
-          <div class="text-[10px] text-white/50 truncate">iOS 灵动岛与锁屏媒体卡片实时同步当前歌词</div>
+        <div class="grid grid-cols-5 gap-1.5">
+          <button data-effect="off" class="effect-opt-btn py-2 rounded-xl text-[11px] font-medium bg-white/20 text-white">关闭</button>
+          <button data-effect="sparks" class="effect-opt-btn py-2 rounded-xl text-[11px] font-medium bg-white/[0.08] text-white/75">星星之火</button>
+          <button data-effect="snow" class="effect-opt-btn py-2 rounded-xl text-[11px] font-medium bg-white/[0.08] text-white/75">冬日飘雪</button>
+          <button data-effect="fireflies" class="effect-opt-btn py-2 rounded-xl text-[11px] font-medium bg-white/[0.08] text-white/75">流光萤火</button>
+          <button data-effect="petals" class="effect-opt-btn py-2 rounded-xl text-[11px] font-medium bg-white/[0.08] text-white/75">夜樱花瓣</button>
         </div>
-        <button id="btn-np-island-lyrics" class="w-10 h-5 rounded-full bg-sky-500 p-0.5 transition-colors flex items-center justify-end shrink-0" aria-label="开关灵动岛实时歌词">
-          <span class="w-4 h-4 rounded-full bg-white shadow"></span>
-        </button>
-      </div>
-      <div id="row-np-pip-lyrics" class="flex items-center justify-between gap-2 px-3 py-2.5 mt-1.5 rounded-2xl bg-white/[0.08] border border-white/10">
-        <div class="min-w-0">
-          <div class="text-xs text-white/90 font-medium">桌面悬浮歌词（画中画）</div>
-          <div class="text-[10px] text-white/50 truncate">iOS 后台丝滑滚动，不卡顿不抢灵动岛</div>
-        </div>
-        <button id="btn-np-pip-lyrics" class="w-10 h-5 rounded-full bg-white/15 p-0.5 transition-colors flex items-center justify-start shrink-0" aria-label="开关桌面悬浮歌词">
-          <span class="w-4 h-4 rounded-full bg-white shadow"></span>
-        </button>
-      </div>
-      <div id="row-np-android-overlay-lyrics" class="hidden flex items-center justify-between gap-2 px-3 py-2.5 mt-1.5 rounded-2xl bg-white/[0.08] border border-white/10">
-        <div class="min-w-0">
-          <div class="text-xs text-white/90 font-medium">Android 桌面悬浮歌词</div>
-          <div class="text-[10px] text-white/50 truncate">后台悬浮双行歌词（可拖动位置，双击关闭）</div>
-        </div>
-        <button id="btn-np-android-overlay-lyrics" class="w-10 h-5 rounded-full bg-white/15 p-0.5 transition-colors flex items-center justify-start shrink-0" aria-label="开关 Android 桌面悬浮歌词">
-          <span class="w-4 h-4 rounded-full bg-white shadow"></span>
-        </button>
       </div>
     </div>
 
@@ -10537,44 +10544,36 @@
         <button data-cover-style="motion" class="diy-cover-style-btn py-2 px-2 rounded-xl text-xs font-medium bg-white/[0.08] text-white/70 border border-transparent">动态海报</button>
       </div>
       <div id="np-motion-bind-row" class="hidden pt-1.5 space-y-2">
-        <div class="flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl bg-white/[0.06] border border-white/10">
-          <div class="min-w-0">
-            <div class="text-[11px] font-medium text-white/90">多平台自动动态封面</div>
-            <div class="text-[10px] text-white/45 truncate">默认优先 Apple Music，自动匹配官方动态封面</div>
+        <div id="btn-np-motion-advanced-toggle" role="button" tabindex="0" aria-expanded="false" aria-controls="np-motion-advanced-panel" class="flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.09] border border-white/10 cursor-pointer select-none transition active:scale-[0.99]">
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center gap-1.5">
+              <span class="text-[11px] font-medium text-white/90 truncate">多平台自动动态封面</span>
+              <svg id="icon-np-motion-advanced-chevron" class="np-motion-adv-chevron w-3.5 h-3.5 text-white/50 shrink-0 transition-transform duration-200" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6"/></svg>
+            </div>
+            <div class="text-[10px] text-white/45 truncate">默认优先 Apple Music，点击展开接口与封面渲染</div>
           </div>
           <button id="btn-np-auto-apple-motion" type="button" class="w-10 h-5 rounded-full bg-sky-400/80 p-0.5 transition-colors flex items-center justify-end shrink-0" aria-label="开关自动匹配多平台动态封面">
             <span class="w-4 h-4 rounded-full bg-white shadow"></span>
           </button>
         </div>
-        <div class="flex items-center gap-1.5">
-          <input id="input-spotify-canvas-api" type="url" placeholder="可选：自建 Spotify Canvas 接口（支持 {artist} {title}）" class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-white/[0.06] border border-white/10 text-[10px] text-white/85 placeholder-white/35 focus:outline-none focus:border-sky-400/50" />
-          <button id="btn-save-spotify-canvas-api" type="button" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-[10px] font-medium text-white/85 shrink-0 transition active:scale-95">保存</button>
-        </div>
-        <div class="flex items-center justify-between gap-2">
-          <span id="np-motion-bind-status" class="text-[11px] text-white/55 truncate">当前使用流体主色封面渲染</span>
-          <div class="flex items-center gap-1.5 shrink-0">
-            <button id="btn-np-bind-motion-track" type="button" class="px-2.5 py-1 rounded-full bg-sky-400/20 hover:bg-sky-400/30 border border-sky-300/30 text-[11px] font-medium text-sky-200 transition active:scale-95">绑定视频</button>
-            <button id="btn-np-bind-motion-album" type="button" class="px-2.5 py-1 rounded-full bg-white/10 hover:bg-white/[0.18] text-[11px] font-medium text-white/80 transition active:scale-95">整张专辑</button>
-            <button id="btn-np-clear-motion" type="button" class="hidden px-2.5 py-1 rounded-full bg-rose-500/20 hover:bg-rose-500/30 text-[11px] font-medium text-rose-200 transition active:scale-95">清除</button>
+        <div id="np-motion-advanced-panel" class="np-motion-adv-panel" aria-hidden="true">
+          <div class="np-motion-adv-inner space-y-2 pt-0.5">
+            <div class="flex items-center gap-1.5">
+              <input id="input-spotify-canvas-api" type="url" placeholder="可选：自建 Spotify Canvas 接口（支持 {artist} {title}）" class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-white/[0.06] border border-white/10 text-[10px] text-white/85 placeholder-white/35 focus:outline-none focus:border-sky-400/50" />
+              <button id="btn-save-spotify-canvas-api" type="button" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-[10px] font-medium text-white/85 shrink-0 transition active:scale-95">保存</button>
+            </div>
+            <div class="flex items-center justify-between gap-2">
+              <span id="np-motion-bind-status" class="text-[11px] text-white/55 truncate">当前使用流体主色封面渲染</span>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button id="btn-np-bind-motion-track" type="button" class="px-2.5 py-1 rounded-full bg-sky-400/20 hover:bg-sky-400/30 border border-sky-300/30 text-[11px] font-medium text-sky-200 transition active:scale-95">绑定视频</button>
+                <button id="btn-np-bind-motion-album" type="button" class="px-2.5 py-1 rounded-full bg-white/10 hover:bg-white/[0.18] text-[11px] font-medium text-white/80 transition active:scale-95">整张专辑</button>
+                <button id="btn-np-clear-motion" type="button" class="hidden px-2.5 py-1 rounded-full bg-rose-500/20 hover:bg-rose-500/30 text-[11px] font-medium text-rose-200 transition active:scale-95">清除</button>
+              </div>
+            </div>
           </div>
         </div>
       </div>
       <input id="input-motion-cover-file" type="file" accept="video/*,image/gif,image/webp" class="hidden" />
-    </div>
-
-    <!-- 5. Playback Dynamic Particle Effects -->
-    <div class="space-y-2">
-      <div class="flex justify-between text-xs text-white/70">
-        <span>播放动态特效</span>
-        <span id="player-effect-status" class="text-sky-300 font-medium">关闭</span>
-      </div>
-      <div class="grid grid-cols-5 gap-1.5">
-        <button data-effect="off" class="effect-opt-btn py-2 rounded-xl text-[11px] font-medium bg-white/20 text-white">关闭</button>
-        <button data-effect="sparks" class="effect-opt-btn py-2 rounded-xl text-[11px] font-medium bg-white/[0.08] text-white/75">星星之火</button>
-        <button data-effect="snow" class="effect-opt-btn py-2 rounded-xl text-[11px] font-medium bg-white/[0.08] text-white/75">冬日飘雪</button>
-        <button data-effect="fireflies" class="effect-opt-btn py-2 rounded-xl text-[11px] font-medium bg-white/[0.08] text-white/75">流光萤火</button>
-        <button data-effect="petals" class="effect-opt-btn py-2 rounded-xl text-[11px] font-medium bg-white/[0.08] text-white/75">夜樱花瓣</button>
-      </div>
     </div>
 
     <!-- 5.5 Web Audio FX (Cross-track Fade, 5-Band EQ, Loudness Normalization) -->
@@ -11478,6 +11477,75 @@
           </div>
           <input id="diy-player-blur" type="range" min="0" max="30" value="8" class="feng-slider w-full" />
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 23. Lyrics Settings Sub-Sheet -->
+  <div id="sheet-lyrics-settings" class="fixed left-3 right-3 bottom-3 z-50 liquid-sheet rounded-[34px] translate-y-[115%] transition-transform duration-300 max-w-xl mx-auto p-5 pb-3.5 flex flex-col max-h-[82vh]" aria-label="歌词设置">
+    <button type="button" class="sheet-grip mx-auto mb-3 shrink-0" aria-label="拖动面板，双击复位" title="拖动面板，双击复位"></button>
+    <div class="flex items-center justify-between gap-2 pb-3 border-b border-white/10 shrink-0">
+      <div class="min-w-0">
+        <h3 class="text-base font-bold text-white truncate">歌词</h3>
+        <p class="text-[11px] text-white/50 truncate">歌词字号大小、横屏巨幕与桌面悬浮歌词</p>
+      </div>
+      <button type="button" class="btn-close-sheets fg-adaptive-orb sheet-close" aria-label="关闭"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
+    </div>
+    <div class="flex-1 min-h-0 overflow-y-auto no-scrollbar pt-3.5 space-y-3.5">
+      <!-- Synced Lyric Font Size -->
+      <div class="space-y-2">
+        <div class="flex items-center justify-between text-xs text-white/70">
+          <span>歌词字号大小</span>
+          <span id="diy-lyric-size-val" class="text-sky-300 font-medium tabular-nums">21px</span>
+        </div>
+        <div class="fluid-slider-box">
+          <div class="fluid-slider-rail">
+            <div id="lyric-size-fill" class="fluid-slider-fill" style="left: 0%; width: 50%;"></div>
+            <div id="lyric-size-thumb" class="fluid-slider-thumb" style="left: 50%;"></div>
+          </div>
+          <input id="diy-lyric-size" type="range" min="14" max="28" step="1" value="21" class="fluid-slider-input" aria-label="同步歌词字号大小" />
+        </div>
+        <div class="flex justify-between text-[10px] text-white/40 tabular-nums">
+          <span>14px</span>
+          <span>21px</span>
+          <span>28px</span>
+        </div>
+        <div class="rounded-2xl bg-white/[0.05] border border-white/10 px-3.5 py-2.5 text-center overflow-hidden">
+          <div id="diy-lyric-size-preview" class="font-semibold text-white/95 truncate transition-all duration-150" style="font-size: var(--lyric-font-px, 21px); line-height: 1.35;">风吹过夏夜，旋律落在耳边</div>
+        </div>
+      </div>
+
+      <!-- Landscape Stage Single-Line Lyrics -->
+      <div id="row-np-stage-lyrics" class="flex items-center justify-between gap-2 px-3 py-2.5 rounded-2xl bg-white/[0.08] border border-white/10">
+        <div class="min-w-0">
+          <div class="text-xs text-white/90 font-medium">横屏巨幕单句歌词</div>
+          <div class="text-[10px] text-white/50 truncate">横屏歌词页自动切换大字舞台与封面动态流光</div>
+        </div>
+        <button id="btn-np-stage-lyrics" class="w-10 h-5 rounded-full bg-sky-500 p-0.5 transition-colors flex items-center justify-end shrink-0" aria-label="开关横屏巨幕单句歌词">
+          <span class="w-4 h-4 rounded-full bg-white shadow"></span>
+        </button>
+      </div>
+
+      <!-- Desktop Floating Lyrics (iOS PiP) -->
+      <div id="row-np-pip-lyrics" class="flex items-center justify-between gap-2 px-3 py-2.5 rounded-2xl bg-white/[0.08] border border-white/10">
+        <div class="min-w-0">
+          <div class="text-xs text-white/90 font-medium">桌面悬浮歌词（画中画）</div>
+          <div class="text-[10px] text-white/50 truncate">iOS 后台丝滑滚动，不卡顿不抢灵动岛</div>
+        </div>
+        <button id="btn-np-pip-lyrics" class="w-10 h-5 rounded-full bg-white/15 p-0.5 transition-colors flex items-center justify-start shrink-0" aria-label="开关桌面悬浮歌词">
+          <span class="w-4 h-4 rounded-full bg-white shadow"></span>
+        </button>
+      </div>
+
+      <!-- Desktop Floating Lyrics (Android Overlay) -->
+      <div id="row-np-android-overlay-lyrics" class="hidden flex items-center justify-between gap-2 px-3 py-2.5 rounded-2xl bg-white/[0.08] border border-white/10">
+        <div class="min-w-0">
+          <div class="text-xs text-white/90 font-medium">Android 桌面悬浮歌词</div>
+          <div class="text-[10px] text-white/50 truncate">后台悬浮双行歌词（可拖动位置，双击关闭）</div>
+        </div>
+        <button id="btn-np-android-overlay-lyrics" class="w-10 h-5 rounded-full bg-white/15 p-0.5 transition-colors flex items-center justify-start shrink-0" aria-label="开关 Android 桌面悬浮歌词">
+          <span class="w-4 h-4 rounded-full bg-white shadow"></span>
+        </button>
       </div>
     </div>
   </div>
@@ -12486,7 +12554,7 @@
             lyrics: (state.parsedLyrics || []).map((item) => ({ t: Number(item.time) || 0, text: String(item.text || '') })),
             lyricOffset: Number(state.lyricOffsets[state.currentTrackId] || 0),
             pipLyricsEnabled: Boolean(state.diy?.pipLyrics),
-            islandLyricsEnabled: state.diy?.islandLyrics !== false
+            islandLyricsEnabled: true
           });
         },
         async play() {
@@ -12877,7 +12945,7 @@
             lyricTransMode: model.diy.lyricTransMode || 'trans',
             lyricStagger: Boolean(model.diy.lyricStagger),
             lyric3d: Boolean(model.diy.lyric3d),
-            islandLyrics: model.diy.islandLyrics !== false,
+            islandLyrics: true,
             pipLyrics: Boolean(model.diy.pipLyrics),
             androidOverlayLyrics: Boolean(model.diy.androidOverlayLyrics),
             collapseDuplicates: Boolean(model.diy.collapseDuplicates),
@@ -15154,18 +15222,7 @@
           l3dBtn.classList.toggle('bg-white/15', !spatial3dOn);
           l3dBtn.classList.toggle('justify-start', !spatial3dOn);
         }
-        const islandRow = $('row-np-island-lyrics');
-        if (islandRow) {
-          islandRow.classList.toggle('hidden', !hasIosAudioBridge());
-        }
-        const islandBtn = $('btn-np-island-lyrics');
-        if (islandBtn) {
-          const onIsland = state.diy.islandLyrics !== false;
-          islandBtn.classList.toggle('bg-sky-500', onIsland);
-          islandBtn.classList.toggle('justify-end', onIsland);
-          islandBtn.classList.toggle('bg-white/15', !onIsland);
-          islandBtn.classList.toggle('justify-start', !onIsland);
-        }
+        state.diy.islandLyrics = true;
         const pipRow = $('row-np-pip-lyrics');
         if (pipRow) {
           pipRow.classList.toggle('hidden', !hasIosAudioBridge());
@@ -15189,6 +15246,13 @@
           andOvBtn.classList.toggle('justify-end', onAndOv);
           andOvBtn.classList.toggle('bg-white/15', !onAndOv);
           andOvBtn.classList.toggle('justify-start', !onAndOv);
+        }
+        const lyricsSummaryEl = $('diy-lyrics-summary');
+        if (lyricsSummaryEl) {
+          const parts = [`${state.diy.lyricFontSize || 21}px`];
+          if (state.diy.landscapeStageLyrics !== false) parts.push('巨幕');
+          if ((hasIosAudioBridge() && state.diy.pipLyrics) || (hasAndroidAudioBridge() && state.diy.androidOverlayLyrics)) parts.push('悬浮');
+          lyricsSummaryEl.textContent = parts.join(' · ');
         }
 
         document.querySelectorAll('.lyric-style-opt-btn').forEach((btn) => {
@@ -16054,7 +16118,7 @@
           lyrics: (parsedNextLyrics || []).map((item) => ({ t: Number(item.time) || 0, text: String(item.text || '') })),
           lyricOffset: Number(state.lyricOffsets[nextRaw.id] || 0),
           pipLyricsEnabled: Boolean(state.diy?.pipLyrics),
-          islandLyricsEnabled: state.diy?.islandLyrics !== false
+          islandLyricsEnabled: true
         });
       }
 
@@ -32474,7 +32538,35 @@
           if (!document.hidden && isMotionPosterVisibleOnScreen()) ensureMotionPosterVisible({ fromResume: true });
         });
 
-        on('btn-np-auto-apple-motion', async () => {
+        const setMotionAdvancedOpen = (open) => {
+          const toggleEl = $('btn-np-motion-advanced-toggle');
+          const panelEl = $('np-motion-advanced-panel');
+          const chevronEl = $('icon-np-motion-advanced-chevron');
+          const isOpen = Boolean(open);
+          if (panelEl) {
+            panelEl.classList.toggle('is-open', isOpen);
+            panelEl.setAttribute('aria-hidden', isOpen ? 'false' : 'true');
+          }
+          if (toggleEl) toggleEl.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+          if (chevronEl) chevronEl.classList.toggle('is-open', isOpen);
+        };
+        const motionAdvToggleEl = $('btn-np-motion-advanced-toggle');
+        if (motionAdvToggleEl) {
+          motionAdvToggleEl.addEventListener('click', (e) => {
+            if (e.target && e.target.closest && e.target.closest('#btn-np-auto-apple-motion')) return;
+            const panelEl = $('np-motion-advanced-panel');
+            setMotionAdvancedOpen(!(panelEl && panelEl.classList.contains('is-open')));
+          });
+          motionAdvToggleEl.addEventListener('keydown', (e) => {
+            if (e.key !== 'Enter' && e.key !== ' ') return;
+            if (e.target && e.target.closest && e.target.closest('#btn-np-auto-apple-motion')) return;
+            e.preventDefault();
+            const panelEl = $('np-motion-advanced-panel');
+            setMotionAdvancedOpen(!(panelEl && panelEl.classList.contains('is-open')));
+          });
+        }
+        on('btn-np-auto-apple-motion', async (e) => {
+          if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
           state.diy.autoAppleMotion = state.diy.autoAppleMotion === false;
           applyDiySettings();
           await saveAppState();
@@ -32785,6 +32877,13 @@
         if (lSizeVal) lSizeVal.textContent = `${d.lyricFontSize}px`;
         if (lSizeFill) { lSizeFill.style.left = '0%'; lSizeFill.style.width = `${lSizePct}%`; }
         if (lSizeThumb) lSizeThumb.style.left = `${lSizePct}%`;
+        const lyricsSummaryEl = $('diy-lyrics-summary');
+        if (lyricsSummaryEl) {
+          const parts = [`${d.lyricFontSize || 21}px`];
+          if (d.landscapeStageLyrics !== false) parts.push('巨幕');
+          if ((hasIosAudioBridge() && d.pipLyrics) || (hasAndroidAudioBridge() && d.androidOverlayLyrics)) parts.push('悬浮');
+          lyricsSummaryEl.textContent = parts.join(' · ');
+        }
 
         const alpha = (d.glassAlpha / 100).toFixed(2);
         const borderAlpha = Math.min(0.38, d.glassAlpha / 100 + 0.08).toFixed(2);
@@ -34256,7 +34355,7 @@
 
       function closeAllBottomSheets(skipDockSync = false) {
         modalBackdrop.classList.add('opacity-0', 'pointer-events-none');
-        ['sheet-np-settings', 'sheet-track-actions', 'sheet-queue', 'sheet-pick-playlist', 'sheet-playlist-layout', 'sheet-add-music-ios', 'sheet-add-music-android', 'sheet-sort-menu', 'sheet-canvas-subview', 'sheet-cf-diy', 'sheet-cf-index', 'sheet-library-health', 'sheet-lyric-note', 'sheet-home-bg-settings', 'sheet-player-bg-settings'].forEach((id) => {
+        ['sheet-np-settings', 'sheet-track-actions', 'sheet-queue', 'sheet-pick-playlist', 'sheet-playlist-layout', 'sheet-add-music-ios', 'sheet-add-music-android', 'sheet-sort-menu', 'sheet-canvas-subview', 'sheet-cf-diy', 'sheet-cf-index', 'sheet-library-health', 'sheet-lyric-note', 'sheet-home-bg-settings', 'sheet-player-bg-settings', 'sheet-lyrics-settings'].forEach((id) => {
           const el = $(id);
           if (el) {
             if (el.classList.contains('sheet-moving')) el.dispatchEvent(new Event('sheet-reset'));
@@ -34265,6 +34364,15 @@
             el.classList.remove('translate-y-full');
           }
         });
+        const motionAdvPanel = $('np-motion-advanced-panel');
+        if (motionAdvPanel) {
+          motionAdvPanel.classList.remove('is-open');
+          motionAdvPanel.setAttribute('aria-hidden', 'true');
+        }
+        const motionAdvToggle = $('btn-np-motion-advanced-toggle');
+        if (motionAdvToggle) motionAdvToggle.setAttribute('aria-expanded', 'false');
+        const motionAdvChevron = $('icon-np-motion-advanced-chevron');
+        if (motionAdvChevron) motionAdvChevron.classList.remove('is-open');
         [
           'modal-select-songs',
           'modal-playlist-name',
@@ -37507,6 +37615,21 @@
           const max = Number(input.max || 100);
           const val = Number(input.value || 0);
           const pct = max > min ? Math.max(0, Math.min(100, ((val - min) / (max - min)) * 100)) : 0;
+          const box = input.closest('.fluid-slider-box');
+          if (box) {
+            const fill = box.querySelector('.fluid-slider-fill');
+            const thumb = box.querySelector('.fluid-slider-thumb');
+            if (fill) {
+              if (input.dataset.centered === '1') {
+                fill.style.left = `${Math.min(50, pct).toFixed(2)}%`;
+                fill.style.width = `${Math.abs(pct - 50).toFixed(2)}%`;
+              } else {
+                fill.style.left = '0%';
+                fill.style.width = `${pct.toFixed(2)}%`;
+              }
+            }
+            if (thumb) thumb.style.left = `${pct.toFixed(2)}%`;
+          }
           input.style.setProperty('--usb-range-pct', pct.toFixed(1) + '%');
         };
 
@@ -37817,7 +37940,10 @@
           const balRng = $('rng-usb-balance');
           const balVal = $('usb-balance-val');
           const balReset = $('btn-usb-balance-reset');
-          if (!isDraggingBalance && balRng) balRng.value = String(balDb);
+          if (!isDraggingBalance && balRng) {
+            balRng.value = String(balDb);
+            syncRangeFill(balRng);
+          }
           if (!isDraggingBalance && balVal) balVal.textContent = formatBalanceReadout(balDb);
           if (balReset) balReset.classList.toggle('hidden', Math.abs(balDb) < 0.05);
 
@@ -37986,12 +38112,14 @@
           // L/R Channel Balance slider & reset
           const balRng = $('rng-usb-balance');
           if (balRng) {
+            syncRangeFill(balRng);
             balRng.addEventListener('pointerdown', () => { isDraggingBalance = true; });
             const endBal = () => { isDraggingBalance = false; };
             balRng.addEventListener('pointerup', endBal);
             balRng.addEventListener('pointercancel', endBal);
             balRng.addEventListener('input', (e) => {
               const v = Math.max(-6, Math.min(6, Math.round(Number(e.target.value) * 2) / 2));
+              syncRangeFill(e.target);
               if ($('usb-balance-val')) $('usb-balance-val').textContent = formatBalanceReadout(v);
               $('btn-usb-balance-reset')?.classList.toggle('hidden', Math.abs(v) < 0.05);
               sendConfigDebounced({ balanceDb: v });
@@ -37999,11 +38127,15 @@
             balRng.addEventListener('change', (e) => {
               isDraggingBalance = false;
               const v = Math.max(-6, Math.min(6, Math.round(Number(e.target.value) * 2) / 2));
+              syncRangeFill(e.target);
               sendConfig({ balanceDb: v });
             });
           }
           on('btn-usb-balance-reset', () => {
-            if ($('rng-usb-balance')) $('rng-usb-balance').value = '0';
+            if ($('rng-usb-balance')) {
+              $('rng-usb-balance').value = '0';
+              syncRangeFill($('rng-usb-balance'));
+            }
             if ($('usb-balance-val')) $('usb-balance-val').textContent = formatBalanceReadout(0);
             $('btn-usb-balance-reset')?.classList.add('hidden');
             sendConfig({ balanceDb: 0 });
@@ -39029,7 +39161,7 @@
           if (nextAudioFx !== undefined) state.audioFx = nextAudioFx;
           if (nextTrackLoudness !== undefined) state.trackLoudness = nextTrackLoudness;
           if (nextPlaybackRate !== undefined) state.playbackRate = nextPlaybackRate;
-          if (nextDiy !== undefined) state.diy = nextDiy;
+          if (nextDiy !== undefined) state.diy = { ...nextDiy, islandLyrics: true };
           state.pendingBackupManifest = nextPendingManifest;
 
           let persisted = false;
@@ -41115,22 +41247,6 @@
           await saveAppState();
           showToast(state.diy.lyric3d ? '已开启立体歌词效果' : '已关闭立体歌词效果');
         });
-        on('btn-np-island-lyrics', async () => {
-          if (!hasNativeAudioBridge()) {
-            showToast('灵动岛实时歌词仅支持 iOS 客户端');
-            return;
-          }
-          state.diy.islandLyrics = state.diy.islandLyrics === false;
-          applyLyricStyleUI();
-          await saveAppState();
-          try {
-            window.webkit.messageHandlers.fengAudio.postMessage({
-              action: 'setIslandLyrics',
-              enabled: state.diy.islandLyrics !== false
-            });
-          } catch {}
-          showToast(state.diy.islandLyrics !== false ? '已开启系统灵动岛实时歌词' : '已关闭系统灵动岛实时歌词');
-        });
         on('btn-np-pip-lyrics', async () => {
           if (!hasNativeAudioBridge()) {
             showToast('画中画悬浮歌词仅支持 iOS 客户端');
@@ -41220,10 +41336,12 @@
           const w = bar.clientWidth;
           const h = bar.clientHeight;
           if (w < 60 || h < 20) return;
-          const inset = 2;
+          const y = 2.2;
           const r = Math.min(26, Math.floor(h / 2) - 1);
-          const arcR = Math.max(4, r - inset);
-          const d = `M ${inset},${r} A ${arcR},${arcR} 0 0 1 ${r},${inset} L ${w - r},${inset} A ${arcR},${arcR} 0 0 1 ${w - inset},${r}`;
+          const padX = Math.min(Math.floor((w - 40) / 2), Math.max(r + 10, Math.round(w * 0.1)));
+          const x1 = padX;
+          const x2 = Math.max(x1 + 20, w - padX);
+          const d = `M ${x1},${y} L ${x2},${y}`;
           if (fill.getAttribute('d') === d && Number(fill.dataset.totalLen) > 0) return;
           track.setAttribute('d', d);
           if (glow) glow.setAttribute('d', d);
@@ -42135,9 +42253,10 @@
           });
         });
 
-        // UI DIY Settings Controls (Dedicated Secondary Sub-Sheets for Home & Player Backgrounds)
+        // UI DIY Settings Controls (Dedicated Secondary Sub-Sheets for Home, Player Backgrounds & Lyrics)
         on('btn-open-home-bg-settings', () => openBottomSheet('sheet-home-bg-settings'));
         on('btn-open-player-bg-settings', () => openBottomSheet('sheet-player-bg-settings'));
+        on('btn-open-lyrics-settings', () => openBottomSheet('sheet-lyrics-settings'));
         const applyGlobalAccentModeChoice = async (nextMode) => {
           const mode = (nextMode === 'cover' || nextMode === 'ice') ? nextMode : 'glass';
           state.diy.accentMode = mode;
@@ -42667,6 +42786,7 @@
             state.pendingBackupManifest = (savedState.pendingBackupManifest && typeof savedState.pendingBackupManifest === 'object') ? savedState.pendingBackupManifest : {};
             if (savedState.diy) {
               state.diy = { ...state.diy, ...savedState.diy };
+              state.diy.islandLyrics = true;
               if (savedState.diy.accentMode === 'glass' || savedState.diy.accentMode === 'cover' || savedState.diy.accentMode === 'ice') {
                 state.diy.accentMode = savedState.diy.accentMode;
               } else if (typeof savedState.diy.dynamicAccent === 'boolean') {

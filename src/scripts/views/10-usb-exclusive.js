@@ -73,6 +73,21 @@
           const max = Number(input.max || 100);
           const val = Number(input.value || 0);
           const pct = max > min ? Math.max(0, Math.min(100, ((val - min) / (max - min)) * 100)) : 0;
+          const box = input.closest('.fluid-slider-box');
+          if (box) {
+            const fill = box.querySelector('.fluid-slider-fill');
+            const thumb = box.querySelector('.fluid-slider-thumb');
+            if (fill) {
+              if (input.dataset.centered === '1') {
+                fill.style.left = `${Math.min(50, pct).toFixed(2)}%`;
+                fill.style.width = `${Math.abs(pct - 50).toFixed(2)}%`;
+              } else {
+                fill.style.left = '0%';
+                fill.style.width = `${pct.toFixed(2)}%`;
+              }
+            }
+            if (thumb) thumb.style.left = `${pct.toFixed(2)}%`;
+          }
           input.style.setProperty('--usb-range-pct', pct.toFixed(1) + '%');
         };
 
@@ -383,7 +398,10 @@
           const balRng = $('rng-usb-balance');
           const balVal = $('usb-balance-val');
           const balReset = $('btn-usb-balance-reset');
-          if (!isDraggingBalance && balRng) balRng.value = String(balDb);
+          if (!isDraggingBalance && balRng) {
+            balRng.value = String(balDb);
+            syncRangeFill(balRng);
+          }
           if (!isDraggingBalance && balVal) balVal.textContent = formatBalanceReadout(balDb);
           if (balReset) balReset.classList.toggle('hidden', Math.abs(balDb) < 0.05);
 
@@ -552,12 +570,14 @@
           // L/R Channel Balance slider & reset
           const balRng = $('rng-usb-balance');
           if (balRng) {
+            syncRangeFill(balRng);
             balRng.addEventListener('pointerdown', () => { isDraggingBalance = true; });
             const endBal = () => { isDraggingBalance = false; };
             balRng.addEventListener('pointerup', endBal);
             balRng.addEventListener('pointercancel', endBal);
             balRng.addEventListener('input', (e) => {
               const v = Math.max(-6, Math.min(6, Math.round(Number(e.target.value) * 2) / 2));
+              syncRangeFill(e.target);
               if ($('usb-balance-val')) $('usb-balance-val').textContent = formatBalanceReadout(v);
               $('btn-usb-balance-reset')?.classList.toggle('hidden', Math.abs(v) < 0.05);
               sendConfigDebounced({ balanceDb: v });
@@ -565,11 +585,15 @@
             balRng.addEventListener('change', (e) => {
               isDraggingBalance = false;
               const v = Math.max(-6, Math.min(6, Math.round(Number(e.target.value) * 2) / 2));
+              syncRangeFill(e.target);
               sendConfig({ balanceDb: v });
             });
           }
           on('btn-usb-balance-reset', () => {
-            if ($('rng-usb-balance')) $('rng-usb-balance').value = '0';
+            if ($('rng-usb-balance')) {
+              $('rng-usb-balance').value = '0';
+              syncRangeFill($('rng-usb-balance'));
+            }
             if ($('usb-balance-val')) $('usb-balance-val').textContent = formatBalanceReadout(0);
             $('btn-usb-balance-reset')?.classList.add('hidden');
             sendConfig({ balanceDb: 0 });

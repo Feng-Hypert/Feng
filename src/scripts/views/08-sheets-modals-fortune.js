@@ -78,7 +78,7 @@
 
       function closeAllBottomSheets(skipDockSync = false) {
         modalBackdrop.classList.add('opacity-0', 'pointer-events-none');
-        ['sheet-np-settings', 'sheet-track-actions', 'sheet-queue', 'sheet-pick-playlist', 'sheet-playlist-layout', 'sheet-add-music-ios', 'sheet-add-music-android', 'sheet-sort-menu', 'sheet-canvas-subview', 'sheet-cf-diy', 'sheet-cf-index', 'sheet-library-health', 'sheet-lyric-note', 'sheet-home-bg-settings', 'sheet-player-bg-settings'].forEach((id) => {
+        ['sheet-np-settings', 'sheet-track-actions', 'sheet-queue', 'sheet-pick-playlist', 'sheet-playlist-layout', 'sheet-add-music-ios', 'sheet-add-music-android', 'sheet-sort-menu', 'sheet-canvas-subview', 'sheet-cf-diy', 'sheet-cf-index', 'sheet-library-health', 'sheet-lyric-note', 'sheet-home-bg-settings', 'sheet-player-bg-settings', 'sheet-lyrics-settings'].forEach((id) => {
           const el = $(id);
           if (el) {
             if (el.classList.contains('sheet-moving')) el.dispatchEvent(new Event('sheet-reset'));
@@ -87,6 +87,15 @@
             el.classList.remove('translate-y-full');
           }
         });
+        const motionAdvPanel = $('np-motion-advanced-panel');
+        if (motionAdvPanel) {
+          motionAdvPanel.classList.remove('is-open');
+          motionAdvPanel.setAttribute('aria-hidden', 'true');
+        }
+        const motionAdvToggle = $('btn-np-motion-advanced-toggle');
+        if (motionAdvToggle) motionAdvToggle.setAttribute('aria-expanded', 'false');
+        const motionAdvChevron = $('icon-np-motion-advanced-chevron');
+        if (motionAdvChevron) motionAdvChevron.classList.remove('is-open');
         [
           'modal-select-songs',
           'modal-playlist-name',
