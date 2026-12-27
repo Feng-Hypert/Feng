@@ -32,8 +32,31 @@
       --app-full-height: 100lvh;
     }
 
+    html {
+      touch-action: manipulation;
+      -webkit-text-size-adjust: 100%;
+    }
     html.is-native-ios {
       --safe-top: max(env(safe-area-inset-top, 0px), 47px);
+    }
+    /* Prevent iOS Safari / WKWebView auto-zoom on focusing <16px text inputs & double-tap zoom */
+    @supports (-webkit-touch-callout: none) {
+      input[type="text"],
+      input[type="search"],
+      input[type="password"],
+      input[type="url"],
+      input[type="email"],
+      textarea {
+        font-size: 16px !important;
+      }
+    }
+    html.is-native-ios input[type="text"],
+    html.is-native-ios input[type="search"],
+    html.is-native-ios input[type="password"],
+    html.is-native-ios input[type="url"],
+    html.is-native-ios input[type="email"],
+    html.is-native-ios textarea {
+      font-size: 16px !important;
     }
 
     /* Global Cover-Adaptive Accent Utilities (Driven by --fg-accent-* tokens; toggles cleanly with Settings switch) */
@@ -503,7 +526,21 @@
       height: 2.25rem;
       border-radius: 0.75rem;
     }
-    html.dock-collapsed #btn-mini-next,
+    /* Frameless Sculpted Luminous Play/Pause Button in Mini-Player Dock */
+    .mini-play-btn {
+      background: transparent;
+      color: rgba(255, 255, 255, 0.96);
+      filter: drop-shadow(0 2px 8px rgba(255, 255, 255, 0.24));
+      transition: transform 0.18s var(--ease-spring-pop, cubic-bezier(0.34, 1.48, 0.64, 1)), background-color 0.2s ease, filter 0.2s ease;
+    }
+    .mini-play-btn:hover {
+      background: rgba(255, 255, 255, 0.10);
+      filter: drop-shadow(0 0 10px rgba(255, 255, 255, 0.38));
+    }
+    .mini-play-btn:active {
+      background: rgba(255, 255, 255, 0.16);
+      transform: scale(0.86);
+    }
     html.dock-collapsed #btn-mini-queue {
       display: none;
     }
@@ -3489,111 +3526,211 @@
     }
 
     /* =========================================================================
-       ROAMING HUB UPGRADED HERO PANELS, 4-MODULE BENTO & 7-DAY HISTORY STYLES
+       ROAMING HUB HERO PANELS (HOME BENTO-LINKED) & INTERACTIVE STACKED DECK
        ========================================================================= */
+    .roam-bento-led-rose {
+      background: #fb7185;
+      box-shadow: 0 0 10px rgba(251, 113, 133, 0.88);
+    }
+    .roam-bento-led-teal {
+      background: #2dd4bf;
+      box-shadow: 0 0 10px rgba(45, 212, 191, 0.88);
+    }
+    .roam-radio-hero {
+      position: relative;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 92% 18%, rgba(251, 113, 133, 0.28), transparent 60%),
+        linear-gradient(155deg, rgba(255, 255, 255, 0.13) 0%, rgba(44, 18, 28, 0.50) 60%, rgba(16, 14, 22, 0.66) 100%);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-top-color: rgba(255, 255, 255, 0.36);
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.26), inset 0 1px 0.6px rgba(255, 255, 255, 0.28);
+    }
+    .roam-hero-wm-heart {
+      position: absolute;
+      right: -6px;
+      bottom: -16px;
+      width: 84px;
+      height: 84px;
+      opacity: 0.13;
+      pointer-events: none;
+      color: #ffe4e6;
+    }
     .roam-daily-hero {
       position: relative;
       overflow: hidden;
-      border-radius: 26px;
+      border-radius: 22px;
       background:
-        radial-gradient(120% 95% at 0% 0%, rgba(56, 189, 248, 0.20) 0%, rgba(45, 212, 191, 0.06) 46%, transparent 74%),
-        linear-gradient(155deg, rgba(18, 24, 38, 0.84) 0%, rgba(10, 14, 24, 0.90) 100%);
-      border: 1px solid rgba(186, 230, 253, 0.22);
-      box-shadow:
-        inset 0 1px 0 rgba(255, 255, 255, 0.22),
-        0 12px 28px rgba(0, 0, 0, 0.28);
+        radial-gradient(circle at 92% 18%, rgba(251, 191, 36, 0.30), transparent 60%),
+        linear-gradient(155deg, rgba(255, 255, 255, 0.13) 0%, rgba(36, 28, 16, 0.52) 60%, rgba(16, 15, 20, 0.66) 100%);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-top-color: rgba(255, 255, 255, 0.36);
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.26), inset 0 1px 0.6px rgba(255, 255, 255, 0.28);
     }
-    .roam-cal-stamp {
-      width: 48px;
-      height: 52px;
-      border-radius: 16px;
-      background:
-        linear-gradient(160deg, rgba(56, 189, 248, 0.28) 0%, rgba(15, 23, 42, 0.72) 100%);
-      border: 1px solid rgba(186, 230, 253, 0.34);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28);
+    .roam-hero-wm-num {
+      position: absolute;
+      right: 14px;
+      bottom: -14px;
+      font-size: 64px;
+      font-weight: 900;
+      line-height: 1;
+      letter-spacing: -0.05em;
+      color: #fde68a;
+      opacity: 0.15;
+      pointer-events: none;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Guess You Like Interactive 4-Card Stacked Deck */
+    .roam-guess-stack-stage {
+      position: relative;
+      height: 120px;
+      margin-bottom: 4px;
+    }
+    .roam-guess-stack {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      touch-action: pan-y;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .roam-stack-card {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 0;
+      height: 94px;
+      border-radius: 22px;
+      padding: 13px 136px 13px 18px;
       display: flex;
       flex-direction: column;
-      align-items: center;
       justify-content: center;
-      flex-shrink: 0;
-    }
-    .roam-guess-card {
-      position: relative;
       overflow: hidden;
-      border-radius: 20px;
-      padding: 11px 12px;
-      text-align: left;
-      background: linear-gradient(160deg, rgba(20, 25, 38, 0.72) 0%, rgba(11, 15, 24, 0.80) 100%);
-      border: 1px solid rgba(255, 255, 255, 0.11);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10);
-      transition: transform 0.16s ease, border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+      cursor: pointer;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-top-color: rgba(255, 255, 255, 0.36);
+      box-shadow: 0 12px 26px rgba(0, 0, 0, 0.32), inset 0 1px 0.6px rgba(255, 255, 255, 0.28);
+      transform-origin: center bottom;
+      transition:
+        transform 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 0.28s ease,
+        filter 0.28s ease;
+      will-change: transform, opacity;
     }
-    .roam-guess-card:active { transform: scale(0.965); }
-    .roam-guess-card-icon {
-      width: 30px;
-      height: 30px;
-      border-radius: 11px;
+    .roam-stack-card.is-dragging {
+      transition: none !important;
+    }
+    .roam-stack-card[data-pos="0"] {
+      z-index: 4;
+      opacity: 1;
+      transform: translate3d(0, 0, 0) scale(1);
+    }
+    .roam-stack-card[data-pos="1"] {
+      z-index: 3;
+      opacity: 0.78;
+      transform: translate3d(0, 10px, 0) scale(0.955);
+      filter: brightness(0.84);
+    }
+    .roam-stack-card[data-pos="2"] {
+      z-index: 2;
+      opacity: 0.48;
+      transform: translate3d(0, 19px, 0) scale(0.91);
+      filter: brightness(0.72);
+    }
+    .roam-stack-card[data-pos="3"] {
+      z-index: 1;
+      opacity: 0.24;
+      transform: translate3d(0, 26px, 0) scale(0.865);
+      filter: brightness(0.62);
+    }
+    .roam-stack-card[data-theme="personal"] {
+      background:
+        radial-gradient(circle at 92% 18%, rgba(56, 189, 248, 0.34), transparent 60%),
+        linear-gradient(155deg, rgba(255, 255, 255, 0.14) 0%, rgba(16, 30, 48, 0.76) 56%, rgba(11, 17, 28, 0.88) 100%);
+    }
+    .roam-stack-card[data-theme="niche"] {
+      background:
+        radial-gradient(circle at 92% 18%, rgba(45, 212, 191, 0.32), transparent 60%),
+        linear-gradient(155deg, rgba(255, 255, 255, 0.14) 0%, rgba(14, 38, 40, 0.76) 56%, rgba(10, 20, 24, 0.88) 100%);
+    }
+    .roam-stack-card[data-theme="trend"] {
+      background:
+        radial-gradient(circle at 92% 18%, rgba(251, 113, 133, 0.32), transparent 60%),
+        linear-gradient(155deg, rgba(255, 255, 255, 0.14) 0%, rgba(44, 18, 28, 0.76) 56%, rgba(18, 12, 20, 0.88) 100%);
+    }
+    .roam-stack-card[data-theme="classic"] {
+      background:
+        radial-gradient(circle at 92% 18%, rgba(251, 191, 36, 0.30), transparent 60%),
+        linear-gradient(155deg, rgba(255, 255, 255, 0.14) 0%, rgba(38, 28, 16, 0.76) 56%, rgba(16, 15, 20, 0.88) 100%);
+    }
+    .roam-stack-wm {
+      position: absolute;
+      right: 12px;
+      bottom: -12px;
+      pointer-events: none;
+      line-height: 1;
+      opacity: 0.16;
+    }
+    .roam-stack-wm-star {
+      font-size: 62px;
+      color: #7dd3fc;
+    }
+    .roam-stack-wm-svg {
+      width: 62px;
+      height: 62px;
+    }
+    .roam-stack-card[data-theme="niche"] .roam-stack-wm-svg { color: #5eead4; }
+    .roam-stack-card[data-theme="trend"] .roam-stack-wm-svg { color: #fda4af; }
+    .roam-stack-card[data-theme="classic"] .roam-stack-wm-svg { color: #fde68a; }
+    .roam-guess-stack-actions {
+      position: absolute;
+      top: 0;
+      right: 12px;
+      height: 94px;
+      z-index: 10;
       display: flex;
       align-items: center;
-      justify-content: center;
-      flex-shrink: 0;
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      background: rgba(255, 255, 255, 0.08);
+      gap: 6px;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
     }
-    .roam-guess-card[data-theme="personal"] .roam-guess-card-icon { color: #7dd3fc; background: rgba(56, 189, 248, 0.16); border-color: rgba(125, 211, 252, 0.32); }
-    .roam-guess-card[data-theme="niche"] .roam-guess-card-icon { color: #5eead4; background: rgba(45, 212, 191, 0.16); border-color: rgba(94, 234, 212, 0.32); }
-    .roam-guess-card[data-theme="trend"] .roam-guess-card-icon { color: #fda4af; background: rgba(251, 113, 133, 0.16); border-color: rgba(253, 164, 175, 0.32); }
-    .roam-guess-card[data-theme="classic"] .roam-guess-card-icon { color: #fcd34d; background: rgba(251, 191, 36, 0.16); border-color: rgba(252, 211, 77, 0.32); }
-    .roam-guess-card.is-active[data-theme="personal"] {
-      background: radial-gradient(120% 100% at 0% 0%, rgba(56, 189, 248, 0.28), rgba(14, 23, 38, 0.90) 76%);
-      border-color: rgba(125, 211, 252, 0.56);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 8px 20px rgba(14, 165, 233, 0.16);
+    .roam-guess-stack-actions button {
+      pointer-events: auto;
     }
-    .roam-guess-card.is-active[data-theme="niche"] {
-      background: radial-gradient(120% 100% at 0% 0%, rgba(45, 212, 191, 0.26), rgba(12, 26, 29, 0.90) 76%);
-      border-color: rgba(94, 234, 212, 0.54);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 8px 20px rgba(20, 184, 166, 0.16);
+    .roam-stack-dot {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 9px;
+      border-radius: 9999px;
+      font-size: 10.5px;
+      font-weight: 600;
+      white-space: nowrap;
+      color: rgba(255, 255, 255, 0.52);
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      transition: all 0.22s ease;
     }
-    .roam-guess-card.is-active[data-theme="trend"] {
-      background: radial-gradient(120% 100% at 0% 0%, rgba(251, 113, 133, 0.26), rgba(28, 16, 24, 0.90) 76%);
-      border-color: rgba(253, 164, 175, 0.54);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 8px 20px rgba(244, 63, 94, 0.16);
+    .roam-stack-dot .roam-dot-pip {
+      width: 5px;
+      height: 5px;
+      border-radius: 9999px;
+      opacity: 0.55;
+      transition: transform 0.22s ease, opacity 0.22s ease, box-shadow 0.22s ease;
     }
-    .roam-guess-card.is-active[data-theme="classic"] {
-      background: radial-gradient(120% 100% at 0% 0%, rgba(251, 191, 36, 0.24), rgba(28, 22, 14, 0.90) 76%);
-      border-color: rgba(252, 211, 77, 0.54);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 8px 20px rgba(245, 158, 11, 0.16);
+    .roam-stack-dot[data-theme="personal"] .roam-dot-pip { background: #38bdf8; }
+    .roam-stack-dot[data-theme="niche"] .roam-dot-pip { background: #2dd4bf; }
+    .roam-stack-dot[data-theme="trend"] .roam-dot-pip { background: #fb7185; }
+    .roam-stack-dot[data-theme="classic"] .roam-dot-pip { background: #fbbf24; }
+    .roam-stack-dot.is-active {
+      color: rgba(255, 255, 255, 0.96);
+      background: rgba(255, 255, 255, 0.14);
+      border-color: rgba(255, 255, 255, 0.24);
     }
-    .roam-guess-hero {
-      position: relative;
-      overflow: hidden;
-      border-radius: 24px;
-      border: 1px solid rgba(255, 255, 255, 0.16);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.20), 0 10px 26px rgba(0, 0, 0, 0.26);
-      background: linear-gradient(150deg, rgba(20, 26, 40, 0.84) 0%, rgba(11, 15, 24, 0.90) 100%);
-      transition: border-color 0.22s ease, background 0.22s ease;
-    }
-    .roam-guess-hero[data-theme="personal"] {
-      background: radial-gradient(115% 110% at 0% 0%, rgba(56, 189, 248, 0.20), rgba(11, 16, 28, 0.90) 72%);
-      border-color: rgba(125, 211, 252, 0.28);
-    }
-    .roam-guess-hero[data-theme="niche"] {
-      background: radial-gradient(115% 110% at 0% 0%, rgba(45, 212, 191, 0.18), rgba(10, 19, 24, 0.90) 72%);
-      border-color: rgba(94, 234, 212, 0.28);
-    }
-    .roam-guess-hero[data-theme="trend"] {
-      background: radial-gradient(115% 110% at 0% 0%, rgba(251, 113, 133, 0.18), rgba(22, 14, 22, 0.90) 72%);
-      border-color: rgba(253, 164, 175, 0.28);
-    }
-    .roam-guess-hero[data-theme="classic"] {
-      background: radial-gradient(115% 110% at 0% 0%, rgba(251, 191, 36, 0.18), rgba(22, 18, 13, 0.90) 72%);
-      border-color: rgba(252, 211, 77, 0.28);
-    }
-    .roam-hist-hero {
-      border-radius: 26px;
-      background:
-        radial-gradient(110% 90% at 0% 0%, rgba(56, 189, 248, 0.18), rgba(12, 16, 26, 0.90) 72%);
-      border: 1px solid rgba(186, 230, 253, 0.20);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 10px 26px rgba(0, 0, 0, 0.26);
+    .roam-stack-dot.is-active .roam-dot-pip {
+      opacity: 1;
+      transform: scale(1.25);
+      box-shadow: 0 0 8px currentColor;
     }
 

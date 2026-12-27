@@ -696,6 +696,7 @@
       const libraryHealthState = {
         running: false,
         cancelToken: 0,
+        scope: 'local', // 'local' | 'online' (online only active when remote sources exist)
         lastReport: null
       };
 
@@ -710,6 +711,10 @@
         return !String(d.lrc || '').trim();
       }
 
+      function isTrackExternalSource(raw) {
+        return Boolean(raw && (raw.isRemote || isCloudSourceTrack(raw)));
+      }
+
       function getTrackSourceTagLabel(raw) {
         if (!raw) return '未知';
         if (hasOnlineSources() && typeof OnlineBridge.getTrackSourceTagLabel === 'function') {
@@ -718,42 +723,117 @@
         return '本地';
       }
 
-      function analyzeLibraryHealth() {
-        const tracks = Array.isArray(state.tracks) ? state.tracks : [];
-        const missingCover = [];
-        const missingLyrics = [];
+      function buildDuplicateGroups(list) {
         const groups = new Map();
-
-        for (const trk of tracks) {
-          if (isTrackMissingCover(trk)) missingCover.push(trk);
-          if (isTrackMissingLyrics(trk)) missingLyrics.push(trk);
+        for (const trk of list) {
           const key = normalizeDuplicateTrackKey(trk);
-          if (key) {
-            if (!groups.has(key)) groups.set(key, []);
-            groups.get(key).push(trk);
-          }
+          if (!key) continue;
+          if (!groups.has(key)) groups.set(key, []);
+          groups.get(key).push(trk);
         }
         const duplicateGroups = [];
-        for (const [key, list] of groups.entries()) {
-          if (list.length > 1) {
-            const ranked = [...list].sort((a, b) => scoreTrackAudioQuality(b) - scoreTrackAudioQuality(a));
+        for (const [key, items] of groups.entries()) {
+          if (items.length > 1) {
+            const ranked = [...items].sort((a, b) => scoreTrackAudioQuality(b) - scoreTrackAudioQuality(a));
             duplicateGroups.push({ key, best: ranked[0], items: ranked });
           }
         }
         duplicateGroups.sort((a, b) => b.items.length - a.items.length);
+        return duplicateGroups;
+      }
 
-        const total = tracks.length;
-        let score = 100;
-        if (total > 0) {
-          const coverPenalty = Math.min(35, (missingCover.length / total) * 42);
-          const lrcPenalty = Math.min(35, (missingLyrics.length / total) * 42);
-          const dupePenalty = Math.min(20, (duplicateGroups.length / Math.max(1, total)) * 45);
-          score = Math.max(10, Math.round(100 - coverPenalty - lrcPenalty - dupePenalty));
+      function analyzeLibraryHealth(scopeOverride = null) {
+        const tracks = Array.isArray(state.tracks) ? state.tracks : [];
+        const localTracks = [];
+        const remoteTracks = [];
+        for (const trk of tracks) {
+          if (isTrackExternalSource(trk)) remoteTracks.push(trk);
+          else localTracks.push(trk);
         }
 
-        const report = { total, missingCover, missingLyrics, duplicateGroups, score };
+        const localMissingCover = [];
+        const localMissingLyrics = [];
+        for (const trk of localTracks) {
+          if (isTrackMissingCover(trk)) localMissingCover.push(trk);
+          if (isTrackMissingLyrics(trk)) localMissingLyrics.push(trk);
+        }
+        const localDupes = buildDuplicateGroups(localTracks);
+        let localScore = 100;
+        if (localTracks.length > 0) {
+          const coverPenalty = Math.min(35, (localMissingCover.length / localTracks.length) * 42);
+          const lrcPenalty = Math.min(35, (localMissingLyrics.length / localTracks.length) * 42);
+          const dupePenalty = Math.min(20, (localDupes.length / Math.max(1, localTracks.length)) * 45);
+          localScore = Math.max(10, Math.round(100 - coverPenalty - lrcPenalty - dupePenalty));
+        }
+        const localReport = {
+          scope: 'local',
+          total: localTracks.length,
+          missingCover: localMissingCover,
+          missingLyrics: localMissingLyrics,
+          duplicateGroups: localDupes,
+          score: localScore
+        };
+
+        // Third-party / remote tracks fetch lyrics dynamically on playback; never penalize them for missing local .lrc files
+        const remoteMissingCover = [];
+        let remoteGrayCount = 0;
+        let remoteCachedLyrics = 0;
+        for (const trk of remoteTracks) {
+          if (isTrackMissingCover(trk)) remoteMissingCover.push(trk);
+          if (!isTrackMissingLyrics(trk)) remoteCachedLyrics++;
+          if (trk._healthGrayState === 'unavailable' || trk._healthGrayState === 'preview') remoteGrayCount++;
+        }
+        const allDupes = buildDuplicateGroups(tracks);
+        const remoteDupes = allDupes.filter((g) => g.items.some((x) => isTrackExternalSource(x)));
+        let remoteScore = 100;
+        if (remoteTracks.length > 0) {
+          const coverPenalty = Math.min(35, (remoteMissingCover.length / remoteTracks.length) * 42);
+          const grayPenalty = Math.min(40, (remoteGrayCount / remoteTracks.length) * 60);
+          const dupePenalty = Math.min(15, (remoteDupes.length / Math.max(1, remoteTracks.length)) * 35);
+          remoteScore = Math.max(10, Math.round(100 - coverPenalty - grayPenalty - dupePenalty));
+        }
+        const onlineReport = {
+          scope: 'online',
+          total: remoteTracks.length,
+          missingCover: remoteMissingCover,
+          missingLyrics: [],
+          cachedLyricsCount: remoteCachedLyrics,
+          grayCount: remoteGrayCount,
+          duplicateGroups: remoteDupes,
+          score: remoteScore
+        };
+
+        const allowOnline = Boolean(hasOnlineSources());
+        const resolvedScope = allowOnline && (scopeOverride === 'online' || (!scopeOverride && libraryHealthState.scope === 'online'))
+          ? 'online'
+          : 'local';
+        const active = resolvedScope === 'online' ? onlineReport : localReport;
+
+        let overallScore = 100;
+        if (localTracks.length > 0 && (!allowOnline || remoteTracks.length === 0)) {
+          overallScore = localScore;
+        } else if (allowOnline && remoteTracks.length > 0 && localTracks.length === 0) {
+          overallScore = remoteScore;
+        } else if (allowOnline && localTracks.length > 0 && remoteTracks.length > 0) {
+          overallScore = Math.round(
+            (localScore * localTracks.length + remoteScore * remoteTracks.length) / (localTracks.length + remoteTracks.length)
+          );
+        }
+
+        const report = {
+          ...active,
+          scope: resolvedScope,
+          local: localReport,
+          online: onlineReport,
+          overallScore
+        };
         libraryHealthState.lastReport = report;
         return report;
+      }
+
+      function setLibraryHealthScope(nextScope) {
+        libraryHealthState.scope = (hasOnlineSources() && nextScope === 'online') ? 'online' : 'local';
+        renderLibraryHealthSheet();
       }
 
       function appendHealthLog(line) {
@@ -777,14 +857,65 @@
 
       function renderLibraryHealthSheet() {
         const report = analyzeLibraryHealth();
-        if ($('health-score-num')) $('health-score-num').textContent = String(report.score);
-        if ($('health-score-bar')) $('health-score-bar').style.width = `${report.score}%`;
-        if ($('health-stat-total')) $('health-stat-total').textContent = `共 ${report.total} 首曲目`;
+        const isOnlineScope = report.scope === 'online';
+
+        if ($('health-tab-count-local')) $('health-tab-count-local').textContent = String(report.local.total);
+        if ($('health-tab-count-online')) $('health-tab-count-online').textContent = String(report.online.total);
+        document.querySelectorAll('.health-scope-tab-btn').forEach((btn) => {
+          const active = btn.dataset.healthScope === report.scope;
+          btn.classList.toggle('is-active-tab', active);
+          btn.classList.toggle('text-white/75', !active);
+          btn.classList.toggle('hover:text-white', !active);
+        });
+
+        if ($('health-sheet-sub')) {
+          $('health-sheet-sub').textContent = isOnlineScope
+            ? '第三方平台曲库体检 · 封面完整性、可播状态与跨源多版本'
+            : '本地曲库完整度诊断 · 缺封面/缺本地歌词统计 · 同名多版本优选';
+        }
+        if ($('health-score-num')) $('health-score-num').textContent = report.total > 0 ? String(report.score) : '—';
+        if ($('health-score-label')) $('health-score-label').textContent = isOnlineScope ? '平台健康分' : '本地健康分';
+        if ($('health-score-bar')) $('health-score-bar').style.width = `${report.total > 0 ? report.score : 100}%`;
+        if ($('health-stat-total')) {
+          $('health-stat-total').textContent = isOnlineScope
+            ? `共 ${report.total} 首第三方曲目`
+            : `共 ${report.total} 首本地曲目`;
+        }
         if ($('health-stat-missing-cover')) $('health-stat-missing-cover').textContent = String(report.missingCover.length);
-        if ($('health-stat-missing-lrc')) $('health-stat-missing-lrc').textContent = String(report.missingLyrics.length);
+        if ($('health-stat-missing-lrc')) {
+          const lrcEl = $('health-stat-missing-lrc');
+          if (isOnlineScope) {
+            lrcEl.textContent = '按需获取';
+            lrcEl.className = 'text-xs font-bold text-emerald-300 leading-5';
+          } else {
+            lrcEl.textContent = String(report.missingLyrics.length);
+            lrcEl.className = 'text-sm font-bold text-sky-200 tabular-nums';
+          }
+        }
+        if ($('health-stat-lrc-label')) {
+          $('health-stat-lrc-label').textContent = isOnlineScope ? '云端歌词(免本地)' : '缺本地歌词';
+        }
         if ($('health-stat-dupes')) $('health-stat-dupes').textContent = `${report.duplicateGroups.length} 组`;
+        if ($('health-stat-dupes-label')) $('health-stat-dupes-label').textContent = isOnlineScope ? '跨源多版本' : '同名多版本';
+
+        const scopeNoteEl = $('health-scope-note');
+        if (scopeNoteEl) {
+          if (isOnlineScope) {
+            scopeNoteEl.textContent = '第三方平台歌词存于云端，播放时自动获取，本身不存于本地设备，不计入缺歌词扣分。';
+            scopeNoteEl.classList.remove('hidden');
+          } else if (hasOnlineSources() && report.local.total === 0 && report.online.total > 0) {
+            scopeNoteEl.textContent = '当前尚未导入本地音乐，可切换上方「第三方平台」查看平台曲库体检。';
+            scopeNoteEl.classList.remove('hidden');
+          } else {
+            scopeNoteEl.classList.add('hidden');
+          }
+        }
+
+        if ($('health-actions-local')) $('health-actions-local').classList.toggle('hidden', isOnlineScope);
+        if ($('health-actions-online')) $('health-actions-online').classList.toggle('hidden', !isOnlineScope);
+
         const badge = $('diy-health-badge');
-        if (badge) badge.textContent = `${report.score} 分 ›`;
+        if (badge) badge.textContent = `${report.overallScore} 分 ›`;
 
         const colBtn = $('btn-health-collapse-toggle');
         if (colBtn) {
@@ -798,7 +929,7 @@
         const dupesEl = $('health-dupes-list');
         if (!dupesEl) return;
         if (!report.duplicateGroups.length) {
-          dupesEl.innerHTML = '<div class="rounded-2xl bg-white/[0.04] border border-white/[0.08] px-3.5 py-3 text-xs text-white/45 text-center">未发现同名多版本重复曲目</div>';
+          dupesEl.innerHTML = `<div class="rounded-2xl bg-white/[0.04] border border-white/[0.08] px-3.5 py-3 text-xs text-white/45 text-center">${isOnlineScope ? '未发现跨平台或同名多版本重复曲目' : '未发现本地同名多版本重复曲目'}</div>`;
           return;
         }
         dupesEl.innerHTML = report.duplicateGroups.slice(0, 24).map((g) => {
@@ -821,6 +952,22 @@
       }
 
       function openLibraryHealthSheet() {
+        if (hasOnlineSources()) {
+          const tracks = Array.isArray(state.tracks) ? state.tracks : [];
+          const hasLocal = tracks.some((t) => !isTrackExternalSource(t));
+          const hasRemote = tracks.some((t) => isTrackExternalSource(t));
+          if (!hasLocal && hasRemote) {
+            libraryHealthState.scope = 'online';
+          } else if (state.musicSource === 'local' && hasLocal) {
+            libraryHealthState.scope = 'local';
+          } else if (state.musicSource && state.musicSource !== 'local' && hasRemote) {
+            libraryHealthState.scope = 'online';
+          } else {
+            libraryHealthState.scope = 'local';
+          }
+        } else {
+          libraryHealthState.scope = 'local';
+        }
         renderLibraryHealthSheet();
         openBottomSheet('sheet-library-health');
       }

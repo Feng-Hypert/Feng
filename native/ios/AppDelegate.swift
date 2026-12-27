@@ -1511,6 +1511,23 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
             isAttached = true
             self.webView = wv
             wv.scrollView.showsVerticalScrollIndicator = false
+            wv.scrollView.minimumZoomScale = 1.0
+            wv.scrollView.maximumZoomScale = 1.0
+            wv.scrollView.bouncesZoom = false
+            wv.scrollView.pinchGestureRecognizer?.isEnabled = false
+            NotificationCenter.default.addObserver(
+                forName: UIResponder.keyboardWillHideNotification,
+                object: nil,
+                queue: .main
+            ) { [weak wv] _ in
+                guard let scroll = wv?.scrollView else { return }
+                if abs(scroll.zoomScale - 1.0) > 0.001 {
+                    scroll.setZoomScale(1.0, animated: false)
+                }
+                if scroll.contentOffset != .zero {
+                    scroll.setContentOffset(.zero, animated: false)
+                }
+            }
             let ucc = wv.configuration.userContentController
             ucc.add(self, name: "fengMedia")
             ucc.add(self, name: "fengAudio")

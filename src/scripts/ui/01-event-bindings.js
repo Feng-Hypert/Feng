@@ -984,6 +984,13 @@
           $('search-input').focus();
         });
 
+        // Prevent iOS Safari / WKWebView pinch gesture zoom globally
+        ['gesturestart', 'gesturechange', 'gestureend'].forEach((evtName) => {
+          document.addEventListener(evtName, (e) => {
+            if (e.cancelable) e.preventDefault();
+          }, { passive: false });
+        });
+
         // Mini-Player Dock Controls
         on('mini-player-bar', (e) => {
           if (e.target.closest('button')) return;
@@ -992,10 +999,6 @@
         on('btn-mini-play', (e) => {
           e.stopPropagation();
           togglePlayPause();
-        });
-        on('btn-mini-next', (e) => {
-          e.stopPropagation();
-          playNext(true);
         });
         on('btn-mini-queue', (e) => {
           e.stopPropagation();

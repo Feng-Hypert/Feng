@@ -822,7 +822,7 @@
         </button>
         <div class="flex-1 liquid-panel rounded-2xl px-3.5 py-2.5 flex items-center gap-2">
           <svg class="w-4 h-4 text-white/55 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="M20 20l-3.5-3.5"/></svg>
-          <input id="search-input" type="text" placeholder="同时搜索歌曲、专辑或歌手..." class="w-full bg-transparent text-sm text-white placeholder-white/40 outline-none" />
+          <input id="search-input" type="text" placeholder="同时搜索歌曲、专辑或歌手..." class="w-full bg-transparent text-base text-white placeholder-white/40 outline-none" />
           <button id="btn-search-clear" class="hidden text-xs text-white/65 hover:text-white px-1.5 whitespace-nowrap shrink-0">清除</button>
         </div>
       </header>
@@ -1681,19 +1681,16 @@
               <div id="mini-artist" class="text-xs text-white/60 truncate">私人纯享无损音乐空间</div>
             </div>
           </div>
-          <div class="flex items-center gap-1.5 shrink-0">
-            <button id="btn-mini-play" class="play-toggle-btn w-10 h-10 rounded-full bg-white text-zinc-950 flex items-center justify-center shadow-md active:scale-90 transition" aria-label="播放/暂停">
+          <div class="flex items-center gap-1 shrink-0">
+            <button id="btn-mini-play" class="play-toggle-btn mini-play-btn w-10 h-10 rounded-full text-white flex items-center justify-center active:scale-90 transition" aria-label="播放/暂停">
               <span id="icon-mini-play" class="flex items-center justify-center">
-                <svg class="w-5 h-5 translate-x-[1px]" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+                <svg class="w-[22px] h-[22px] translate-x-[1.5px]" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8.1 5.34c-1.08-.64-2.45.14-2.45 1.4v10.52c0 1.26 1.37 2.04 2.45 1.4l8.86-5.26c1.06-.63 1.06-2.17 0-2.8L8.1 5.34z"/></svg>
               </span>
               <span id="icon-mini-pause" class="hidden items-center justify-center">
-                <svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+                <svg class="w-[21px] h-[21px]" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6.2" y="4.8" width="4.2" height="14.4" rx="2.1"/><rect x="13.6" y="4.8" width="4.2" height="14.4" rx="2.1"/></svg>
               </span>
             </button>
-            <button id="btn-mini-next" class="w-9 h-9 rounded-full hover:bg-white/15 active:scale-90 flex items-center justify-center text-white/90 transition" aria-label="下一首">
-              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
-            </button>
-            <button id="btn-mini-queue" class="w-9 h-9 rounded-full hover:bg-white/15 active:scale-90 flex items-center justify-center text-white/90 transition" aria-label="播放队列">
+            <button id="btn-mini-queue" class="w-9 h-9 rounded-full hover:bg-white/[0.12] active:scale-90 flex items-center justify-center text-white/85 hover:text-white transition" aria-label="播放队列">
               <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h10"/></svg>
             </button>
           </div>

@@ -918,7 +918,7 @@
     <div class="flex items-center justify-between gap-2 pb-3 border-b border-white/10 shrink-0">
       <div class="min-w-0">
         <h3 class="text-base font-bold text-white truncate">曲库健康体检</h3>
-        <p class="text-[11px] text-white/50 truncate">曲库完整度诊断 · 缺封面/缺歌词统计 · 同名多版本优选</p>
+        <p id="health-sheet-sub" class="text-[11px] text-white/50 truncate">本地曲库完整度诊断 · 缺封面/缺歌词统计 · 同名多版本优选</p>
       </div>
       <div class="flex items-center gap-1.5 shrink-0">
         <button id="btn-health-rescan" type="button" class="px-2.5 py-1 rounded-full bg-white/10 hover:bg-white/[0.18] text-[11px] font-medium text-sky-200 transition">重新体检</button>
@@ -927,14 +927,15 @@
     </div>
 
     <div class="flex-1 overflow-y-auto no-scrollbar pt-3.5 space-y-3.5">
+
       <!-- Score & Diagnostics Grid -->
       <div class="rounded-2xl bg-white/[0.06] border border-white/10 p-3.5 space-y-2.5">
-        <div class="flex items-baseline justify-between">
+        <div class="flex items-baseline justify-between gap-2">
           <div class="flex items-baseline gap-1.5">
             <span id="health-score-num" class="text-3xl font-extrabold tabular-nums text-emerald-300">100</span>
-            <span class="text-xs text-white/55">健康分</span>
+            <span id="health-score-label" class="text-xs text-white/55">健康分</span>
           </div>
-          <span id="health-stat-total" class="text-xs text-white/60 tabular-nums">共 0 首曲目</span>
+          <span id="health-stat-total" class="text-xs text-white/60 tabular-nums truncate">共 0 首曲目</span>
         </div>
         <div class="w-full h-1.5 rounded-full bg-white/10 overflow-hidden">
           <div id="health-score-bar" class="h-full rounded-full bg-gradient-to-r from-emerald-400 via-sky-400 to-indigo-400 transition-all duration-500" style="width:100%;"></div>
@@ -942,17 +943,18 @@
         <div class="grid grid-cols-3 gap-2 pt-1 text-center">
           <div class="rounded-xl bg-black/25 py-2 px-1.5">
             <div id="health-stat-missing-cover" class="text-sm font-bold text-amber-200 tabular-nums">0</div>
-            <div class="text-[10px] text-white/45">缺封面</div>
+            <div id="health-stat-cover-label" class="text-[10px] text-white/45">缺封面</div>
           </div>
           <div class="rounded-xl bg-black/25 py-2 px-1.5">
             <div id="health-stat-missing-lrc" class="text-sm font-bold text-sky-200 tabular-nums">0</div>
-            <div class="text-[10px] text-white/45">缺歌词</div>
+            <div id="health-stat-lrc-label" class="text-[10px] text-white/45">缺本地歌词</div>
           </div>
           <div class="rounded-xl bg-black/25 py-2 px-1.5">
             <div id="health-stat-dupes" class="text-sm font-bold text-violet-200 tabular-nums">0</div>
-            <div class="text-[10px] text-white/45">同名多版本</div>
+            <div id="health-stat-dupes-label" class="text-[10px] text-white/45">同名多版本</div>
           </div>
         </div>
+        <div id="health-scope-note" class="hidden rounded-xl bg-sky-400/10 border border-sky-300/20 px-2.5 py-1.5 text-[10.5px] text-sky-200/85 leading-relaxed"></div>
       </div>
 
       <!-- Smart Duplicate Folding Toggle -->

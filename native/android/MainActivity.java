@@ -405,6 +405,12 @@ public class MainActivity extends BridgeActivity {
             wv.setBackgroundColor(Color.parseColor("#090b10"));
             wv.addJavascriptInterface(new FengFolderJsBridge(), "FengAndroidBridge");
             wv.setVerticalScrollBarEnabled(false);
+            android.webkit.WebSettings ws = wv.getSettings();
+            if (ws != null) {
+                ws.setSupportZoom(false);
+                ws.setBuiltInZoomControls(false);
+                ws.setDisplayZoomControls(false);
+            }
         }
         handleWidgetIntent(getIntent());
         handleUsbAttachIntent(getIntent());

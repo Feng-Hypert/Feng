@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="FENG MUSIC" />
@@ -52,8 +52,31 @@
       --app-full-height: 100lvh;
     }
 
+    html {
+      touch-action: manipulation;
+      -webkit-text-size-adjust: 100%;
+    }
     html.is-native-ios {
       --safe-top: max(env(safe-area-inset-top, 0px), 47px);
+    }
+    /* Prevent iOS Safari / WKWebView auto-zoom on focusing <16px text inputs & double-tap zoom */
+    @supports (-webkit-touch-callout: none) {
+      input[type="text"],
+      input[type="search"],
+      input[type="password"],
+      input[type="url"],
+      input[type="email"],
+      textarea {
+        font-size: 16px !important;
+      }
+    }
+    html.is-native-ios input[type="text"],
+    html.is-native-ios input[type="search"],
+    html.is-native-ios input[type="password"],
+    html.is-native-ios input[type="url"],
+    html.is-native-ios input[type="email"],
+    html.is-native-ios textarea {
+      font-size: 16px !important;
     }
 
     /* Global Cover-Adaptive Accent Utilities (Driven by --fg-accent-* tokens; toggles cleanly with Settings switch) */
@@ -523,7 +546,21 @@
       height: 2.25rem;
       border-radius: 0.75rem;
     }
-    html.dock-collapsed #btn-mini-next,
+    /* Frameless Sculpted Luminous Play/Pause Button in Mini-Player Dock */
+    .mini-play-btn {
+      background: transparent;
+      color: rgba(255, 255, 255, 0.96);
+      filter: drop-shadow(0 2px 8px rgba(255, 255, 255, 0.24));
+      transition: transform 0.18s var(--ease-spring-pop, cubic-bezier(0.34, 1.48, 0.64, 1)), background-color 0.2s ease, filter 0.2s ease;
+    }
+    .mini-play-btn:hover {
+      background: rgba(255, 255, 255, 0.10);
+      filter: drop-shadow(0 0 10px rgba(255, 255, 255, 0.38));
+    }
+    .mini-play-btn:active {
+      background: rgba(255, 255, 255, 0.16);
+      transform: scale(0.86);
+    }
     html.dock-collapsed #btn-mini-queue {
       display: none;
     }
@@ -3509,112 +3546,212 @@
     }
 
     /* =========================================================================
-       ROAMING HUB UPGRADED HERO PANELS, 4-MODULE BENTO & 7-DAY HISTORY STYLES
+       ROAMING HUB HERO PANELS (HOME BENTO-LINKED) & INTERACTIVE STACKED DECK
        ========================================================================= */
+    .roam-bento-led-rose {
+      background: #fb7185;
+      box-shadow: 0 0 10px rgba(251, 113, 133, 0.88);
+    }
+    .roam-bento-led-teal {
+      background: #2dd4bf;
+      box-shadow: 0 0 10px rgba(45, 212, 191, 0.88);
+    }
+    .roam-radio-hero {
+      position: relative;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 92% 18%, rgba(251, 113, 133, 0.28), transparent 60%),
+        linear-gradient(155deg, rgba(255, 255, 255, 0.13) 0%, rgba(44, 18, 28, 0.50) 60%, rgba(16, 14, 22, 0.66) 100%);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-top-color: rgba(255, 255, 255, 0.36);
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.26), inset 0 1px 0.6px rgba(255, 255, 255, 0.28);
+    }
+    .roam-hero-wm-heart {
+      position: absolute;
+      right: -6px;
+      bottom: -16px;
+      width: 84px;
+      height: 84px;
+      opacity: 0.13;
+      pointer-events: none;
+      color: #ffe4e6;
+    }
     .roam-daily-hero {
       position: relative;
       overflow: hidden;
-      border-radius: 26px;
+      border-radius: 22px;
       background:
-        radial-gradient(120% 95% at 0% 0%, rgba(56, 189, 248, 0.20) 0%, rgba(45, 212, 191, 0.06) 46%, transparent 74%),
-        linear-gradient(155deg, rgba(18, 24, 38, 0.84) 0%, rgba(10, 14, 24, 0.90) 100%);
-      border: 1px solid rgba(186, 230, 253, 0.22);
-      box-shadow:
-        inset 0 1px 0 rgba(255, 255, 255, 0.22),
-        0 12px 28px rgba(0, 0, 0, 0.28);
+        radial-gradient(circle at 92% 18%, rgba(251, 191, 36, 0.30), transparent 60%),
+        linear-gradient(155deg, rgba(255, 255, 255, 0.13) 0%, rgba(36, 28, 16, 0.52) 60%, rgba(16, 15, 20, 0.66) 100%);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-top-color: rgba(255, 255, 255, 0.36);
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.26), inset 0 1px 0.6px rgba(255, 255, 255, 0.28);
     }
-    .roam-cal-stamp {
-      width: 48px;
-      height: 52px;
-      border-radius: 16px;
-      background:
-        linear-gradient(160deg, rgba(56, 189, 248, 0.28) 0%, rgba(15, 23, 42, 0.72) 100%);
-      border: 1px solid rgba(186, 230, 253, 0.34);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28);
+    .roam-hero-wm-num {
+      position: absolute;
+      right: 14px;
+      bottom: -14px;
+      font-size: 64px;
+      font-weight: 900;
+      line-height: 1;
+      letter-spacing: -0.05em;
+      color: #fde68a;
+      opacity: 0.15;
+      pointer-events: none;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Guess You Like Interactive 4-Card Stacked Deck */
+    .roam-guess-stack-stage {
+      position: relative;
+      height: 120px;
+      margin-bottom: 4px;
+    }
+    .roam-guess-stack {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      touch-action: pan-y;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .roam-stack-card {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 0;
+      height: 94px;
+      border-radius: 22px;
+      padding: 13px 136px 13px 18px;
       display: flex;
       flex-direction: column;
-      align-items: center;
       justify-content: center;
-      flex-shrink: 0;
-    }
-    .roam-guess-card {
-      position: relative;
       overflow: hidden;
-      border-radius: 20px;
-      padding: 11px 12px;
-      text-align: left;
-      background: linear-gradient(160deg, rgba(20, 25, 38, 0.72) 0%, rgba(11, 15, 24, 0.80) 100%);
-      border: 1px solid rgba(255, 255, 255, 0.11);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10);
-      transition: transform 0.16s ease, border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+      cursor: pointer;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-top-color: rgba(255, 255, 255, 0.36);
+      box-shadow: 0 12px 26px rgba(0, 0, 0, 0.32), inset 0 1px 0.6px rgba(255, 255, 255, 0.28);
+      transform-origin: center bottom;
+      transition:
+        transform 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 0.28s ease,
+        filter 0.28s ease;
+      will-change: transform, opacity;
     }
-    .roam-guess-card:active { transform: scale(0.965); }
-    .roam-guess-card-icon {
-      width: 30px;
-      height: 30px;
-      border-radius: 11px;
+    .roam-stack-card.is-dragging {
+      transition: none !important;
+    }
+    .roam-stack-card[data-pos="0"] {
+      z-index: 4;
+      opacity: 1;
+      transform: translate3d(0, 0, 0) scale(1);
+    }
+    .roam-stack-card[data-pos="1"] {
+      z-index: 3;
+      opacity: 0.78;
+      transform: translate3d(0, 10px, 0) scale(0.955);
+      filter: brightness(0.84);
+    }
+    .roam-stack-card[data-pos="2"] {
+      z-index: 2;
+      opacity: 0.48;
+      transform: translate3d(0, 19px, 0) scale(0.91);
+      filter: brightness(0.72);
+    }
+    .roam-stack-card[data-pos="3"] {
+      z-index: 1;
+      opacity: 0.24;
+      transform: translate3d(0, 26px, 0) scale(0.865);
+      filter: brightness(0.62);
+    }
+    .roam-stack-card[data-theme="personal"] {
+      background:
+        radial-gradient(circle at 92% 18%, rgba(56, 189, 248, 0.34), transparent 60%),
+        linear-gradient(155deg, rgba(255, 255, 255, 0.14) 0%, rgba(16, 30, 48, 0.76) 56%, rgba(11, 17, 28, 0.88) 100%);
+    }
+    .roam-stack-card[data-theme="niche"] {
+      background:
+        radial-gradient(circle at 92% 18%, rgba(45, 212, 191, 0.32), transparent 60%),
+        linear-gradient(155deg, rgba(255, 255, 255, 0.14) 0%, rgba(14, 38, 40, 0.76) 56%, rgba(10, 20, 24, 0.88) 100%);
+    }
+    .roam-stack-card[data-theme="trend"] {
+      background:
+        radial-gradient(circle at 92% 18%, rgba(251, 113, 133, 0.32), transparent 60%),
+        linear-gradient(155deg, rgba(255, 255, 255, 0.14) 0%, rgba(44, 18, 28, 0.76) 56%, rgba(18, 12, 20, 0.88) 100%);
+    }
+    .roam-stack-card[data-theme="classic"] {
+      background:
+        radial-gradient(circle at 92% 18%, rgba(251, 191, 36, 0.30), transparent 60%),
+        linear-gradient(155deg, rgba(255, 255, 255, 0.14) 0%, rgba(38, 28, 16, 0.76) 56%, rgba(16, 15, 20, 0.88) 100%);
+    }
+    .roam-stack-wm {
+      position: absolute;
+      right: 12px;
+      bottom: -12px;
+      pointer-events: none;
+      line-height: 1;
+      opacity: 0.16;
+    }
+    .roam-stack-wm-star {
+      font-size: 62px;
+      color: #7dd3fc;
+    }
+    .roam-stack-wm-svg {
+      width: 62px;
+      height: 62px;
+    }
+    .roam-stack-card[data-theme="niche"] .roam-stack-wm-svg { color: #5eead4; }
+    .roam-stack-card[data-theme="trend"] .roam-stack-wm-svg { color: #fda4af; }
+    .roam-stack-card[data-theme="classic"] .roam-stack-wm-svg { color: #fde68a; }
+    .roam-guess-stack-actions {
+      position: absolute;
+      top: 0;
+      right: 12px;
+      height: 94px;
+      z-index: 10;
       display: flex;
       align-items: center;
-      justify-content: center;
-      flex-shrink: 0;
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      background: rgba(255, 255, 255, 0.08);
+      gap: 6px;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
     }
-    .roam-guess-card[data-theme="personal"] .roam-guess-card-icon { color: #7dd3fc; background: rgba(56, 189, 248, 0.16); border-color: rgba(125, 211, 252, 0.32); }
-    .roam-guess-card[data-theme="niche"] .roam-guess-card-icon { color: #5eead4; background: rgba(45, 212, 191, 0.16); border-color: rgba(94, 234, 212, 0.32); }
-    .roam-guess-card[data-theme="trend"] .roam-guess-card-icon { color: #fda4af; background: rgba(251, 113, 133, 0.16); border-color: rgba(253, 164, 175, 0.32); }
-    .roam-guess-card[data-theme="classic"] .roam-guess-card-icon { color: #fcd34d; background: rgba(251, 191, 36, 0.16); border-color: rgba(252, 211, 77, 0.32); }
-    .roam-guess-card.is-active[data-theme="personal"] {
-      background: radial-gradient(120% 100% at 0% 0%, rgba(56, 189, 248, 0.28), rgba(14, 23, 38, 0.90) 76%);
-      border-color: rgba(125, 211, 252, 0.56);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 8px 20px rgba(14, 165, 233, 0.16);
+    .roam-guess-stack-actions button {
+      pointer-events: auto;
     }
-    .roam-guess-card.is-active[data-theme="niche"] {
-      background: radial-gradient(120% 100% at 0% 0%, rgba(45, 212, 191, 0.26), rgba(12, 26, 29, 0.90) 76%);
-      border-color: rgba(94, 234, 212, 0.54);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 8px 20px rgba(20, 184, 166, 0.16);
+    .roam-stack-dot {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 9px;
+      border-radius: 9999px;
+      font-size: 10.5px;
+      font-weight: 600;
+      white-space: nowrap;
+      color: rgba(255, 255, 255, 0.52);
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      transition: all 0.22s ease;
     }
-    .roam-guess-card.is-active[data-theme="trend"] {
-      background: radial-gradient(120% 100% at 0% 0%, rgba(251, 113, 133, 0.26), rgba(28, 16, 24, 0.90) 76%);
-      border-color: rgba(253, 164, 175, 0.54);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 8px 20px rgba(244, 63, 94, 0.16);
+    .roam-stack-dot .roam-dot-pip {
+      width: 5px;
+      height: 5px;
+      border-radius: 9999px;
+      opacity: 0.55;
+      transition: transform 0.22s ease, opacity 0.22s ease, box-shadow 0.22s ease;
     }
-    .roam-guess-card.is-active[data-theme="classic"] {
-      background: radial-gradient(120% 100% at 0% 0%, rgba(251, 191, 36, 0.24), rgba(28, 22, 14, 0.90) 76%);
-      border-color: rgba(252, 211, 77, 0.54);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 8px 20px rgba(245, 158, 11, 0.16);
+    .roam-stack-dot[data-theme="personal"] .roam-dot-pip { background: #38bdf8; }
+    .roam-stack-dot[data-theme="niche"] .roam-dot-pip { background: #2dd4bf; }
+    .roam-stack-dot[data-theme="trend"] .roam-dot-pip { background: #fb7185; }
+    .roam-stack-dot[data-theme="classic"] .roam-dot-pip { background: #fbbf24; }
+    .roam-stack-dot.is-active {
+      color: rgba(255, 255, 255, 0.96);
+      background: rgba(255, 255, 255, 0.14);
+      border-color: rgba(255, 255, 255, 0.24);
     }
-    .roam-guess-hero {
-      position: relative;
-      overflow: hidden;
-      border-radius: 24px;
-      border: 1px solid rgba(255, 255, 255, 0.16);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.20), 0 10px 26px rgba(0, 0, 0, 0.26);
-      background: linear-gradient(150deg, rgba(20, 26, 40, 0.84) 0%, rgba(11, 15, 24, 0.90) 100%);
-      transition: border-color 0.22s ease, background 0.22s ease;
-    }
-    .roam-guess-hero[data-theme="personal"] {
-      background: radial-gradient(115% 110% at 0% 0%, rgba(56, 189, 248, 0.20), rgba(11, 16, 28, 0.90) 72%);
-      border-color: rgba(125, 211, 252, 0.28);
-    }
-    .roam-guess-hero[data-theme="niche"] {
-      background: radial-gradient(115% 110% at 0% 0%, rgba(45, 212, 191, 0.18), rgba(10, 19, 24, 0.90) 72%);
-      border-color: rgba(94, 234, 212, 0.28);
-    }
-    .roam-guess-hero[data-theme="trend"] {
-      background: radial-gradient(115% 110% at 0% 0%, rgba(251, 113, 133, 0.18), rgba(22, 14, 22, 0.90) 72%);
-      border-color: rgba(253, 164, 175, 0.28);
-    }
-    .roam-guess-hero[data-theme="classic"] {
-      background: radial-gradient(115% 110% at 0% 0%, rgba(251, 191, 36, 0.18), rgba(22, 18, 13, 0.90) 72%);
-      border-color: rgba(252, 211, 77, 0.28);
-    }
-    .roam-hist-hero {
-      border-radius: 26px;
-      background:
-        radial-gradient(110% 90% at 0% 0%, rgba(56, 189, 248, 0.18), rgba(12, 16, 26, 0.90) 72%);
-      border: 1px solid rgba(186, 230, 253, 0.20);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 10px 26px rgba(0, 0, 0, 0.26);
+    .roam-stack-dot.is-active .roam-dot-pip {
+      opacity: 1;
+      transform: scale(1.25);
+      box-shadow: 0 0 8px currentColor;
     }
 
     /* ==================== FULL-SCREEN CLASSIC iPOD COVER FLOW × LIQUID GLASS (完整模式) ==================== */
@@ -8612,7 +8749,7 @@
         </button>
         <div class="flex-1 liquid-panel rounded-2xl px-3.5 py-2.5 flex items-center gap-2">
           <svg class="w-4 h-4 text-white/55 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="M20 20l-3.5-3.5"/></svg>
-          <input id="search-input" type="text" placeholder="同时搜索歌曲、专辑或歌手..." class="w-full bg-transparent text-sm text-white placeholder-white/40 outline-none" />
+          <input id="search-input" type="text" placeholder="同时搜索歌曲、专辑或歌手..." class="w-full bg-transparent text-base text-white placeholder-white/40 outline-none" />
           <button id="btn-search-clear" class="hidden text-xs text-white/65 hover:text-white px-1.5 whitespace-nowrap shrink-0">清除</button>
         </div>
       </header>
@@ -9471,19 +9608,16 @@
               <div id="mini-artist" class="text-xs text-white/60 truncate">私人纯享无损音乐空间</div>
             </div>
           </div>
-          <div class="flex items-center gap-1.5 shrink-0">
-            <button id="btn-mini-play" class="play-toggle-btn w-10 h-10 rounded-full bg-white text-zinc-950 flex items-center justify-center shadow-md active:scale-90 transition" aria-label="播放/暂停">
+          <div class="flex items-center gap-1 shrink-0">
+            <button id="btn-mini-play" class="play-toggle-btn mini-play-btn w-10 h-10 rounded-full text-white flex items-center justify-center active:scale-90 transition" aria-label="播放/暂停">
               <span id="icon-mini-play" class="flex items-center justify-center">
-                <svg class="w-5 h-5 translate-x-[1px]" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+                <svg class="w-[22px] h-[22px] translate-x-[1.5px]" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8.1 5.34c-1.08-.64-2.45.14-2.45 1.4v10.52c0 1.26 1.37 2.04 2.45 1.4l8.86-5.26c1.06-.63 1.06-2.17 0-2.8L8.1 5.34z"/></svg>
               </span>
               <span id="icon-mini-pause" class="hidden items-center justify-center">
-                <svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+                <svg class="w-[21px] h-[21px]" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6.2" y="4.8" width="4.2" height="14.4" rx="2.1"/><rect x="13.6" y="4.8" width="4.2" height="14.4" rx="2.1"/></svg>
               </span>
             </button>
-            <button id="btn-mini-next" class="w-9 h-9 rounded-full hover:bg-white/15 active:scale-90 flex items-center justify-center text-white/90 transition" aria-label="下一首">
-              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
-            </button>
-            <button id="btn-mini-queue" class="w-9 h-9 rounded-full hover:bg-white/15 active:scale-90 flex items-center justify-center text-white/90 transition" aria-label="播放队列">
+            <button id="btn-mini-queue" class="w-9 h-9 rounded-full hover:bg-white/[0.12] active:scale-90 flex items-center justify-center text-white/85 hover:text-white transition" aria-label="播放队列">
               <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h10"/></svg>
             </button>
           </div>
@@ -10809,7 +10943,7 @@
     <div class="flex items-center justify-between gap-2 pb-3 border-b border-white/10 shrink-0">
       <div class="min-w-0">
         <h3 class="text-base font-bold text-white truncate">曲库健康体检</h3>
-        <p class="text-[11px] text-white/50 truncate">曲库完整度诊断 · 缺封面/缺歌词统计 · 同名多版本优选</p>
+        <p id="health-sheet-sub" class="text-[11px] text-white/50 truncate">本地曲库完整度诊断 · 缺封面/缺歌词统计 · 同名多版本优选</p>
       </div>
       <div class="flex items-center gap-1.5 shrink-0">
         <button id="btn-health-rescan" type="button" class="px-2.5 py-1 rounded-full bg-white/10 hover:bg-white/[0.18] text-[11px] font-medium text-sky-200 transition">重新体检</button>
@@ -10818,14 +10952,15 @@
     </div>
 
     <div class="flex-1 overflow-y-auto no-scrollbar pt-3.5 space-y-3.5">
+
       <!-- Score & Diagnostics Grid -->
       <div class="rounded-2xl bg-white/[0.06] border border-white/10 p-3.5 space-y-2.5">
-        <div class="flex items-baseline justify-between">
+        <div class="flex items-baseline justify-between gap-2">
           <div class="flex items-baseline gap-1.5">
             <span id="health-score-num" class="text-3xl font-extrabold tabular-nums text-emerald-300">100</span>
-            <span class="text-xs text-white/55">健康分</span>
+            <span id="health-score-label" class="text-xs text-white/55">健康分</span>
           </div>
-          <span id="health-stat-total" class="text-xs text-white/60 tabular-nums">共 0 首曲目</span>
+          <span id="health-stat-total" class="text-xs text-white/60 tabular-nums truncate">共 0 首曲目</span>
         </div>
         <div class="w-full h-1.5 rounded-full bg-white/10 overflow-hidden">
           <div id="health-score-bar" class="h-full rounded-full bg-gradient-to-r from-emerald-400 via-sky-400 to-indigo-400 transition-all duration-500" style="width:100%;"></div>
@@ -10833,17 +10968,18 @@
         <div class="grid grid-cols-3 gap-2 pt-1 text-center">
           <div class="rounded-xl bg-black/25 py-2 px-1.5">
             <div id="health-stat-missing-cover" class="text-sm font-bold text-amber-200 tabular-nums">0</div>
-            <div class="text-[10px] text-white/45">缺封面</div>
+            <div id="health-stat-cover-label" class="text-[10px] text-white/45">缺封面</div>
           </div>
           <div class="rounded-xl bg-black/25 py-2 px-1.5">
             <div id="health-stat-missing-lrc" class="text-sm font-bold text-sky-200 tabular-nums">0</div>
-            <div class="text-[10px] text-white/45">缺歌词</div>
+            <div id="health-stat-lrc-label" class="text-[10px] text-white/45">缺本地歌词</div>
           </div>
           <div class="rounded-xl bg-black/25 py-2 px-1.5">
             <div id="health-stat-dupes" class="text-sm font-bold text-violet-200 tabular-nums">0</div>
-            <div class="text-[10px] text-white/45">同名多版本</div>
+            <div id="health-stat-dupes-label" class="text-[10px] text-white/45">同名多版本</div>
           </div>
         </div>
+        <div id="health-scope-note" class="hidden rounded-xl bg-sky-400/10 border border-sky-300/20 px-2.5 py-1.5 text-[10.5px] text-sky-200/85 leading-relaxed"></div>
       </div>
 
       <!-- Smart Duplicate Folding Toggle -->
@@ -36583,6 +36719,7 @@
       const libraryHealthState = {
         running: false,
         cancelToken: 0,
+        scope: 'local', // 'local' | 'online' (online only active when remote sources exist)
         lastReport: null
       };
 
@@ -36597,6 +36734,10 @@
         return !String(d.lrc || '').trim();
       }
 
+      function isTrackExternalSource(raw) {
+        return Boolean(raw && (raw.isRemote || isCloudSourceTrack(raw)));
+      }
+
       function getTrackSourceTagLabel(raw) {
         if (!raw) return '未知';
         if (hasOnlineSources() && typeof OnlineBridge.getTrackSourceTagLabel === 'function') {
@@ -36605,42 +36746,117 @@
         return '本地';
       }
 
-      function analyzeLibraryHealth() {
-        const tracks = Array.isArray(state.tracks) ? state.tracks : [];
-        const missingCover = [];
-        const missingLyrics = [];
+      function buildDuplicateGroups(list) {
         const groups = new Map();
-
-        for (const trk of tracks) {
-          if (isTrackMissingCover(trk)) missingCover.push(trk);
-          if (isTrackMissingLyrics(trk)) missingLyrics.push(trk);
+        for (const trk of list) {
           const key = normalizeDuplicateTrackKey(trk);
-          if (key) {
-            if (!groups.has(key)) groups.set(key, []);
-            groups.get(key).push(trk);
-          }
+          if (!key) continue;
+          if (!groups.has(key)) groups.set(key, []);
+          groups.get(key).push(trk);
         }
         const duplicateGroups = [];
-        for (const [key, list] of groups.entries()) {
-          if (list.length > 1) {
-            const ranked = [...list].sort((a, b) => scoreTrackAudioQuality(b) - scoreTrackAudioQuality(a));
+        for (const [key, items] of groups.entries()) {
+          if (items.length > 1) {
+            const ranked = [...items].sort((a, b) => scoreTrackAudioQuality(b) - scoreTrackAudioQuality(a));
             duplicateGroups.push({ key, best: ranked[0], items: ranked });
           }
         }
         duplicateGroups.sort((a, b) => b.items.length - a.items.length);
+        return duplicateGroups;
+      }
 
-        const total = tracks.length;
-        let score = 100;
-        if (total > 0) {
-          const coverPenalty = Math.min(35, (missingCover.length / total) * 42);
-          const lrcPenalty = Math.min(35, (missingLyrics.length / total) * 42);
-          const dupePenalty = Math.min(20, (duplicateGroups.length / Math.max(1, total)) * 45);
-          score = Math.max(10, Math.round(100 - coverPenalty - lrcPenalty - dupePenalty));
+      function analyzeLibraryHealth(scopeOverride = null) {
+        const tracks = Array.isArray(state.tracks) ? state.tracks : [];
+        const localTracks = [];
+        const remoteTracks = [];
+        for (const trk of tracks) {
+          if (isTrackExternalSource(trk)) remoteTracks.push(trk);
+          else localTracks.push(trk);
         }
 
-        const report = { total, missingCover, missingLyrics, duplicateGroups, score };
+        const localMissingCover = [];
+        const localMissingLyrics = [];
+        for (const trk of localTracks) {
+          if (isTrackMissingCover(trk)) localMissingCover.push(trk);
+          if (isTrackMissingLyrics(trk)) localMissingLyrics.push(trk);
+        }
+        const localDupes = buildDuplicateGroups(localTracks);
+        let localScore = 100;
+        if (localTracks.length > 0) {
+          const coverPenalty = Math.min(35, (localMissingCover.length / localTracks.length) * 42);
+          const lrcPenalty = Math.min(35, (localMissingLyrics.length / localTracks.length) * 42);
+          const dupePenalty = Math.min(20, (localDupes.length / Math.max(1, localTracks.length)) * 45);
+          localScore = Math.max(10, Math.round(100 - coverPenalty - lrcPenalty - dupePenalty));
+        }
+        const localReport = {
+          scope: 'local',
+          total: localTracks.length,
+          missingCover: localMissingCover,
+          missingLyrics: localMissingLyrics,
+          duplicateGroups: localDupes,
+          score: localScore
+        };
+
+        // Third-party / remote tracks fetch lyrics dynamically on playback; never penalize them for missing local .lrc files
+        const remoteMissingCover = [];
+        let remoteGrayCount = 0;
+        let remoteCachedLyrics = 0;
+        for (const trk of remoteTracks) {
+          if (isTrackMissingCover(trk)) remoteMissingCover.push(trk);
+          if (!isTrackMissingLyrics(trk)) remoteCachedLyrics++;
+          if (trk._healthGrayState === 'unavailable' || trk._healthGrayState === 'preview') remoteGrayCount++;
+        }
+        const allDupes = buildDuplicateGroups(tracks);
+        const remoteDupes = allDupes.filter((g) => g.items.some((x) => isTrackExternalSource(x)));
+        let remoteScore = 100;
+        if (remoteTracks.length > 0) {
+          const coverPenalty = Math.min(35, (remoteMissingCover.length / remoteTracks.length) * 42);
+          const grayPenalty = Math.min(40, (remoteGrayCount / remoteTracks.length) * 60);
+          const dupePenalty = Math.min(15, (remoteDupes.length / Math.max(1, remoteTracks.length)) * 35);
+          remoteScore = Math.max(10, Math.round(100 - coverPenalty - grayPenalty - dupePenalty));
+        }
+        const onlineReport = {
+          scope: 'online',
+          total: remoteTracks.length,
+          missingCover: remoteMissingCover,
+          missingLyrics: [],
+          cachedLyricsCount: remoteCachedLyrics,
+          grayCount: remoteGrayCount,
+          duplicateGroups: remoteDupes,
+          score: remoteScore
+        };
+
+        const allowOnline = Boolean(hasOnlineSources());
+        const resolvedScope = allowOnline && (scopeOverride === 'online' || (!scopeOverride && libraryHealthState.scope === 'online'))
+          ? 'online'
+          : 'local';
+        const active = resolvedScope === 'online' ? onlineReport : localReport;
+
+        let overallScore = 100;
+        if (localTracks.length > 0 && (!allowOnline || remoteTracks.length === 0)) {
+          overallScore = localScore;
+        } else if (allowOnline && remoteTracks.length > 0 && localTracks.length === 0) {
+          overallScore = remoteScore;
+        } else if (allowOnline && localTracks.length > 0 && remoteTracks.length > 0) {
+          overallScore = Math.round(
+            (localScore * localTracks.length + remoteScore * remoteTracks.length) / (localTracks.length + remoteTracks.length)
+          );
+        }
+
+        const report = {
+          ...active,
+          scope: resolvedScope,
+          local: localReport,
+          online: onlineReport,
+          overallScore
+        };
         libraryHealthState.lastReport = report;
         return report;
+      }
+
+      function setLibraryHealthScope(nextScope) {
+        libraryHealthState.scope = (hasOnlineSources() && nextScope === 'online') ? 'online' : 'local';
+        renderLibraryHealthSheet();
       }
 
       function appendHealthLog(line) {
@@ -36664,14 +36880,65 @@
 
       function renderLibraryHealthSheet() {
         const report = analyzeLibraryHealth();
-        if ($('health-score-num')) $('health-score-num').textContent = String(report.score);
-        if ($('health-score-bar')) $('health-score-bar').style.width = `${report.score}%`;
-        if ($('health-stat-total')) $('health-stat-total').textContent = `共 ${report.total} 首曲目`;
+        const isOnlineScope = report.scope === 'online';
+
+        if ($('health-tab-count-local')) $('health-tab-count-local').textContent = String(report.local.total);
+        if ($('health-tab-count-online')) $('health-tab-count-online').textContent = String(report.online.total);
+        document.querySelectorAll('.health-scope-tab-btn').forEach((btn) => {
+          const active = btn.dataset.healthScope === report.scope;
+          btn.classList.toggle('is-active-tab', active);
+          btn.classList.toggle('text-white/75', !active);
+          btn.classList.toggle('hover:text-white', !active);
+        });
+
+        if ($('health-sheet-sub')) {
+          $('health-sheet-sub').textContent = isOnlineScope
+            ? '第三方平台曲库体检 · 封面完整性、可播状态与跨源多版本'
+            : '本地曲库完整度诊断 · 缺封面/缺本地歌词统计 · 同名多版本优选';
+        }
+        if ($('health-score-num')) $('health-score-num').textContent = report.total > 0 ? String(report.score) : '—';
+        if ($('health-score-label')) $('health-score-label').textContent = isOnlineScope ? '平台健康分' : '本地健康分';
+        if ($('health-score-bar')) $('health-score-bar').style.width = `${report.total > 0 ? report.score : 100}%`;
+        if ($('health-stat-total')) {
+          $('health-stat-total').textContent = isOnlineScope
+            ? `共 ${report.total} 首第三方曲目`
+            : `共 ${report.total} 首本地曲目`;
+        }
         if ($('health-stat-missing-cover')) $('health-stat-missing-cover').textContent = String(report.missingCover.length);
-        if ($('health-stat-missing-lrc')) $('health-stat-missing-lrc').textContent = String(report.missingLyrics.length);
+        if ($('health-stat-missing-lrc')) {
+          const lrcEl = $('health-stat-missing-lrc');
+          if (isOnlineScope) {
+            lrcEl.textContent = '按需获取';
+            lrcEl.className = 'text-xs font-bold text-emerald-300 leading-5';
+          } else {
+            lrcEl.textContent = String(report.missingLyrics.length);
+            lrcEl.className = 'text-sm font-bold text-sky-200 tabular-nums';
+          }
+        }
+        if ($('health-stat-lrc-label')) {
+          $('health-stat-lrc-label').textContent = isOnlineScope ? '云端歌词(免本地)' : '缺本地歌词';
+        }
         if ($('health-stat-dupes')) $('health-stat-dupes').textContent = `${report.duplicateGroups.length} 组`;
+        if ($('health-stat-dupes-label')) $('health-stat-dupes-label').textContent = isOnlineScope ? '跨源多版本' : '同名多版本';
+
+        const scopeNoteEl = $('health-scope-note');
+        if (scopeNoteEl) {
+          if (isOnlineScope) {
+            scopeNoteEl.textContent = '第三方平台歌词存于云端，播放时自动获取，本身不存于本地设备，不计入缺歌词扣分。';
+            scopeNoteEl.classList.remove('hidden');
+          } else if (hasOnlineSources() && report.local.total === 0 && report.online.total > 0) {
+            scopeNoteEl.textContent = '当前尚未导入本地音乐，可切换上方「第三方平台」查看平台曲库体检。';
+            scopeNoteEl.classList.remove('hidden');
+          } else {
+            scopeNoteEl.classList.add('hidden');
+          }
+        }
+
+        if ($('health-actions-local')) $('health-actions-local').classList.toggle('hidden', isOnlineScope);
+        if ($('health-actions-online')) $('health-actions-online').classList.toggle('hidden', !isOnlineScope);
+
         const badge = $('diy-health-badge');
-        if (badge) badge.textContent = `${report.score} 分 ›`;
+        if (badge) badge.textContent = `${report.overallScore} 分 ›`;
 
         const colBtn = $('btn-health-collapse-toggle');
         if (colBtn) {
@@ -36685,7 +36952,7 @@
         const dupesEl = $('health-dupes-list');
         if (!dupesEl) return;
         if (!report.duplicateGroups.length) {
-          dupesEl.innerHTML = '<div class="rounded-2xl bg-white/[0.04] border border-white/[0.08] px-3.5 py-3 text-xs text-white/45 text-center">未发现同名多版本重复曲目</div>';
+          dupesEl.innerHTML = `<div class="rounded-2xl bg-white/[0.04] border border-white/[0.08] px-3.5 py-3 text-xs text-white/45 text-center">${isOnlineScope ? '未发现跨平台或同名多版本重复曲目' : '未发现本地同名多版本重复曲目'}</div>`;
           return;
         }
         dupesEl.innerHTML = report.duplicateGroups.slice(0, 24).map((g) => {
@@ -36708,6 +36975,22 @@
       }
 
       function openLibraryHealthSheet() {
+        if (hasOnlineSources()) {
+          const tracks = Array.isArray(state.tracks) ? state.tracks : [];
+          const hasLocal = tracks.some((t) => !isTrackExternalSource(t));
+          const hasRemote = tracks.some((t) => isTrackExternalSource(t));
+          if (!hasLocal && hasRemote) {
+            libraryHealthState.scope = 'online';
+          } else if (state.musicSource === 'local' && hasLocal) {
+            libraryHealthState.scope = 'local';
+          } else if (state.musicSource && state.musicSource !== 'local' && hasRemote) {
+            libraryHealthState.scope = 'online';
+          } else {
+            libraryHealthState.scope = 'local';
+          }
+        } else {
+          libraryHealthState.scope = 'local';
+        }
         renderLibraryHealthSheet();
         openBottomSheet('sheet-library-health');
       }
@@ -40266,6 +40549,13 @@
           $('search-input').focus();
         });
 
+        // Prevent iOS Safari / WKWebView pinch gesture zoom globally
+        ['gesturestart', 'gesturechange', 'gestureend'].forEach((evtName) => {
+          document.addEventListener(evtName, (e) => {
+            if (e.cancelable) e.preventDefault();
+          }, { passive: false });
+        });
+
         // Mini-Player Dock Controls
         on('mini-player-bar', (e) => {
           if (e.target.closest('button')) return;
@@ -40274,10 +40564,6 @@
         on('btn-mini-play', (e) => {
           e.stopPropagation();
           togglePlayPause();
-        });
-        on('btn-mini-next', (e) => {
-          e.stopPropagation();
-          playNext(true);
         });
         on('btn-mini-queue', (e) => {
           e.stopPropagation();
