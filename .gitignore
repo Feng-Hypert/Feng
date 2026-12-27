@@ -2,6 +2,7 @@
 *.jks
 *.p12
 *.mobileprovision
+*.b64.txt
 /node_modules/
 /www/
 /android/
