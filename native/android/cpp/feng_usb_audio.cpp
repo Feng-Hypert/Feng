@@ -150,6 +150,8 @@ struct FengUsbEngine {
 
     // Live atomic controls
     std::atomic<float> targetGain{1.0f};
+    std::atomic<float> leftBalance{1.0f};
+    std::atomic<float> rightBalance{1.0f};
     float smoothedGain = 1.0f;
     std::atomic<bool> tpdfEnabled{false};
     std::atomic<int> targetBufferMs{200};
@@ -333,9 +335,13 @@ struct FengUsbEngine {
         }
 
         const float goalGain = targetGain.load(std::memory_order_relaxed);
+        const float balL = leftBalance.load(std::memory_order_relaxed);
+        const float balR = rightBalance.load(std::memory_order_relaxed);
+        const bool isBalanceCentered = (std::fabs(balL - 1.0f) < 1e-6f) && (std::fabs(balR - 1.0f) < 1e-6f);
         const bool isBitExactPass =
             (srcRate == outSampleRate) &&
             (srcChannels == outChannels) &&
+            isBalanceCentered &&
             (std::fabs(goalGain - 1.0f) < 1e-6f) &&
             (std::fabs(smoothedGain - 1.0f) < 1e-6f) &&
             ((srcEncoding == kEncPcm16 && outSubslotBytes == 2) ||
@@ -366,7 +372,7 @@ struct FengUsbEngine {
         decodeSourceToFloat(src, numInFrames, srcChannels, srcEncoding, scratchIn);
         const int dstCh = outChannels;
         const bool wantTpdf = tpdfEnabled.load(std::memory_order_relaxed) && (outSubslotBytes == 2) &&
-                              (srcEncoding != kEncPcm16 || std::fabs(goalGain - 1.0f) > 1e-5f || srcRate != outSampleRate);
+                              (srcEncoding != kEncPcm16 || !isBalanceCentered || std::fabs(goalGain - 1.0f) > 1e-5f || srcRate != outSampleRate);
         const float gainStep = 1.0f / std::max(1.0f, static_cast<float>(outSampleRate) * 0.010f); // 10ms smoothing
 
         if (srcRate == outSampleRate) {
@@ -379,7 +385,9 @@ struct FengUsbEngine {
                 const float* inFrame = scratchIn.data() + static_cast<size_t>(f) * static_cast<size_t>(dstCh);
                 uint8_t* outFrame = scratchOut.data() + static_cast<size_t>(f) * static_cast<size_t>(dstFrameBytes);
                 for (int c = 0; c < dstCh; ++c) {
-                    packSample(static_cast<double>(inFrame[c]) * static_cast<double>(smoothedGain),
+                    const double chBal = (dstCh >= 2 && c == 0) ? static_cast<double>(balL)
+                                       : (dstCh >= 2 && c == 1) ? static_cast<double>(balR) : 1.0;
+                    packSample(static_cast<double>(inFrame[c]) * static_cast<double>(smoothedGain) * chBal,
                                wantTpdf, outFrame + c * outSubslotBytes);
                 }
             }
@@ -416,7 +424,9 @@ struct FengUsbEngine {
                 for (int c = 0; c < dstCh; ++c) {
                     const double interp = static_cast<double>(prevSample[c]) * (1.0 - t) +
                                           static_cast<double>(nextFrame[c]) * t;
-                    packSample(interp * static_cast<double>(smoothedGain), wantTpdf, outFrame + c * outSubslotBytes);
+                    const double chBal = (dstCh >= 2 && c == 0) ? static_cast<double>(balL)
+                                       : (dstCh >= 2 && c == 1) ? static_cast<double>(balR) : 1.0;
+                    packSample(interp * static_cast<double>(smoothedGain) * chBal, wantTpdf, outFrame + c * outSubslotBytes);
                 }
                 resamplePhase += step;
             }
@@ -850,6 +860,15 @@ JNIEXPORT void JNICALL
 Java_com_feng_usbaudio_FengUsbNative_nativeSetVolume(JNIEnv*, jclass, jlong handle, jfloat linearGain) {
     auto* eng = fromHandle(handle);
     if (eng) eng->targetGain.store(std::clamp(static_cast<float>(linearGain), 0.0f, 1.0f), std::memory_order_relaxed);
+}
+
+JNIEXPORT void JNICALL
+Java_com_feng_usbaudio_FengUsbNative_nativeSetBalance(JNIEnv*, jclass, jlong handle, jfloat leftGain, jfloat rightGain) {
+    auto* eng = fromHandle(handle);
+    if (eng) {
+        eng->leftBalance.store(std::clamp(static_cast<float>(leftGain), 0.0f, 1.0f), std::memory_order_relaxed);
+        eng->rightBalance.store(std::clamp(static_cast<float>(rightGain), 0.0f, 1.0f), std::memory_order_relaxed);
+    }
 }
 
 JNIEXPORT void JNICALL

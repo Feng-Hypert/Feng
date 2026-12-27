@@ -106,6 +106,14 @@
           const bkScroll = $('backup-scroll-container');
           bkView.classList.toggle('is-scrolled', Boolean(bkScroll && bkScroll.scrollTop > 44));
         }
+        const usbView = $('view-usb-exclusive');
+        if (usbView) {
+          const usbScroll = $('usb-exclusive-scroll');
+          usbView.classList.toggle('is-scrolled', Boolean(usbScroll && usbScroll.scrollTop > 44));
+        }
+        if (typeof hasOnlineSources === 'function' && hasOnlineSources() && typeof OnlineBridge !== 'undefined' && typeof OnlineBridge.syncCollapsibleHeaders === 'function') {
+          OnlineBridge.syncCollapsibleHeaders();
+        }
       }
 
       window.__fengSwitchTab = (tabName) => {

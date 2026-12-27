@@ -3279,16 +3279,109 @@
     }
 
     /* =========================================================================
-       USB EXCLUSIVE MODE CONTROLS (Salt-Player-inspired Liquid Glass Widgets)
+       FENG ACOUSTIC BENCH — USB EXCLUSIVE MODE (Obsidian Ice-Cyan Signature UI)
        ========================================================================= */
+    .feng-usb-console {
+      background:
+        radial-gradient(110% 85% at 10% 0%, rgba(56, 189, 248, 0.16) 0%, rgba(45, 212, 191, 0.06) 44%, transparent 72%),
+        linear-gradient(165deg, rgba(16, 22, 34, 0.86) 0%, rgba(9, 13, 22, 0.92) 100%);
+      border: 1px solid rgba(186, 230, 253, 0.20);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.24),
+        0 14px 34px rgba(0, 0, 0, 0.34);
+    }
+    .feng-usb-card {
+      background: linear-gradient(180deg, rgba(18, 24, 36, 0.72) 0%, rgba(11, 15, 24, 0.78) 100%);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10);
+    }
+    .feng-usb-emblem {
+      width: 24px;
+      height: 24px;
+      border-radius: 8px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: #7dd3fc;
+      background: linear-gradient(145deg, rgba(56, 189, 248, 0.22), rgba(45, 212, 191, 0.10));
+      border: 1px solid rgba(125, 211, 252, 0.32);
+    }
+    .feng-usb-bp-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 9px;
+      border-radius: 9999px;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+    }
+    .feng-usb-bp-pill.is-standby {
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: rgba(255, 255, 255, 0.55);
+    }
+    .feng-usb-bp-pill.is-bitperfect {
+      background: linear-gradient(135deg, rgba(45, 212, 191, 0.22), rgba(56, 189, 248, 0.18));
+      border: 1px solid rgba(94, 234, 212, 0.45);
+      color: #99f6e4;
+      box-shadow: 0 0 12px rgba(45, 212, 191, 0.22);
+    }
+    .feng-usb-bp-pill.is-dsp {
+      background: rgba(56, 189, 248, 0.16);
+      border: 1px solid rgba(125, 211, 252, 0.35);
+      color: #bae6fd;
+    }
+    .feng-usb-chain {
+      background: rgba(4, 7, 14, 0.46);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .feng-usb-node {
+      padding: 6px 4px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      transition: border-color 0.2s ease, background 0.2s ease;
+    }
+    .feng-usb-node.is-active {
+      background: rgba(56, 189, 248, 0.10);
+      border-color: rgba(125, 211, 252, 0.30);
+    }
+    .feng-usb-node.is-bp {
+      background: rgba(45, 212, 191, 0.11);
+      border-color: rgba(94, 234, 212, 0.34);
+    }
+    .feng-usb-preset-btn {
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.04) 100%);
+      border: 1px solid rgba(255, 255, 255, 0.11);
+    }
+    .feng-usb-preset-btn.is-active {
+      background: linear-gradient(145deg, rgba(56, 189, 248, 0.20), rgba(45, 212, 191, 0.10));
+      border-color: rgba(125, 211, 252, 0.44);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.20);
+    }
+    .feng-usb-mini-btn {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: rgba(255, 255, 255, 0.88);
+      transition: transform 0.12s ease, background 0.18s ease, border-color 0.18s ease;
+    }
+    .feng-usb-mini-btn:active {
+      transform: scale(0.92);
+      background: rgba(56, 189, 248, 0.22);
+    }
+    .feng-usb-mini-btn.is-muted {
+      background: rgba(244, 63, 94, 0.18);
+      border-color: rgba(251, 113, 133, 0.42);
+      color: #fecdd3;
+    }
     .usb-switch {
       position: relative;
       width: 48px;
       height: 28px;
       border-radius: 9999px;
-      background: rgba(255, 255, 255, 0.16);
-      border: 1px solid rgba(255, 255, 255, 0.18);
-      transition: background 0.22s ease, border-color 0.22s ease;
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      transition: background 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
       flex-shrink: 0;
       padding: 0;
       cursor: pointer;
@@ -3306,8 +3399,9 @@
       transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), background 0.22s ease;
     }
     .usb-switch.is-on {
-      background: linear-gradient(135deg, rgba(165, 180, 252, 0.92), rgba(125, 211, 252, 0.92));
-      border-color: rgba(199, 210, 254, 0.7);
+      background: linear-gradient(135deg, #38bdf8 0%, #2dd4bf 100%);
+      border-color: rgba(186, 230, 253, 0.72);
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.28);
     }
     .usb-switch.is-on::after {
       transform: translateX(20px);
@@ -3317,40 +3411,48 @@
       -webkit-appearance: none;
       appearance: none;
       width: 100%;
-      height: 26px;
+      height: 22px;
       border-radius: 9999px;
       background: linear-gradient(
         to right,
-        rgba(165, 180, 252, 0.88) 0%,
-        rgba(125, 211, 252, 0.88) var(--usb-range-pct, 50%),
-        rgba(255, 255, 255, 0.12) var(--usb-range-pct, 50%),
-        rgba(255, 255, 255, 0.12) 100%
+        rgba(56, 189, 248, 0.90) 0%,
+        rgba(45, 212, 191, 0.90) var(--usb-range-pct, 50%),
+        rgba(255, 255, 255, 0.11) var(--usb-range-pct, 50%),
+        rgba(255, 255, 255, 0.11) 100%
       );
       outline: none;
       cursor: pointer;
     }
+    .usb-range-balance {
+      background: linear-gradient(
+        to right,
+        rgba(255, 255, 255, 0.12) 0%,
+        rgba(56, 189, 248, 0.22) 50%,
+        rgba(255, 255, 255, 0.12) 100%
+      );
+    }
     .usb-range::-webkit-slider-thumb {
       -webkit-appearance: none;
       appearance: none;
-      width: 22px;
-      height: 22px;
+      width: 20px;
+      height: 20px;
       border-radius: 9999px;
       background: #ffffff;
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
-      border: 2px solid rgba(165, 180, 252, 0.6);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.42);
+      border: 2px solid rgba(56, 189, 248, 0.75);
     }
     .usb-range::-moz-range-thumb {
-      width: 22px;
-      height: 22px;
+      width: 20px;
+      height: 20px;
       border-radius: 9999px;
       background: #ffffff;
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
-      border: 2px solid rgba(165, 180, 252, 0.6);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.42);
+      border: 2px solid rgba(56, 189, 248, 0.75);
     }
     .usb-select {
       background: rgba(255, 255, 255, 0.08);
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      color: rgba(255, 255, 255, 0.92);
+      border: 1px solid rgba(186, 230, 253, 0.18);
+      color: rgba(255, 255, 255, 0.94);
       border-radius: 12px;
       padding: 6px 26px 6px 10px;
       font-size: 12px;
@@ -3359,45 +3461,139 @@
       max-width: 195px;
     }
     .usb-select option {
-      background: #141824;
+      background: #0d1320;
       color: #ffffff;
     }
     .usb-meter-track {
       position: relative;
       width: 100%;
-      height: 7px;
+      height: 6px;
       border-radius: 9999px;
-      background: rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.10);
       overflow: visible;
     }
     .usb-meter-fill {
       height: 100%;
       border-radius: 9999px;
-      background: linear-gradient(90deg, #38bdf8, #a5b4fc);
+      background: linear-gradient(90deg, #38bdf8, #2dd4bf);
       transition: width 0.28s ease;
     }
     .usb-meter-target {
       position: absolute;
       top: -3px;
       width: 2px;
-      height: 13px;
+      height: 12px;
       border-radius: 9999px;
-      background: rgba(255, 255, 255, 0.72);
+      background: rgba(255, 255, 255, 0.80);
       pointer-events: none;
     }
-    .usb-hires-badge {
-      width: 30px;
-      height: 30px;
-      border-radius: 8px;
-      background: linear-gradient(155deg, #facc15 0%, #eab308 55%, #a16207 100%);
-      color: #111318;
+
+    /* =========================================================================
+       ROAMING HUB UPGRADED HERO PANELS, 4-MODULE BENTO & 7-DAY HISTORY STYLES
+       ========================================================================= */
+    .roam-daily-hero {
+      position: relative;
+      overflow: hidden;
+      border-radius: 26px;
+      background:
+        radial-gradient(120% 95% at 0% 0%, rgba(56, 189, 248, 0.20) 0%, rgba(45, 212, 191, 0.06) 46%, transparent 74%),
+        linear-gradient(155deg, rgba(18, 24, 38, 0.84) 0%, rgba(10, 14, 24, 0.90) 100%);
+      border: 1px solid rgba(186, 230, 253, 0.22);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.22),
+        0 12px 28px rgba(0, 0, 0, 0.28);
+    }
+    .roam-cal-stamp {
+      width: 48px;
+      height: 52px;
+      border-radius: 16px;
+      background:
+        linear-gradient(160deg, rgba(56, 189, 248, 0.28) 0%, rgba(15, 23, 42, 0.72) 100%);
+      border: 1px solid rgba(186, 230, 253, 0.34);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28);
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      line-height: 1;
-      font-weight: 900;
-      box-shadow: 0 2px 8px rgba(234, 179, 8, 0.3);
       flex-shrink: 0;
+    }
+    .roam-guess-card {
+      position: relative;
+      overflow: hidden;
+      border-radius: 20px;
+      padding: 11px 12px;
+      text-align: left;
+      background: linear-gradient(160deg, rgba(20, 25, 38, 0.72) 0%, rgba(11, 15, 24, 0.80) 100%);
+      border: 1px solid rgba(255, 255, 255, 0.11);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10);
+      transition: transform 0.16s ease, border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+    }
+    .roam-guess-card:active { transform: scale(0.965); }
+    .roam-guess-card-icon {
+      width: 30px;
+      height: 30px;
+      border-radius: 11px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.08);
+    }
+    .roam-guess-card[data-theme="personal"] .roam-guess-card-icon { color: #7dd3fc; background: rgba(56, 189, 248, 0.16); border-color: rgba(125, 211, 252, 0.32); }
+    .roam-guess-card[data-theme="niche"] .roam-guess-card-icon { color: #5eead4; background: rgba(45, 212, 191, 0.16); border-color: rgba(94, 234, 212, 0.32); }
+    .roam-guess-card[data-theme="trend"] .roam-guess-card-icon { color: #fda4af; background: rgba(251, 113, 133, 0.16); border-color: rgba(253, 164, 175, 0.32); }
+    .roam-guess-card[data-theme="classic"] .roam-guess-card-icon { color: #fcd34d; background: rgba(251, 191, 36, 0.16); border-color: rgba(252, 211, 77, 0.32); }
+    .roam-guess-card.is-active[data-theme="personal"] {
+      background: radial-gradient(120% 100% at 0% 0%, rgba(56, 189, 248, 0.28), rgba(14, 23, 38, 0.90) 76%);
+      border-color: rgba(125, 211, 252, 0.56);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 8px 20px rgba(14, 165, 233, 0.16);
+    }
+    .roam-guess-card.is-active[data-theme="niche"] {
+      background: radial-gradient(120% 100% at 0% 0%, rgba(45, 212, 191, 0.26), rgba(12, 26, 29, 0.90) 76%);
+      border-color: rgba(94, 234, 212, 0.54);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 8px 20px rgba(20, 184, 166, 0.16);
+    }
+    .roam-guess-card.is-active[data-theme="trend"] {
+      background: radial-gradient(120% 100% at 0% 0%, rgba(251, 113, 133, 0.26), rgba(28, 16, 24, 0.90) 76%);
+      border-color: rgba(253, 164, 175, 0.54);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 8px 20px rgba(244, 63, 94, 0.16);
+    }
+    .roam-guess-card.is-active[data-theme="classic"] {
+      background: radial-gradient(120% 100% at 0% 0%, rgba(251, 191, 36, 0.24), rgba(28, 22, 14, 0.90) 76%);
+      border-color: rgba(252, 211, 77, 0.54);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 8px 20px rgba(245, 158, 11, 0.16);
+    }
+    .roam-guess-hero {
+      position: relative;
+      overflow: hidden;
+      border-radius: 24px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.20), 0 10px 26px rgba(0, 0, 0, 0.26);
+      background: linear-gradient(150deg, rgba(20, 26, 40, 0.84) 0%, rgba(11, 15, 24, 0.90) 100%);
+      transition: border-color 0.22s ease, background 0.22s ease;
+    }
+    .roam-guess-hero[data-theme="personal"] {
+      background: radial-gradient(115% 110% at 0% 0%, rgba(56, 189, 248, 0.20), rgba(11, 16, 28, 0.90) 72%);
+      border-color: rgba(125, 211, 252, 0.28);
+    }
+    .roam-guess-hero[data-theme="niche"] {
+      background: radial-gradient(115% 110% at 0% 0%, rgba(45, 212, 191, 0.18), rgba(10, 19, 24, 0.90) 72%);
+      border-color: rgba(94, 234, 212, 0.28);
+    }
+    .roam-guess-hero[data-theme="trend"] {
+      background: radial-gradient(115% 110% at 0% 0%, rgba(251, 113, 133, 0.18), rgba(22, 14, 22, 0.90) 72%);
+      border-color: rgba(253, 164, 175, 0.28);
+    }
+    .roam-guess-hero[data-theme="classic"] {
+      background: radial-gradient(115% 110% at 0% 0%, rgba(251, 191, 36, 0.18), rgba(22, 18, 13, 0.90) 72%);
+      border-color: rgba(252, 211, 77, 0.28);
+    }
+    .roam-hist-hero {
+      border-radius: 26px;
+      background:
+        radial-gradient(110% 90% at 0% 0%, rgba(56, 189, 248, 0.18), rgba(12, 16, 26, 0.90) 72%);
+      border: 1px solid rgba(186, 230, 253, 0.20);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 10px 26px rgba(0, 0, 0, 0.26);
     }
 

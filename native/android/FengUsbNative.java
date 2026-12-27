@@ -49,6 +49,7 @@ public final class FengUsbNative {
     public static native void nativeSetPaused(long handle, boolean paused);
     public static native void nativeMarkEos(long handle);
     public static native void nativeSetVolume(long handle, float linearGain);
+    public static native void nativeSetBalance(long handle, float leftGain, float rightGain);
     public static native void nativeSetTargetBufferMs(long handle, int ms);
     public static native void nativeSetTpdfDither(long handle, boolean enabled);
     public static native int nativeWritePcm(

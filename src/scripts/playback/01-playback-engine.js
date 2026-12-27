@@ -120,6 +120,9 @@
         if (state.stats.playHistory.length > 2000) {
           state.stats.playHistory = state.stats.playHistory.slice(0, 2000);
         }
+        if (typeof hasOnlineSources === 'function' && hasOnlineSources() && typeof OnlineBridge !== 'undefined' && typeof OnlineBridge.onTrackRecorded === 'function') {
+          OnlineBridge.onTrackRecorded(trackId, now);
+        }
       }
 
       function syncMediaSessionPosition() {

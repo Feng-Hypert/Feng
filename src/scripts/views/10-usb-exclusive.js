@@ -24,9 +24,11 @@
         let bound = false;
         let sliderSendTimer = null;
         let isDraggingVolume = false;
+        let isDraggingBalance = false;
         let isDraggingFg = false;
         let isDraggingBg = false;
         let autoRequestedDeviceId = -1;
+        let preMuteVolumeStep = 150;
 
         const isAndroidUsbCapable = () => Boolean(typeof window.FengAndroidBridge?.getPlaybackSnapshot === 'function');
 
@@ -57,6 +59,12 @@
           if (clamped === 0) return '0% · 静音';
           const db = clamped >= 300 ? 0 : -((300 - clamped) * 0.2);
           return `${pct}% · ${db.toFixed(1)} dB`;
+        };
+
+        const formatBalanceReadout = (db) => {
+          const val = Math.round((Number(db) || 0) * 2) / 2;
+          if (Math.abs(val) < 0.05) return '居中 · 0.0 dB';
+          return val < 0 ? `偏左 ${Math.abs(val).toFixed(1)} dB` : `偏右 ${val.toFixed(1)} dB`;
         };
 
         const syncRangeFill = (input) => {
@@ -173,6 +181,11 @@
             },
             compat: {
               outputSampleRate: info.outputSampleRate,
+              balanceDb: info.balanceDb,
+              safeVolGuard: info.safeVolGuard,
+              safeVolMaxStep: info.safeVolMaxStep,
+              dacProfileMatched: info.dacProfileMatched,
+              bitPerfect: info.bitPerfect,
               bitDepthCompat: info.bitDepthCompat,
               channelCompat: info.channelCompat,
               tpdfDither: info.tpdfDither,
@@ -237,8 +250,58 @@
           const dotClass = isGreen ? 'bg-emerald-400' : isBlue ? 'bg-sky-400' : 'bg-amber-400';
           if (dot) dot.className = `w-2 h-2 rounded-full ${dotClass} shrink-0`;
           if (statusTxt) statusTxt.textContent = info.status || '等待连接';
-          if (linkDot) linkDot.className = `w-2 h-2 rounded-full ${info.active ? 'bg-emerald-400' : 'bg-amber-400'} shrink-0`;
+          const compactSt = $('usb-compact-status');
+          if (compactSt) compactSt.textContent = info.status || '等待连接';
+          if (linkDot) linkDot.className = `w-1.5 h-1.5 rounded-full ${info.active ? 'bg-emerald-400' : 'bg-amber-400'} shrink-0`;
           if (linkTxt) linkTxt.textContent = info.linkState || '未接管';
+
+          const bpPill = $('usb-bitperfect-pill');
+          if (bpPill) {
+            bpPill.classList.remove('is-standby', 'is-bitperfect', 'is-dsp');
+            if (!info.active) {
+              bpPill.classList.add('is-standby');
+              bpPill.textContent = '待机';
+            } else if (info.bitPerfect) {
+              bpPill.classList.add('is-bitperfect');
+              bpPill.textContent = 'BIT-PERFECT';
+            } else {
+              bpPill.classList.add('is-dsp');
+              bpPill.textContent = 'DSP 精调';
+            }
+          }
+
+          const profBadge = $('usb-dac-profile-badge');
+          if (profBadge) profBadge.classList.toggle('hidden', !(info.connected && info.dacProfileMatched));
+          const profDesc = $('usb-dac-profile-desc');
+          if (profDesc) {
+            const cnt = Number(info.dacProfileCount) || 0;
+            profDesc.textContent = info.connected && info.dacProfileMatched
+              ? `已自动应用本机专属档案（已记忆 ${cnt} 台 DAC）`
+              : (cnt > 0 ? `已记忆 ${cnt} 台 DAC，按 VID:PID 自动切换配置` : '按 VID:PID 自动保存每台 DAC 专属音量与格式');
+          }
+          const safeNotice = $('usb-safe-guard-notice');
+          if (safeNotice) safeNotice.classList.toggle('hidden', !info.safeVolTriggered);
+
+          const chainSrc = $('usb-chain-src');
+          const chainDsp = $('usb-chain-dsp');
+          const nodeSrc = $('usb-node-src');
+          const nodeDsp = $('usb-node-dsp');
+          const nodeIso = $('usb-node-iso');
+          const nodeDac = $('usb-node-dac');
+          if (chainSrc) chainSrc.textContent = info.active ? (info.srcCodec || 'PCM') : '待机';
+          if (chainDsp) chainDsp.textContent = !info.active ? '待机' : (info.bitPerfect ? '源码直通' : (info.bitPerfectReason ? info.bitPerfectReason.slice(0, 6) : '处理中'));
+          [nodeSrc, nodeDsp, nodeIso, nodeDac].forEach((el) => {
+            if (!el) return;
+            el.classList.toggle('is-active', Boolean(info.active && !info.bitPerfect));
+            el.classList.toggle('is-bp', Boolean(info.active && info.bitPerfect));
+          });
+
+          const fgMsNow = Number(info.fgBufferMs) || 200;
+          const bgMsNow = Number(info.bgBufferMs) || 1500;
+          const srNow = Number(info.outputSampleRate) || 0;
+          $('usb-preset-hifi')?.classList.toggle('is-active', srNow === 0 && fgMsNow === 200 && bgMsNow === 1500 && (info.volumeMode || 'auto') === 'auto');
+          $('usb-preset-lowlat')?.classList.toggle('is-active', fgMsNow <= 100 && bgMsNow <= 700);
+          $('usb-preset-stable')?.classList.toggle('is-active', fgMsNow >= 280 && bgMsNow >= 2200);
 
           const devName = $('usb-device-name');
           if (devName) devName.textContent = info.connected ? (info.device || 'USB DAC') : '未识别 USB 设备';
@@ -303,15 +366,33 @@
             }
           }
 
-          // 6. Volume Controls
+          // 6. Volume, Balance & Safe Ceiling Controls
           const volStep = Number.isFinite(Number(info.volumeStep)) ? Number(info.volumeStep) : 150;
+          if (volStep > 0) preMuteVolumeStep = volStep;
           const volRng = $('rng-usb-volume');
           const volRead = $('usb-vol-readout');
+          const muteBtn = $('btn-usb-vol-mute');
+          if (muteBtn) muteBtn.classList.toggle('is-muted', volStep === 0);
           if (!isDraggingVolume && volRng) {
             volRng.value = String(volStep);
             syncRangeFill(volRng);
           }
           if (!isDraggingVolume && volRead) volRead.textContent = formatVolumeReadout(volStep);
+
+          const balDb = Number.isFinite(Number(info.balanceDb)) ? Number(info.balanceDb) : 0;
+          const balRng = $('rng-usb-balance');
+          const balVal = $('usb-balance-val');
+          const balReset = $('btn-usb-balance-reset');
+          if (!isDraggingBalance && balRng) balRng.value = String(balDb);
+          if (!isDraggingBalance && balVal) balVal.textContent = formatBalanceReadout(balDb);
+          if (balReset) balReset.classList.toggle('hidden', Math.abs(balDb) < 0.05);
+
+          setSwitchVisual($('chk-usb-safe-vol'), info.safeVolGuard !== false);
+          const safeMaxSel = $('sel-usb-safe-max');
+          if (safeMaxSel && Number.isFinite(Number(info.safeVolMaxStep))) {
+            const vStr = String(info.safeVolMaxStep);
+            if ([...safeMaxSel.options || []].some((o) => o.value === vStr)) safeMaxSel.value = vStr;
+          }
 
           const volModeSel = $('sel-usb-vol-mode');
           if (volModeSel && info.volumeMode && volModeSel.value !== info.volumeMode) {
@@ -404,7 +485,113 @@
 
           on('btn-usb-exclusive', openPage);
           on('btn-usb-back', () => switchView('diy', true));
+          on('btn-usb-back-compact', () => switchView('diy', true));
+          on('btn-usb-scroll-top', () => {
+            const sc = $('usb-exclusive-scroll');
+            if (sc) sc.scrollTo({ top: 0, behavior: 'smooth' });
+          });
           on('btn-usb-diag-back', () => switchView('usb-exclusive', true));
+
+          const usbScrollEl = $('usb-exclusive-scroll');
+          if (usbScrollEl) {
+            let usbScrollRaf = false;
+            usbScrollEl.addEventListener('scroll', () => {
+              if (usbScrollRaf) return;
+              usbScrollRaf = true;
+              requestAnimationFrame(() => {
+                usbScrollRaf = false;
+                const view = $('view-usb-exclusive');
+                if (!view) return;
+                if (usbScrollEl.scrollTop > 44) view.classList.add('is-scrolled');
+                else if (usbScrollEl.scrollTop < 18) view.classList.remove('is-scrolled');
+              });
+            }, { passive: true });
+          }
+
+          // FENG One-Tap Acoustic Scene Presets
+          on('usb-preset-hifi', () => {
+            sendConfig({ outputSampleRate: 0, volumeMode: 'auto', fgBufferMs: 200, bgBufferMs: 1500, bitDepthCompat: true, channelCompat: true });
+            showToast('已应用「发烧直通」预设');
+          });
+          on('usb-preset-lowlat', () => {
+            sendConfig({ fgBufferMs: 80, bgBufferMs: 600 });
+            showToast('已应用「超低延迟」缓冲预设');
+          });
+          on('usb-preset-stable', () => {
+            sendConfig({ fgBufferMs: 300, bgBufferMs: 2400 });
+            showToast('已应用「后台稳态」缓冲预设');
+          });
+
+          // Fine 0.2 dB volume nudges & Mute/Unmute toggle
+          const nudgeVolume = (delta) => {
+            const cur = Number.isFinite(Number(lastInfo?.volumeStep)) ? Number(lastInfo.volumeStep) : Number($('rng-usb-volume')?.value || 150);
+            const next = Math.max(0, Math.min(300, cur + delta));
+            if (next > 0) preMuteVolumeStep = next;
+            if ($('rng-usb-volume')) {
+              $('rng-usb-volume').value = String(next);
+              syncRangeFill($('rng-usb-volume'));
+            }
+            if ($('usb-vol-readout')) $('usb-vol-readout').textContent = formatVolumeReadout(next);
+            sendConfig({ volumeStep: next });
+          };
+          on('btn-usb-vol-down', () => nudgeVolume(-1));
+          on('btn-usb-vol-up', () => nudgeVolume(1));
+          on('btn-usb-vol-mute', () => {
+            const cur = Number.isFinite(Number(lastInfo?.volumeStep)) ? Number(lastInfo.volumeStep) : Number($('rng-usb-volume')?.value || 150);
+            if (cur > 0) {
+              preMuteVolumeStep = cur;
+              sendConfig({ volumeStep: 0 });
+              showToast('USB 独占输出已静音');
+            } else {
+              const restore = Math.max(15, Math.min(300, preMuteVolumeStep || 120));
+              sendConfig({ volumeStep: restore });
+              showToast('已恢复 USB 独占音量');
+            }
+          });
+
+          // L/R Channel Balance slider & reset
+          const balRng = $('rng-usb-balance');
+          if (balRng) {
+            balRng.addEventListener('pointerdown', () => { isDraggingBalance = true; });
+            const endBal = () => { isDraggingBalance = false; };
+            balRng.addEventListener('pointerup', endBal);
+            balRng.addEventListener('pointercancel', endBal);
+            balRng.addEventListener('input', (e) => {
+              const v = Math.max(-6, Math.min(6, Math.round(Number(e.target.value) * 2) / 2));
+              if ($('usb-balance-val')) $('usb-balance-val').textContent = formatBalanceReadout(v);
+              $('btn-usb-balance-reset')?.classList.toggle('hidden', Math.abs(v) < 0.05);
+              sendConfigDebounced({ balanceDb: v });
+            });
+            balRng.addEventListener('change', (e) => {
+              isDraggingBalance = false;
+              const v = Math.max(-6, Math.min(6, Math.round(Number(e.target.value) * 2) / 2));
+              sendConfig({ balanceDb: v });
+            });
+          }
+          on('btn-usb-balance-reset', () => {
+            if ($('rng-usb-balance')) $('rng-usb-balance').value = '0';
+            if ($('usb-balance-val')) $('usb-balance-val').textContent = formatBalanceReadout(0);
+            $('btn-usb-balance-reset')?.classList.add('hidden');
+            sendConfig({ balanceDb: 0 });
+            showToast('左右声道已归中');
+          });
+
+          // Safe Volume Ceiling & Per-DAC Profile Reset
+          on('chk-usb-safe-vol', () => {
+            const next = !(lastInfo ? lastInfo.safeVolGuard !== false : true);
+            setSwitchVisual($('chk-usb-safe-vol'), next);
+            sendConfig({ safeVolGuard: next });
+            showToast(next ? '已开启接入安全音量保护' : '已关闭接入安全音量保护');
+          });
+          $('sel-usb-safe-max')?.addEventListener('change', (e) => {
+            const step = Math.max(60, Math.min(300, Number(e.target.value) || 150));
+            sendConfig({ safeVolMaxStep: step });
+            showToast(`安全音量上限已设为 ${Math.round((step * 100) / 300)}%`);
+          });
+          on('btn-usb-forget-profile', () => {
+            sendConfig({ forgetDacProfile: true });
+            showToast('已清除当前 DAC 专属记忆档案');
+          });
 
           on('btn-usb-refresh', () => {
             const btn = $('btn-usb-refresh');
@@ -553,6 +740,7 @@
           openDiagnosticsPage,
           render,
           formatVolumeReadout,
+          formatBalanceReadout,
           buildDiagnosticReportText,
           onViewOpened,
           onDiagnosticsOpened

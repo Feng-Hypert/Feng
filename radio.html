@@ -3299,16 +3299,109 @@
     }
 
     /* =========================================================================
-       USB EXCLUSIVE MODE CONTROLS (Salt-Player-inspired Liquid Glass Widgets)
+       FENG ACOUSTIC BENCH — USB EXCLUSIVE MODE (Obsidian Ice-Cyan Signature UI)
        ========================================================================= */
+    .feng-usb-console {
+      background:
+        radial-gradient(110% 85% at 10% 0%, rgba(56, 189, 248, 0.16) 0%, rgba(45, 212, 191, 0.06) 44%, transparent 72%),
+        linear-gradient(165deg, rgba(16, 22, 34, 0.86) 0%, rgba(9, 13, 22, 0.92) 100%);
+      border: 1px solid rgba(186, 230, 253, 0.20);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.24),
+        0 14px 34px rgba(0, 0, 0, 0.34);
+    }
+    .feng-usb-card {
+      background: linear-gradient(180deg, rgba(18, 24, 36, 0.72) 0%, rgba(11, 15, 24, 0.78) 100%);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10);
+    }
+    .feng-usb-emblem {
+      width: 24px;
+      height: 24px;
+      border-radius: 8px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: #7dd3fc;
+      background: linear-gradient(145deg, rgba(56, 189, 248, 0.22), rgba(45, 212, 191, 0.10));
+      border: 1px solid rgba(125, 211, 252, 0.32);
+    }
+    .feng-usb-bp-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 9px;
+      border-radius: 9999px;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+    }
+    .feng-usb-bp-pill.is-standby {
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: rgba(255, 255, 255, 0.55);
+    }
+    .feng-usb-bp-pill.is-bitperfect {
+      background: linear-gradient(135deg, rgba(45, 212, 191, 0.22), rgba(56, 189, 248, 0.18));
+      border: 1px solid rgba(94, 234, 212, 0.45);
+      color: #99f6e4;
+      box-shadow: 0 0 12px rgba(45, 212, 191, 0.22);
+    }
+    .feng-usb-bp-pill.is-dsp {
+      background: rgba(56, 189, 248, 0.16);
+      border: 1px solid rgba(125, 211, 252, 0.35);
+      color: #bae6fd;
+    }
+    .feng-usb-chain {
+      background: rgba(4, 7, 14, 0.46);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .feng-usb-node {
+      padding: 6px 4px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      transition: border-color 0.2s ease, background 0.2s ease;
+    }
+    .feng-usb-node.is-active {
+      background: rgba(56, 189, 248, 0.10);
+      border-color: rgba(125, 211, 252, 0.30);
+    }
+    .feng-usb-node.is-bp {
+      background: rgba(45, 212, 191, 0.11);
+      border-color: rgba(94, 234, 212, 0.34);
+    }
+    .feng-usb-preset-btn {
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.04) 100%);
+      border: 1px solid rgba(255, 255, 255, 0.11);
+    }
+    .feng-usb-preset-btn.is-active {
+      background: linear-gradient(145deg, rgba(56, 189, 248, 0.20), rgba(45, 212, 191, 0.10));
+      border-color: rgba(125, 211, 252, 0.44);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.20);
+    }
+    .feng-usb-mini-btn {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: rgba(255, 255, 255, 0.88);
+      transition: transform 0.12s ease, background 0.18s ease, border-color 0.18s ease;
+    }
+    .feng-usb-mini-btn:active {
+      transform: scale(0.92);
+      background: rgba(56, 189, 248, 0.22);
+    }
+    .feng-usb-mini-btn.is-muted {
+      background: rgba(244, 63, 94, 0.18);
+      border-color: rgba(251, 113, 133, 0.42);
+      color: #fecdd3;
+    }
     .usb-switch {
       position: relative;
       width: 48px;
       height: 28px;
       border-radius: 9999px;
-      background: rgba(255, 255, 255, 0.16);
-      border: 1px solid rgba(255, 255, 255, 0.18);
-      transition: background 0.22s ease, border-color 0.22s ease;
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      transition: background 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
       flex-shrink: 0;
       padding: 0;
       cursor: pointer;
@@ -3326,8 +3419,9 @@
       transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), background 0.22s ease;
     }
     .usb-switch.is-on {
-      background: linear-gradient(135deg, rgba(165, 180, 252, 0.92), rgba(125, 211, 252, 0.92));
-      border-color: rgba(199, 210, 254, 0.7);
+      background: linear-gradient(135deg, #38bdf8 0%, #2dd4bf 100%);
+      border-color: rgba(186, 230, 253, 0.72);
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.28);
     }
     .usb-switch.is-on::after {
       transform: translateX(20px);
@@ -3337,40 +3431,48 @@
       -webkit-appearance: none;
       appearance: none;
       width: 100%;
-      height: 26px;
+      height: 22px;
       border-radius: 9999px;
       background: linear-gradient(
         to right,
-        rgba(165, 180, 252, 0.88) 0%,
-        rgba(125, 211, 252, 0.88) var(--usb-range-pct, 50%),
-        rgba(255, 255, 255, 0.12) var(--usb-range-pct, 50%),
-        rgba(255, 255, 255, 0.12) 100%
+        rgba(56, 189, 248, 0.90) 0%,
+        rgba(45, 212, 191, 0.90) var(--usb-range-pct, 50%),
+        rgba(255, 255, 255, 0.11) var(--usb-range-pct, 50%),
+        rgba(255, 255, 255, 0.11) 100%
       );
       outline: none;
       cursor: pointer;
     }
+    .usb-range-balance {
+      background: linear-gradient(
+        to right,
+        rgba(255, 255, 255, 0.12) 0%,
+        rgba(56, 189, 248, 0.22) 50%,
+        rgba(255, 255, 255, 0.12) 100%
+      );
+    }
     .usb-range::-webkit-slider-thumb {
       -webkit-appearance: none;
       appearance: none;
-      width: 22px;
-      height: 22px;
+      width: 20px;
+      height: 20px;
       border-radius: 9999px;
       background: #ffffff;
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
-      border: 2px solid rgba(165, 180, 252, 0.6);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.42);
+      border: 2px solid rgba(56, 189, 248, 0.75);
     }
     .usb-range::-moz-range-thumb {
-      width: 22px;
-      height: 22px;
+      width: 20px;
+      height: 20px;
       border-radius: 9999px;
       background: #ffffff;
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
-      border: 2px solid rgba(165, 180, 252, 0.6);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.42);
+      border: 2px solid rgba(56, 189, 248, 0.75);
     }
     .usb-select {
       background: rgba(255, 255, 255, 0.08);
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      color: rgba(255, 255, 255, 0.92);
+      border: 1px solid rgba(186, 230, 253, 0.18);
+      color: rgba(255, 255, 255, 0.94);
       border-radius: 12px;
       padding: 6px 26px 6px 10px;
       font-size: 12px;
@@ -3379,46 +3481,140 @@
       max-width: 195px;
     }
     .usb-select option {
-      background: #141824;
+      background: #0d1320;
       color: #ffffff;
     }
     .usb-meter-track {
       position: relative;
       width: 100%;
-      height: 7px;
+      height: 6px;
       border-radius: 9999px;
-      background: rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.10);
       overflow: visible;
     }
     .usb-meter-fill {
       height: 100%;
       border-radius: 9999px;
-      background: linear-gradient(90deg, #38bdf8, #a5b4fc);
+      background: linear-gradient(90deg, #38bdf8, #2dd4bf);
       transition: width 0.28s ease;
     }
     .usb-meter-target {
       position: absolute;
       top: -3px;
       width: 2px;
-      height: 13px;
+      height: 12px;
       border-radius: 9999px;
-      background: rgba(255, 255, 255, 0.72);
+      background: rgba(255, 255, 255, 0.80);
       pointer-events: none;
     }
-    .usb-hires-badge {
-      width: 30px;
-      height: 30px;
-      border-radius: 8px;
-      background: linear-gradient(155deg, #facc15 0%, #eab308 55%, #a16207 100%);
-      color: #111318;
+
+    /* =========================================================================
+       ROAMING HUB UPGRADED HERO PANELS, 4-MODULE BENTO & 7-DAY HISTORY STYLES
+       ========================================================================= */
+    .roam-daily-hero {
+      position: relative;
+      overflow: hidden;
+      border-radius: 26px;
+      background:
+        radial-gradient(120% 95% at 0% 0%, rgba(56, 189, 248, 0.20) 0%, rgba(45, 212, 191, 0.06) 46%, transparent 74%),
+        linear-gradient(155deg, rgba(18, 24, 38, 0.84) 0%, rgba(10, 14, 24, 0.90) 100%);
+      border: 1px solid rgba(186, 230, 253, 0.22);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.22),
+        0 12px 28px rgba(0, 0, 0, 0.28);
+    }
+    .roam-cal-stamp {
+      width: 48px;
+      height: 52px;
+      border-radius: 16px;
+      background:
+        linear-gradient(160deg, rgba(56, 189, 248, 0.28) 0%, rgba(15, 23, 42, 0.72) 100%);
+      border: 1px solid rgba(186, 230, 253, 0.34);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28);
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      line-height: 1;
-      font-weight: 900;
-      box-shadow: 0 2px 8px rgba(234, 179, 8, 0.3);
       flex-shrink: 0;
+    }
+    .roam-guess-card {
+      position: relative;
+      overflow: hidden;
+      border-radius: 20px;
+      padding: 11px 12px;
+      text-align: left;
+      background: linear-gradient(160deg, rgba(20, 25, 38, 0.72) 0%, rgba(11, 15, 24, 0.80) 100%);
+      border: 1px solid rgba(255, 255, 255, 0.11);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10);
+      transition: transform 0.16s ease, border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+    }
+    .roam-guess-card:active { transform: scale(0.965); }
+    .roam-guess-card-icon {
+      width: 30px;
+      height: 30px;
+      border-radius: 11px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.08);
+    }
+    .roam-guess-card[data-theme="personal"] .roam-guess-card-icon { color: #7dd3fc; background: rgba(56, 189, 248, 0.16); border-color: rgba(125, 211, 252, 0.32); }
+    .roam-guess-card[data-theme="niche"] .roam-guess-card-icon { color: #5eead4; background: rgba(45, 212, 191, 0.16); border-color: rgba(94, 234, 212, 0.32); }
+    .roam-guess-card[data-theme="trend"] .roam-guess-card-icon { color: #fda4af; background: rgba(251, 113, 133, 0.16); border-color: rgba(253, 164, 175, 0.32); }
+    .roam-guess-card[data-theme="classic"] .roam-guess-card-icon { color: #fcd34d; background: rgba(251, 191, 36, 0.16); border-color: rgba(252, 211, 77, 0.32); }
+    .roam-guess-card.is-active[data-theme="personal"] {
+      background: radial-gradient(120% 100% at 0% 0%, rgba(56, 189, 248, 0.28), rgba(14, 23, 38, 0.90) 76%);
+      border-color: rgba(125, 211, 252, 0.56);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 8px 20px rgba(14, 165, 233, 0.16);
+    }
+    .roam-guess-card.is-active[data-theme="niche"] {
+      background: radial-gradient(120% 100% at 0% 0%, rgba(45, 212, 191, 0.26), rgba(12, 26, 29, 0.90) 76%);
+      border-color: rgba(94, 234, 212, 0.54);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 8px 20px rgba(20, 184, 166, 0.16);
+    }
+    .roam-guess-card.is-active[data-theme="trend"] {
+      background: radial-gradient(120% 100% at 0% 0%, rgba(251, 113, 133, 0.26), rgba(28, 16, 24, 0.90) 76%);
+      border-color: rgba(253, 164, 175, 0.54);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 8px 20px rgba(244, 63, 94, 0.16);
+    }
+    .roam-guess-card.is-active[data-theme="classic"] {
+      background: radial-gradient(120% 100% at 0% 0%, rgba(251, 191, 36, 0.24), rgba(28, 22, 14, 0.90) 76%);
+      border-color: rgba(252, 211, 77, 0.54);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 8px 20px rgba(245, 158, 11, 0.16);
+    }
+    .roam-guess-hero {
+      position: relative;
+      overflow: hidden;
+      border-radius: 24px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.20), 0 10px 26px rgba(0, 0, 0, 0.26);
+      background: linear-gradient(150deg, rgba(20, 26, 40, 0.84) 0%, rgba(11, 15, 24, 0.90) 100%);
+      transition: border-color 0.22s ease, background 0.22s ease;
+    }
+    .roam-guess-hero[data-theme="personal"] {
+      background: radial-gradient(115% 110% at 0% 0%, rgba(56, 189, 248, 0.20), rgba(11, 16, 28, 0.90) 72%);
+      border-color: rgba(125, 211, 252, 0.28);
+    }
+    .roam-guess-hero[data-theme="niche"] {
+      background: radial-gradient(115% 110% at 0% 0%, rgba(45, 212, 191, 0.18), rgba(10, 19, 24, 0.90) 72%);
+      border-color: rgba(94, 234, 212, 0.28);
+    }
+    .roam-guess-hero[data-theme="trend"] {
+      background: radial-gradient(115% 110% at 0% 0%, rgba(251, 113, 133, 0.18), rgba(22, 14, 22, 0.90) 72%);
+      border-color: rgba(253, 164, 175, 0.28);
+    }
+    .roam-guess-hero[data-theme="classic"] {
+      background: radial-gradient(115% 110% at 0% 0%, rgba(251, 191, 36, 0.18), rgba(22, 18, 13, 0.90) 72%);
+      border-color: rgba(252, 211, 77, 0.28);
+    }
+    .roam-hist-hero {
+      border-radius: 26px;
+      background:
+        radial-gradient(110% 90% at 0% 0%, rgba(56, 189, 248, 0.18), rgba(12, 16, 26, 0.90) 72%);
+      border: 1px solid rgba(186, 230, 253, 0.20);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 10px 26px rgba(0, 0, 0, 0.26);
     }
 
     /* ==================== FULL-SCREEN CLASSIC iPOD COVER FLOW × LIQUID GLASS (完整模式) ==================== */
@@ -8838,112 +9034,260 @@
       </div>
     </section>
 
-    <!-- ==================== VIEW 13: USB EXCLUSIVE MODE (USB 独占模式) ==================== -->
+    <!-- ==================== VIEW 13: USB EXCLUSIVE BENCH (FENG 晶透声学工作台) ==================== -->
     <section id="view-usb-exclusive" class="app-view relative hidden flex-1 flex flex-col overflow-hidden">
-      <header class="px-4 sm:px-6 pb-3 flex items-center justify-between shrink-0" style="padding-top: calc(var(--safe-top) + 12px);">
-        <div class="flex items-center gap-2.5 min-w-0">
-          <button id="btn-usb-back" type="button" class="liquid-pill w-9 h-9 rounded-full text-white flex items-center justify-center shrink-0 active:scale-90 transition" title="返回设置" aria-label="返回设置">
-            <svg class="w-4 h-4 text-white/90" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
-          </button>
-          <h1 class="text-lg font-bold tracking-tight text-white truncate">USB 独占模式</h1>
-        </div>
-        <button id="btn-usb-refresh" type="button" class="liquid-pill w-9 h-9 rounded-full text-white flex items-center justify-center shrink-0 active:scale-90 transition" title="刷新并检测 USB DAC" aria-label="刷新并检测 USB DAC">
-          <svg class="w-4 h-4 text-white/90" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+      <!-- Zero-Reflow Compact Bar when scrolled -->
+      <div class="collapsible-compact-bar px-4 sm:px-6 items-center justify-between shrink-0" style="padding-top: calc(var(--safe-top) + 10px);">
+        <button id="btn-usb-back-compact" type="button" class="liquid-pill w-9 h-9 rounded-full text-white flex items-center justify-center shrink-0 active:scale-90 transition" title="返回设置" aria-label="返回设置">
+          <svg class="w-4 h-4 text-white/90" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
         </button>
-      </header>
+        <div class="flex items-center gap-2 min-w-0 px-2">
+          <span class="text-sm font-bold tracking-tight text-white truncate">USB 独占工作台</span>
+          <span id="usb-compact-status" class="px-2 py-0.5 rounded-full bg-white/10 text-[10px] font-semibold text-sky-200 shrink-0">等待连接</span>
+        </div>
+        <button id="btn-usb-scroll-top" type="button" class="liquid-pill w-9 h-9 rounded-full text-white flex items-center justify-center shrink-0 active:scale-90 transition" title="返回顶部" aria-label="返回顶部">
+          <svg class="w-4 h-4 text-white/90" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path stroke-linecap="round" stroke-linejoin="round" d="M12 19V5m0 0l-6 6m6-6l6 6"/></svg>
+        </button>
+      </div>
 
-      <div id="usb-exclusive-scroll" class="flex-1 overflow-y-auto px-4 sm:px-6 pb-36 space-y-3.5">
-        <!-- 1. Device & Output Link Card -->
-        <div class="liquid-panel rounded-3xl p-4 space-y-3">
-          <div class="flex items-center justify-between gap-2">
-            <div class="flex items-center gap-2 text-[11px] font-semibold tracking-wider text-white/55">
-              <svg class="w-4 h-4 text-white/60" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v14m0-14l-3 3m3-3l3 3M7 11v2a5 5 0 005 5m5-7v2a5 5 0 01-5 5m0 0v3"/><circle cx="7" cy="10" r="1.5"/><rect x="15.5" y="8.5" width="3" height="3" rx="0.6"/></svg>
-              <span>USB EXCLUSIVE</span>
-            </div>
-            <div class="flex items-center gap-1.5 text-xs font-medium text-white/80">
-              <span id="usb-card-status-dot" class="w-2 h-2 rounded-full bg-amber-400 shrink-0"></span>
-              <span id="usb-card-status-text">等待连接</span>
-            </div>
-          </div>
-
-          <div class="space-y-1">
-            <div id="usb-device-name" class="text-xl font-bold text-white tracking-tight truncate">未识别 USB 设备</div>
-            <div id="usb-device-sub" class="text-xs text-white/55 truncate">连接 DAC 后显示设备信息</div>
-            <button id="btn-usb-authorize" type="button" class="hidden mt-2 px-3.5 py-1.5 rounded-full bg-sky-400/20 border border-sky-300/40 text-xs font-semibold text-sky-200 active:scale-95 transition">
-              点击授权访问 USB DAC
+      <!-- Expanded Header -->
+      <div class="collapsible-expanded-area shrink-0">
+        <header class="px-4 sm:px-6 pb-3 flex items-center justify-between gap-2.5 shrink-0" style="padding-top: calc(var(--safe-top) + 12px);">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <button id="btn-usb-back" type="button" class="liquid-pill w-10 h-10 rounded-full text-white flex items-center justify-center shrink-0 active:scale-90 transition" title="返回设置" aria-label="返回设置">
+              <svg class="w-5 h-5 text-white/90" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
             </button>
+            <div class="min-w-0">
+              <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white truncate">USB 独占工作台</h1>
+              <p class="text-[11px] text-white/55 truncate">FENG DIRECT DAC · 用户态等时直出</p>
+            </div>
+          </div>
+          <button id="btn-usb-refresh" type="button" class="liquid-pill w-9 h-9 rounded-full text-white flex items-center justify-center shrink-0 active:scale-90 transition" title="刷新并检测 USB DAC" aria-label="刷新并检测 USB DAC">
+            <svg class="w-4 h-4 text-white/90" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+          </button>
+        </header>
+      </div>
+
+      <div id="usb-exclusive-scroll" class="pl-scroll-pad flex-1 overflow-y-auto no-scrollbar px-4 sm:px-6 pb-36 space-y-3.5">
+        <!-- 1. FENG Signature Acoustic Console (Integrated Device, Power, Bit-Perfect Signal Chain & ISO Watermark) -->
+        <div class="feng-usb-console rounded-[28px] p-4 space-y-3.5 relative overflow-hidden">
+          <!-- Top Bar: Brand Telemetry Tag + Live Status Pill -->
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5 min-w-0">
+              <span class="feng-usb-emblem" aria-hidden="true">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v14m0-14l-3 3m3-3l3 3M7 11v2a5 5 0 005 5m5-7v2a5 5 0 01-5 5m0 0v3"/><circle cx="7" cy="10" r="1.4"/><rect x="15.6" y="8.6" width="2.8" height="2.8" rx="0.6"/></svg>
+              </span>
+              <span class="text-[10.5px] font-bold tracking-[0.14em] text-sky-200/80 uppercase">FENG DIRECT DAC</span>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <span id="usb-bitperfect-pill" class="feng-usb-bp-pill is-standby">待机</span>
+              <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/30 border border-white/10 text-[11px] font-semibold text-white/90">
+                <span id="usb-card-status-dot" class="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0"></span>
+                <span id="usb-card-status-text">等待连接</span>
+              </div>
+            </div>
           </div>
 
-          <div class="flex items-center gap-2 text-xs pt-0.5">
-            <span id="usb-link-dot" class="w-2 h-2 rounded-full bg-amber-400 shrink-0"></span>
-            <span class="text-[10.5px] font-semibold tracking-wider text-white/45">OUTPUT LINK</span>
-            <span id="usb-link-state" class="text-white/85 font-medium truncate">未接管</span>
+          <!-- Device Identity + Integrated Master Switch -->
+          <div class="flex items-start justify-between gap-3">
+            <div class="min-w-0 flex-1 space-y-1">
+              <div id="usb-device-name" class="text-[20px] font-extrabold text-white tracking-tight leading-snug truncate">未识别 USB 设备</div>
+              <div class="flex flex-wrap items-center gap-1.5 text-[11px] text-white/60">
+                <span id="usb-device-sub" class="truncate">连接 DAC 后显示设备信息</span>
+                <span id="usb-dac-profile-badge" class="hidden inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-sky-400/15 border border-sky-300/30 text-[10px] font-semibold text-sky-200">
+                  <svg class="w-2.5 h-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                  专属档案已记忆
+                </span>
+              </div>
+              <button id="btn-usb-authorize" type="button" class="hidden mt-1.5 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-sky-400/20 border border-sky-300/45 text-xs font-semibold text-sky-100 active:scale-95 transition">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+                点击授权访问 USB DAC
+              </button>
+            </div>
+            <div class="flex flex-col items-end gap-1 shrink-0 pt-0.5">
+              <button id="chk-usb-master" type="button" role="switch" aria-checked="false" aria-label="USB 独占模式总开关" class="usb-switch"></button>
+              <span class="text-[10px] font-medium text-white/45">独占开关</span>
+            </div>
           </div>
 
-          <div class="grid grid-cols-3 gap-2 pt-2 border-t border-white/10">
-            <div class="min-w-0">
-              <div class="text-[10px] font-semibold tracking-wider text-white/45">FORMAT</div>
-              <div id="usb-metric-format" class="text-xs font-semibold text-white/90 mt-1 truncate">待协商</div>
+          <!-- FENG 4-Node Live Signal Path Pipeline -->
+          <div class="feng-usb-chain rounded-2xl p-2.5 space-y-2">
+            <div class="flex items-center justify-between text-[10px]">
+              <div class="flex items-center gap-1.5 text-white/55 font-semibold tracking-wider">
+                <span id="usb-link-dot" class="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0"></span>
+                <span>SIGNAL PATH</span>
+              </div>
+              <span id="usb-link-state" class="text-white/80 font-medium truncate max-w-[60%]">未接管</span>
             </div>
-            <div class="min-w-0">
-              <div class="text-[10px] font-semibold tracking-wider text-white/45">DEPTH</div>
-              <div id="usb-metric-depth" class="text-xs font-semibold text-white/90 mt-1 truncate">待协商</div>
+            <div class="grid grid-cols-4 gap-1.5 text-center">
+              <div class="feng-usb-node" id="usb-node-src">
+                <div class="text-[9px] text-white/45 uppercase">音源</div>
+                <div id="usb-chain-src" class="text-[10.5px] font-bold text-white/85 truncate mt-0.5">待机</div>
+              </div>
+              <div class="feng-usb-node" id="usb-node-dsp">
+                <div class="text-[9px] text-white/45 uppercase">处理</div>
+                <div id="usb-chain-dsp" class="text-[10.5px] font-bold text-white/85 truncate mt-0.5">直通</div>
+              </div>
+              <div class="feng-usb-node" id="usb-node-iso">
+                <div class="text-[9px] text-white/45 uppercase">输出</div>
+                <div id="usb-metric-format" class="text-[10.5px] font-bold text-white/90 truncate mt-0.5">待协商</div>
+              </div>
+              <div class="feng-usb-node" id="usb-node-dac">
+                <div class="text-[9px] text-white/45 uppercase">位深</div>
+                <div id="usb-metric-depth" class="text-[10.5px] font-bold text-white/90 truncate mt-0.5">待协商</div>
+              </div>
             </div>
-            <div class="min-w-0">
-              <div class="text-[10px] font-semibold tracking-wider text-white/45">USB ID</div>
-              <div id="usb-metric-id" class="text-xs font-semibold text-white/90 mt-1 truncate">等待连接</div>
+            <div id="usb-signal-path" class="text-[10.5px] text-white/50 leading-relaxed pt-1 border-t border-white/[0.07]">
+              USB 独占播放开始后显示完整源文件、播放流与 DAC 端点路径
+            </div>
+          </div>
+
+          <!-- Integrated Watermark & Telemetry Strip -->
+          <div class="space-y-2 pt-0.5">
+            <div class="flex items-baseline justify-between gap-2">
+              <div class="flex items-baseline gap-2">
+                <span id="usb-buf-ms" class="text-xl font-extrabold text-white tabular-nums">0 ms</span>
+                <span id="usb-transfer-state" class="text-[11px] font-medium text-sky-200/75">待机</span>
+              </div>
+              <div class="flex items-center gap-2 text-[11px] text-white/60 tabular-nums">
+                <span id="usb-iso-count">ISO 0</span>
+                <span class="text-white/25">·</span>
+                <span id="usb-metric-id">等待连接</span>
+              </div>
+            </div>
+            <div class="usb-meter-track">
+              <div id="usb-buf-fill" class="usb-meter-fill" style="width: 0%;"></div>
+              <div id="usb-buf-target-mark" class="usb-meter-target" style="left: 70%;"></div>
+            </div>
+            <div class="flex items-center justify-between text-[10.5px] text-white/50">
+              <span id="usb-buf-target-hint">播放时建立目标水位</span>
+              <span id="usb-buf-min" class="tabular-nums">最低 -</span>
             </div>
           </div>
         </div>
 
-        <!-- 2. Transfer Watermark & ISO Telemetry Card -->
-        <div class="liquid-panel rounded-3xl p-4 space-y-2.5">
-          <div class="flex items-center justify-between text-xs">
-            <span class="font-semibold text-white/80">传输状态</span>
-            <span id="usb-transfer-state" class="text-white/55 font-medium">待机</span>
-          </div>
-          <div class="flex items-baseline justify-between gap-2">
-            <div class="flex items-baseline gap-2">
-              <span id="usb-buf-ms" class="text-2xl font-extrabold text-white tabular-nums">0 ms</span>
-              <span class="text-xs text-white/50">缓冲区水位</span>
-            </div>
-            <span id="usb-iso-count" class="text-xs font-semibold text-white/65 tabular-nums">ISO 0</span>
-          </div>
-          <div class="usb-meter-track my-1">
-            <div id="usb-buf-fill" class="usb-meter-fill" style="width: 0%;"></div>
-            <div id="usb-buf-target-mark" class="usb-meter-target" style="left: 70%;"></div>
-          </div>
-          <div class="flex items-center justify-between text-[11px] text-white/50">
-            <span id="usb-buf-target-hint">播放时建立目标水位</span>
-            <span id="usb-buf-min" class="tabular-nums">最低 -</span>
-          </div>
-        </div>
-
-        <!-- 3. Route Fallback Warning Banner -->
-        <div id="usb-warning-banner" class="hidden rounded-2xl px-4 py-3 bg-amber-500/20 border border-amber-300/35 flex items-center gap-3">
-          <svg class="w-5 h-5 text-amber-300 shrink-0" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L1 21h22L12 2zm1 15h-2v-2h2v2zm0-4h-2V9h2v4z"/></svg>
+        <!-- Route Warning & Safe Volume Guard Alerts -->
+        <div id="usb-warning-banner" class="hidden rounded-2xl px-3.5 py-2.5 bg-amber-500/15 border border-amber-300/35 flex items-center gap-2.5">
+          <svg class="w-4 h-4 text-amber-300 shrink-0" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L1 21h22L12 2zm1 15h-2v-2h2v2zm0-4h-2V9h2v4z"/></svg>
           <div id="usb-warning-text" class="text-xs font-medium text-amber-100 leading-relaxed">当前播放未使用 USB 独占模式，实际输出为 AudioTrack</div>
         </div>
-
-        <!-- 4. Master USB Exclusive Toggle -->
-        <div class="liquid-panel rounded-3xl px-4 py-3.5 flex items-center justify-between gap-3">
-          <div class="flex items-center gap-3 min-w-0">
-            <div class="usb-hires-badge" aria-hidden="true">
-              <span class="text-[7px] tracking-tighter">Hi-Res</span>
-              <span class="text-[6px] opacity-80">AUDIO</span>
-            </div>
-            <span class="text-sm font-semibold text-white truncate">USB 独占模式</span>
-          </div>
-          <button id="chk-usb-master" type="button" role="switch" aria-checked="false" aria-label="USB 独占模式总开关" class="usb-switch"></button>
+        <div id="usb-safe-guard-notice" class="hidden rounded-2xl px-3.5 py-2.5 bg-emerald-500/15 border border-emerald-300/35 flex items-center gap-2.5">
+          <svg class="w-4 h-4 text-emerald-300 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3l7 4v5c0 5-3.5 8-7 9-3.5-1-7-4-7-9V7l7-4z"/><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4"/></svg>
+          <div class="text-xs font-medium text-emerald-100 leading-relaxed">安全音量保护已生效：接入 DAC 时已自动限幅至安全听音档位</div>
         </div>
 
-        <!-- 5. Output Format Section -->
+        <!-- 2. FENG One-Tap Acoustic Scene Presets -->
+        <div class="grid grid-cols-3 gap-2">
+          <button id="usb-preset-hifi" type="button" class="feng-usb-preset-btn rounded-2xl p-2.5 text-left active:scale-95 transition">
+            <div class="text-xs font-bold text-white">发烧直通</div>
+            <div class="text-[10px] text-white/50 mt-0.5 truncate">自适应 · 硬件优先</div>
+          </button>
+          <button id="usb-preset-lowlat" type="button" class="feng-usb-preset-btn rounded-2xl p-2.5 text-left active:scale-95 transition">
+            <div class="text-xs font-bold text-white">超低延迟</div>
+            <div class="text-[10px] text-white/50 mt-0.5 truncate">80 / 600 ms 快切</div>
+          </button>
+          <button id="usb-preset-stable" type="button" class="feng-usb-preset-btn rounded-2xl p-2.5 text-left active:scale-95 transition">
+            <div class="text-xs font-bold text-white">后台稳态</div>
+            <div class="text-[10px] text-white/50 mt-0.5 truncate">300 / 2400 ms 防卡</div>
+          </button>
+        </div>
+
+        <!-- 3. FENG Precision Gain, Step Nudge, L/R Balance & Safe Volume Deck -->
         <div class="space-y-1.5">
-          <div class="px-1 text-xs font-semibold text-white/55">输出格式</div>
-          <div class="liquid-panel rounded-3xl p-4 space-y-3">
+          <div class="px-1 flex items-center justify-between text-[11px] font-semibold tracking-wider text-white/55 uppercase">
+            <span>精密增益与声道平衡</span>
+            <span class="text-[10px] font-normal normal-case text-white/40">300 级 · 0.2 dB/步</span>
+          </div>
+          <div class="feng-usb-card rounded-[24px] p-4 space-y-4">
+            <!-- 300-step volume with -1 / +1 / Mute controls -->
+            <div class="space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <label for="rng-usb-volume" class="text-sm font-semibold text-white">USB 专属高精度音量</label>
+                <span id="usb-vol-readout" class="text-xs font-bold text-sky-200 tabular-nums">50% · -30.0 dB</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <button id="btn-usb-vol-mute" type="button" class="feng-usb-mini-btn w-8 h-8 rounded-full flex items-center justify-center shrink-0" title="静音/恢复" aria-label="静音或恢复">
+                  <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5z"/><path stroke-linecap="round" d="M15.5 8.5a5 5 0 010 7"/></svg>
+                </button>
+                <button id="btn-usb-vol-down" type="button" class="feng-usb-mini-btn px-2 h-8 rounded-full text-[11px] font-bold tabular-nums shrink-0" title="降低 0.2 dB" aria-label="降低 0.2 dB">-0.2</button>
+                <input id="rng-usb-volume" type="range" min="0" max="300" step="1" value="150" class="usb-range flex-1" aria-label="USB 专属高精度音量" />
+                <button id="btn-usb-vol-up" type="button" class="feng-usb-mini-btn px-2 h-8 rounded-full text-[11px] font-bold tabular-nums shrink-0" title="升高 0.2 dB" aria-label="升高 0.2 dB">+0.2</button>
+              </div>
+            </div>
+
+            <!-- L/R Channel Balance -->
+            <div class="pt-3 border-t border-white/[0.09] space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <label for="rng-usb-balance" class="text-sm font-semibold text-white">左右声道平衡</label>
+                  <button id="btn-usb-balance-reset" type="button" class="hidden px-2 py-0.5 rounded-full bg-sky-400/15 border border-sky-300/30 text-[10px] font-semibold text-sky-200 active:scale-95 transition">归中</button>
+                </div>
+                <span id="usb-balance-val" class="text-xs font-semibold text-white/80 tabular-nums">居中 · 0.0 dB</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <span class="text-[10px] font-bold text-white/45 w-3 text-center">L</span>
+                <input id="rng-usb-balance" type="range" min="-6" max="6" step="0.5" value="0" class="usb-range usb-range-balance flex-1" aria-label="左右声道平衡" />
+                <span class="text-[10px] font-bold text-white/45 w-3 text-center">R</span>
+              </div>
+            </div>
+
+            <!-- Volume Mode & Hardware Capability -->
+            <div class="pt-3 border-t border-white/[0.09] flex items-center justify-between gap-3">
+              <div class="min-w-0">
+                <label for="sel-usb-vol-mode" class="text-sm font-semibold text-white">音量控制模式</label>
+                <div id="usb-hw-vol-state" class="text-[11px] text-white/50 mt-0.5 truncate">播放开始后检测</div>
+              </div>
+              <select id="sel-usb-vol-mode" class="usb-select shrink-0">
+                <option value="auto" selected>自动（优先硬件）</option>
+                <option value="hardware">DAC 硬件音量</option>
+                <option value="digital">纯数字音量</option>
+              </select>
+            </div>
+
+            <!-- Smooth Handover -->
+            <div class="pt-3 border-t border-white/[0.09] flex items-center justify-between gap-3">
+              <div class="min-w-0">
+                <div class="text-sm font-semibold text-white">音量平滑交接</div>
+                <div class="text-[11px] text-white/50 mt-0.5">切换数字与 DAC 硬件音量时保持响度连续</div>
+              </div>
+              <button id="chk-usb-vol-smooth" type="button" role="switch" aria-checked="true" aria-label="音量平滑交接" class="usb-switch is-on"></button>
+            </div>
+
+            <!-- Safe Volume Ceiling Protection -->
+            <div class="pt-3 border-t border-white/[0.09] space-y-2.5">
+              <div class="flex items-center justify-between gap-3">
+                <div class="min-w-0">
+                  <div class="text-sm font-semibold text-white">接入安全音量保护</div>
+                  <div class="text-[11px] text-white/50 mt-0.5">插拔或切换 DAC 时自动限制最高起始音量，保护听力与耳塞</div>
+                </div>
+                <button id="chk-usb-safe-vol" type="button" role="switch" aria-checked="true" aria-label="接入安全音量保护" class="usb-switch is-on"></button>
+              </div>
+              <div class="flex items-center justify-between gap-3">
+                <label for="sel-usb-safe-max" class="text-xs font-medium text-white/70">安全上限阈值</label>
+                <select id="sel-usb-safe-max" class="usb-select">
+                  <option value="105">35% (-39.0 dB)</option>
+                  <option value="150" selected>50% (-30.0 dB)</option>
+                  <option value="195">65% (-21.0 dB)</option>
+                  <option value="240">80% (-12.0 dB)</option>
+                </select>
+              </div>
+            </div>
+          </div>
+          <p class="px-1.5 text-[11px] text-white/45 leading-relaxed">
+            USB 音量完全独立于 Android 系统媒体音量，DAC 接入时实体音量键将直接以高精度步进接管调节。
+          </p>
+        </div>
+
+        <!-- 4. Output Format & Buffer Tuning -->
+        <div class="space-y-1.5">
+          <div class="px-1 text-[11px] font-semibold tracking-wider text-white/55 uppercase">时钟与传输缓冲</div>
+          <div class="feng-usb-card rounded-[24px] p-4 space-y-4">
             <div class="flex items-center justify-between gap-3">
-              <label for="sel-usb-sample-rate" class="text-sm font-semibold text-white">输出采样率</label>
-              <select id="sel-usb-sample-rate" class="usb-select">
+              <div class="min-w-0">
+                <label for="sel-usb-sample-rate" class="text-sm font-semibold text-white">输出采样率</label>
+                <div class="text-[11px] text-white/50 mt-0.5">自适应模式自动匹配音源原生时钟</div>
+              </div>
+              <select id="sel-usb-sample-rate" class="usb-select shrink-0">
                 <option value="0" selected>自适应（推荐）</option>
                 <option value="44100">44.1 kHz</option>
                 <option value="48000">48 kHz</option>
@@ -8955,139 +9299,102 @@
                 <option value="384000">384 kHz</option>
               </select>
             </div>
-            <div id="usb-signal-path" class="pt-2.5 border-t border-white/10 text-[11px] text-white/55 leading-relaxed">
-              USB 独占播放开始后显示源文件、播放流和 DAC 端点
-            </div>
-          </div>
-        </div>
 
-        <!-- 6. Volume Section (300-step 0.2 dB + DAC Hardware Volume + Smooth Handover) -->
-        <div class="space-y-1.5">
-          <div class="px-1 text-xs font-semibold text-white/55">音量</div>
-          <div class="liquid-panel rounded-3xl p-4 space-y-4">
-            <div class="space-y-2">
-              <div class="flex items-center justify-between gap-2">
-                <label for="rng-usb-volume" class="text-sm font-semibold text-white">USB 专属高精度音量</label>
-                <span id="usb-vol-readout" class="text-xs font-semibold text-white/80 tabular-nums">50% · -30.0 dB</span>
-              </div>
-              <input id="rng-usb-volume" type="range" min="0" max="300" step="1" value="150" class="usb-range" aria-label="USB 专属高精度音量" />
-            </div>
-
-            <div class="pt-3 border-t border-white/10 flex items-center justify-between gap-3">
-              <label for="sel-usb-vol-mode" class="text-sm font-semibold text-white">音量控制</label>
-              <select id="sel-usb-vol-mode" class="usb-select">
-                <option value="auto" selected>自动（优先硬件）</option>
-                <option value="hardware">DAC 硬件音量</option>
-                <option value="digital">纯数字音量</option>
-              </select>
-            </div>
-
-            <div class="pt-3 border-t border-white/10 space-y-0.5">
-              <div class="text-[11px] font-medium text-white/50">DAC 硬件音量</div>
-              <div id="usb-hw-vol-state" class="text-xs font-semibold text-white/90">播放开始后检测</div>
-            </div>
-
-            <div class="pt-3 border-t border-white/10 flex items-center justify-between gap-3">
-              <div class="min-w-0">
-                <div class="text-sm font-semibold text-white">音量平滑交接</div>
-                <div class="text-[11px] text-white/50 mt-0.5">切换数字音量与 DAC 硬件音量时保持响度连续</div>
-              </div>
-              <button id="chk-usb-vol-smooth" type="button" role="switch" aria-checked="true" aria-label="音量平滑交接" class="usb-switch is-on"></button>
-            </div>
-          </div>
-          <p class="px-1.5 text-[11px] text-white/45 leading-relaxed">
-            USB 音量独立于 Android 媒体音量，采用 300 级、每级 0.2 dB；DAC 已连接时实体音量键将直接控制此音量
-          </p>
-        </div>
-
-        <!-- 7. Transfer Buffer Section -->
-        <div class="space-y-1.5">
-          <div class="px-1 text-xs font-semibold text-white/55">传输缓冲</div>
-          <div class="liquid-panel rounded-3xl p-4 space-y-4">
-            <div class="space-y-2">
+            <div class="pt-3 border-t border-white/[0.09] space-y-2">
               <div class="flex items-center justify-between gap-2">
                 <label for="rng-usb-fg-buf" class="text-sm font-semibold text-white">前台缓冲区</label>
-                <span id="usb-fg-buf-val" class="text-xs font-semibold text-white/80 tabular-nums">200 ms</span>
+                <span id="usb-fg-buf-val" class="text-xs font-semibold text-sky-200 tabular-nums">200 ms</span>
               </div>
               <input id="rng-usb-fg-buf" type="range" min="50" max="500" step="10" value="200" class="usb-range" aria-label="前台缓冲区" />
             </div>
 
-            <div class="pt-3 border-t border-white/10 space-y-2">
+            <div class="pt-3 border-t border-white/[0.09] space-y-2">
               <div class="flex items-center justify-between gap-2">
                 <label for="rng-usb-bg-buf" class="text-sm font-semibold text-white">后台缓冲区</label>
-                <span id="usb-bg-buf-val" class="text-xs font-semibold text-white/80 tabular-nums">1500 ms</span>
+                <span id="usb-bg-buf-val" class="text-xs font-semibold text-sky-200 tabular-nums">1500 ms</span>
               </div>
               <input id="rng-usb-bg-buf" type="range" min="300" max="3000" step="50" value="1500" class="usb-range" aria-label="后台缓冲区" />
             </div>
           </div>
-          <p class="px-1.5 text-[11px] text-white/45 leading-relaxed">
-            后台打开大型 App 出现卡顿时优先提高后台缓冲区；数值越大越稳定，切歌与拖动响应可能稍慢
-          </p>
         </div>
 
-        <!-- 8. Compatibility Section (5 Switches) -->
+        <!-- 5. Compatibility & Hardware Adaptation -->
         <div class="space-y-1.5">
-          <div class="px-1 text-xs font-semibold text-white/55">兼容性</div>
-          <div class="liquid-panel rounded-3xl p-4 space-y-3.5">
+          <div class="px-1 text-[11px] font-semibold tracking-wider text-white/55 uppercase">设备兼容与行为</div>
+          <div class="feng-usb-card rounded-[24px] p-4 space-y-3.5">
             <div class="flex items-center justify-between gap-3">
               <div class="min-w-0">
                 <div class="text-sm font-semibold text-white">位深兼容</div>
-                <div class="text-[11px] text-white/50 mt-0.5">设备不支持源位深时自动回退</div>
+                <div class="text-[11px] text-white/50 mt-0.5">DAC 不支持源位深时自动回退至最接近格式</div>
               </div>
               <button id="chk-usb-bit-compat" type="button" role="switch" aria-checked="true" aria-label="位深兼容" class="usb-switch is-on"></button>
             </div>
 
-            <div class="pt-3 border-t border-white/10 flex items-center justify-between gap-3">
+            <div class="pt-3 border-t border-white/[0.09] flex items-center justify-between gap-3">
               <div class="min-w-0">
                 <div class="text-sm font-semibold text-white">声道兼容</div>
-                <div class="text-[11px] text-white/50 mt-0.5">设备不支持源声道时自动回退</div>
+                <div class="text-[11px] text-white/50 mt-0.5">DAC 不支持源声道数时自动混缩或扩展</div>
               </div>
               <button id="chk-usb-ch-compat" type="button" role="switch" aria-checked="true" aria-label="声道兼容" class="usb-switch is-on"></button>
             </div>
 
-            <div class="pt-3 border-t border-white/10 flex items-center justify-between gap-3">
+            <div class="pt-3 border-t border-white/[0.09] flex items-center justify-between gap-3">
               <div class="min-w-0">
                 <div class="text-sm font-semibold text-white">TPDF 抖动</div>
-                <div class="text-[11px] text-white/50 mt-0.5">高位深转 16-bit 时加入极低电平随机噪声，降低量化失真</div>
+                <div class="text-[11px] text-white/50 mt-0.5">高位深转 16-bit 时注入极低电平三角抖动，降低量化谐波</div>
               </div>
               <button id="chk-usb-tpdf" type="button" role="switch" aria-checked="false" aria-label="TPDF 抖动" class="usb-switch"></button>
             </div>
 
-            <div class="pt-3 border-t border-white/10 flex items-center justify-between gap-3">
+            <div class="pt-3 border-t border-white/[0.09] flex items-center justify-between gap-3">
               <div class="min-w-0">
                 <div class="text-sm font-semibold text-white">延迟建立 USB 输出链路</div>
-                <div class="text-[11px] text-white/50 mt-0.5">播放开始时建立输出会话，适合带屏 DAC 卡死或控制界面异常时使用</div>
+                <div class="text-[11px] text-white/50 mt-0.5">播放开始时再接管接口，避免带屏小尾巴待机异常</div>
               </div>
               <button id="chk-usb-delay-link" type="button" role="switch" aria-checked="false" aria-label="延迟建立 USB 输出链路" class="usb-switch"></button>
             </div>
 
-            <div class="pt-3 border-t border-white/10 flex items-center justify-between gap-3">
+            <div class="pt-3 border-t border-white/[0.09] flex items-center justify-between gap-3">
               <div class="min-w-0">
                 <div class="text-sm font-semibold text-white">未打开时 USB 授权入口</div>
-                <div class="text-[11px] text-white/50 mt-0.5">开启后，即使 FENG MUSIC 未打开，插入 USB DAC 时也会出现在系统授权提示中</div>
+                <div class="text-[11px] text-white/50 mt-0.5">插入 USB DAC 时在系统弹窗中直接提供 FENG MUSIC 入口</div>
               </div>
               <button id="chk-usb-attach-entry" type="button" role="switch" aria-checked="false" aria-label="未打开时 USB 授权入口" class="usb-switch"></button>
             </div>
+
+            <div class="pt-3 border-t border-white/[0.09] flex items-center justify-between gap-3">
+              <div class="min-w-0">
+                <div class="text-sm font-semibold text-white">当前 DAC 记忆档案</div>
+                <div id="usb-dac-profile-desc" class="text-[11px] text-white/50 mt-0.5">按 VID:PID 自动保存每台 DAC 专属音量与格式</div>
+              </div>
+              <button id="btn-usb-forget-profile" type="button" class="px-3 py-1.5 rounded-full bg-white/[0.08] border border-white/15 text-[11px] font-semibold text-white/80 active:scale-95 transition shrink-0">重置记忆</button>
+            </div>
           </div>
-          <p class="px-1.5 text-[11px] text-white/45 leading-relaxed">
-            需要 Android 6.0+ 与 USB Host。USB 独占模式通过用户态等时传输写入 DAC，系统混音与系统音量不参与最终输出
-          </p>
         </div>
 
-        <!-- 9. Support Section -->
+        <!-- 6. Diagnostics & Support -->
         <div class="space-y-1.5">
-          <div class="px-1 text-xs font-semibold text-white/55">支持</div>
-          <div class="liquid-panel rounded-3xl overflow-hidden">
+          <div class="px-1 text-[11px] font-semibold tracking-wider text-white/55 uppercase">诊断与支持</div>
+          <div class="feng-usb-card rounded-[24px] overflow-hidden">
             <button id="btn-usb-open-diag" type="button" class="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left active:bg-white/10 transition">
-              <span class="text-sm font-semibold text-white">USB 独占后台诊断</span>
+              <div class="min-w-0">
+                <div class="text-sm font-semibold text-white">USB 独占后台诊断</div>
+                <div class="text-[11px] text-white/45 mt-0.5">查看 UAC 描述符端点、反馈时钟与实时事件流</div>
+              </div>
               <svg class="w-4 h-4 text-white/45 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
             </button>
-            <div class="mx-4 border-t border-white/10"></div>
+            <div class="mx-4 border-t border-white/[0.09]"></div>
             <button id="btn-usb-feedback" type="button" class="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left active:bg-white/10 transition">
-              <span class="text-sm font-semibold text-white">USB 独占模式反馈</span>
+              <div class="min-w-0">
+                <div class="text-sm font-semibold text-white">复制诊断反馈包</div>
+                <div class="text-[11px] text-white/45 mt-0.5">导出当前 DAC 端点与日志 JSON 以便定位兼容问题</div>
+              </div>
               <svg class="w-4 h-4 text-white/45 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
             </button>
           </div>
+          <p class="px-1.5 text-[11px] text-white/40 leading-relaxed">
+            需要 Android 6.0+ 与 USB Host。FENG DIRECT DAC 通过用户态等时传输直写 DAC 端点，完全绕过系统混音器。
+          </p>
         </div>
       </div>
     </section>
@@ -14949,6 +15256,9 @@
         if (state.stats.playHistory.length > 2000) {
           state.stats.playHistory = state.stats.playHistory.slice(0, 2000);
         }
+        if (typeof hasOnlineSources === 'function' && hasOnlineSources() && typeof OnlineBridge !== 'undefined' && typeof OnlineBridge.onTrackRecorded === 'function') {
+          OnlineBridge.onTrackRecorded(trackId, now);
+        }
       }
 
       function syncMediaSessionPosition() {
@@ -16510,6 +16820,14 @@
         if (bkView) {
           const bkScroll = $('backup-scroll-container');
           bkView.classList.toggle('is-scrolled', Boolean(bkScroll && bkScroll.scrollTop > 44));
+        }
+        const usbView = $('view-usb-exclusive');
+        if (usbView) {
+          const usbScroll = $('usb-exclusive-scroll');
+          usbView.classList.toggle('is-scrolled', Boolean(usbScroll && usbScroll.scrollTop > 44));
+        }
+        if (typeof hasOnlineSources === 'function' && hasOnlineSources() && typeof OnlineBridge !== 'undefined' && typeof OnlineBridge.syncCollapsibleHeaders === 'function') {
+          OnlineBridge.syncCollapsibleHeaders();
         }
       }
 
@@ -36524,9 +36842,11 @@
         let bound = false;
         let sliderSendTimer = null;
         let isDraggingVolume = false;
+        let isDraggingBalance = false;
         let isDraggingFg = false;
         let isDraggingBg = false;
         let autoRequestedDeviceId = -1;
+        let preMuteVolumeStep = 150;
 
         const isAndroidUsbCapable = () => Boolean(typeof window.FengAndroidBridge?.getPlaybackSnapshot === 'function');
 
@@ -36557,6 +36877,12 @@
           if (clamped === 0) return '0% · 静音';
           const db = clamped >= 300 ? 0 : -((300 - clamped) * 0.2);
           return `${pct}% · ${db.toFixed(1)} dB`;
+        };
+
+        const formatBalanceReadout = (db) => {
+          const val = Math.round((Number(db) || 0) * 2) / 2;
+          if (Math.abs(val) < 0.05) return '居中 · 0.0 dB';
+          return val < 0 ? `偏左 ${Math.abs(val).toFixed(1)} dB` : `偏右 ${val.toFixed(1)} dB`;
         };
 
         const syncRangeFill = (input) => {
@@ -36673,6 +36999,11 @@
             },
             compat: {
               outputSampleRate: info.outputSampleRate,
+              balanceDb: info.balanceDb,
+              safeVolGuard: info.safeVolGuard,
+              safeVolMaxStep: info.safeVolMaxStep,
+              dacProfileMatched: info.dacProfileMatched,
+              bitPerfect: info.bitPerfect,
               bitDepthCompat: info.bitDepthCompat,
               channelCompat: info.channelCompat,
               tpdfDither: info.tpdfDither,
@@ -36737,8 +37068,58 @@
           const dotClass = isGreen ? 'bg-emerald-400' : isBlue ? 'bg-sky-400' : 'bg-amber-400';
           if (dot) dot.className = `w-2 h-2 rounded-full ${dotClass} shrink-0`;
           if (statusTxt) statusTxt.textContent = info.status || '等待连接';
-          if (linkDot) linkDot.className = `w-2 h-2 rounded-full ${info.active ? 'bg-emerald-400' : 'bg-amber-400'} shrink-0`;
+          const compactSt = $('usb-compact-status');
+          if (compactSt) compactSt.textContent = info.status || '等待连接';
+          if (linkDot) linkDot.className = `w-1.5 h-1.5 rounded-full ${info.active ? 'bg-emerald-400' : 'bg-amber-400'} shrink-0`;
           if (linkTxt) linkTxt.textContent = info.linkState || '未接管';
+
+          const bpPill = $('usb-bitperfect-pill');
+          if (bpPill) {
+            bpPill.classList.remove('is-standby', 'is-bitperfect', 'is-dsp');
+            if (!info.active) {
+              bpPill.classList.add('is-standby');
+              bpPill.textContent = '待机';
+            } else if (info.bitPerfect) {
+              bpPill.classList.add('is-bitperfect');
+              bpPill.textContent = 'BIT-PERFECT';
+            } else {
+              bpPill.classList.add('is-dsp');
+              bpPill.textContent = 'DSP 精调';
+            }
+          }
+
+          const profBadge = $('usb-dac-profile-badge');
+          if (profBadge) profBadge.classList.toggle('hidden', !(info.connected && info.dacProfileMatched));
+          const profDesc = $('usb-dac-profile-desc');
+          if (profDesc) {
+            const cnt = Number(info.dacProfileCount) || 0;
+            profDesc.textContent = info.connected && info.dacProfileMatched
+              ? `已自动应用本机专属档案（已记忆 ${cnt} 台 DAC）`
+              : (cnt > 0 ? `已记忆 ${cnt} 台 DAC，按 VID:PID 自动切换配置` : '按 VID:PID 自动保存每台 DAC 专属音量与格式');
+          }
+          const safeNotice = $('usb-safe-guard-notice');
+          if (safeNotice) safeNotice.classList.toggle('hidden', !info.safeVolTriggered);
+
+          const chainSrc = $('usb-chain-src');
+          const chainDsp = $('usb-chain-dsp');
+          const nodeSrc = $('usb-node-src');
+          const nodeDsp = $('usb-node-dsp');
+          const nodeIso = $('usb-node-iso');
+          const nodeDac = $('usb-node-dac');
+          if (chainSrc) chainSrc.textContent = info.active ? (info.srcCodec || 'PCM') : '待机';
+          if (chainDsp) chainDsp.textContent = !info.active ? '待机' : (info.bitPerfect ? '源码直通' : (info.bitPerfectReason ? info.bitPerfectReason.slice(0, 6) : '处理中'));
+          [nodeSrc, nodeDsp, nodeIso, nodeDac].forEach((el) => {
+            if (!el) return;
+            el.classList.toggle('is-active', Boolean(info.active && !info.bitPerfect));
+            el.classList.toggle('is-bp', Boolean(info.active && info.bitPerfect));
+          });
+
+          const fgMsNow = Number(info.fgBufferMs) || 200;
+          const bgMsNow = Number(info.bgBufferMs) || 1500;
+          const srNow = Number(info.outputSampleRate) || 0;
+          $('usb-preset-hifi')?.classList.toggle('is-active', srNow === 0 && fgMsNow === 200 && bgMsNow === 1500 && (info.volumeMode || 'auto') === 'auto');
+          $('usb-preset-lowlat')?.classList.toggle('is-active', fgMsNow <= 100 && bgMsNow <= 700);
+          $('usb-preset-stable')?.classList.toggle('is-active', fgMsNow >= 280 && bgMsNow >= 2200);
 
           const devName = $('usb-device-name');
           if (devName) devName.textContent = info.connected ? (info.device || 'USB DAC') : '未识别 USB 设备';
@@ -36803,15 +37184,33 @@
             }
           }
 
-          // 6. Volume Controls
+          // 6. Volume, Balance & Safe Ceiling Controls
           const volStep = Number.isFinite(Number(info.volumeStep)) ? Number(info.volumeStep) : 150;
+          if (volStep > 0) preMuteVolumeStep = volStep;
           const volRng = $('rng-usb-volume');
           const volRead = $('usb-vol-readout');
+          const muteBtn = $('btn-usb-vol-mute');
+          if (muteBtn) muteBtn.classList.toggle('is-muted', volStep === 0);
           if (!isDraggingVolume && volRng) {
             volRng.value = String(volStep);
             syncRangeFill(volRng);
           }
           if (!isDraggingVolume && volRead) volRead.textContent = formatVolumeReadout(volStep);
+
+          const balDb = Number.isFinite(Number(info.balanceDb)) ? Number(info.balanceDb) : 0;
+          const balRng = $('rng-usb-balance');
+          const balVal = $('usb-balance-val');
+          const balReset = $('btn-usb-balance-reset');
+          if (!isDraggingBalance && balRng) balRng.value = String(balDb);
+          if (!isDraggingBalance && balVal) balVal.textContent = formatBalanceReadout(balDb);
+          if (balReset) balReset.classList.toggle('hidden', Math.abs(balDb) < 0.05);
+
+          setSwitchVisual($('chk-usb-safe-vol'), info.safeVolGuard !== false);
+          const safeMaxSel = $('sel-usb-safe-max');
+          if (safeMaxSel && Number.isFinite(Number(info.safeVolMaxStep))) {
+            const vStr = String(info.safeVolMaxStep);
+            if ([...safeMaxSel.options || []].some((o) => o.value === vStr)) safeMaxSel.value = vStr;
+          }
 
           const volModeSel = $('sel-usb-vol-mode');
           if (volModeSel && info.volumeMode && volModeSel.value !== info.volumeMode) {
@@ -36904,7 +37303,113 @@
 
           on('btn-usb-exclusive', openPage);
           on('btn-usb-back', () => switchView('diy', true));
+          on('btn-usb-back-compact', () => switchView('diy', true));
+          on('btn-usb-scroll-top', () => {
+            const sc = $('usb-exclusive-scroll');
+            if (sc) sc.scrollTo({ top: 0, behavior: 'smooth' });
+          });
           on('btn-usb-diag-back', () => switchView('usb-exclusive', true));
+
+          const usbScrollEl = $('usb-exclusive-scroll');
+          if (usbScrollEl) {
+            let usbScrollRaf = false;
+            usbScrollEl.addEventListener('scroll', () => {
+              if (usbScrollRaf) return;
+              usbScrollRaf = true;
+              requestAnimationFrame(() => {
+                usbScrollRaf = false;
+                const view = $('view-usb-exclusive');
+                if (!view) return;
+                if (usbScrollEl.scrollTop > 44) view.classList.add('is-scrolled');
+                else if (usbScrollEl.scrollTop < 18) view.classList.remove('is-scrolled');
+              });
+            }, { passive: true });
+          }
+
+          // FENG One-Tap Acoustic Scene Presets
+          on('usb-preset-hifi', () => {
+            sendConfig({ outputSampleRate: 0, volumeMode: 'auto', fgBufferMs: 200, bgBufferMs: 1500, bitDepthCompat: true, channelCompat: true });
+            showToast('已应用「发烧直通」预设');
+          });
+          on('usb-preset-lowlat', () => {
+            sendConfig({ fgBufferMs: 80, bgBufferMs: 600 });
+            showToast('已应用「超低延迟」缓冲预设');
+          });
+          on('usb-preset-stable', () => {
+            sendConfig({ fgBufferMs: 300, bgBufferMs: 2400 });
+            showToast('已应用「后台稳态」缓冲预设');
+          });
+
+          // Fine 0.2 dB volume nudges & Mute/Unmute toggle
+          const nudgeVolume = (delta) => {
+            const cur = Number.isFinite(Number(lastInfo?.volumeStep)) ? Number(lastInfo.volumeStep) : Number($('rng-usb-volume')?.value || 150);
+            const next = Math.max(0, Math.min(300, cur + delta));
+            if (next > 0) preMuteVolumeStep = next;
+            if ($('rng-usb-volume')) {
+              $('rng-usb-volume').value = String(next);
+              syncRangeFill($('rng-usb-volume'));
+            }
+            if ($('usb-vol-readout')) $('usb-vol-readout').textContent = formatVolumeReadout(next);
+            sendConfig({ volumeStep: next });
+          };
+          on('btn-usb-vol-down', () => nudgeVolume(-1));
+          on('btn-usb-vol-up', () => nudgeVolume(1));
+          on('btn-usb-vol-mute', () => {
+            const cur = Number.isFinite(Number(lastInfo?.volumeStep)) ? Number(lastInfo.volumeStep) : Number($('rng-usb-volume')?.value || 150);
+            if (cur > 0) {
+              preMuteVolumeStep = cur;
+              sendConfig({ volumeStep: 0 });
+              showToast('USB 独占输出已静音');
+            } else {
+              const restore = Math.max(15, Math.min(300, preMuteVolumeStep || 120));
+              sendConfig({ volumeStep: restore });
+              showToast('已恢复 USB 独占音量');
+            }
+          });
+
+          // L/R Channel Balance slider & reset
+          const balRng = $('rng-usb-balance');
+          if (balRng) {
+            balRng.addEventListener('pointerdown', () => { isDraggingBalance = true; });
+            const endBal = () => { isDraggingBalance = false; };
+            balRng.addEventListener('pointerup', endBal);
+            balRng.addEventListener('pointercancel', endBal);
+            balRng.addEventListener('input', (e) => {
+              const v = Math.max(-6, Math.min(6, Math.round(Number(e.target.value) * 2) / 2));
+              if ($('usb-balance-val')) $('usb-balance-val').textContent = formatBalanceReadout(v);
+              $('btn-usb-balance-reset')?.classList.toggle('hidden', Math.abs(v) < 0.05);
+              sendConfigDebounced({ balanceDb: v });
+            });
+            balRng.addEventListener('change', (e) => {
+              isDraggingBalance = false;
+              const v = Math.max(-6, Math.min(6, Math.round(Number(e.target.value) * 2) / 2));
+              sendConfig({ balanceDb: v });
+            });
+          }
+          on('btn-usb-balance-reset', () => {
+            if ($('rng-usb-balance')) $('rng-usb-balance').value = '0';
+            if ($('usb-balance-val')) $('usb-balance-val').textContent = formatBalanceReadout(0);
+            $('btn-usb-balance-reset')?.classList.add('hidden');
+            sendConfig({ balanceDb: 0 });
+            showToast('左右声道已归中');
+          });
+
+          // Safe Volume Ceiling & Per-DAC Profile Reset
+          on('chk-usb-safe-vol', () => {
+            const next = !(lastInfo ? lastInfo.safeVolGuard !== false : true);
+            setSwitchVisual($('chk-usb-safe-vol'), next);
+            sendConfig({ safeVolGuard: next });
+            showToast(next ? '已开启接入安全音量保护' : '已关闭接入安全音量保护');
+          });
+          $('sel-usb-safe-max')?.addEventListener('change', (e) => {
+            const step = Math.max(60, Math.min(300, Number(e.target.value) || 150));
+            sendConfig({ safeVolMaxStep: step });
+            showToast(`安全音量上限已设为 ${Math.round((step * 100) / 300)}%`);
+          });
+          on('btn-usb-forget-profile', () => {
+            sendConfig({ forgetDacProfile: true });
+            showToast('已清除当前 DAC 专属记忆档案');
+          });
 
           on('btn-usb-refresh', () => {
             const btn = $('btn-usb-refresh');
@@ -37053,6 +37558,7 @@
           openDiagnosticsPage,
           render,
           formatVolumeReadout,
+          formatBalanceReadout,
           buildDiagnosticReportText,
           onViewOpened,
           onDiagnosticsOpened

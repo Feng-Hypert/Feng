@@ -79,6 +79,11 @@ final class FengUsbAudio {
     private boolean tpdfDither;
     private boolean delayLinkSetup;
     private boolean usbAttachEntry;
+    private float balanceDb; // -6.0 .. +6.0 dB (negative = shift left / attenuate right)
+    private boolean safeVolGuard;
+    private int safeVolMaxStep; // 60..300 (default 150 = 50% / -30 dB)
+    private volatile boolean safeVolTriggered;
+    private volatile boolean dacProfileMatched;
 
     // Live device & descriptor state
     private volatile boolean closed;
@@ -107,6 +112,14 @@ final class FengUsbAudio {
     private volatile double sessionDurationSec;
     private volatile double sessionBaseSec;
     private volatile int sessionOutRate = 48000;
+    private volatile int sessionOutBits = 24;
+    private volatile int sessionOutCh = 2;
+    private volatile int sessionSrcRate = 0;
+    private volatile int sessionSrcBits = 0;
+    private volatile int sessionSrcCh = 0;
+    private volatile String sessionSrcCodec = "";
+    private volatile String sessionEndpointLabel = "";
+    private volatile String sessionSyncLabel = "";
     private volatile int sessionGeneration;
     private volatile String activeSourceSummary = "";
     private volatile String activeStreamSummary = "";
@@ -206,6 +219,7 @@ final class FengUsbAudio {
                 nativeHandle = FengUsbNative.nativeCreate();
                 FengUsbNative.nativeSetTargetBufferMs(nativeHandle, activeTargetBufferMs());
                 FengUsbNative.nativeSetTpdfDither(nativeHandle, tpdfDither);
+                applyBalanceToDsp();
             } catch (Throwable t) {
                 logDiag("JNI 初始化失败: " + t.getMessage());
                 nativeHandle = 0L;
@@ -235,6 +249,9 @@ final class FengUsbAudio {
         tpdfDither = prefs.getBoolean("tpdfDither", false);
         delayLinkSetup = prefs.getBoolean("delayLinkSetup", false);
         usbAttachEntry = prefs.getBoolean("usbAttachEntry", false);
+        balanceDb = Math.max(-6.0f, Math.min(6.0f, prefs.getFloat("balanceDb", 0.0f)));
+        safeVolGuard = prefs.getBoolean("safeVolGuard", true);
+        safeVolMaxStep = clampInt(prefs.getInt("safeVolMaxStep", 150), 60, FengUsbDescriptorParser.MAX_VOLUME_STEP);
     }
 
     private void saveSettings() {
@@ -251,7 +268,82 @@ final class FengUsbAudio {
             .putBoolean("tpdfDither", tpdfDither)
             .putBoolean("delayLinkSetup", delayLinkSetup)
             .putBoolean("usbAttachEntry", usbAttachEntry)
+            .putFloat("balanceDb", balanceDb)
+            .putBoolean("safeVolGuard", safeVolGuard)
+            .putInt("safeVolMaxStep", safeVolMaxStep)
             .apply();
+        saveCurrentDacProfile();
+    }
+
+    private String currentDacProfileKey() {
+        if (usbDevice == null) return "";
+        return String.format(Locale.US, "dac_profile_%04X_%04X", usbDevice.getVendorId(), usbDevice.getProductId());
+    }
+
+    private void saveCurrentDacProfile() {
+        String key = currentDacProfileKey();
+        if (key.isEmpty()) return;
+        try {
+            JSONObject p = new JSONObject();
+            p.put("name", safeProductName(usbDevice));
+            p.put("volumeStep", volumeStep);
+            p.put("outputSampleRate", outputSampleRate);
+            p.put("volumeMode", volumeMode);
+            p.put("balanceDb", Math.round(balanceDb * 10.0) / 10.0);
+            p.put("delayLinkSetup", delayLinkSetup);
+            prefs.edit().putString(key, p.toString()).apply();
+            dacProfileMatched = true;
+        } catch (Throwable ignored) {}
+    }
+
+    private void restoreOrGuardDacProfile(UsbDevice dev) {
+        dacProfileMatched = false;
+        safeVolTriggered = false;
+        if (dev == null) return;
+        String key = String.format(Locale.US, "dac_profile_%04X_%04X", dev.getVendorId(), dev.getProductId());
+        String raw = prefs.getString(key, null);
+        if (raw != null && !raw.isEmpty()) {
+            try {
+                JSONObject p = new JSONObject(raw);
+                volumeStep = clampInt(p.optInt("volumeStep", volumeStep), 0, FengUsbDescriptorParser.MAX_VOLUME_STEP);
+                outputSampleRate = Math.max(0, p.optInt("outputSampleRate", outputSampleRate));
+                String vm = p.optString("volumeMode", volumeMode);
+                if ("auto".equals(vm) || "hardware".equals(vm) || "digital".equals(vm)) volumeMode = vm;
+                balanceDb = Math.max(-6.0f, Math.min(6.0f, (float) p.optDouble("balanceDb", balanceDb)));
+                delayLinkSetup = p.optBoolean("delayLinkSetup", delayLinkSetup);
+                dacProfileMatched = true;
+                logDiag("已恢复 DAC 专属记忆档案: " + describeDevice(dev) + " (音量 " + Math.round(volumeStep * 100.0 / 300.0) + "%)");
+            } catch (Throwable ignored) {}
+        }
+        if (safeVolGuard && volumeStep > safeVolMaxStep) {
+            volumeStep = safeVolMaxStep;
+            safeVolTriggered = true;
+            logDiag("已触发接入安全音量保护，自动限幅至 " + Math.round(safeVolMaxStep * 100.0 / 300.0) + "%");
+        }
+        applyBalanceToDsp();
+        applyVolumeToHardwareAndDsp();
+    }
+
+    private int countSavedDacProfiles() {
+        int count = 0;
+        try {
+            for (String k : prefs.getAll().keySet()) {
+                if (k != null && k.startsWith("dac_profile_")) count++;
+            }
+        } catch (Throwable ignored) {}
+        return count;
+    }
+
+    private void applyBalanceToDsp() {
+        if (nativeHandle == 0L) return;
+        float leftGain = 1.0f;
+        float rightGain = 1.0f;
+        if (balanceDb < -0.05f) {
+            rightGain = (float) Math.pow(10.0, balanceDb / 20.0);
+        } else if (balanceDb > 0.05f) {
+            leftGain = (float) Math.pow(10.0, -balanceDb / 20.0);
+        }
+        FengUsbNative.nativeSetBalance(nativeHandle, leftGain, rightGain);
     }
 
     private void registerUsbReceiver() {
@@ -431,6 +523,7 @@ final class FengUsbAudio {
             usbDevice = found;
             fallbackReason = "";
             logDiag("检测到 USB DAC: " + describeDevice(found));
+            restoreOrGuardDacProfile(found);
         }
 
         boolean hasPerm = usbManager != null && usbManager.hasPermission(usbDevice);
@@ -728,6 +821,14 @@ final class FengUsbAudio {
         activeSourceSummary = "";
         activeStreamSummary = "";
         activeDacEndpointSummary = "";
+        sessionSrcRate = 0;
+        sessionSrcBits = 0;
+        sessionSrcCh = 0;
+        sessionSrcCodec = "";
+        sessionEndpointLabel = "";
+        sessionSyncLabel = "";
+        dacProfileMatched = false;
+        safeVolTriggered = false;
         fallbackReason = wasActive ? "USB DAC 已拔出，播放已安全暂停" : "";
         callbacks.onUsbVolumeControlChanged(false, volumeStep);
         if (wasActive) callbacks.onNeedPauseSystem();
@@ -818,7 +919,34 @@ final class FengUsbAudio {
                 applyUsbAttachAlias(usbAttachEntry);
             }
         }
+        if (msg.has("balanceDb")) {
+            float b = Math.max(-6.0f, Math.min(6.0f, (float) msg.optDouble("balanceDb", balanceDb)));
+            b = Math.round(b * 2.0f) / 2.0f;
+            if (Math.abs(b - balanceDb) >= 0.01f) {
+                balanceDb = b;
+                applyBalanceToDsp();
+                logDiag("声道平衡 -> " + String.format(Locale.US, "%+.1f dB", balanceDb));
+            }
+        }
+        if (msg.has("safeVolGuard")) {
+            safeVolGuard = msg.optBoolean("safeVolGuard", safeVolGuard);
+            if (!safeVolGuard) safeVolTriggered = false;
+        }
+        if (msg.has("safeVolMaxStep")) {
+            safeVolMaxStep = clampInt(msg.optInt("safeVolMaxStep", safeVolMaxStep), 60, FengUsbDescriptorParser.MAX_VOLUME_STEP);
+        }
+        if (msg.optBoolean("forgetDacProfile", false)) {
+            String key = currentDacProfileKey();
+            if (!key.isEmpty()) {
+                prefs.edit().remove(key).apply();
+                dacProfileMatched = false;
+                logDiag("已清除当前 DAC 记忆档案");
+            }
+            publishSnapshot(false);
+            return;
+        }
 
+        if (volumeChanged) safeVolTriggered = false;
         saveSettings();
         if (volumeChanged) {
             applyVolumeToHardwareAndDsp();
@@ -985,8 +1113,17 @@ final class FengUsbAudio {
             }
 
             sessionOutRate = neg.sampleRate;
+            sessionOutBits = neg.bitDepth;
+            sessionOutCh = neg.channels;
+            sessionSrcRate = srcRate;
+            sessionSrcBits = srcBits;
+            sessionSrcCh = srcCh;
+            sessionSrcCodec = mime != null && mime.startsWith("audio/") ? mime.substring(6).toUpperCase(Locale.US) : "PCM";
+            sessionEndpointLabel = String.format(Locale.US, "EP 0x%02X", neg.alt.outEpAddr);
+            sessionSyncLabel = neg.alt.syncLabel();
             FengUsbNative.nativeSetTargetBufferMs(nativeHandle, activeTargetBufferMs());
             FengUsbNative.nativeSetTpdfDither(nativeHandle, tpdfDither);
+            applyBalanceToDsp();
             FengUsbNative.nativeSetPaused(nativeHandle, !autoPlay);
 
             if (!FengUsbNative.nativeStart(
@@ -1381,6 +1518,35 @@ final class FengUsbAudio {
         obj.put("tpdfDither", tpdfDither);
         obj.put("delayLinkSetup", delayLinkSetup);
         obj.put("usbAttachEntry", usbAttachEntry);
+        obj.put("balanceDb", Math.round(balanceDb * 10.0) / 10.0);
+        obj.put("safeVolGuard", safeVolGuard);
+        obj.put("safeVolMaxStep", safeVolMaxStep);
+        obj.put("safeVolTriggered", safeVolTriggered);
+        obj.put("dacProfileMatched", dacProfileMatched);
+        obj.put("dacProfileCount", countSavedDacProfiles());
+        boolean isBitPerfect = active && sessionSrcRate > 0 && sessionSrcRate == sessionOutRate
+            && sessionSrcBits <= sessionOutBits && sessionSrcCh == sessionOutCh
+            && Math.abs(balanceDb) < 0.05f && Math.abs(vSplit.digitalLinear - 1.0f) < 1e-4f;
+        String bpReason;
+        if (!active) {
+            bpReason = "待机";
+        } else if (isBitPerfect) {
+            bpReason = "源码直通 · 零重采样零增益";
+        } else if (sessionSrcRate != sessionOutRate) {
+            bpReason = "已重采样至 " + FengUsbDescriptorParser.formatRateLabel(sessionOutRate);
+        } else if (Math.abs(balanceDb) >= 0.05f) {
+            bpReason = "声道平衡 DSP 介入";
+        } else if (Math.abs(vSplit.digitalLinear - 1.0f) >= 1e-4f) {
+            bpReason = "高精度数字音量介入";
+        } else {
+            bpReason = "位深/声道兼容转换";
+        }
+        obj.put("bitPerfect", isBitPerfect);
+        obj.put("bitPerfectReason", bpReason);
+        obj.put("uacLabel", parsedDevice != null ? parsedDevice.uacLabel() : "");
+        obj.put("srcCodec", sessionSrcCodec);
+        obj.put("endpointLabel", sessionEndpointLabel);
+        obj.put("syncLabel", sessionSyncLabel);
         obj.put("detail", connected ? (safeProductName(usbDevice) + " · " + linkState) : "Android 6.0+ 用户态 USB 等时输出");
 
         if (includeDiagnostics) {
