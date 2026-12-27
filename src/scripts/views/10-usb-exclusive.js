@@ -73,12 +73,12 @@
           const max = Number(input.max || 100);
           const val = Number(input.value || 0);
           const pct = max > min ? Math.max(0, Math.min(100, ((val - min) / (max - min)) * 100)) : 0;
-          const box = input.closest('.fluid-slider-box');
-          if (box) {
+          const box = typeof input.closest === 'function' ? input.closest('.fluid-slider-box') : null;
+          if (box && typeof box.querySelector === 'function') {
             const fill = box.querySelector('.fluid-slider-fill');
             const thumb = box.querySelector('.fluid-slider-thumb');
             if (fill) {
-              if (input.dataset.centered === '1') {
+              if (input.dataset && input.dataset.centered === '1') {
                 fill.style.left = `${Math.min(50, pct).toFixed(2)}%`;
                 fill.style.width = `${Math.abs(pct - 50).toFixed(2)}%`;
               } else {
