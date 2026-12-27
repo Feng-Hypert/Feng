@@ -424,6 +424,7 @@
     }
     /* Android WebView stable GPU-promoted frosted backing for bottom Dock & Mini-Player (prevents scroll flicker & transparency drop) */
     body.is-native-android #bottom-tab-dock > .liquid-dock,
+    body.is-native-android #cf-bottom-dock-inner,
     body.is-native-android #mini-player-bar {
       background: linear-gradient(180deg, rgba(22, 28, 42, 0.84) 0%, rgba(12, 16, 25, 0.90) 100%) !important;
       backdrop-filter: blur(20px) saturate(150%) !important;
@@ -1444,46 +1445,19 @@
       color: #ffffff;
       text-shadow: 0 2px 14px rgba(255, 255, 255, 0.16);
     }
-    /* Real word-level (YRC / QRC / KRC / ELRC) Apple Music-style luminous sweep */
-    .lyric-active.has-word-sync {
-      background: none !important;
-      animation: none !important;
-      -webkit-background-clip: border-box !important;
-      background-clip: border-box !important;
-      color: inherit !important;
-      text-shadow: none;
-    }
+    /* Keep the line's own fill and shadow. A separate progress edge follows word time. */
     .lyric-active .lyric-w {
-      display: inline;
-      background-image: linear-gradient(
-        90deg,
-        #ffffff 0%,
-        #ffffff 47%,
-        rgba(255, 255, 255, 0.34) 53%,
-        rgba(255, 255, 255, 0.34) 100%
-      );
-      background-size: 210% 100%;
-      background-position: calc(100% - var(--wp, 0) * 100%) 0;
-      -webkit-background-clip: text;
-      background-clip: text;
-      color: transparent;
-      will-change: background-position;
+      background: linear-gradient(90deg, rgba(255,255,255,.42), rgba(255,255,255,.85))
+        left bottom / calc(var(--wp, 0) * 100%) 1.5px no-repeat;
     }
     .lyric-active .lyric-w.is-lit {
-      filter: drop-shadow(0 0 8px rgba(255, 255, 255, 0.24));
-    }
-    .lyrics-style-karaoke .lyric-active .lyric-w {
-      background-image: linear-gradient(
-        90deg,
-        #ffffff 0%,
-        var(--aurora-1, #38bdf8) 28%,
-        var(--aurora-3, #2dd4bf) 47%,
-        rgba(255, 255, 255, 0.32) 53%,
-        rgba(255, 255, 255, 0.32) 100%
-      );
+      text-shadow: 0 0 9px rgba(255,255,255,.36);
     }
     .lyrics-style-neon .lyric-active .lyric-w.is-lit {
-      filter: drop-shadow(0 0 10px rgba(125, 211, 252, 0.55));
+      text-shadow: inherit;
+    }
+    :is(.lyrics-style-karaoke, .lyrics-style-neon).lyrics-motion-paused .lyric-active {
+      animation-play-state: paused;
     }
     .cf-word-live {
       display: inline-block;
@@ -4405,7 +4379,7 @@
       position: relative;
       z-index: 10;
       flex: 1 1 auto;
-      min-height: 204px;
+      min-height: 0; /* Allow the wheel and safe-area dock to fit on short screens. */
       display: flex;
       align-items: center;
       justify-content: center;
@@ -5148,51 +5122,48 @@
       margin: 0 auto;
       display: flex;
       align-items: center;
-      gap: 8px;
-      padding: 7px 9px 7px 7px;
+      gap: 2px;
+      padding: 10px 8px 10px 12px;
       border-radius: 26px;
-      overflow: hidden;
+      overflow: visible;
     }
     #cf-now-pill {
-      position: relative;
       display: flex;
       align-items: center;
-      gap: 9px;
+      gap: clamp(6px, 3vw, 12px);
       min-width: 0;
       flex: 1;
-      padding: 1px 4px 1px 1px;
       cursor: pointer;
-      overflow: hidden;
-      z-index: 2;
     }
     #cf-np-cover {
-      width: 38px;
-      height: 38px;
-      border-radius: 9999px;
+      width: 44px;
+      height: 44px;
+      border-radius: 16px;
       object-fit: cover;
-      background: rgba(255, 255, 255, 0.08);
-      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: rgba(255, 255, 255, 0.10);
+      box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1);
       flex-shrink: 0;
     }
-    #cf-now-pill.is-playing #cf-np-cover {
-      border-color: rgba(56, 189, 248, 0.72);
-      box-shadow: 0 0 10px rgba(56, 189, 248, 0.35);
-    }
     .cf-dock-btn {
-      position: relative;
-      z-index: 2;
-      width: 35px;
-      height: 35px;
-      border-radius: 9999px;
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
       display: flex;
       align-items: center;
       justify-content: center;
-      color: rgba(255, 255, 255, 0.88);
-      background: rgba(255, 255, 255, 0.08);
-      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: white;
+      background: transparent;
+      border: 0;
       cursor: pointer;
       flex-shrink: 0;
-      transition: transform 0.14s ease, background 0.16s ease, color 0.16s ease;
+      transition: transform 0.14s ease, background 0.16s ease;
+    }
+    .cf-dock-btn svg {
+      width: 20px;
+      height: 20px;
+    }
+    .cf-dock-btn:focus-visible, .cf-dock-btn:active {
+      background: rgba(255, 255, 255, 0.12);
     }
     .cf-dock-btn:active {
       transform: scale(0.88);
@@ -7212,6 +7183,20 @@
       html.notch-left #view-search .collapsible-compact-bar {
         padding-right: 18px !important;
       }
+      /* The side dock leaves far less chrome over the list than the portrait stack. */
+      #bottom-dock-scrim, html.dock-hidden #bottom-dock-scrim {
+        height: calc(var(--safe-bottom) + clamp(56px, 16vh, 72px));
+        background: linear-gradient(0deg, rgba(9,11,16,.38), rgba(9,11,16,.14) 45%, transparent);
+      }
+      .app-view .collapsible-compact-bar, .app-view .editing-floating-bar {
+        padding-bottom: 9px;
+        text-shadow: 0 1px 4px rgba(0,0,0,.55);
+        background: linear-gradient(180deg, rgba(9,11,16,.44), rgba(9,11,16,.21) 54%, transparent);
+      }
+      .app-view .collapsible-compact-bar::before {
+        backdrop-filter: blur(10px) saturate(130%);
+        -webkit-backdrop-filter: blur(10px) saturate(130%);
+      }
       /* Right-Side Icon-Only Liquid Glass Dock in Landscape (safe fallback clears right notch; hugs right edge when notch is on left) */
       #bottom-tab-dock,
       html.dock-collapsed #bottom-tab-dock {
@@ -8757,17 +8742,26 @@
           </div>
         </div>
 
-        <!-- Portrait Persistent Bottom Dock (Mini-Player Rim Progress + Playlists / Stats / Settings Popups) -->
+        <!-- Portrait Persistent Bottom Dock (Mini-Player Rim Progress + View / Playlists / Settings Popups) -->
         <div id="cf-bottom-dock" aria-label="音乐流底部控制栏">
           <div id="cf-bottom-dock-inner" class="liquid-dock">
-            <svg id="cf-dock-progress-svg" class="absolute inset-0 w-full h-full pointer-events-none z-20 overflow-visible" aria-hidden="true">
+            <svg id="cf-dock-progress-svg" class="absolute -inset-[1px] pointer-events-none z-30 overflow-visible" style="width: calc(100% + 2px); height: calc(100% + 2px);" aria-hidden="true">
               <defs>
                 <linearGradient id="cf-dock-glass-grad" x1="0%" y1="0%" x2="100%" y2="0%">
-                  <stop offset="0%" stop-color="rgba(255,255,255,0.75)" />
+                  <stop offset="0%" stop-color="rgba(255,255,255,0.78)" />
                   <stop offset="35%" stop-color="var(--aurora-1, #38bdf8)" />
                   <stop offset="70%" stop-color="#ffffff" />
                   <stop offset="100%" stop-color="var(--aurora-3, #2dd4bf)" />
                 </linearGradient>
+                <linearGradient id="cf-dock-progress-taper-fade" x1="0%" y1="0%" x2="100%" y2="0%">
+                  <stop offset="0%" stop-color="#ffffff" stop-opacity="0.24" />
+                  <stop offset="9%" stop-color="#ffffff" stop-opacity="1" />
+                  <stop offset="91%" stop-color="#ffffff" stop-opacity="1" />
+                  <stop offset="100%" stop-color="#ffffff" stop-opacity="0.24" />
+                </linearGradient>
+                <mask id="cf-dock-progress-taper-mask" maskUnits="userSpaceOnUse" x="-12" y="-12" width="420" height="100">
+                  <path id="cf-dock-progress-taper-shape" fill="url(#cf-dock-progress-taper-fade)" />
+                </mask>
                 <filter id="cf-dock-glass-glow" x="-20%" y="-80%" width="140%" height="260%">
                   <feGaussianBlur stdDeviation="2.8" result="blur" />
                   <feMerge>
@@ -8776,25 +8770,27 @@
                   </feMerge>
                 </filter>
               </defs>
-              <path id="cf-dock-progress-track" fill="none" stroke="rgba(255,255,255,0.16)" stroke-width="1.8" stroke-linecap="round" />
-              <path id="cf-dock-progress-glow" fill="none" stroke="url(#cf-dock-glass-grad)" stroke-width="5.2" stroke-linecap="round" filter="url(#cf-dock-glass-glow)" style="opacity:0; transition: opacity 0.25s ease;" />
-              <path id="cf-dock-progress-fill" fill="none" stroke="url(#cf-dock-glass-grad)" stroke-width="2.4" stroke-linecap="round" style="opacity:0; transition: opacity 0.25s ease;" />
+              <g mask="url(#cf-dock-progress-taper-mask)">
+                <path id="cf-dock-progress-track" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="3.4" stroke-linecap="round" />
+                <path id="cf-dock-progress-glow" fill="none" stroke="url(#cf-dock-glass-grad)" stroke-width="5.2" stroke-linecap="round" filter="url(#cf-dock-glass-glow)" style="opacity:0; transition: opacity 0.25s ease;" />
+                <path id="cf-dock-progress-fill" fill="none" stroke="url(#cf-dock-glass-grad)" stroke-width="3.6" stroke-linecap="round" style="opacity:0; transition: opacity 0.25s ease;" />
+              </g>
               <circle id="cf-dock-progress-tip" r="3" fill="#ffffff" filter="url(#cf-dock-glass-glow)" style="opacity:0; transition: opacity 0.25s ease;" />
             </svg>
             <div id="cf-now-pill" title="打开正在播放" aria-label="打开正在播放">
               <img id="cf-np-cover" src="./icon-512.png" alt="" />
               <div class="min-w-0 flex-1">
-                <div id="cf-np-title" class="text-xs font-semibold text-white truncate">未在播放</div>
-                <div id="cf-np-artist" class="text-[10.5px] text-white/55 truncate">点此打开播放页</div>
+                <div id="cf-np-title" class="text-sm font-semibold text-white truncate">未在播放</div>
+                <div id="cf-np-artist" class="text-xs text-white/60 truncate">点此打开播放页</div>
               </div>
             </div>
-            <button id="btn-cf-dock-view-sort" class="cf-dock-btn fg-adaptive-orb" title="视图模式与排序" aria-label="视图模式与排序">
+            <button id="btn-cf-dock-view-sort" class="cf-dock-btn" title="视图模式与排序" aria-label="视图模式与排序">
               <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.6"/><rect x="14" y="3" width="7" height="7" rx="1.6"/><rect x="3" y="14" width="7" height="7" rx="1.6"/><path d="M14 15.5h7M14 19.5h4.5"/></svg>
             </button>
-            <button id="btn-cf-dock-playlists" class="cf-dock-btn fg-adaptive-orb" title="歌单" aria-label="歌单">
+            <button id="btn-cf-dock-playlists" class="cf-dock-btn" title="歌单" aria-label="歌单">
               <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h10M4 18h7m9-4v6m0 0l-2-2m2 2l2-2"/></svg>
             </button>
-            <button id="btn-cf-dock-diy" class="cf-dock-btn fg-adaptive-orb" title="设置" aria-label="设置">
+            <button id="btn-cf-dock-diy" class="cf-dock-btn" title="设置" aria-label="设置">
               <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><circle cx="12" cy="12" r="3"/></svg>
             </button>
           </div>
@@ -15128,6 +15124,7 @@
           for (const item of primary) {
             if (item.words && item.words.length) continue;
             const itemNorm = normKey(item.text);
+            if (!itemNorm) continue;
             let bestIdx = -1;
             let bestScore = Infinity;
             for (let wi = 0; wi < wordLines.length; wi++) {
@@ -15135,8 +15132,8 @@
               const wl = wordLines[wi];
               const diff = Math.abs(wl.time - item.time);
               if (diff > 0.65) continue;
-              const sameText = itemNorm && itemNorm === normKey(wl.text);
-              const score = sameText ? diff * 0.25 : diff + 0.22;
+              if (itemNorm !== normKey(wl.text)) continue;
+              const score = diff;
               if (score < bestScore) {
                 bestScore = score;
                 bestIdx = wi;
@@ -15329,13 +15326,10 @@
         }).join('');
       }
 
-      function buildLyricInnerHtml(item, useBounce = false, useWordSync = false) {
-        let mainHtml;
-        if (useBounce) mainHtml = buildBounceCharsHtml(item.text);
-        else if (useWordSync && Array.isArray(item.words) && item.words.length) mainHtml = buildWordSyncHtml(item.words);
-        else mainHtml = escapeHtml(item.text);
+      function buildLyricInnerHtml(item) {
+        const main = '<span class="lyric-main">' + escapeHtml(item.text) + '</span>';
         const sub = getLyricSubText(item);
-        return sub ? `${mainHtml}<span class="lyric-sub-line">${escapeHtml(sub)}</span>` : mainHtml;
+        return sub ? main + '<span class="lyric-sub-line">' + escapeHtml(sub) + '</span>' : main;
       }
 
       let _npWordSweepRaf = 0;
@@ -15360,13 +15354,16 @@
         const isNpOpen = Boolean(nowPlayingModal && !nowPlayingModal.classList.contains('translate-y-full'));
         const curItem = state.activeLyricIdx >= 0 ? state.parsedLyrics[state.activeLyricIdx] : null;
         const hasWords = Boolean(curItem && Array.isArray(curItem.words) && curItem.words.length && (state.diy.lyricStyle || 'focus') !== 'bounce');
-        const shouldRun = Boolean(!document.hidden && isNpOpen && currentNpTabName === 'lyrics' && state.isPlaying && hasWords && _npWordSweepEls.length);
+        const listVisible = !document.hidden && isNpOpen && currentNpTabName === 'lyrics' &&
+          !document.documentElement.classList.contains('np-stage-active');
+        $('lyrics-scroll-container')?.classList.toggle('lyrics-motion-paused', !listVisible || !state.isPlaying);
+        const shouldRun = listVisible && state.isPlaying && hasWords && _npWordSweepEls.length;
         if (!shouldRun) {
           if (_npWordSweepRaf) {
             cancelAnimationFrame(_npWordSweepRaf);
             _npWordSweepRaf = 0;
           }
-          if (isNpOpen && currentNpTabName === 'lyrics' && hasWords && _npWordSweepEls.length) {
+          if (listVisible && hasWords && _npWordSweepEls.length) {
             const offset = state.lyricOffsets[state.currentTrackId] || 0;
             paintActiveLyricWordSweep(getPrecisePlaybackTime() + offset);
           }
@@ -15375,7 +15372,7 @@
         if (_npWordSweepRaf) return;
         const tick = () => {
           const openNow = Boolean(nowPlayingModal && !nowPlayingModal.classList.contains('translate-y-full'));
-          if (document.hidden || !openNow || currentNpTabName !== 'lyrics' || !state.isPlaying || !_npWordSweepEls.length) {
+          if (document.hidden || document.documentElement.classList.contains('np-stage-active') || !openNow || currentNpTabName !== 'lyrics' || !state.isPlaying || !_npWordSweepEls.length) {
             _npWordSweepRaf = 0;
             return;
           }
@@ -15442,7 +15439,7 @@
           .map((item, idx) => {
             const note = typeof getTrackLyricNote === 'function' ? getTrackLyricNote(state.currentTrackId, item) : null;
             const noteTag = note ? `<span class="lyric-note-pill-tag">✎${note.mood ? ' ' + escapeHtml(note.mood) : ''}</span>` : '';
-            return `<div data-lyric-idx="${idx}" data-lyric-time="${item.time}" class="lyric-line lyric-far font-bold leading-snug cursor-pointer py-1${note ? ' has-lyric-note' : ''}">${buildLyricInnerHtml(item, false)}${noteTag}</div>`;
+            return `<div data-lyric-idx="${idx}" data-lyric-time="${item.time}" class="lyric-line lyric-far font-bold leading-snug cursor-pointer py-1${note ? ' has-lyric-note' : ''}">${buildLyricInnerHtml(item)}${noteTag}</div>`;
           })
           .join('');
 
@@ -15567,7 +15564,7 @@
           else hi = mid;
         }
         const activeIdx = lo - 1;
-        const showLines = currentNpTabName === 'lyrics' && isNowPlayingOpen();
+        const showLines = currentNpTabName === 'lyrics' && isNowPlayingOpen() && !document.documentElement.classList.contains('np-stage-active');
 
         if (typeof syncCoverFlowWordExitFx === 'function') syncCoverFlowWordExitFx(effectiveTime, Boolean(forceScroll));
         if (activeIdx === state.activeLyricIdx && !forceScroll) {
@@ -15655,11 +15652,11 @@
             const hasWordTimings = Boolean(!isBounceMode && Array.isArray(item?.words) && item.words.length);
             el.classList.toggle('has-word-sync', hasWordTimings);
             if (isBounceMode && (prevIdx !== activeIdx || forceScroll)) {
-              el.innerHTML = buildLyricInnerHtml(item, true, false);
+              el.querySelector('.lyric-main').innerHTML = buildBounceCharsHtml(item.text);
               _npWordSweepEls = [];
               _npWordSweepLineIdx = -1;
             } else if (hasWordTimings && (prevIdx !== activeIdx || forceScroll || _npWordSweepLineIdx !== activeIdx || !el.querySelector('.lyric-w'))) {
-              el.innerHTML = buildLyricInnerHtml(item, false, true);
+              el.querySelector('.lyric-main').innerHTML = buildWordSyncHtml(item.words);
               _npWordSweepLineIdx = activeIdx;
               _npWordSweepEls = Array.from(el.querySelectorAll('.lyric-w')).map((sp) => {
                 sp._ws = parseFloat(sp.dataset.ws) || 0;
@@ -15669,7 +15666,7 @@
               paintActiveLyricWordSweep(effectiveTime);
             } else if (!isBounceMode && !hasWordTimings) {
               if (el.querySelector('.lyric-char') || el.querySelector('.lyric-w')) {
-                el.innerHTML = buildLyricInnerHtml(item, false, false);
+                el.querySelector('.lyric-main').textContent = item.text;
               }
               _npWordSweepEls = [];
               _npWordSweepLineIdx = -1;
@@ -15677,7 +15674,7 @@
           } else {
             el.classList.toggle('has-word-sync', false);
             if (el.querySelector('.lyric-char') || el.querySelector('.lyric-w')) {
-              el.innerHTML = buildLyricInnerHtml(item, false, false);
+              el.querySelector('.lyric-main').textContent = item.text;
             }
           }
         }
@@ -19783,56 +19780,9 @@
       }
 
       let lastTransportProgressPct = 0;
-      function syncRimSvgPath(barId, trackId, glowId, fillId, tipId, pct) {
-        const bar = $(barId);
-        const track = $(trackId);
-        const glow = $(glowId);
-        const fill = $(fillId);
-        const tip = $(tipId);
-        if (!bar || !track || !fill) return;
-        const w = bar.clientWidth;
-        const h = bar.clientHeight;
-        if (w < 60 || h < 20) return;
-        const inset = 2;
-        const r = Math.min(26, Math.floor(h / 2) - 1);
-        const arcR = Math.max(4, r - inset);
-        const d = `M ${inset},${r} A ${arcR},${arcR} 0 0 1 ${r},${inset} L ${w - r},${inset} A ${arcR},${arcR} 0 0 1 ${w - inset},${r}`;
-        if (fill.dataset.pathD !== d) {
-          fill.dataset.pathD = d;
-          track.setAttribute('d', d);
-          if (glow) glow.setAttribute('d', d);
-          fill.setAttribute('d', d);
-          const len = fill.getTotalLength();
-          fill.dataset.totalLen = String(len);
-          fill.style.strokeDasharray = `${len}`;
-          if (glow) glow.style.strokeDasharray = `${len}`;
-        }
-        const len = parseFloat(fill.dataset.totalLen || '0');
-        if (len <= 0) return;
-        const clamped = Math.max(0, Math.min(100, Number(pct) || 0));
-        const drawn = len * (clamped / 100);
-        const offset = len - drawn;
-        const visible = clamped > 0.2;
-        fill.style.strokeDashoffset = `${offset}`;
-        fill.style.opacity = visible ? '1' : '0';
-        if (glow) {
-          glow.style.strokeDashoffset = `${offset}`;
-          glow.style.opacity = visible ? '0.68' : '0';
-        }
-        if (tip && typeof fill.getPointAtLength === 'function') {
-          if (visible) {
-            const pt = fill.getPointAtLength(Math.min(len, Math.max(0, drawn)));
-            tip.setAttribute('cx', pt.x.toFixed(1));
-            tip.setAttribute('cy', pt.y.toFixed(1));
-            tip.style.opacity = '1';
-          } else {
-            tip.style.opacity = '0';
-          }
-        }
-      }
-
       function syncCoverFlowDockRimBars(pct = lastTransportProgressPct) {
-        syncRimSvgPath('cf-bottom-dock-inner', 'cf-dock-progress-track', 'cf-dock-progress-glow', 'cf-dock-progress-fill', 'cf-dock-progress-tip', pct);
+        syncDockRimPath('cf-bottom-dock-inner', 'cf-dock');
+        paintDockRim('cf-dock', Math.max(0, Math.min(100, Number(pct) || 0)));
       }
 
       function updateCoverFlowAudioArcUI(pct) {
@@ -25737,47 +25687,26 @@
           renderRibbonInspectLyricsList(state.parsedLyrics, rawTrack.id, state.activeLyricIdx);
           return;
         }
-        if (cfState.ribbonInspectLrcTrackId === rawTrack.id && cfState.ribbonInspectLrcLines.length) {
-          renderRibbonInspectLyricsList(cfState.ribbonInspectLrcLines, rawTrack.id, rawTrack.id === state.currentTrackId ? state.activeLyricIdx : 0);
-          return;
-        }
         cfState.ribbonInspectLrcTrackId = rawTrack.id;
         cfState.ribbonInspectStageTextKey = '';
         cfState.ribbonInspectLrcLines = [];
         const seq = ++cfState.ribbonInspectLrcSeq;
-        if (rawTrack.lrc && typeof parseLrcText === 'function') {
-          const parsed = parseLrcText(rawTrack.lrc, rawTrack.transLrc || '', rawTrack.romaLrc || '', rawTrack.yrcLrc || '');
-          if (parsed && parsed.length) {
-            renderRibbonInspectLyricsList(parsed, rawTrack.id, rawTrack.id === state.currentTrackId ? state.activeLyricIdx : 0);
-            return;
-          }
-        }
-        renderRibbonInspectLyricsList([], rawTrack.id, -1);
+        const display = getTrackDisplay(rawTrack);
+        const render = (data) => {
+          const lines = parseLrcText(data.lrc, data.tlyric, data.romalrc, data.ylrc);
+          renderRibbonInspectLyricsList(lines, tid, lines.length ? 0 : -1);
+        };
+        render(display);
+        if (display.lrc || display.ylrc || state.customLyrics[tid] !== undefined ||
+            !hasOnlineSources() || typeof OnlineBridge.fetchTrackLyrics !== 'function') return;
         (async () => {
-          let lrcText = rawTrack.lrc || '';
-          let transText = rawTrack.transLrc || '';
-          let romaText = rawTrack.romaLrc || '';
-          let yrcText = rawTrack.yrcLrc || '';
           try {
-            if (!lrcText && hasOnlineSources() && typeof OnlineBridge.fetchTrackLyrics === 'function') {
-              const bundle = await OnlineBridge.fetchTrackLyrics(rawTrack);
-              if (seq !== cfState.ribbonInspectLrcSeq || !cfState.ribbonInspecting) return;
-              if (typeof bundle === 'string') lrcText = bundle;
-              else if (bundle && typeof bundle === 'object') {
-                lrcText = bundle.lrc || '';
-                transText = bundle.transLrc || '';
-                romaText = bundle.romaLrc || '';
-                yrcText = bundle.yrcLrc || '';
-              }
-            }
+            const bundle = await OnlineBridge.fetchTrackLyrics(rawTrack);
+            if (!bundle || seq !== cfState.ribbonInspectLrcSeq || !cfState.ribbonInspecting ||
+                cfState.ribbonInspectLrcTrackId !== tid || state.currentTrackId === tid ||
+                state.customLyrics[tid] !== undefined) return;
+            render(typeof bundle === 'string' ? { lrc: bundle } : bundle);
           } catch {}
-          if (seq !== cfState.ribbonInspectLrcSeq || !cfState.ribbonInspecting) return;
-          if (lrcText && typeof parseLrcText === 'function') {
-            const parsed = parseLrcText(lrcText, transText, romaText, yrcText);
-            renderRibbonInspectLyricsList(parsed, rawTrack.id, rawTrack.id === state.currentTrackId ? state.activeLyricIdx : 0);
-          } else {
-            renderRibbonInspectLyricsList([], rawTrack.id, -1);
-          }
         })();
       }
 
@@ -34921,6 +34850,10 @@
         const active = Boolean(npOpen && currentNpTabName === 'lyrics' && (autoLand || manualPortrait));
         const wasActive = document.documentElement.classList.contains('np-stage-active');
         document.documentElement.classList.toggle('np-stage-active', active);
+        if (wasActive !== active) {
+          if (!active && npOpen && currentNpTabName === 'lyrics') syncActiveLyric(true);
+          syncActiveLyricWordSweepLoop();
+        }
         if (active) {
           if (typeof window.__fengSyncProgressVisualNow === 'function') window.__fengSyncProgressVisualNow();
           updateLandscapeStageLyric();
@@ -40356,6 +40289,100 @@
         }, true);
       }
 
+      const buildMiniTaperMaskPath = (w, r, inset, arcR, angleDeg, midHalfW, endHalfW, taperSpanDeg) => {
+        const radMax = (angleDeg * Math.PI) / 180;
+        const samples = [];
+        const steps = 20;
+        for (let i = 0; i <= steps; i++) {
+          const th = radMax * (1 - i / steps);
+          const x = r - arcR * Math.sin(th);
+          const y = r - arcR * Math.cos(th);
+          const degFromEnd = angleDeg - (th * 180) / Math.PI;
+          const u = Math.min(1, Math.max(0, degFromEnd / taperSpanDeg));
+          const ease = u * u * (3 - 2 * u);
+          samples.push({ x, y, nx: -Math.sin(th), ny: -Math.cos(th), hw: endHalfW + (midHalfW - endHalfW) * ease });
+        }
+        samples.push({ x: w - r, y: inset, nx: 0, ny: -1, hw: midHalfW });
+        for (let i = 1; i <= steps; i++) {
+          const th = (radMax * i) / steps;
+          const x = (w - r) + arcR * Math.sin(th);
+          const y = r - arcR * Math.cos(th);
+          const degFromEnd = angleDeg - (th * 180) / Math.PI;
+          const u = Math.min(1, Math.max(0, degFromEnd / taperSpanDeg));
+          const ease = u * u * (3 - 2 * u);
+          samples.push({ x, y, nx: Math.sin(th), ny: -Math.cos(th), hw: endHalfW + (midHalfW - endHalfW) * ease });
+        }
+        const outer = samples.map((p) => `${(p.x + p.nx * p.hw).toFixed(2)},${(p.y + p.ny * p.hw).toFixed(2)}`);
+        const inner = samples.slice().reverse().map((p) => `${(p.x - p.nx * p.hw).toFixed(2)},${(p.y - p.ny * p.hw).toFixed(2)}`);
+        return `M ${outer[0]} L ${outer.slice(1).join(' L ')} L ${inner.join(' L ')} Z`;
+      };
+      function syncDockRimPath(barId, prefix) {
+        const bar = $(barId);
+        const svg = $(prefix + '-progress-svg');
+        const track = $(prefix + '-progress-track');
+        const glow = $(prefix + '-progress-glow');
+        const fill = $(prefix + '-progress-fill');
+        const taperMask = $(prefix + '-progress-taper-mask');
+        const taperShape = $(prefix + '-progress-taper-shape');
+        if (!bar || !track || !fill) return;
+        const w = bar.offsetWidth || bar.clientWidth;
+        const h = bar.offsetHeight || bar.clientHeight;
+        if (w < 60 || h < 20) return;
+        const inset = 0.8;
+        const r = Math.min(26, h / 2);
+        const arcR = Math.max(4, r - inset);
+        const angleDeg = 78;
+        const rad = (angleDeg * Math.PI) / 180;
+        const xL = (r - arcR * Math.sin(rad)).toFixed(2);
+        const yL = (r - arcR * Math.cos(rad)).toFixed(2);
+        const xR = (w - Number(xL)).toFixed(2);
+        const d = `M ${xL},${yL} A ${arcR},${arcR} 0 0 1 ${r},${inset} L ${w - r},${inset} A ${arcR},${arcR} 0 0 1 ${xR},${yL}`;
+        if (fill.getAttribute('d') === d && Number(fill.dataset.totalLen) > 0) return;
+        if (svg) svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+        if (taperMask) {
+          taperMask.setAttribute('x', '-12');
+          taperMask.setAttribute('y', '-12');
+          taperMask.setAttribute('width', String(w + 24));
+          taperMask.setAttribute('height', String(h + 24));
+        }
+        if (taperShape) {
+          taperShape.setAttribute('d', buildMiniTaperMaskPath(w, r, inset, arcR, angleDeg, 1.35, 0.28, 68));
+        }
+        track.setAttribute('d', d);
+        if (glow) glow.setAttribute('d', d);
+        fill.setAttribute('d', d);
+        const len = fill.getTotalLength();
+        fill.dataset.totalLen = String(len);
+        fill.style.strokeDasharray = `${len}`;
+        if (glow) glow.style.strokeDasharray = `${len}`;
+      }
+
+      function paintDockRim(prefix, pct) {
+        const fill = $(prefix + '-progress-fill');
+        if (!fill) return;
+        fill.dataset.pct = String(pct);
+        const len = Number(fill.dataset.totalLen);
+        if (!(len > 0)) return;
+        const drawn = len * pct / 100;
+        const visible = pct > 0.2;
+        const glow = $(prefix + '-progress-glow');
+        const tip = $(prefix + '-progress-tip');
+        fill.style.strokeDashoffset = String(len - drawn);
+        fill.style.opacity = visible ? '1' : '0';
+        if (glow) {
+          glow.style.strokeDashoffset = fill.style.strokeDashoffset;
+          glow.style.opacity = visible ? '0.62' : '0';
+        }
+        if (tip && typeof fill.getPointAtLength === 'function') {
+          if (visible) {
+            const pt = fill.getPointAtLength(drawn);
+            tip.setAttribute('cx', pt.x.toFixed(1));
+            tip.setAttribute('cy', pt.y.toFixed(1));
+          }
+          tip.style.opacity = visible ? '1' : '0';
+        }
+      }
+
       function bindEvents() {
         bindGlassSelector('.lib-tab-btn');
         bindGlassSelector('.stats-tab-btn');
@@ -41379,90 +41406,14 @@
         // Progress Slider & Audio Time Events
         const progressSlider = $('np-progress-slider');
         const progressWrap = $('np-progress-wrap');
-        const buildMiniTaperMaskPath = (w, r, inset, arcR, angleDeg, midHalfW, endHalfW, taperSpanDeg) => {
-          const radMax = (angleDeg * Math.PI) / 180;
-          const samples = [];
-          const steps = 20;
-          for (let i = 0; i <= steps; i++) {
-            const th = radMax * (1 - i / steps);
-            const x = r - arcR * Math.sin(th);
-            const y = r - arcR * Math.cos(th);
-            const degFromEnd = angleDeg - (th * 180) / Math.PI;
-            const u = Math.min(1, Math.max(0, degFromEnd / taperSpanDeg));
-            const ease = u * u * (3 - 2 * u);
-            samples.push({ x, y, nx: -Math.sin(th), ny: -Math.cos(th), hw: endHalfW + (midHalfW - endHalfW) * ease });
-          }
-          samples.push({ x: w - r, y: inset, nx: 0, ny: -1, hw: midHalfW });
-          for (let i = 1; i <= steps; i++) {
-            const th = (radMax * i) / steps;
-            const x = (w - r) + arcR * Math.sin(th);
-            const y = r - arcR * Math.cos(th);
-            const degFromEnd = angleDeg - (th * 180) / Math.PI;
-            const u = Math.min(1, Math.max(0, degFromEnd / taperSpanDeg));
-            const ease = u * u * (3 - 2 * u);
-            samples.push({ x, y, nx: Math.sin(th), ny: -Math.cos(th), hw: endHalfW + (midHalfW - endHalfW) * ease });
-          }
-          const outer = samples.map((p) => `${(p.x + p.nx * p.hw).toFixed(2)},${(p.y + p.ny * p.hw).toFixed(2)}`);
-          const inner = samples.slice().reverse().map((p) => `${(p.x - p.nx * p.hw).toFixed(2)},${(p.y - p.ny * p.hw).toFixed(2)}`);
-          return `M ${outer[0]} L ${outer.slice(1).join(' L ')} L ${inner.join(' L ')} Z`;
-        };
         const syncMiniRimPath = () => {
-          const bar = $('mini-player-bar');
-          const svg = $('mini-progress-svg');
-          const track = $('mini-progress-track');
-          const glow = $('mini-progress-glow');
-          const fill = $('mini-progress-fill');
-          const tip = $('mini-progress-tip');
-          const taperMask = $('mini-progress-taper-mask');
-          const taperShape = $('mini-progress-taper-shape');
-          if (!bar || !track || !fill) return;
-          const w = bar.offsetWidth || bar.clientWidth;
-          const h = bar.offsetHeight || bar.clientHeight;
-          if (w < 60 || h < 20) return;
-          const inset = 0.8;
-          const r = Math.min(26, h / 2);
-          const arcR = Math.max(4, r - inset);
-          const angleDeg = 78;
-          const rad = (angleDeg * Math.PI) / 180;
-          const xL = (r - arcR * Math.sin(rad)).toFixed(2);
-          const yL = (r - arcR * Math.cos(rad)).toFixed(2);
-          const xR = (w - Number(xL)).toFixed(2);
-          const d = `M ${xL},${yL} A ${arcR},${arcR} 0 0 1 ${r},${inset} L ${w - r},${inset} A ${arcR},${arcR} 0 0 1 ${xR},${yL}`;
-          if (fill.getAttribute('d') === d && Number(fill.dataset.totalLen) > 0) return;
-          if (svg) svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
-          if (taperMask) {
-            taperMask.setAttribute('x', '-12');
-            taperMask.setAttribute('y', '-12');
-            taperMask.setAttribute('width', String(w + 24));
-            taperMask.setAttribute('height', String(h + 24));
-          }
-          if (taperShape) {
-            taperShape.setAttribute('d', buildMiniTaperMaskPath(w, r, inset, arcR, angleDeg, 1.35, 0.28, 68));
-          }
-          track.setAttribute('d', d);
-          if (glow) glow.setAttribute('d', d);
-          fill.setAttribute('d', d);
-          const len = fill.getTotalLength();
-          fill.dataset.totalLen = String(len);
-          fill.style.strokeDasharray = `${len}`;
-          if (glow) glow.style.strokeDasharray = `${len}`;
-          const curPct = parseFloat(fill.dataset.pct || '0');
-          const drawn = len * (curPct / 100);
-          const offset = len - drawn;
-          const visible = curPct > 0.2;
-          fill.style.strokeDashoffset = `${offset}`;
-          if (glow) glow.style.strokeDashoffset = `${offset}`;
-          if (tip && typeof fill.getPointAtLength === 'function') {
-            if (visible && len > 0) {
-              const pt = fill.getPointAtLength(Math.min(len, Math.max(0, drawn)));
-              tip.setAttribute('cx', pt.x.toFixed(1));
-              tip.setAttribute('cy', pt.y.toFixed(1));
-              tip.style.opacity = '1';
-            } else {
-              tip.style.opacity = '0';
-            }
-          }
+          syncDockRimPath('mini-player-bar', 'mini');
+          paintDockRim('mini', Number($('mini-progress-fill')?.dataset.pct) || 0);
         };
+        const cfBar = $('cf-bottom-dock-inner');
+        if (cfBar && typeof ResizeObserver === 'function') {
+          new ResizeObserver(() => syncCoverFlowDockRimBars()).observe(cfBar);
+        }
         syncMiniRimPath();
         window.addEventListener('resize', syncMiniRimPath);
         window.addEventListener('orientationchange', () => {
@@ -41514,40 +41465,8 @@
           // Skip SVG path & getPointAtLength() layout work whenever the mini-player bar is hidden!
           const miniVisible = (!npOpen && !inCanvasOrCf && !miniHiddenByLandscapeCollapse && !miniHiddenByOverlay);
           if (miniVisible) {
-            const miniFill = $('mini-progress-fill');
-            const miniGlow = $('mini-progress-glow');
-            const miniTip = $('mini-progress-tip');
-            if (miniFill) {
-              miniFill.dataset.pct = String(clamped);
-              let len = parseFloat(miniFill.dataset.totalLen || '0');
-              if (!len) {
-                syncMiniRimPath();
-                len = parseFloat(miniFill.dataset.totalLen || '0');
-              }
-              if (len > 0) {
-                const drawn = len * (clamped / 100);
-                const offset = len - drawn;
-                const visible = clamped > 0.2;
-                miniFill.style.strokeDasharray = `${len}`;
-                miniFill.style.strokeDashoffset = `${offset}`;
-                miniFill.style.opacity = visible ? '1' : '0';
-                if (miniGlow) {
-                  miniGlow.style.strokeDasharray = `${len}`;
-                  miniGlow.style.strokeDashoffset = `${offset}`;
-                  miniGlow.style.opacity = visible ? '0.62' : '0';
-                }
-                if (miniTip && typeof miniFill.getPointAtLength === 'function') {
-                  if (visible) {
-                    const pt = miniFill.getPointAtLength(Math.min(len, Math.max(0, drawn)));
-                    miniTip.setAttribute('cx', pt.x.toFixed(1));
-                    miniTip.setAttribute('cy', pt.y.toFixed(1));
-                    miniTip.style.opacity = '1';
-                  } else {
-                    miniTip.style.opacity = '0';
-                  }
-                }
-              }
-            }
+            if (!$('mini-progress-fill')?.dataset.totalLen) syncMiniRimPath();
+            paintDockRim('mini', clamped);
           }
           if (npOpen) {
             $('np-progress-fill').style.width = `${clamped}%`;

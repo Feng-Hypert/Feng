@@ -62,6 +62,20 @@
       html.notch-left #view-search .collapsible-compact-bar {
         padding-right: 18px !important;
       }
+      /* The side dock leaves far less chrome over the list than the portrait stack. */
+      #bottom-dock-scrim, html.dock-hidden #bottom-dock-scrim {
+        height: calc(var(--safe-bottom) + clamp(56px, 16vh, 72px));
+        background: linear-gradient(0deg, rgba(9,11,16,.38), rgba(9,11,16,.14) 45%, transparent);
+      }
+      .app-view .collapsible-compact-bar, .app-view .editing-floating-bar {
+        padding-bottom: 9px;
+        text-shadow: 0 1px 4px rgba(0,0,0,.55);
+        background: linear-gradient(180deg, rgba(9,11,16,.44), rgba(9,11,16,.21) 54%, transparent);
+      }
+      .app-view .collapsible-compact-bar::before {
+        backdrop-filter: blur(10px) saturate(130%);
+        -webkit-backdrop-filter: blur(10px) saturate(130%);
+      }
       /* Right-Side Icon-Only Liquid Glass Dock in Landscape (safe fallback clears right notch; hugs right edge when notch is on left) */
       #bottom-tab-dock,
       html.dock-collapsed #bottom-tab-dock {

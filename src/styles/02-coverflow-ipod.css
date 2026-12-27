@@ -306,7 +306,7 @@
       position: relative;
       z-index: 10;
       flex: 1 1 auto;
-      min-height: 204px;
+      min-height: 0; /* Allow the wheel and safe-area dock to fit on short screens. */
       display: flex;
       align-items: center;
       justify-content: center;
@@ -1049,51 +1049,48 @@
       margin: 0 auto;
       display: flex;
       align-items: center;
-      gap: 8px;
-      padding: 7px 9px 7px 7px;
+      gap: 2px;
+      padding: 10px 8px 10px 12px;
       border-radius: 26px;
-      overflow: hidden;
+      overflow: visible;
     }
     #cf-now-pill {
-      position: relative;
       display: flex;
       align-items: center;
-      gap: 9px;
+      gap: clamp(6px, 3vw, 12px);
       min-width: 0;
       flex: 1;
-      padding: 1px 4px 1px 1px;
       cursor: pointer;
-      overflow: hidden;
-      z-index: 2;
     }
     #cf-np-cover {
-      width: 38px;
-      height: 38px;
-      border-radius: 9999px;
+      width: 44px;
+      height: 44px;
+      border-radius: 16px;
       object-fit: cover;
-      background: rgba(255, 255, 255, 0.08);
-      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: rgba(255, 255, 255, 0.10);
+      box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1);
       flex-shrink: 0;
     }
-    #cf-now-pill.is-playing #cf-np-cover {
-      border-color: rgba(56, 189, 248, 0.72);
-      box-shadow: 0 0 10px rgba(56, 189, 248, 0.35);
-    }
     .cf-dock-btn {
-      position: relative;
-      z-index: 2;
-      width: 35px;
-      height: 35px;
-      border-radius: 9999px;
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
       display: flex;
       align-items: center;
       justify-content: center;
-      color: rgba(255, 255, 255, 0.88);
-      background: rgba(255, 255, 255, 0.08);
-      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: white;
+      background: transparent;
+      border: 0;
       cursor: pointer;
       flex-shrink: 0;
-      transition: transform 0.14s ease, background 0.16s ease, color 0.16s ease;
+      transition: transform 0.14s ease, background 0.16s ease;
+    }
+    .cf-dock-btn svg {
+      width: 20px;
+      height: 20px;
+    }
+    .cf-dock-btn:focus-visible, .cf-dock-btn:active {
+      background: rgba(255, 255, 255, 0.12);
     }
     .cf-dock-btn:active {
       transform: scale(0.88);

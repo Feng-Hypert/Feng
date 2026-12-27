@@ -273,6 +273,100 @@
         }, true);
       }
 
+      const buildMiniTaperMaskPath = (w, r, inset, arcR, angleDeg, midHalfW, endHalfW, taperSpanDeg) => {
+        const radMax = (angleDeg * Math.PI) / 180;
+        const samples = [];
+        const steps = 20;
+        for (let i = 0; i <= steps; i++) {
+          const th = radMax * (1 - i / steps);
+          const x = r - arcR * Math.sin(th);
+          const y = r - arcR * Math.cos(th);
+          const degFromEnd = angleDeg - (th * 180) / Math.PI;
+          const u = Math.min(1, Math.max(0, degFromEnd / taperSpanDeg));
+          const ease = u * u * (3 - 2 * u);
+          samples.push({ x, y, nx: -Math.sin(th), ny: -Math.cos(th), hw: endHalfW + (midHalfW - endHalfW) * ease });
+        }
+        samples.push({ x: w - r, y: inset, nx: 0, ny: -1, hw: midHalfW });
+        for (let i = 1; i <= steps; i++) {
+          const th = (radMax * i) / steps;
+          const x = (w - r) + arcR * Math.sin(th);
+          const y = r - arcR * Math.cos(th);
+          const degFromEnd = angleDeg - (th * 180) / Math.PI;
+          const u = Math.min(1, Math.max(0, degFromEnd / taperSpanDeg));
+          const ease = u * u * (3 - 2 * u);
+          samples.push({ x, y, nx: Math.sin(th), ny: -Math.cos(th), hw: endHalfW + (midHalfW - endHalfW) * ease });
+        }
+        const outer = samples.map((p) => `${(p.x + p.nx * p.hw).toFixed(2)},${(p.y + p.ny * p.hw).toFixed(2)}`);
+        const inner = samples.slice().reverse().map((p) => `${(p.x - p.nx * p.hw).toFixed(2)},${(p.y - p.ny * p.hw).toFixed(2)}`);
+        return `M ${outer[0]} L ${outer.slice(1).join(' L ')} L ${inner.join(' L ')} Z`;
+      };
+      function syncDockRimPath(barId, prefix) {
+        const bar = $(barId);
+        const svg = $(prefix + '-progress-svg');
+        const track = $(prefix + '-progress-track');
+        const glow = $(prefix + '-progress-glow');
+        const fill = $(prefix + '-progress-fill');
+        const taperMask = $(prefix + '-progress-taper-mask');
+        const taperShape = $(prefix + '-progress-taper-shape');
+        if (!bar || !track || !fill) return;
+        const w = bar.offsetWidth || bar.clientWidth;
+        const h = bar.offsetHeight || bar.clientHeight;
+        if (w < 60 || h < 20) return;
+        const inset = 0.8;
+        const r = Math.min(26, h / 2);
+        const arcR = Math.max(4, r - inset);
+        const angleDeg = 78;
+        const rad = (angleDeg * Math.PI) / 180;
+        const xL = (r - arcR * Math.sin(rad)).toFixed(2);
+        const yL = (r - arcR * Math.cos(rad)).toFixed(2);
+        const xR = (w - Number(xL)).toFixed(2);
+        const d = `M ${xL},${yL} A ${arcR},${arcR} 0 0 1 ${r},${inset} L ${w - r},${inset} A ${arcR},${arcR} 0 0 1 ${xR},${yL}`;
+        if (fill.getAttribute('d') === d && Number(fill.dataset.totalLen) > 0) return;
+        if (svg) svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+        if (taperMask) {
+          taperMask.setAttribute('x', '-12');
+          taperMask.setAttribute('y', '-12');
+          taperMask.setAttribute('width', String(w + 24));
+          taperMask.setAttribute('height', String(h + 24));
+        }
+        if (taperShape) {
+          taperShape.setAttribute('d', buildMiniTaperMaskPath(w, r, inset, arcR, angleDeg, 1.35, 0.28, 68));
+        }
+        track.setAttribute('d', d);
+        if (glow) glow.setAttribute('d', d);
+        fill.setAttribute('d', d);
+        const len = fill.getTotalLength();
+        fill.dataset.totalLen = String(len);
+        fill.style.strokeDasharray = `${len}`;
+        if (glow) glow.style.strokeDasharray = `${len}`;
+      }
+
+      function paintDockRim(prefix, pct) {
+        const fill = $(prefix + '-progress-fill');
+        if (!fill) return;
+        fill.dataset.pct = String(pct);
+        const len = Number(fill.dataset.totalLen);
+        if (!(len > 0)) return;
+        const drawn = len * pct / 100;
+        const visible = pct > 0.2;
+        const glow = $(prefix + '-progress-glow');
+        const tip = $(prefix + '-progress-tip');
+        fill.style.strokeDashoffset = String(len - drawn);
+        fill.style.opacity = visible ? '1' : '0';
+        if (glow) {
+          glow.style.strokeDashoffset = fill.style.strokeDashoffset;
+          glow.style.opacity = visible ? '0.62' : '0';
+        }
+        if (tip && typeof fill.getPointAtLength === 'function') {
+          if (visible) {
+            const pt = fill.getPointAtLength(drawn);
+            tip.setAttribute('cx', pt.x.toFixed(1));
+            tip.setAttribute('cy', pt.y.toFixed(1));
+          }
+          tip.style.opacity = visible ? '1' : '0';
+        }
+      }
+
       function bindEvents() {
         bindGlassSelector('.lib-tab-btn');
         bindGlassSelector('.stats-tab-btn');
@@ -1296,90 +1390,14 @@
         // Progress Slider & Audio Time Events
         const progressSlider = $('np-progress-slider');
         const progressWrap = $('np-progress-wrap');
-        const buildMiniTaperMaskPath = (w, r, inset, arcR, angleDeg, midHalfW, endHalfW, taperSpanDeg) => {
-          const radMax = (angleDeg * Math.PI) / 180;
-          const samples = [];
-          const steps = 20;
-          for (let i = 0; i <= steps; i++) {
-            const th = radMax * (1 - i / steps);
-            const x = r - arcR * Math.sin(th);
-            const y = r - arcR * Math.cos(th);
-            const degFromEnd = angleDeg - (th * 180) / Math.PI;
-            const u = Math.min(1, Math.max(0, degFromEnd / taperSpanDeg));
-            const ease = u * u * (3 - 2 * u);
-            samples.push({ x, y, nx: -Math.sin(th), ny: -Math.cos(th), hw: endHalfW + (midHalfW - endHalfW) * ease });
-          }
-          samples.push({ x: w - r, y: inset, nx: 0, ny: -1, hw: midHalfW });
-          for (let i = 1; i <= steps; i++) {
-            const th = (radMax * i) / steps;
-            const x = (w - r) + arcR * Math.sin(th);
-            const y = r - arcR * Math.cos(th);
-            const degFromEnd = angleDeg - (th * 180) / Math.PI;
-            const u = Math.min(1, Math.max(0, degFromEnd / taperSpanDeg));
-            const ease = u * u * (3 - 2 * u);
-            samples.push({ x, y, nx: Math.sin(th), ny: -Math.cos(th), hw: endHalfW + (midHalfW - endHalfW) * ease });
-          }
-          const outer = samples.map((p) => `${(p.x + p.nx * p.hw).toFixed(2)},${(p.y + p.ny * p.hw).toFixed(2)}`);
-          const inner = samples.slice().reverse().map((p) => `${(p.x - p.nx * p.hw).toFixed(2)},${(p.y - p.ny * p.hw).toFixed(2)}`);
-          return `M ${outer[0]} L ${outer.slice(1).join(' L ')} L ${inner.join(' L ')} Z`;
-        };
         const syncMiniRimPath = () => {
-          const bar = $('mini-player-bar');
-          const svg = $('mini-progress-svg');
-          const track = $('mini-progress-track');
-          const glow = $('mini-progress-glow');
-          const fill = $('mini-progress-fill');
-          const tip = $('mini-progress-tip');
-          const taperMask = $('mini-progress-taper-mask');
-          const taperShape = $('mini-progress-taper-shape');
-          if (!bar || !track || !fill) return;
-          const w = bar.offsetWidth || bar.clientWidth;
-          const h = bar.offsetHeight || bar.clientHeight;
-          if (w < 60 || h < 20) return;
-          const inset = 0.8;
-          const r = Math.min(26, h / 2);
-          const arcR = Math.max(4, r - inset);
-          const angleDeg = 78;
-          const rad = (angleDeg * Math.PI) / 180;
-          const xL = (r - arcR * Math.sin(rad)).toFixed(2);
-          const yL = (r - arcR * Math.cos(rad)).toFixed(2);
-          const xR = (w - Number(xL)).toFixed(2);
-          const d = `M ${xL},${yL} A ${arcR},${arcR} 0 0 1 ${r},${inset} L ${w - r},${inset} A ${arcR},${arcR} 0 0 1 ${xR},${yL}`;
-          if (fill.getAttribute('d') === d && Number(fill.dataset.totalLen) > 0) return;
-          if (svg) svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
-          if (taperMask) {
-            taperMask.setAttribute('x', '-12');
-            taperMask.setAttribute('y', '-12');
-            taperMask.setAttribute('width', String(w + 24));
-            taperMask.setAttribute('height', String(h + 24));
-          }
-          if (taperShape) {
-            taperShape.setAttribute('d', buildMiniTaperMaskPath(w, r, inset, arcR, angleDeg, 1.35, 0.28, 68));
-          }
-          track.setAttribute('d', d);
-          if (glow) glow.setAttribute('d', d);
-          fill.setAttribute('d', d);
-          const len = fill.getTotalLength();
-          fill.dataset.totalLen = String(len);
-          fill.style.strokeDasharray = `${len}`;
-          if (glow) glow.style.strokeDasharray = `${len}`;
-          const curPct = parseFloat(fill.dataset.pct || '0');
-          const drawn = len * (curPct / 100);
-          const offset = len - drawn;
-          const visible = curPct > 0.2;
-          fill.style.strokeDashoffset = `${offset}`;
-          if (glow) glow.style.strokeDashoffset = `${offset}`;
-          if (tip && typeof fill.getPointAtLength === 'function') {
-            if (visible && len > 0) {
-              const pt = fill.getPointAtLength(Math.min(len, Math.max(0, drawn)));
-              tip.setAttribute('cx', pt.x.toFixed(1));
-              tip.setAttribute('cy', pt.y.toFixed(1));
-              tip.style.opacity = '1';
-            } else {
-              tip.style.opacity = '0';
-            }
-          }
+          syncDockRimPath('mini-player-bar', 'mini');
+          paintDockRim('mini', Number($('mini-progress-fill')?.dataset.pct) || 0);
         };
+        const cfBar = $('cf-bottom-dock-inner');
+        if (cfBar && typeof ResizeObserver === 'function') {
+          new ResizeObserver(() => syncCoverFlowDockRimBars()).observe(cfBar);
+        }
         syncMiniRimPath();
         window.addEventListener('resize', syncMiniRimPath);
         window.addEventListener('orientationchange', () => {
@@ -1431,40 +1449,8 @@
           // Skip SVG path & getPointAtLength() layout work whenever the mini-player bar is hidden!
           const miniVisible = (!npOpen && !inCanvasOrCf && !miniHiddenByLandscapeCollapse && !miniHiddenByOverlay);
           if (miniVisible) {
-            const miniFill = $('mini-progress-fill');
-            const miniGlow = $('mini-progress-glow');
-            const miniTip = $('mini-progress-tip');
-            if (miniFill) {
-              miniFill.dataset.pct = String(clamped);
-              let len = parseFloat(miniFill.dataset.totalLen || '0');
-              if (!len) {
-                syncMiniRimPath();
-                len = parseFloat(miniFill.dataset.totalLen || '0');
-              }
-              if (len > 0) {
-                const drawn = len * (clamped / 100);
-                const offset = len - drawn;
-                const visible = clamped > 0.2;
-                miniFill.style.strokeDasharray = `${len}`;
-                miniFill.style.strokeDashoffset = `${offset}`;
-                miniFill.style.opacity = visible ? '1' : '0';
-                if (miniGlow) {
-                  miniGlow.style.strokeDasharray = `${len}`;
-                  miniGlow.style.strokeDashoffset = `${offset}`;
-                  miniGlow.style.opacity = visible ? '0.62' : '0';
-                }
-                if (miniTip && typeof miniFill.getPointAtLength === 'function') {
-                  if (visible) {
-                    const pt = miniFill.getPointAtLength(Math.min(len, Math.max(0, drawn)));
-                    miniTip.setAttribute('cx', pt.x.toFixed(1));
-                    miniTip.setAttribute('cy', pt.y.toFixed(1));
-                    miniTip.style.opacity = '1';
-                  } else {
-                    miniTip.style.opacity = '0';
-                  }
-                }
-              }
-            }
+            if (!$('mini-progress-fill')?.dataset.totalLen) syncMiniRimPath();
+            paintDockRim('mini', clamped);
           }
           if (npOpen) {
             $('np-progress-fill').style.width = `${clamped}%`;

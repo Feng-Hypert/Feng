@@ -563,47 +563,26 @@
           renderRibbonInspectLyricsList(state.parsedLyrics, rawTrack.id, state.activeLyricIdx);
           return;
         }
-        if (cfState.ribbonInspectLrcTrackId === rawTrack.id && cfState.ribbonInspectLrcLines.length) {
-          renderRibbonInspectLyricsList(cfState.ribbonInspectLrcLines, rawTrack.id, rawTrack.id === state.currentTrackId ? state.activeLyricIdx : 0);
-          return;
-        }
         cfState.ribbonInspectLrcTrackId = rawTrack.id;
         cfState.ribbonInspectStageTextKey = '';
         cfState.ribbonInspectLrcLines = [];
         const seq = ++cfState.ribbonInspectLrcSeq;
-        if (rawTrack.lrc && typeof parseLrcText === 'function') {
-          const parsed = parseLrcText(rawTrack.lrc, rawTrack.transLrc || '', rawTrack.romaLrc || '', rawTrack.yrcLrc || '');
-          if (parsed && parsed.length) {
-            renderRibbonInspectLyricsList(parsed, rawTrack.id, rawTrack.id === state.currentTrackId ? state.activeLyricIdx : 0);
-            return;
-          }
-        }
-        renderRibbonInspectLyricsList([], rawTrack.id, -1);
+        const display = getTrackDisplay(rawTrack);
+        const render = (data) => {
+          const lines = parseLrcText(data.lrc, data.tlyric, data.romalrc, data.ylrc);
+          renderRibbonInspectLyricsList(lines, tid, lines.length ? 0 : -1);
+        };
+        render(display);
+        if (display.lrc || display.ylrc || state.customLyrics[tid] !== undefined ||
+            !hasOnlineSources() || typeof OnlineBridge.fetchTrackLyrics !== 'function') return;
         (async () => {
-          let lrcText = rawTrack.lrc || '';
-          let transText = rawTrack.transLrc || '';
-          let romaText = rawTrack.romaLrc || '';
-          let yrcText = rawTrack.yrcLrc || '';
           try {
-            if (!lrcText && hasOnlineSources() && typeof OnlineBridge.fetchTrackLyrics === 'function') {
-              const bundle = await OnlineBridge.fetchTrackLyrics(rawTrack);
-              if (seq !== cfState.ribbonInspectLrcSeq || !cfState.ribbonInspecting) return;
-              if (typeof bundle === 'string') lrcText = bundle;
-              else if (bundle && typeof bundle === 'object') {
-                lrcText = bundle.lrc || '';
-                transText = bundle.transLrc || '';
-                romaText = bundle.romaLrc || '';
-                yrcText = bundle.yrcLrc || '';
-              }
-            }
+            const bundle = await OnlineBridge.fetchTrackLyrics(rawTrack);
+            if (!bundle || seq !== cfState.ribbonInspectLrcSeq || !cfState.ribbonInspecting ||
+                cfState.ribbonInspectLrcTrackId !== tid || state.currentTrackId === tid ||
+                state.customLyrics[tid] !== undefined) return;
+            render(typeof bundle === 'string' ? { lrc: bundle } : bundle);
           } catch {}
-          if (seq !== cfState.ribbonInspectLrcSeq || !cfState.ribbonInspecting) return;
-          if (lrcText && typeof parseLrcText === 'function') {
-            const parsed = parseLrcText(lrcText, transText, romaText, yrcText);
-            renderRibbonInspectLyricsList(parsed, rawTrack.id, rawTrack.id === state.currentTrackId ? state.activeLyricIdx : 0);
-          } else {
-            renderRibbonInspectLyricsList([], rawTrack.id, -1);
-          }
         })();
       }
 

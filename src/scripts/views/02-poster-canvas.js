@@ -529,56 +529,9 @@
       }
 
       let lastTransportProgressPct = 0;
-      function syncRimSvgPath(barId, trackId, glowId, fillId, tipId, pct) {
-        const bar = $(barId);
-        const track = $(trackId);
-        const glow = $(glowId);
-        const fill = $(fillId);
-        const tip = $(tipId);
-        if (!bar || !track || !fill) return;
-        const w = bar.clientWidth;
-        const h = bar.clientHeight;
-        if (w < 60 || h < 20) return;
-        const inset = 2;
-        const r = Math.min(26, Math.floor(h / 2) - 1);
-        const arcR = Math.max(4, r - inset);
-        const d = `M ${inset},${r} A ${arcR},${arcR} 0 0 1 ${r},${inset} L ${w - r},${inset} A ${arcR},${arcR} 0 0 1 ${w - inset},${r}`;
-        if (fill.dataset.pathD !== d) {
-          fill.dataset.pathD = d;
-          track.setAttribute('d', d);
-          if (glow) glow.setAttribute('d', d);
-          fill.setAttribute('d', d);
-          const len = fill.getTotalLength();
-          fill.dataset.totalLen = String(len);
-          fill.style.strokeDasharray = `${len}`;
-          if (glow) glow.style.strokeDasharray = `${len}`;
-        }
-        const len = parseFloat(fill.dataset.totalLen || '0');
-        if (len <= 0) return;
-        const clamped = Math.max(0, Math.min(100, Number(pct) || 0));
-        const drawn = len * (clamped / 100);
-        const offset = len - drawn;
-        const visible = clamped > 0.2;
-        fill.style.strokeDashoffset = `${offset}`;
-        fill.style.opacity = visible ? '1' : '0';
-        if (glow) {
-          glow.style.strokeDashoffset = `${offset}`;
-          glow.style.opacity = visible ? '0.68' : '0';
-        }
-        if (tip && typeof fill.getPointAtLength === 'function') {
-          if (visible) {
-            const pt = fill.getPointAtLength(Math.min(len, Math.max(0, drawn)));
-            tip.setAttribute('cx', pt.x.toFixed(1));
-            tip.setAttribute('cy', pt.y.toFixed(1));
-            tip.style.opacity = '1';
-          } else {
-            tip.style.opacity = '0';
-          }
-        }
-      }
-
       function syncCoverFlowDockRimBars(pct = lastTransportProgressPct) {
-        syncRimSvgPath('cf-bottom-dock-inner', 'cf-dock-progress-track', 'cf-dock-progress-glow', 'cf-dock-progress-fill', 'cf-dock-progress-tip', pct);
+        syncDockRimPath('cf-bottom-dock-inner', 'cf-dock');
+        paintDockRim('cf-dock', Math.max(0, Math.min(100, Number(pct) || 0)));
       }
 
       function updateCoverFlowAudioArcUI(pct) {

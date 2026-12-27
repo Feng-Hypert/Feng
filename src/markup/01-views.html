@@ -487,17 +487,26 @@
           </div>
         </div>
 
-        <!-- Portrait Persistent Bottom Dock (Mini-Player Rim Progress + Playlists / Stats / Settings Popups) -->
+        <!-- Portrait Persistent Bottom Dock (Mini-Player Rim Progress + View / Playlists / Settings Popups) -->
         <div id="cf-bottom-dock" aria-label="音乐流底部控制栏">
           <div id="cf-bottom-dock-inner" class="liquid-dock">
-            <svg id="cf-dock-progress-svg" class="absolute inset-0 w-full h-full pointer-events-none z-20 overflow-visible" aria-hidden="true">
+            <svg id="cf-dock-progress-svg" class="absolute -inset-[1px] pointer-events-none z-30 overflow-visible" style="width: calc(100% + 2px); height: calc(100% + 2px);" aria-hidden="true">
               <defs>
                 <linearGradient id="cf-dock-glass-grad" x1="0%" y1="0%" x2="100%" y2="0%">
-                  <stop offset="0%" stop-color="rgba(255,255,255,0.75)" />
+                  <stop offset="0%" stop-color="rgba(255,255,255,0.78)" />
                   <stop offset="35%" stop-color="var(--aurora-1, #38bdf8)" />
                   <stop offset="70%" stop-color="#ffffff" />
                   <stop offset="100%" stop-color="var(--aurora-3, #2dd4bf)" />
                 </linearGradient>
+                <linearGradient id="cf-dock-progress-taper-fade" x1="0%" y1="0%" x2="100%" y2="0%">
+                  <stop offset="0%" stop-color="#ffffff" stop-opacity="0.24" />
+                  <stop offset="9%" stop-color="#ffffff" stop-opacity="1" />
+                  <stop offset="91%" stop-color="#ffffff" stop-opacity="1" />
+                  <stop offset="100%" stop-color="#ffffff" stop-opacity="0.24" />
+                </linearGradient>
+                <mask id="cf-dock-progress-taper-mask" maskUnits="userSpaceOnUse" x="-12" y="-12" width="420" height="100">
+                  <path id="cf-dock-progress-taper-shape" fill="url(#cf-dock-progress-taper-fade)" />
+                </mask>
                 <filter id="cf-dock-glass-glow" x="-20%" y="-80%" width="140%" height="260%">
                   <feGaussianBlur stdDeviation="2.8" result="blur" />
                   <feMerge>
@@ -506,25 +515,27 @@
                   </feMerge>
                 </filter>
               </defs>
-              <path id="cf-dock-progress-track" fill="none" stroke="rgba(255,255,255,0.16)" stroke-width="1.8" stroke-linecap="round" />
-              <path id="cf-dock-progress-glow" fill="none" stroke="url(#cf-dock-glass-grad)" stroke-width="5.2" stroke-linecap="round" filter="url(#cf-dock-glass-glow)" style="opacity:0; transition: opacity 0.25s ease;" />
-              <path id="cf-dock-progress-fill" fill="none" stroke="url(#cf-dock-glass-grad)" stroke-width="2.4" stroke-linecap="round" style="opacity:0; transition: opacity 0.25s ease;" />
+              <g mask="url(#cf-dock-progress-taper-mask)">
+                <path id="cf-dock-progress-track" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="3.4" stroke-linecap="round" />
+                <path id="cf-dock-progress-glow" fill="none" stroke="url(#cf-dock-glass-grad)" stroke-width="5.2" stroke-linecap="round" filter="url(#cf-dock-glass-glow)" style="opacity:0; transition: opacity 0.25s ease;" />
+                <path id="cf-dock-progress-fill" fill="none" stroke="url(#cf-dock-glass-grad)" stroke-width="3.6" stroke-linecap="round" style="opacity:0; transition: opacity 0.25s ease;" />
+              </g>
               <circle id="cf-dock-progress-tip" r="3" fill="#ffffff" filter="url(#cf-dock-glass-glow)" style="opacity:0; transition: opacity 0.25s ease;" />
             </svg>
             <div id="cf-now-pill" title="打开正在播放" aria-label="打开正在播放">
               <img id="cf-np-cover" src="./icon-512.png" alt="" />
               <div class="min-w-0 flex-1">
-                <div id="cf-np-title" class="text-xs font-semibold text-white truncate">未在播放</div>
-                <div id="cf-np-artist" class="text-[10.5px] text-white/55 truncate">点此打开播放页</div>
+                <div id="cf-np-title" class="text-sm font-semibold text-white truncate">未在播放</div>
+                <div id="cf-np-artist" class="text-xs text-white/60 truncate">点此打开播放页</div>
               </div>
             </div>
-            <button id="btn-cf-dock-view-sort" class="cf-dock-btn fg-adaptive-orb" title="视图模式与排序" aria-label="视图模式与排序">
+            <button id="btn-cf-dock-view-sort" class="cf-dock-btn" title="视图模式与排序" aria-label="视图模式与排序">
               <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.6"/><rect x="14" y="3" width="7" height="7" rx="1.6"/><rect x="3" y="14" width="7" height="7" rx="1.6"/><path d="M14 15.5h7M14 19.5h4.5"/></svg>
             </button>
-            <button id="btn-cf-dock-playlists" class="cf-dock-btn fg-adaptive-orb" title="歌单" aria-label="歌单">
+            <button id="btn-cf-dock-playlists" class="cf-dock-btn" title="歌单" aria-label="歌单">
               <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h10M4 18h7m9-4v6m0 0l-2-2m2 2l2-2"/></svg>
             </button>
-            <button id="btn-cf-dock-diy" class="cf-dock-btn fg-adaptive-orb" title="设置" aria-label="设置">
+            <button id="btn-cf-dock-diy" class="cf-dock-btn" title="设置" aria-label="设置">
               <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><circle cx="12" cy="12" r="3"/></svg>
             </button>
           </div>
