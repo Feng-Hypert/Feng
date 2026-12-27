@@ -1685,30 +1685,41 @@
          ========================================================================= -->
     <div id="bottom-dock-scrim" aria-hidden="true"></div>
   <div id="mini-player-wrapper" class="fixed left-0 right-0 z-30 px-3.5 sm:px-6 pointer-events-none" style="bottom: calc(var(--safe-bottom) + var(--native-dock-height, 78px));">
-      <div id="mini-player-bar" class="liquid-dock relative pointer-events-auto max-w-2xl mx-auto rounded-[26px] overflow-hidden cursor-pointer transition-transform duration-200 active:scale-[0.985]">
-        <!-- Liquid Glass Specular Rim Progress Bar (Dual-layer glow + specular comet tip) -->
-        <svg id="mini-progress-svg" class="absolute inset-0 w-full h-full pointer-events-none z-20 overflow-visible" aria-hidden="true">
+      <div id="mini-player-bar" class="liquid-dock relative pointer-events-auto max-w-2xl mx-auto rounded-[26px] overflow-visible cursor-pointer transition-transform duration-200 active:scale-[0.985]">
+        <!-- Top-Layer Liquid Glass Tapered Arch Progress Bar (Overlays top rim above dock border) -->
+        <svg id="mini-progress-svg" class="absolute -inset-[1px] pointer-events-none z-30 overflow-visible" style="width: calc(100% + 2px); height: calc(100% + 2px);" aria-hidden="true">
           <defs>
             <linearGradient id="mini-glass-grad" x1="0%" y1="0%" x2="100%" y2="0%">
-              <stop offset="0%" stop-color="rgba(255,255,255,0.75)" />
+              <stop offset="0%" stop-color="rgba(255,255,255,0.78)" />
               <stop offset="35%" stop-color="var(--aurora-1, #38bdf8)" />
               <stop offset="70%" stop-color="#ffffff" />
               <stop offset="100%" stop-color="var(--aurora-3, #2dd4bf)" />
             </linearGradient>
+            <linearGradient id="mini-progress-taper-fade" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#ffffff" stop-opacity="0.24" />
+              <stop offset="9%" stop-color="#ffffff" stop-opacity="1" />
+              <stop offset="91%" stop-color="#ffffff" stop-opacity="1" />
+              <stop offset="100%" stop-color="#ffffff" stop-opacity="0.24" />
+            </linearGradient>
+            <mask id="mini-progress-taper-mask" maskUnits="userSpaceOnUse" x="-12" y="-12" width="420" height="100">
+              <path id="mini-progress-taper-shape" fill="url(#mini-progress-taper-fade)" />
+            </mask>
             <filter id="mini-glass-glow" x="-20%" y="-80%" width="140%" height="260%">
-              <feGaussianBlur stdDeviation="3" result="blur" />
+              <feGaussianBlur stdDeviation="2.8" result="blur" />
               <feMerge>
                 <feMergeNode in="blur" />
                 <feMergeNode in="SourceGraphic" />
               </feMerge>
             </filter>
           </defs>
-          <path id="mini-progress-track" fill="none" stroke="rgba(255,255,255,0.16)" stroke-width="1.8" stroke-linecap="round" />
-          <path id="mini-progress-glow" fill="none" stroke="url(#mini-glass-grad)" stroke-width="5.5" stroke-linecap="round" filter="url(#mini-glass-glow)" style="opacity:0; transition: opacity 0.25s ease;" />
-          <path id="mini-progress-fill" fill="none" stroke="url(#mini-glass-grad)" stroke-width="2.4" stroke-linecap="round" style="opacity:0; transition: opacity 0.25s ease;" />
+          <g mask="url(#mini-progress-taper-mask)">
+            <path id="mini-progress-track" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="3.4" stroke-linecap="round" />
+            <path id="mini-progress-glow" fill="none" stroke="url(#mini-glass-grad)" stroke-width="5.2" stroke-linecap="round" filter="url(#mini-glass-glow)" style="opacity:0; transition: opacity 0.25s ease;" />
+            <path id="mini-progress-fill" fill="none" stroke="url(#mini-glass-grad)" stroke-width="3.6" stroke-linecap="round" style="opacity:0; transition: opacity 0.25s ease;" />
+          </g>
           <circle id="mini-progress-tip" r="3" fill="#ffffff" filter="url(#mini-glass-glow)" style="opacity:0; transition: opacity 0.25s ease;" />
         </svg>
-        <div class="px-3 py-2.5 flex items-center justify-between gap-3">
+        <div class="relative z-10 px-3 py-2.5 flex items-center justify-between gap-3">
           <div class="flex items-center gap-3 min-w-0 flex-1">
             <img id="mini-cover" src="" alt="" class="w-11 h-11 rounded-2xl object-cover bg-white/10 shrink-0 shadow-md" />
             <div class="min-w-0 flex-1">

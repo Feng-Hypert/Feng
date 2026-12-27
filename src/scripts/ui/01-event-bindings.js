@@ -1296,23 +1296,66 @@
         // Progress Slider & Audio Time Events
         const progressSlider = $('np-progress-slider');
         const progressWrap = $('np-progress-wrap');
+        const buildMiniTaperMaskPath = (w, r, inset, arcR, angleDeg, midHalfW, endHalfW, taperSpanDeg) => {
+          const radMax = (angleDeg * Math.PI) / 180;
+          const samples = [];
+          const steps = 20;
+          for (let i = 0; i <= steps; i++) {
+            const th = radMax * (1 - i / steps);
+            const x = r - arcR * Math.sin(th);
+            const y = r - arcR * Math.cos(th);
+            const degFromEnd = angleDeg - (th * 180) / Math.PI;
+            const u = Math.min(1, Math.max(0, degFromEnd / taperSpanDeg));
+            const ease = u * u * (3 - 2 * u);
+            samples.push({ x, y, nx: -Math.sin(th), ny: -Math.cos(th), hw: endHalfW + (midHalfW - endHalfW) * ease });
+          }
+          samples.push({ x: w - r, y: inset, nx: 0, ny: -1, hw: midHalfW });
+          for (let i = 1; i <= steps; i++) {
+            const th = (radMax * i) / steps;
+            const x = (w - r) + arcR * Math.sin(th);
+            const y = r - arcR * Math.cos(th);
+            const degFromEnd = angleDeg - (th * 180) / Math.PI;
+            const u = Math.min(1, Math.max(0, degFromEnd / taperSpanDeg));
+            const ease = u * u * (3 - 2 * u);
+            samples.push({ x, y, nx: Math.sin(th), ny: -Math.cos(th), hw: endHalfW + (midHalfW - endHalfW) * ease });
+          }
+          const outer = samples.map((p) => `${(p.x + p.nx * p.hw).toFixed(2)},${(p.y + p.ny * p.hw).toFixed(2)}`);
+          const inner = samples.slice().reverse().map((p) => `${(p.x - p.nx * p.hw).toFixed(2)},${(p.y - p.ny * p.hw).toFixed(2)}`);
+          return `M ${outer[0]} L ${outer.slice(1).join(' L ')} L ${inner.join(' L ')} Z`;
+        };
         const syncMiniRimPath = () => {
           const bar = $('mini-player-bar');
+          const svg = $('mini-progress-svg');
           const track = $('mini-progress-track');
           const glow = $('mini-progress-glow');
           const fill = $('mini-progress-fill');
           const tip = $('mini-progress-tip');
+          const taperMask = $('mini-progress-taper-mask');
+          const taperShape = $('mini-progress-taper-shape');
           if (!bar || !track || !fill) return;
-          const w = bar.clientWidth;
-          const h = bar.clientHeight;
+          const w = bar.offsetWidth || bar.clientWidth;
+          const h = bar.offsetHeight || bar.clientHeight;
           if (w < 60 || h < 20) return;
-          const y = 2.2;
-          const r = Math.min(26, Math.floor(h / 2) - 1);
-          const padX = Math.min(Math.floor((w - 40) / 2), Math.max(r + 10, Math.round(w * 0.1)));
-          const x1 = padX;
-          const x2 = Math.max(x1 + 20, w - padX);
-          const d = `M ${x1},${y} L ${x2},${y}`;
+          const inset = 0.8;
+          const r = Math.min(26, h / 2);
+          const arcR = Math.max(4, r - inset);
+          const angleDeg = 78;
+          const rad = (angleDeg * Math.PI) / 180;
+          const xL = (r - arcR * Math.sin(rad)).toFixed(2);
+          const yL = (r - arcR * Math.cos(rad)).toFixed(2);
+          const xR = (w - Number(xL)).toFixed(2);
+          const d = `M ${xL},${yL} A ${arcR},${arcR} 0 0 1 ${r},${inset} L ${w - r},${inset} A ${arcR},${arcR} 0 0 1 ${xR},${yL}`;
           if (fill.getAttribute('d') === d && Number(fill.dataset.totalLen) > 0) return;
+          if (svg) svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+          if (taperMask) {
+            taperMask.setAttribute('x', '-12');
+            taperMask.setAttribute('y', '-12');
+            taperMask.setAttribute('width', String(w + 24));
+            taperMask.setAttribute('height', String(h + 24));
+          }
+          if (taperShape) {
+            taperShape.setAttribute('d', buildMiniTaperMaskPath(w, r, inset, arcR, angleDeg, 1.35, 0.28, 68));
+          }
           track.setAttribute('d', d);
           if (glow) glow.setAttribute('d', d);
           fill.setAttribute('d', d);
