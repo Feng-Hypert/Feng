@@ -546,21 +546,6 @@
       height: 2.25rem;
       border-radius: 0.75rem;
     }
-    /* Frameless Sculpted Luminous Play/Pause Button in Mini-Player Dock */
-    .mini-play-btn {
-      background: transparent;
-      color: rgba(255, 255, 255, 0.96);
-      filter: drop-shadow(0 2px 8px rgba(255, 255, 255, 0.24));
-      transition: transform 0.18s var(--ease-spring-pop, cubic-bezier(0.34, 1.48, 0.64, 1)), background-color 0.2s ease, filter 0.2s ease;
-    }
-    .mini-play-btn:hover {
-      background: rgba(255, 255, 255, 0.10);
-      filter: drop-shadow(0 0 10px rgba(255, 255, 255, 0.38));
-    }
-    .mini-play-btn:active {
-      background: rgba(255, 255, 255, 0.16);
-      transform: scale(0.86);
-    }
     html.dock-collapsed #btn-mini-queue {
       display: none;
     }
@@ -1664,15 +1649,78 @@
       animation: npSlideInFromLeft 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
     }
 
-    /* Play/Pause Button Icon Contrast & Alignment Guarantee */
-    .play-toggle-btn {
-      background-color: #ffffff;
-      color: #09090b;
+    /* Frameless Sculpted Luminous Play/Pause Button (Mini-Player, Now Playing & Stage) */
+    .play-toggle-btn,
+    .mini-play-btn,
+    .play-morph-btn {
+      position: relative;
+      background-color: transparent !important;
+      color: rgba(255, 255, 255, 0.98) !important;
+      box-shadow: none !important;
+      transition: transform 0.18s cubic-bezier(0.2, 0, 0, 1), background-color 0.2s ease-out;
     }
-    .play-toggle-btn svg {
-      color: #09090b;
+    .play-toggle-btn svg,
+    .mini-play-btn svg,
+    .play-morph-btn svg {
+      color: currentColor !important;
       fill: currentColor;
       display: block;
+      filter: drop-shadow(0 2px 10px rgba(0, 0, 0, 0.38)) drop-shadow(0 0 12px rgba(255, 255, 255, 0.24));
+    }
+    .play-toggle-btn:hover,
+    .mini-play-btn:hover,
+    .play-morph-btn:hover {
+      background-color: rgba(255, 255, 255, 0.10) !important;
+    }
+    .play-toggle-btn:not(:disabled):active,
+    .mini-play-btn:not(:disabled):active,
+    .play-morph-btn:not(:disabled):active {
+      background-color: rgba(255, 255, 255, 0.16) !important;
+      transform: scale(0.88);
+    }
+    .play-morph-icon {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      transition:
+        transform 280ms cubic-bezier(0.2, 0, 0, 1),
+        opacity 220ms cubic-bezier(0.2, 0, 0, 1),
+        filter 280ms cubic-bezier(0.2, 0, 0, 1);
+    }
+    .play-morph-icon-play {
+      opacity: 1;
+      transform: scale(1);
+      filter: blur(0px);
+    }
+    .play-morph-icon-pause {
+      opacity: 0;
+      transform: scale(0.25);
+      filter: blur(4px);
+    }
+    .play-morph-btn.is-playing .play-morph-icon-play {
+      opacity: 0;
+      transform: scale(0.25);
+      filter: blur(4px);
+    }
+    .play-morph-btn.is-playing .play-morph-icon-pause {
+      opacity: 1;
+      transform: scale(1);
+      filter: blur(0px);
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .play-morph-icon {
+        transition: opacity 150ms ease-out;
+        filter: none !important;
+        transform: none !important;
+      }
+      .play-morph-btn.is-playing .play-morph-icon-play,
+      .play-morph-icon-pause {
+        transform: none !important;
+        filter: none !important;
+      }
     }
 
     /* Personalized Aurora Progress Bar */
@@ -3565,6 +3613,24 @@
       border: 1px solid rgba(255, 255, 255, 0.18);
       border-top-color: rgba(255, 255, 255, 0.36);
       box-shadow: 0 10px 24px rgba(0, 0, 0, 0.26), inset 0 1px 0.6px rgba(255, 255, 255, 0.28);
+      transition: border-color 240ms ease-out, box-shadow 260ms ease-out;
+    }
+    .roam-radio-hero[data-radio-mode="small"] {
+      background:
+        radial-gradient(circle at 92% 18%, rgba(45, 212, 191, 0.28), transparent 60%),
+        linear-gradient(155deg, rgba(255, 255, 255, 0.13) 0%, rgba(16, 40, 42, 0.52) 60%, rgba(12, 18, 24, 0.66) 100%);
+    }
+    .roam-radio-hero[data-radio-mode="seed"] {
+      background:
+        radial-gradient(circle at 92% 18%, rgba(251, 191, 36, 0.28), transparent 60%),
+        linear-gradient(155deg, rgba(255, 255, 255, 0.13) 0%, rgba(44, 32, 16, 0.52) 60%, rgba(16, 15, 22, 0.66) 100%);
+    }
+    .roam-radio-hero.is-live {
+      border-color: rgba(255, 255, 255, 0.26);
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.32), inset 0 1px 0.8px rgba(255, 255, 255, 0.34);
+    }
+    .roam-radio-hero .roam-bento-led {
+      transition: background-color 240ms ease-out, box-shadow 240ms ease-out;
     }
     .roam-hero-wm-heart {
       position: absolute;
@@ -3575,6 +3641,50 @@
       opacity: 0.13;
       pointer-events: none;
       color: #ffe4e6;
+      transition: color 260ms ease-out, opacity 260ms ease-out, transform 300ms cubic-bezier(0.2, 0, 0, 1);
+    }
+    .roam-radio-hero[data-radio-mode="small"] .roam-hero-wm-heart {
+      color: #99f6e4;
+      opacity: 0.12;
+    }
+    .roam-radio-hero[data-radio-mode="seed"] .roam-hero-wm-heart {
+      color: #fde68a;
+      opacity: 0.14;
+    }
+    @keyframes roamHeartPulse {
+      0%, 100% { transform: scale(1); opacity: 0.13; }
+      50% { transform: scale(1.05); opacity: 0.19; }
+    }
+    .roam-radio-hero.is-live .roam-hero-wm-heart {
+      animation: roamHeartPulse 2.8s ease-in-out infinite;
+    }
+    .roam-mode-seg {
+      position: relative;
+      isolation: isolate;
+    }
+    .roam-mode-pill {
+      position: absolute;
+      top: 2px;
+      bottom: 2px;
+      left: 0;
+      border-radius: 9999px;
+      background: #ffffff;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.22);
+      z-index: 0;
+      pointer-events: none;
+      opacity: 0;
+      transition:
+        transform 240ms cubic-bezier(0.2, 0, 0, 1),
+        width 240ms cubic-bezier(0.2, 0, 0, 1),
+        opacity 180ms ease-out;
+    }
+    .roam-mode-seg .roam-mode-btn {
+      position: relative;
+      z-index: 1;
+      transition: color 180ms ease-out, transform 150ms ease-out;
+    }
+    .roam-mode-seg .roam-mode-btn:not(:disabled):active {
+      transform: scale(0.96);
     }
     .roam-daily-hero {
       position: relative;
@@ -3586,6 +3696,10 @@
       border: 1px solid rgba(255, 255, 255, 0.18);
       border-top-color: rgba(255, 255, 255, 0.36);
       box-shadow: 0 10px 24px rgba(0, 0, 0, 0.26), inset 0 1px 0.6px rgba(255, 255, 255, 0.28);
+    }
+    @keyframes roamDateSwap {
+      0% { opacity: 0.04; transform: translate3d(0, 8px, 0); }
+      100% { opacity: 0.15; transform: translate3d(0, 0, 0); }
     }
     .roam-hero-wm-num {
       position: absolute;
@@ -3600,158 +3714,377 @@
       pointer-events: none;
       font-variant-numeric: tabular-nums;
     }
-
-    /* Guess You Like Interactive 4-Card Stacked Deck */
-    .roam-guess-stack-stage {
-      position: relative;
-      height: 120px;
-      margin-bottom: 4px;
+    .roam-hero-wm-num.is-swapping {
+      animation: roamDateSwap 240ms cubic-bezier(0.2, 0, 0, 1) both;
     }
-    .roam-guess-stack {
-      position: relative;
-      width: 100%;
+
+    /* Guess You Like Concept D (Refined): Interactive Unified Outer-Frame Shingle Spine Deck */
+    @keyframes roamSwapFromRight {
+      0% { opacity: 0.42; transform: translate3d(14px, 0, 0); }
+      100% { opacity: 1; transform: translate3d(0, 0, 0); }
+    }
+    @keyframes roamSwapFromLeft {
+      0% { opacity: 0.42; transform: translate3d(-14px, 0, 0); }
+      100% { opacity: 1; transform: translate3d(0, 0, 0); }
+    }
+    @keyframes roamWmFromRight {
+      0% { opacity: 0.04; transform: translate3d(22px, 4px, 0) scale(0.92); }
+      100% { opacity: 0.22; transform: translate3d(0, 0, 0) scale(1); }
+    }
+    @keyframes roamWmFromLeft {
+      0% { opacity: 0.04; transform: translate3d(-22px, 4px, 0) scale(0.92); }
+      100% { opacity: 0.22; transform: translate3d(0, 0, 0) scale(1); }
+    }
+    @keyframes roamLedIgnite {
+      0% { opacity: 0.4; transform: scaleY(0.45); }
+      100% { opacity: 1; transform: scaleY(1); }
+    }
+    @keyframes roamPaneFromRight {
+      0% { opacity: 0.55; transform: translate3d(8px, 0, 0); }
+      100% { opacity: 1; transform: translate3d(0, 0, 0); }
+    }
+    @keyframes roamPaneFromLeft {
+      0% { opacity: 0.55; transform: translate3d(-8px, 0, 0); }
+      100% { opacity: 1; transform: translate3d(0, 0, 0); }
+    }
+    @keyframes roamListSwap {
+      0% { opacity: 0.48; transform: translate3d(0, 6px, 0); }
+      100% { opacity: 1; transform: translate3d(0, 0, 0); }
+    }
+    @keyframes roamFavPop {
+      0% { transform: scale(1); }
+      35% { transform: scale(1.3); }
+      70% { transform: scale(0.92); }
+      100% { transform: scale(1); }
+    }
+    @keyframes roamSpinOnce {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+    @keyframes roamSpinLoop {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+    @keyframes roamEqWave {
+      0%, 100% { transform: scaleY(0.36); }
+      50% { transform: scaleY(1); }
+    }
+    .roam-pane-from-right {
+      animation: roamPaneFromRight 200ms cubic-bezier(0.2, 0, 0, 1) both;
+    }
+    .roam-pane-from-left {
+      animation: roamPaneFromLeft 200ms cubic-bezier(0.2, 0, 0, 1) both;
+    }
+    .roam-list-swap {
+      animation: roamListSwap 210ms cubic-bezier(0.2, 0, 0, 1) both;
+    }
+    .roam-fav-pop svg {
+      animation: roamFavPop 320ms cubic-bezier(0.2, 0, 0, 1);
+    }
+    .roam-icon-spin {
+      animation: roamSpinOnce 540ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .roam-icon-loading {
+      animation: roamSpinLoop 820ms linear infinite;
+    }
+    .roam-track-row {
+      transition:
+        transform 160ms ease-out,
+        background-color 160ms ease-out,
+        border-color 180ms ease-out,
+        box-shadow 180ms ease-out;
+    }
+    .roam-track-row.is-long-pressing {
+      transform: scale(0.978) !important;
+      border-color: rgba(125, 211, 252, 0.42);
+      box-shadow: 0 0 0 1px rgba(125, 211, 252, 0.28), 0 8px 20px rgba(0, 0, 0, 0.28);
+    }
+    .roam-eq-badge {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(6, 10, 18, 0.44);
+      backdrop-filter: blur(2px);
+      -webkit-backdrop-filter: blur(2px);
+      pointer-events: none;
+    }
+    .roam-eq-bars {
+      display: inline-flex;
+      align-items: flex-end;
+      gap: 2px;
+      height: 13px;
+    }
+    .roam-eq-bars span {
+      display: block;
+      width: 2.5px;
       height: 100%;
+      border-radius: 9999px;
+      background: #7dd3fc;
+      box-shadow: 0 0 6px rgba(125, 211, 252, 0.85);
+      transform-origin: bottom center;
+      transform: scaleY(0.45);
+    }
+    .roam-eq-bars.is-playing span:nth-child(1) {
+      animation: roamEqWave 0.72s ease-in-out infinite;
+    }
+    .roam-eq-bars.is-playing span:nth-child(2) {
+      animation: roamEqWave 0.56s ease-in-out 0.14s infinite;
+    }
+    .roam-eq-bars.is-playing span:nth-child(3) {
+      animation: roamEqWave 0.82s ease-in-out 0.28s infinite;
+    }
+    .roam-eq-bars:not(.is-playing) span:nth-child(1) { transform: scaleY(0.42); }
+    .roam-eq-bars:not(.is-playing) span:nth-child(2) { transform: scaleY(0.76); }
+    .roam-eq-bars:not(.is-playing) span:nth-child(3) { transform: scaleY(0.54); }
+    .roam-spine-deck {
+      display: flex;
+      align-items: stretch;
+      width: 100%;
+      height: 102px;
+      position: relative;
+      border-radius: 22px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.20);
+      border-top-color: rgba(255, 255, 255, 0.38);
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.34), inset 0 1px 0.6px rgba(255, 255, 255, 0.24);
+      background: rgba(12, 16, 26, 0.48);
       touch-action: pan-y;
       user-select: none;
       -webkit-user-select: none;
+      outline: none;
+      transition: border-color 180ms ease-out, box-shadow 200ms ease-out;
     }
-    .roam-stack-card {
-      position: absolute;
-      left: 0;
-      right: 0;
-      top: 0;
-      height: 94px;
-      border-radius: 22px;
-      padding: 13px 136px 13px 18px;
+    .roam-spine-deck:focus-visible {
+      border-color: rgba(125, 211, 252, 0.65);
+      box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.32), 0 12px 28px rgba(0, 0, 0, 0.36);
+    }
+    .roam-spine-deck.is-drag-armed {
+      border-color: rgba(255, 255, 255, 0.36);
+    }
+    .roam-spine-front {
+      position: relative;
+      flex: 1 1 0%;
+      min-width: 0;
+      z-index: 5;
+      border-radius: 0 22px 22px 0;
+      border-right: 1px solid rgba(255, 255, 255, 0.24);
+      box-shadow: 8px 0 20px rgba(0, 0, 0, 0.40), inset 0 1px 0.6px rgba(255, 255, 255, 0.24);
+      padding: 13px 13px 13px 18px;
       display: flex;
       flex-direction: column;
-      justify-content: center;
+      justify-content: flex-start;
       overflow: hidden;
       cursor: pointer;
-      border: 1px solid rgba(255, 255, 255, 0.18);
-      border-top-color: rgba(255, 255, 255, 0.36);
-      box-shadow: 0 12px 26px rgba(0, 0, 0, 0.32), inset 0 1px 0.6px rgba(255, 255, 255, 0.28);
-      transform-origin: center bottom;
+      transition: box-shadow 200ms ease-out, border-right-color 180ms ease-out;
+    }
+    .roam-spine-deck.is-dragging .roam-spine-front {
+      cursor: grabbing;
+      border-right-color: rgba(255, 255, 255, 0.36);
+      box-shadow: 12px 0 26px rgba(0, 0, 0, 0.48), inset 0 1px 0.8px rgba(255, 255, 255, 0.30);
+    }
+    .roam-spine-front-inner {
+      transform: translate3d(var(--drag-x, 0px), 0, 0);
+      transition: transform 240ms cubic-bezier(0.2, 0, 0, 1);
+    }
+    .roam-spine-deck.is-dragging .roam-spine-front-inner,
+    .roam-spine-deck.is-dragging .roam-stack-wm {
+      transition: none;
+    }
+    .roam-spine-deck.is-drag-armed .roam-spine-front > .roam-bento-led {
+      filter: brightness(1.3);
+      transform: scaleY(1.12);
+    }
+    .roam-spine-front > .roam-bento-led {
+      transition: transform 180ms cubic-bezier(0.2, 0, 0, 1), filter 180ms ease-out;
+    }
+    .roam-spine-front.is-swapping-next > .roam-spine-front-inner {
+      animation: roamSwapFromRight 250ms cubic-bezier(0.2, 0, 0, 1) both;
+    }
+    .roam-spine-front.is-swapping-prev > .roam-spine-front-inner {
+      animation: roamSwapFromLeft 250ms cubic-bezier(0.2, 0, 0, 1) both;
+    }
+    .roam-spine-front.is-swapping-next > .roam-stack-wm {
+      animation: roamWmFromRight 290ms cubic-bezier(0.2, 0, 0, 1) both;
+    }
+    .roam-spine-front.is-swapping-prev > .roam-stack-wm {
+      animation: roamWmFromLeft 290ms cubic-bezier(0.2, 0, 0, 1) both;
+    }
+    .roam-spine-front.is-swapping-next > .roam-bento-led,
+    .roam-spine-front.is-swapping-prev > .roam-bento-led {
+      animation: roamLedIgnite 260ms cubic-bezier(0.2, 0, 0, 1) both;
+    }
+    .roam-spine-tab-item {
+      position: relative;
+      flex: 0 0 54px;
+      width: 54px;
+      margin-left: -18px;
+      padding-left: 18px;
+      border-radius: 0 22px 22px 0;
+      border-right: 1px solid rgba(255, 255, 255, 0.18);
+      box-shadow: 6px 0 16px rgba(0, 0, 0, 0.34);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      cursor: pointer;
+      overflow: hidden;
       transition:
-        transform 0.34s cubic-bezier(0.22, 1, 0.36, 1),
-        opacity 0.28s ease,
-        filter 0.28s ease;
-      will-change: transform, opacity;
+        filter 180ms ease-out,
+        transform 220ms cubic-bezier(0.2, 0, 0, 1),
+        border-right-color 180ms ease-out;
     }
-    .roam-stack-card.is-dragging {
-      transition: none !important;
+    .roam-spine-tab-item:last-child {
+      border-right: none;
+      box-shadow: none;
     }
-    .roam-stack-card[data-pos="0"] {
-      z-index: 4;
-      opacity: 1;
-      transform: translate3d(0, 0, 0) scale(1);
+    @media (hover: hover) {
+      .roam-spine-tab-item:hover {
+        filter: brightness(1.16);
+        transform: translate3d(-2.5px, 0, 0);
+        border-right-color: rgba(255, 255, 255, 0.30);
+      }
+      .roam-spine-tab-item:hover .roam-spine-dot {
+        transform: scale(1.22);
+      }
     }
-    .roam-stack-card[data-pos="1"] {
-      z-index: 3;
-      opacity: 0.78;
-      transform: translate3d(0, 10px, 0) scale(0.955);
-      filter: brightness(0.84);
+    .roam-spine-tab-item:not(:disabled):active {
+      filter: brightness(1.24);
+      transform: translate3d(-1px, 0, 0) scale(0.96);
     }
-    .roam-stack-card[data-pos="2"] {
-      z-index: 2;
-      opacity: 0.48;
-      transform: translate3d(0, 19px, 0) scale(0.91);
-      filter: brightness(0.72);
+    .roam-spine-tab-item.is-drag-target {
+      filter: brightness(1.22);
+      transform: translate3d(-4px, 0, 0);
+      border-right-color: rgba(255, 255, 255, 0.36);
     }
-    .roam-stack-card[data-pos="3"] {
-      z-index: 1;
-      opacity: 0.24;
-      transform: translate3d(0, 26px, 0) scale(0.865);
-      filter: brightness(0.62);
+    .roam-spine-tab-item.is-drag-target .roam-spine-dot {
+      transform: scale(1.32);
     }
-    .roam-stack-card[data-theme="personal"] {
+    .roam-spine-tab-item.is-drag-target .roam-spine-label {
+      color: #ffffff;
+    }
+    @media (min-width: 440px) {
+      .roam-spine-tab-item {
+        flex: 0 0 66px;
+        width: 66px;
+        margin-left: -20px;
+        padding-left: 20px;
+      }
+    }
+    /* Solidified deep-glass front gradients prevent any underlying spine corner from bleeding through */
+    .roam-spine-front[data-theme="personal"] {
       background:
-        radial-gradient(circle at 92% 18%, rgba(56, 189, 248, 0.34), transparent 60%),
-        linear-gradient(155deg, rgba(255, 255, 255, 0.14) 0%, rgba(16, 30, 48, 0.76) 56%, rgba(11, 17, 28, 0.88) 100%);
+        radial-gradient(circle at 84% 24%, rgba(56, 189, 248, 0.36), transparent 62%),
+        linear-gradient(150deg, rgba(28, 44, 66, 0.94) 0%, rgba(15, 25, 40, 0.96) 58%, rgba(10, 16, 26, 0.98) 100%);
     }
-    .roam-stack-card[data-theme="niche"] {
+    .roam-spine-front[data-theme="niche"] {
       background:
-        radial-gradient(circle at 92% 18%, rgba(45, 212, 191, 0.32), transparent 60%),
-        linear-gradient(155deg, rgba(255, 255, 255, 0.14) 0%, rgba(14, 38, 40, 0.76) 56%, rgba(10, 20, 24, 0.88) 100%);
+        radial-gradient(circle at 84% 24%, rgba(45, 212, 191, 0.34), transparent 62%),
+        linear-gradient(150deg, rgba(20, 50, 52, 0.94) 0%, rgba(12, 30, 34, 0.96) 58%, rgba(9, 18, 22, 0.98) 100%);
     }
-    .roam-stack-card[data-theme="trend"] {
+    .roam-spine-front[data-theme="trend"] {
       background:
-        radial-gradient(circle at 92% 18%, rgba(251, 113, 133, 0.32), transparent 60%),
-        linear-gradient(155deg, rgba(255, 255, 255, 0.14) 0%, rgba(44, 18, 28, 0.76) 56%, rgba(18, 12, 20, 0.88) 100%);
+        radial-gradient(circle at 84% 24%, rgba(251, 113, 133, 0.34), transparent 62%),
+        linear-gradient(150deg, rgba(56, 24, 36, 0.94) 0%, rgba(30, 15, 24, 0.96) 58%, rgba(16, 11, 18, 0.98) 100%);
     }
-    .roam-stack-card[data-theme="classic"] {
+    .roam-spine-front[data-theme="classic"] {
       background:
-        radial-gradient(circle at 92% 18%, rgba(251, 191, 36, 0.30), transparent 60%),
-        linear-gradient(155deg, rgba(255, 255, 255, 0.14) 0%, rgba(38, 28, 16, 0.76) 56%, rgba(16, 15, 20, 0.88) 100%);
+        radial-gradient(circle at 84% 24%, rgba(251, 191, 36, 0.32), transparent 62%),
+        linear-gradient(150deg, rgba(52, 38, 20, 0.94) 0%, rgba(28, 22, 14, 0.96) 58%, rgba(16, 14, 18, 0.98) 100%);
+    }
+    .roam-spine-tab-item[data-theme="personal"] {
+      background:
+        radial-gradient(circle at 70% 24%, rgba(56, 189, 248, 0.36), transparent 70%),
+        linear-gradient(180deg, rgba(22, 38, 58, 0.92) 0%, rgba(12, 20, 34, 0.96) 100%);
+    }
+    .roam-spine-tab-item[data-theme="niche"] {
+      background:
+        radial-gradient(circle at 70% 24%, rgba(45, 212, 191, 0.36), transparent 70%),
+        linear-gradient(180deg, rgba(18, 48, 48, 0.92) 0%, rgba(10, 26, 28, 0.96) 100%);
+    }
+    .roam-spine-tab-item[data-theme="trend"] {
+      background:
+        radial-gradient(circle at 70% 24%, rgba(251, 113, 133, 0.36), transparent 70%),
+        linear-gradient(180deg, rgba(54, 24, 34, 0.92) 0%, rgba(26, 13, 20, 0.96) 100%);
+    }
+    .roam-spine-tab-item[data-theme="classic"] {
+      background:
+        radial-gradient(circle at 70% 24%, rgba(251, 191, 36, 0.34), transparent 70%),
+        linear-gradient(180deg, rgba(52, 38, 18, 0.92) 0%, rgba(24, 19, 12, 0.96) 100%);
+    }
+    .roam-spine-dot {
+      width: 6.5px;
+      height: 6.5px;
+      border-radius: 9999px;
+      flex-shrink: 0;
+      transition: transform 200ms cubic-bezier(0.2, 0, 0, 1);
+    }
+    .roam-spine-tab-item[data-theme="personal"] .roam-spine-dot { background: #38bdf8; box-shadow: 0 0 8px rgba(56, 189, 248, 0.95); }
+    .roam-spine-tab-item[data-theme="niche"] .roam-spine-dot { background: #2dd4bf; box-shadow: 0 0 8px rgba(45, 212, 191, 0.95); }
+    .roam-spine-tab-item[data-theme="trend"] .roam-spine-dot { background: #fb7185; box-shadow: 0 0 8px rgba(251, 113, 133, 0.95); }
+    .roam-spine-tab-item[data-theme="classic"] .roam-spine-dot { background: #fbbf24; box-shadow: 0 0 8px rgba(251, 191, 36, 0.95); }
+    .roam-spine-label {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      font-size: 12.5px;
+      font-weight: 700;
+      line-height: 1.28;
+      color: rgba(255, 255, 255, 0.90);
+      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.42);
+      transition: color 180ms ease-out;
     }
     .roam-stack-wm {
       position: absolute;
       right: 12px;
-      bottom: -12px;
+      bottom: -10px;
       pointer-events: none;
       line-height: 1;
-      opacity: 0.16;
+      opacity: 0.22;
+      transform: translate3d(var(--drag-wm-x, 0px), 0, 0);
+      transition: transform 240ms cubic-bezier(0.2, 0, 0, 1);
     }
     .roam-stack-wm-star {
-      font-size: 62px;
+      font-size: 56px;
       color: #7dd3fc;
     }
     .roam-stack-wm-svg {
-      width: 62px;
-      height: 62px;
+      width: 54px;
+      height: 54px;
     }
-    .roam-stack-card[data-theme="niche"] .roam-stack-wm-svg { color: #5eead4; }
-    .roam-stack-card[data-theme="trend"] .roam-stack-wm-svg { color: #fda4af; }
-    .roam-stack-card[data-theme="classic"] .roam-stack-wm-svg { color: #fde68a; }
-    .roam-guess-stack-actions {
-      position: absolute;
-      top: 0;
-      right: 12px;
-      height: 94px;
-      z-index: 10;
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      pointer-events: none;
-      transition: opacity 0.2s ease;
+    .roam-spine-front[data-theme="niche"] .roam-stack-wm-svg { color: #5eead4; }
+    .roam-spine-front[data-theme="trend"] .roam-stack-wm-svg { color: #fda4af; }
+    .roam-spine-front[data-theme="classic"] .roam-stack-wm-svg { color: #fde68a; }
+    body.is-scrolling-list .roam-eq-bars.is-playing span,
+    body.is-np-open .roam-eq-bars.is-playing span,
+    body.is-scrolling-list .roam-radio-hero.is-live .roam-hero-wm-heart,
+    body.is-np-open .roam-radio-hero.is-live .roam-hero-wm-heart {
+      animation-play-state: paused !important;
     }
-    .roam-guess-stack-actions button {
-      pointer-events: auto;
-    }
-    .roam-stack-dot {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      padding: 4px 9px;
-      border-radius: 9999px;
-      font-size: 10.5px;
-      font-weight: 600;
-      white-space: nowrap;
-      color: rgba(255, 255, 255, 0.52);
-      background: rgba(255, 255, 255, 0.06);
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      transition: all 0.22s ease;
-    }
-    .roam-stack-dot .roam-dot-pip {
-      width: 5px;
-      height: 5px;
-      border-radius: 9999px;
-      opacity: 0.55;
-      transition: transform 0.22s ease, opacity 0.22s ease, box-shadow 0.22s ease;
-    }
-    .roam-stack-dot[data-theme="personal"] .roam-dot-pip { background: #38bdf8; }
-    .roam-stack-dot[data-theme="niche"] .roam-dot-pip { background: #2dd4bf; }
-    .roam-stack-dot[data-theme="trend"] .roam-dot-pip { background: #fb7185; }
-    .roam-stack-dot[data-theme="classic"] .roam-dot-pip { background: #fbbf24; }
-    .roam-stack-dot.is-active {
-      color: rgba(255, 255, 255, 0.96);
-      background: rgba(255, 255, 255, 0.14);
-      border-color: rgba(255, 255, 255, 0.24);
-    }
-    .roam-stack-dot.is-active .roam-dot-pip {
-      opacity: 1;
-      transform: scale(1.25);
-      box-shadow: 0 0 8px currentColor;
+    @media (prefers-reduced-motion: reduce) {
+      .roam-spine-front.is-swapping-next > .roam-spine-front-inner,
+      .roam-spine-front.is-swapping-prev > .roam-spine-front-inner,
+      .roam-spine-front.is-swapping-next > .roam-stack-wm,
+      .roam-spine-front.is-swapping-prev > .roam-stack-wm,
+      .roam-spine-front.is-swapping-next > .roam-bento-led,
+      .roam-spine-front.is-swapping-prev > .roam-bento-led,
+      .roam-pane-from-right,
+      .roam-pane-from-left,
+      .roam-list-swap,
+      .roam-hero-wm-num.is-swapping,
+      .roam-fav-pop svg,
+      .roam-eq-bars.is-playing span,
+      .roam-radio-hero.is-live .roam-hero-wm-heart {
+        animation: none !important;
+      }
+      .roam-spine-front-inner,
+      .roam-stack-wm,
+      .roam-spine-tab-item,
+      .roam-mode-pill {
+        transition: opacity 150ms ease-out !important;
+      }
     }
 
     /* ==================== FULL-SCREEN CLASSIC iPOD COVER FLOW × LIQUID GLASS (完整模式) ==================== */
@@ -7232,11 +7565,11 @@
       #btn-np-play {
         width: 52px !important;
         height: 52px !important;
-        box-shadow: 0 10px 24px rgba(0, 0, 0, 0.42) !important;
+        box-shadow: none !important;
       }
       #btn-np-play svg {
-        width: 24px !important;
-        height: 24px !important;
+        width: 34px !important;
+        height: 34px !important;
       }
       #btn-np-prev,
       #btn-np-next {
@@ -9609,11 +9942,11 @@
             </div>
           </div>
           <div class="flex items-center gap-1 shrink-0">
-            <button id="btn-mini-play" class="play-toggle-btn mini-play-btn w-10 h-10 rounded-full text-white flex items-center justify-center active:scale-90 transition" aria-label="播放/暂停">
-              <span id="icon-mini-play" class="flex items-center justify-center">
+            <button id="btn-mini-play" class="play-toggle-btn mini-play-btn play-morph-btn w-10 h-10 rounded-full text-white flex items-center justify-center" aria-label="播放/暂停">
+              <span id="icon-mini-play" class="play-morph-icon play-morph-icon-play">
                 <svg class="w-[22px] h-[22px] translate-x-[1.5px]" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8.1 5.34c-1.08-.64-2.45.14-2.45 1.4v10.52c0 1.26 1.37 2.04 2.45 1.4l8.86-5.26c1.06-.63 1.06-2.17 0-2.8L8.1 5.34z"/></svg>
               </span>
-              <span id="icon-mini-pause" class="hidden items-center justify-center">
+              <span id="icon-mini-pause" class="play-morph-icon play-morph-icon-pause">
                 <svg class="w-[21px] h-[21px]" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6.2" y="4.8" width="4.2" height="14.4" rx="2.1"/><rect x="13.6" y="4.8" width="4.2" height="14.4" rx="2.1"/></svg>
               </span>
             </button>
@@ -9900,12 +10233,12 @@
             <svg class="w-7 h-7" viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
           </button>
 
-          <button id="btn-np-play" class="play-toggle-btn w-16 h-16 rounded-full bg-white text-zinc-950 flex items-center justify-center shadow-xl shadow-black/40 active:scale-95 transition" aria-label="播放/暂停">
-            <span id="icon-np-play" class="flex items-center justify-center">
-              <svg class="w-8 h-8 translate-x-[1.5px]" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+          <button id="btn-np-play" class="touch-clean-btn play-toggle-btn play-morph-btn w-16 h-16 rounded-full text-white flex items-center justify-center" aria-label="播放/暂停">
+            <span id="icon-np-play" class="play-morph-icon play-morph-icon-play">
+              <svg class="w-11 h-11 translate-x-[2px]" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8.1 5.04c-1.15-.68-2.6.15-2.6 1.49v10.94c0 1.34 1.45 2.17 2.6 1.49l9.28-5.47c1.13-.67 1.13-2.31 0-2.98L8.1 5.04z"/></svg>
             </span>
-            <span id="icon-np-pause" class="hidden items-center justify-center">
-              <svg class="w-8 h-8" viewBox="0 0 24 24" fill="currentColor"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+            <span id="icon-np-pause" class="play-morph-icon play-morph-icon-pause">
+              <svg class="w-10 h-10" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="5.6" y="4.2" width="4.6" height="15.6" rx="2.3"/><rect x="13.8" y="4.2" width="4.6" height="15.6" rx="2.3"/></svg>
             </span>
           </button>
 
@@ -9987,9 +10320,13 @@
             <button id="btn-stage-prev" class="w-9 h-9 rounded-full border border-white/45 hover:border-white bg-black/20 flex items-center justify-center text-white transition active:scale-90" aria-label="上一首">
               <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg>
             </button>
-            <button id="btn-stage-play" class="w-11 h-11 rounded-full border-[1.5px] border-white/80 hover:border-white bg-white/10 flex items-center justify-center text-white transition active:scale-90" aria-label="播放或暂停">
-              <svg id="stage-play-icon" class="w-5 h-5 translate-x-[0.5px]" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
-              <svg id="stage-pause-icon" class="w-5 h-5 hidden" viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>
+            <button id="btn-stage-play" class="play-morph-btn w-11 h-11 rounded-full hover:bg-white/10 flex items-center justify-center text-white" aria-label="播放或暂停">
+              <span class="play-morph-icon play-morph-icon-play">
+                <svg id="stage-play-icon" class="w-7 h-7 translate-x-[1.5px]" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8.1 5.04c-1.15-.68-2.6.15-2.6 1.49v10.94c0 1.34 1.45 2.17 2.6 1.49l9.28-5.47c1.13-.67 1.13-2.31 0-2.98L8.1 5.04z"/></svg>
+              </span>
+              <span class="play-morph-icon play-morph-icon-pause">
+                <svg id="stage-pause-icon" class="w-7 h-7" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="5.6" y="4.2" width="4.6" height="15.6" rx="2.3"/><rect x="13.8" y="4.2" width="4.6" height="15.6" rx="2.3"/></svg>
+              </span>
             </button>
             <button id="btn-stage-next" class="w-9 h-9 rounded-full border border-white/45 hover:border-white bg-black/20 flex items-center justify-center text-white transition active:scale-90" aria-label="下一首">
               <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/></svg>
@@ -15278,20 +15615,17 @@
         state.isPlaying = musicPlaying;
         const activeVisual = musicPlaying;
 
-        const miniPlay = $('icon-mini-play');
-        const miniPause = $('icon-mini-pause');
-        const npPlay = $('icon-np-play');
-        const npPause = $('icon-np-pause');
-
-        miniPlay.classList.toggle('hidden', activeVisual);
-        miniPlay.classList.toggle('flex', !activeVisual);
-        miniPause.classList.toggle('hidden', !activeVisual);
-        miniPause.classList.toggle('flex', activeVisual);
-
-        npPlay.classList.toggle('hidden', activeVisual);
-        npPlay.classList.toggle('flex', !activeVisual);
-        npPause.classList.toggle('hidden', !activeVisual);
-        npPause.classList.toggle('flex', activeVisual);
+        const btnMiniPlay = $('btn-mini-play');
+        const btnNpPlay = $('btn-np-play');
+        if (btnMiniPlay) {
+          btnMiniPlay.classList.toggle('is-playing', activeVisual);
+          btnMiniPlay.setAttribute('aria-pressed', activeVisual ? 'true' : 'false');
+        }
+        if (btnNpPlay) {
+          btnNpPlay.classList.toggle('is-playing', activeVisual);
+          btnNpPlay.setAttribute('aria-pressed', activeVisual ? 'true' : 'false');
+        }
+        document.querySelectorAll('.roam-eq-bars').forEach((el) => el.classList.toggle('is-playing', activeVisual));
 
         const progressWrap = $('np-progress-wrap');
         if (progressWrap) progressWrap.classList.toggle('is-playing', activeVisual);
@@ -34117,11 +34451,10 @@
 
       function syncLandscapeStagePlayIcon() {
         const playing = Boolean(state.isPlaying);
-        const pIcon = $('stage-play-icon');
-        const paIcon = $('stage-pause-icon');
-        if (pIcon && paIcon) {
-          pIcon.classList.toggle('hidden', playing);
-          paIcon.classList.toggle('hidden', !playing);
+        const btnStagePlay = $('btn-stage-play');
+        if (btnStagePlay) {
+          btnStagePlay.classList.toggle('is-playing', playing);
+          btnStagePlay.setAttribute('aria-pressed', playing ? 'true' : 'false');
         }
         const dockCover = $('dock-land-np-cover');
         if (dockCover) {

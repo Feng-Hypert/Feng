@@ -273,11 +273,10 @@
 
       function syncLandscapeStagePlayIcon() {
         const playing = Boolean(state.isPlaying);
-        const pIcon = $('stage-play-icon');
-        const paIcon = $('stage-pause-icon');
-        if (pIcon && paIcon) {
-          pIcon.classList.toggle('hidden', playing);
-          paIcon.classList.toggle('hidden', !playing);
+        const btnStagePlay = $('btn-stage-play');
+        if (btnStagePlay) {
+          btnStagePlay.classList.toggle('is-playing', playing);
+          btnStagePlay.setAttribute('aria-pressed', playing ? 'true' : 'false');
         }
         const dockCover = $('dock-land-np-cover');
         if (dockCover) {

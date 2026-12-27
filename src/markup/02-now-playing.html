@@ -228,12 +228,12 @@
             <svg class="w-7 h-7" viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
           </button>
 
-          <button id="btn-np-play" class="play-toggle-btn w-16 h-16 rounded-full bg-white text-zinc-950 flex items-center justify-center shadow-xl shadow-black/40 active:scale-95 transition" aria-label="播放/暂停">
-            <span id="icon-np-play" class="flex items-center justify-center">
-              <svg class="w-8 h-8 translate-x-[1.5px]" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+          <button id="btn-np-play" class="touch-clean-btn play-toggle-btn play-morph-btn w-16 h-16 rounded-full text-white flex items-center justify-center" aria-label="播放/暂停">
+            <span id="icon-np-play" class="play-morph-icon play-morph-icon-play">
+              <svg class="w-11 h-11 translate-x-[2px]" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8.1 5.04c-1.15-.68-2.6.15-2.6 1.49v10.94c0 1.34 1.45 2.17 2.6 1.49l9.28-5.47c1.13-.67 1.13-2.31 0-2.98L8.1 5.04z"/></svg>
             </span>
-            <span id="icon-np-pause" class="hidden items-center justify-center">
-              <svg class="w-8 h-8" viewBox="0 0 24 24" fill="currentColor"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+            <span id="icon-np-pause" class="play-morph-icon play-morph-icon-pause">
+              <svg class="w-10 h-10" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="5.6" y="4.2" width="4.6" height="15.6" rx="2.3"/><rect x="13.8" y="4.2" width="4.6" height="15.6" rx="2.3"/></svg>
             </span>
           </button>
 
@@ -315,9 +315,13 @@
             <button id="btn-stage-prev" class="w-9 h-9 rounded-full border border-white/45 hover:border-white bg-black/20 flex items-center justify-center text-white transition active:scale-90" aria-label="上一首">
               <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg>
             </button>
-            <button id="btn-stage-play" class="w-11 h-11 rounded-full border-[1.5px] border-white/80 hover:border-white bg-white/10 flex items-center justify-center text-white transition active:scale-90" aria-label="播放或暂停">
-              <svg id="stage-play-icon" class="w-5 h-5 translate-x-[0.5px]" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
-              <svg id="stage-pause-icon" class="w-5 h-5 hidden" viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>
+            <button id="btn-stage-play" class="play-morph-btn w-11 h-11 rounded-full hover:bg-white/10 flex items-center justify-center text-white" aria-label="播放或暂停">
+              <span class="play-morph-icon play-morph-icon-play">
+                <svg id="stage-play-icon" class="w-7 h-7 translate-x-[1.5px]" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8.1 5.04c-1.15-.68-2.6.15-2.6 1.49v10.94c0 1.34 1.45 2.17 2.6 1.49l9.28-5.47c1.13-.67 1.13-2.31 0-2.98L8.1 5.04z"/></svg>
+              </span>
+              <span class="play-morph-icon play-morph-icon-pause">
+                <svg id="stage-pause-icon" class="w-7 h-7" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="5.6" y="4.2" width="4.6" height="15.6" rx="2.3"/><rect x="13.8" y="4.2" width="4.6" height="15.6" rx="2.3"/></svg>
+              </span>
             </button>
             <button id="btn-stage-next" class="w-9 h-9 rounded-full border border-white/45 hover:border-white bg-black/20 flex items-center justify-center text-white transition active:scale-90" aria-label="下一首">
               <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/></svg>

@@ -6,20 +6,17 @@
         state.isPlaying = musicPlaying;
         const activeVisual = musicPlaying;
 
-        const miniPlay = $('icon-mini-play');
-        const miniPause = $('icon-mini-pause');
-        const npPlay = $('icon-np-play');
-        const npPause = $('icon-np-pause');
-
-        miniPlay.classList.toggle('hidden', activeVisual);
-        miniPlay.classList.toggle('flex', !activeVisual);
-        miniPause.classList.toggle('hidden', !activeVisual);
-        miniPause.classList.toggle('flex', activeVisual);
-
-        npPlay.classList.toggle('hidden', activeVisual);
-        npPlay.classList.toggle('flex', !activeVisual);
-        npPause.classList.toggle('hidden', !activeVisual);
-        npPause.classList.toggle('flex', activeVisual);
+        const btnMiniPlay = $('btn-mini-play');
+        const btnNpPlay = $('btn-np-play');
+        if (btnMiniPlay) {
+          btnMiniPlay.classList.toggle('is-playing', activeVisual);
+          btnMiniPlay.setAttribute('aria-pressed', activeVisual ? 'true' : 'false');
+        }
+        if (btnNpPlay) {
+          btnNpPlay.classList.toggle('is-playing', activeVisual);
+          btnNpPlay.setAttribute('aria-pressed', activeVisual ? 'true' : 'false');
+        }
+        document.querySelectorAll('.roam-eq-bars').forEach((el) => el.classList.toggle('is-playing', activeVisual));
 
         const progressWrap = $('np-progress-wrap');
         if (progressWrap) progressWrap.classList.toggle('is-playing', activeVisual);
