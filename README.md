@@ -140,7 +140,7 @@
     <td width="34%" valign="top">
       <h3>🤖 Android（APK 直接安装）</h3>
       <ol>
-        <li>前往 <a href="https://github.com/Feng-Hypert/Feng/releases"><b>Releases</b></a> 下载最新 <code>FENG_MUSIC_Android.apk</code> 直接安装</li>
+        <li>前往 <a href="https://github.com/Feng-Hypert/Feng/releases"><b>Releases</b></a> 下载 Android APK 直接安装（v1.0.0 为 <code>app-release.apk</code>）</li>
         <li>首次启动自动扫描本机音乐库</li>
         <li>也可在「Android 添加音乐」中持久关联本地音乐文件夹，同目录 <code>.lrc</code> 歌词自动配对</li>
       </ol>

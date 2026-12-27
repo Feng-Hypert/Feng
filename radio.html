@@ -14,7 +14,7 @@
   <!-- WEB_MANIFEST --><link rel="manifest" href="./manifest.json" data-worker="./sw.js" /><!-- /WEB_MANIFEST -->
 
   <!-- TAILWIND_CDN_TAG -->
-  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="./app.css" />
   <!-- /TAILWIND_CDN_TAG -->
 
   <style>
@@ -12481,7 +12481,7 @@
           if (nativeAudioState.active) {
             postNativeAudioMessage({ action: 'rate', rate: r });
           } else {
-            activeWebAudioEl.playbackRate = r;
+            activeWebAudioEl.playbackRate = Math.max(0.1, r); // Same minimum as the live slider.
           }
         },
         get src() { return nativeAudioState.active ? nativeAudioState.src : activeWebAudioEl.src; },
@@ -12745,6 +12745,7 @@
         posterTheme: 'aurora',
         fortuneTrackId: null,
         fortuneWnId: 'rain',
+        relinkIntent: null,
         pendingRelinkTrackId: null
       };
       const sessionFileMap = new Map();
@@ -12907,7 +12908,7 @@
       let _saveAppStateResolvers = [];
 
       function buildAppStatePayload(model = state) {
-        const queueSlice = (model.queue || []).slice(0, 2000);
+        const queueIds = [...(model.queue || [])];
         const payload = {
           key: 'appState',
           playlists: model.playlists,
@@ -12918,10 +12919,12 @@
           lyricNotes: model.lyricNotes || {},
           pendingBackupManifest: model.pendingBackupManifest && typeof model.pendingBackupManifest === 'object' ? model.pendingBackupManifest : {},
           playMode: model.playMode,
-          queue: queueSlice,
+          queue: queueIds,
+          queueComplete: true,
+          playbackRate: model.playbackRate || 1,
           queueContext: model.queueContext || { type: 'library', id: '', label: '全部曲库' },
-          shuffleBag: (model.shuffleBag || []).slice(0, 2000),
-          shuffleBagPlayed: (model.shuffleBagPlayed || []).slice(-Math.max(300, queueSlice.length)),
+          shuffleBag: [...(model.shuffleBag || [])],
+          shuffleBagPlayed: [...(model.shuffleBagPlayed || [])],
           audioFx: model.audioFx,
           trackLoudness: model.trackLoudness,
           sortMode: model.sortMode,
@@ -12981,7 +12984,7 @@
           }
         };
         if (hasOnlineSources() && typeof OnlineBridge.augmentAppStatePayload === 'function') {
-          OnlineBridge.augmentAppStatePayload(payload, queueSlice, model);
+          OnlineBridge.augmentAppStatePayload(payload, queueIds, model);
         }
         return payload;
       }
@@ -16209,6 +16212,7 @@
         }
         // Native auto-advance announces the item before AVPlayer has produced audio.
         // Use the same one-shot progress confirmation as a manual load, even on resume.
+        cancelRelinkIntent();
         pendingNativePlaySeq = ++loadSeq;
         pendingNativePlayTrackId = nextId;
         if (payload.fromCache) rawTrack._fromOfflineCache = true;
@@ -16298,7 +16302,13 @@
         }
       }
 
+      function cancelRelinkIntent() {
+        state.pendingRelinkTrackId = null;
+        state.relinkIntent = null;
+      }
+
       function invalidatePendingPlaybackLoads() {
+        cancelRelinkIntent();
         loadSeq++;
         nativeNextUpSeq++;
         pendingNativePlaySeq = 0;
@@ -16539,32 +16549,41 @@
         pendingNativePlayTrackId = '';
         const mySeq = ++loadSeq;
 
-        if (!state.queue.length) {
-          state.queue = getSortedTracks().map((t) => t.id);
-          state.queueContext = { type: 'library', id: '', label: '全部曲库' };
-        } else if (!state.queue.includes(trackId)) {
-          const curIdx = state.queue.indexOf(state.currentTrackId);
-          state.queue.splice(curIdx >= 0 ? curIdx + 1 : 0, 0, trackId);
-        }
+        cancelRelinkIntent();
+        // Keep the last committed track, its clock and its object URL together until
+        // the replacement is ready. A superseded request may never publish metadata.
+        const commitSelection = (objectUrl = null) => {
+          if (!state.queue.length) {
+            state.queue = getSortedTracks().map((t) => t.id);
+            state.queueContext = { type: 'library', id: '', label: '全部曲库' };
+          } else if (!state.queue.includes(trackId)) {
+            const curIdx = state.queue.indexOf(state.currentTrackId);
+            state.queue.splice(curIdx >= 0 ? curIdx + 1 : 0, 0, trackId);
+          }
 
-        nativeAudioState.unlistedId = '';
-        nativeAudioState.retryRestore = false;
-        state.currentTrackId = trackId;
-        const track = showTrackMetadata(rawTrack);
-
-        // Release any previous local Blob URL cleanly when switching to a non-blob source
-        const releasePrevBlobUrl = () => {
+          nativeAudioState.unlistedId = '';
+          nativeAudioState.retryRestore = false;
+          state.currentTrackId = trackId;
           if (state.activeObjectUrl) {
             try { URL.revokeObjectURL(state.activeObjectUrl); } catch {}
-            state.activeObjectUrl = null;
+          }
+          state.activeObjectUrl = objectUrl;
+          return showTrackMetadata(rawTrack);
+        };
+        const restorePreviousGain = () => {
+          if (audioFxRuntime.pendingManualFade) {
+            audioFxRuntime.pendingManualFade = false;
+            audioFxRuntime.crossFadeFactor = 1;
+            applyMasterGain(0.12);
           }
         };
 
+        let objectUrl = null;
         let playableUrl = '';
         let nativeRawUrl = '';
         if (hasOnlineSources() && isCloudSourceTrack(rawTrack) && typeof OnlineBridge.resolveTrackForPlayback === 'function') {
-          releasePrevBlobUrl();
           if (restoreOnly && !autoPlay) {
+            commitSelection();
             const dur = Number(rawTrack.duration) || 0;
             const safePos = Math.max(0, dur > 0 ? Math.min(Number(resumeTime) || 0, dur) : (Number(resumeTime) || 0));
             nativeAudioState.active = hasNativeAudioBridge();
@@ -16586,23 +16605,27 @@
             emitAudioEvent('timeupdate');
             return;
           }
-          const res = await OnlineBridge.resolveTrackForPlayback(rawTrack, track, {
+          const res = await OnlineBridge.resolveTrackForPlayback(rawTrack, getTrackDisplay(rawTrack), {
             autoPlay,
             isCurrentSeq: () => mySeq === loadSeq
           });
-          if (!res || !res.ok) return;
+          if (mySeq !== loadSeq) return;
+          if (!res?.ok || !res.playableUrl) {
+            restorePreviousGain();
+            if (autoPlay && res?.error) handlePlaybackFailure(rawTrack, res.error);
+            return;
+          }
           playableUrl = res.playableUrl || '';
           nativeRawUrl = res.nativeRawUrl || '';
         } else if (rawTrack.src) {
-          releasePrevBlobUrl();
           playableUrl = rawTrack.src;
           if (/^https?:\/\//i.test(rawTrack.src)) nativeRawUrl = rawTrack.src;
         } else if (rawTrack.isNativeDoc && (rawTrack.nativeUri || rawTrack.nativePath)) {
-          releasePrevBlobUrl();
           nativeRawUrl = await resolveNativeRawFileUri(rawTrack.nativePath, rawTrack.nativeUri || '');
           if (mySeq !== loadSeq) return;
           playableUrl = nativeRawUrl ? window.Capacitor.convertFileSrc(nativeRawUrl) : '';
           if (!playableUrl && autoPlay) {
+            restorePreviousGain();
             showToast('未找到该音频文件，请重新选择文件夹授权');
             return;
           }
@@ -16610,25 +16633,22 @@
           const resolvedFile = await resolveTrackFile(rawTrack, autoPlay);
           if (mySeq !== loadSeq) return;
           if (resolvedFile) {
-            const nextObjectUrl = URL.createObjectURL(resolvedFile);
-            if (mySeq !== loadSeq) {
-              URL.revokeObjectURL(nextObjectUrl);
-              return;
-            }
-            releasePrevBlobUrl();
-            state.activeObjectUrl = nextObjectUrl;
-            playableUrl = nextObjectUrl;
+            objectUrl = playableUrl = URL.createObjectURL(resolvedFile);
           } else if (autoPlay) {
+            restorePreviousGain();
             state.pendingRelinkTrackId = rawTrack.id;
-            state.isPlaying = false;
-            updatePlayStateUI();
+            state.relinkIntent = { seq: mySeq, epoch: playbackQueueEpoch };
             showToast('iOS 浏览器重启后需重新选定原文件以授权读取');
             $('relink-file-input').click();
             return;
           }
         }
 
-        if (mySeq !== loadSeq) return;
+        if (mySeq !== loadSeq || (!playableUrl && !restoreOnly)) {
+          if (objectUrl) URL.revokeObjectURL(objectUrl);
+          return;
+        }
+        const track = commitSelection(objectUrl);
         audio.onloadedmetadata = async () => {
           if (mySeq !== loadSeq) return;
           // Android already applied the requested rate and initial seek at
@@ -16663,6 +16683,12 @@
             audio.src = playableUrl;
           } else {
             audio.removeAttribute('src');
+            // A cold local restore may need permission on the first user gesture.
+            nativeAudioState.retryRestore = true;
+            nativeAudioState.paused = true;
+            nativeAudioState.currentTime = Number(resumeTime) || 0;
+            nativeAudioState.duration = Number(rawTrack.duration) || 0;
+            nativeAudioState.src = '';
           }
           audio.playbackRate = state.playbackRate || 1;
         }
@@ -16744,6 +16770,7 @@
       }
 
       async function togglePlayPause() {
+        cancelRelinkIntent();
         if (!state.tracks.length) {
           showToast('曲库为空，请先导入本地音乐或搜索在线歌曲');
           return;
@@ -17098,7 +17125,7 @@
           failureSkipTimer = setTimeout(() => {
             failureSkipTimer = null;
             if (failSeq !== loadSeq) return;
-            playNext(false, true);
+            playNext(false, true, rawTrack?.id);
           }, 360);
         }
       }
@@ -17112,7 +17139,7 @@
         }
       }
 
-      async function playNext(manual = true, isAutoSkip = false) {
+      async function playNext(manual = true, isAutoSkip = false, failedId = null) {
         if (!state.queue.length) return;
         const entryEpoch = playbackQueueEpoch;
         const prevTrackId = state.currentTrackId;
@@ -17153,6 +17180,7 @@
               }
             }
             await loadTrack(pick, true, 0, isAutoSkip, false, isNaturalEnd ? 'auto' : (manual ? 'manual_next' : ''));
+            if (state.currentTrackId !== pick || playbackQueueEpoch !== entryEpoch + 1) return;
             if (hasOnlineSources() && typeof OnlineBridge.onTrackAdvanced === 'function') {
               OnlineBridge.onTrackAdvanced({
                 prevTrackId,
@@ -17167,7 +17195,9 @@
           }
         }
         let radioReplenished = false;
-        let curIdx = state.queue.indexOf(state.currentTrackId);
+        // URL resolution can fail before the candidate becomes the active track.
+        const skipFrom = failedId && state.queue.includes(failedId) ? failedId : state.currentTrackId;
+        let curIdx = state.queue.indexOf(skipFrom);
         if (
           hasOnlineSources() &&
           curIdx >= state.queue.length - 1 &&
@@ -17188,11 +17218,12 @@
             return;
           }
           radioReplenished = tailStatus === 'replenished';
-          curIdx = state.queue.indexOf(state.currentTrackId);
+          curIdx = state.queue.indexOf(skipFrom);
         }
         const nextIdx = curIdx >= 0 ? (curIdx + 1) % state.queue.length : 0;
         const nextId = state.queue[nextIdx];
         await loadTrack(nextId, true, 0, isAutoSkip, false, isNaturalEnd ? 'auto' : (manual ? 'manual_next' : ''));
+        if (state.currentTrackId !== nextId || playbackQueueEpoch !== entryEpoch + 1) return;
         if (!radioReplenished && hasOnlineSources() && typeof OnlineBridge.onTrackAdvanced === 'function') {
           OnlineBridge.onTrackAdvanced({
             prevTrackId,
@@ -36825,6 +36856,7 @@
       async function relinkLocalFiles(fileList) {
         const files = [...(fileList || [])];
         const pendingId = state.pendingRelinkTrackId;
+        const intent = state.relinkIntent;
         state.pendingRelinkTrackId = null;
         if (!files.length) return;
         // One selection can repair only one binding. Match the stored probe
@@ -36904,7 +36936,8 @@
         if (writeFailures) return showToast('已关联 ' + matchedCount + ' 首，' + writeFailures + ' 首未保存');
         if (matchedCount > 0) {
           showToast(`已关联 ${matchedCount} 个原音频文件`);
-          if (pendingId && sessionFileMap.has(pendingId)) {
+          if (pendingId && intent && state.relinkIntent === intent && intent.seq === loadSeq &&
+              intent.epoch === playbackQueueEpoch && sessionFileMap.has(pendingId)) {
             await loadTrack(pendingId, true);
           }
         } else {
@@ -37038,6 +37071,10 @@
 
       function setSleepTimer(val, silent = false, originalDeadline = 0) {
         clearInterval(state.sleepIntervalId);
+        if (audioFxRuntime.sleepFadeFactor !== 1) {
+          audioFxRuntime.sleepFadeFactor = 1;
+          applyMasterGain(0.1);
+        }
         const timed = val !== 'track' && val !== '0' && val !== 0;
         const mins = Math.max(1, Math.min(120, parseInt(val, 10) || 1));
         state.sleepTimerEnd = timed ? (originalDeadline || Date.now() + mins * 60 * 1000) : null;
@@ -39014,7 +39051,7 @@
           const nextTrackLoudness = parsed.trackLoudness && typeof parsed.trackLoudness === 'object'
             ? (isMerge ? { ...state.trackLoudness, ...remapRecordMap(parsed.trackLoudness) } : remapRecordMap(parsed.trackLoudness))
             : undefined;
-          const nextPlaybackRate = (Number.isFinite(parsed.playbackRate) && parsed.playbackRate > 0) ? parsed.playbackRate : undefined;
+          const nextPlaybackRate = (Number.isFinite(parsed.playbackRate) && parsed.playbackRate > 0) ? Math.min(2, parsed.playbackRate) : undefined;
 
           const wallpaperKvRecords = [];
           let nextDiy = undefined;
@@ -39202,6 +39239,7 @@
             if (typeof applySpatialReverb === 'function') applySpatialReverb();
           }
           if (nextPlaybackRate !== undefined) {
+            syncRateSliderUI(nextPlaybackRate);
             audio.playbackRate = nextPlaybackRate;
           }
           applyDiySettings();
@@ -40734,6 +40772,7 @@
         on('btn-diy-add-ios', () => openAddMusicSheet('ios'));
         on('btn-diy-add-android', () => openAddMusicSheet('android'));
 
+        on('relink-file-input', 'cancel', cancelRelinkIntent);
         on('relink-file-input', 'change', async (e) => {
           await relinkLocalFiles(e.target.files);
           e.target.value = '';
@@ -41717,6 +41756,7 @@
             }
           }
           if (showFeedback) {
+            saveAppState();
             showToast(rate <= 0.001 ? '倍速 0.00x（已暂停）' : `播放倍速已设为 ${rate.toFixed(2)}x`);
           }
         };
@@ -42814,6 +42854,10 @@
               delete state.diy.showWaves;
             }
             if (savedState.playMode) state.playMode = savedState.playMode;
+            if (Number.isFinite(savedState.playbackRate) && savedState.playbackRate > 0) {
+              state.playbackRate = Math.min(2, savedState.playbackRate);
+              syncRateSliderUI(state.playbackRate);
+            }
             if (savedState.audioFx && typeof savedState.audioFx === 'object') {
               const nextFx = {
                 ...state.audioFx,
@@ -42947,6 +42991,17 @@
         const restoredQueue = Array.isArray(savedState?.queue)
           ? [...new Set(savedState.queue.filter((id) => allValidTrackIds.has(id)))]
           : [];
+        // Recover old capped snapshots only if their full prefix matches today's
+        // source order. Never infer a custom order or expand a new 2,000-item queue.
+        if (!savedState?.queueComplete && restoredQueue.length === 2000) {
+          const context = savedState.queueContext;
+          const source = context?.type === 'playlist'
+            ? (findPlaylistById(context.id)?.trackIds || []).filter(id => allValidTrackIds.has(id))
+            : context?.type === 'library' ? getSortedTracks().map(t => t.id) : [];
+          if (source.length > restoredQueue.length && restoredQueue.every((id, i) => source[i] === id)) {
+            for (const id of source.slice(restoredQueue.length)) restoredQueue.push(id);
+          }
+        }
         if (restoredQueue.length) {
           state.queue = restoredQueue;
           state.queueContext = savedState.queueContext && typeof savedState.queueContext === 'object'

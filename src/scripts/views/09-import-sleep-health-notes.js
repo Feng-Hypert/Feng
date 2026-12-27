@@ -402,6 +402,7 @@
       async function relinkLocalFiles(fileList) {
         const files = [...(fileList || [])];
         const pendingId = state.pendingRelinkTrackId;
+        const intent = state.relinkIntent;
         state.pendingRelinkTrackId = null;
         if (!files.length) return;
         // One selection can repair only one binding. Match the stored probe
@@ -481,7 +482,8 @@
         if (writeFailures) return showToast('已关联 ' + matchedCount + ' 首，' + writeFailures + ' 首未保存');
         if (matchedCount > 0) {
           showToast(`已关联 ${matchedCount} 个原音频文件`);
-          if (pendingId && sessionFileMap.has(pendingId)) {
+          if (pendingId && intent && state.relinkIntent === intent && intent.seq === loadSeq &&
+              intent.epoch === playbackQueueEpoch && sessionFileMap.has(pendingId)) {
             await loadTrack(pendingId, true);
           }
         } else {
@@ -615,6 +617,10 @@
 
       function setSleepTimer(val, silent = false, originalDeadline = 0) {
         clearInterval(state.sleepIntervalId);
+        if (audioFxRuntime.sleepFadeFactor !== 1) {
+          audioFxRuntime.sleepFadeFactor = 1;
+          applyMasterGain(0.1);
+        }
         const timed = val !== 'track' && val !== '0' && val !== 0;
         const mins = Math.max(1, Math.min(120, parseInt(val, 10) || 1));
         state.sleepTimerEnd = timed ? (originalDeadline || Date.now() + mins * 60 * 1000) : null;

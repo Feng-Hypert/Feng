@@ -718,6 +718,7 @@
         on('btn-diy-add-ios', () => openAddMusicSheet('ios'));
         on('btn-diy-add-android', () => openAddMusicSheet('android'));
 
+        on('relink-file-input', 'cancel', cancelRelinkIntent);
         on('relink-file-input', 'change', async (e) => {
           await relinkLocalFiles(e.target.files);
           e.target.value = '';
@@ -1701,6 +1702,7 @@
             }
           }
           if (showFeedback) {
+            saveAppState();
             showToast(rate <= 0.001 ? '倍速 0.00x（已暂停）' : `播放倍速已设为 ${rate.toFixed(2)}x`);
           }
         };

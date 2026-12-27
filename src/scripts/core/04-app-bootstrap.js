@@ -153,6 +153,10 @@
               delete state.diy.showWaves;
             }
             if (savedState.playMode) state.playMode = savedState.playMode;
+            if (Number.isFinite(savedState.playbackRate) && savedState.playbackRate > 0) {
+              state.playbackRate = Math.min(2, savedState.playbackRate);
+              syncRateSliderUI(state.playbackRate);
+            }
             if (savedState.audioFx && typeof savedState.audioFx === 'object') {
               const nextFx = {
                 ...state.audioFx,
@@ -286,6 +290,17 @@
         const restoredQueue = Array.isArray(savedState?.queue)
           ? [...new Set(savedState.queue.filter((id) => allValidTrackIds.has(id)))]
           : [];
+        // Recover old capped snapshots only if their full prefix matches today's
+        // source order. Never infer a custom order or expand a new 2,000-item queue.
+        if (!savedState?.queueComplete && restoredQueue.length === 2000) {
+          const context = savedState.queueContext;
+          const source = context?.type === 'playlist'
+            ? (findPlaylistById(context.id)?.trackIds || []).filter(id => allValidTrackIds.has(id))
+            : context?.type === 'library' ? getSortedTracks().map(t => t.id) : [];
+          if (source.length > restoredQueue.length && restoredQueue.every((id, i) => source[i] === id)) {
+            for (const id of source.slice(restoredQueue.length)) restoredQueue.push(id);
+          }
+        }
         if (restoredQueue.length) {
           state.queue = restoredQueue;
           state.queueContext = savedState.queueContext && typeof savedState.queueContext === 'object'

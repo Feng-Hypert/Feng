@@ -691,7 +691,7 @@
           if (nativeAudioState.active) {
             postNativeAudioMessage({ action: 'rate', rate: r });
           } else {
-            activeWebAudioEl.playbackRate = r;
+            activeWebAudioEl.playbackRate = Math.max(0.1, r); // Same minimum as the live slider.
           }
         },
         get src() { return nativeAudioState.active ? nativeAudioState.src : activeWebAudioEl.src; },
@@ -955,6 +955,7 @@
         posterTheme: 'aurora',
         fortuneTrackId: null,
         fortuneWnId: 'rain',
+        relinkIntent: null,
         pendingRelinkTrackId: null
       };
       const sessionFileMap = new Map();

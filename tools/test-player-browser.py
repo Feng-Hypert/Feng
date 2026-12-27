@@ -3,12 +3,9 @@
 The page and CSS come from the local build. Only the in-memory response
 exposes app state for deterministic fixtures. All other requests are blocked.
 """
-import json
 import os
 from pathlib import Path
 import shutil
-import subprocess
-import tempfile
 import unittest
 
 from playwright.sync_api import sync_playwright
@@ -21,19 +18,22 @@ URL = 'http://localhost/radio.html'
 class PlayerTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        with tempfile.TemporaryDirectory() as tmp:
-            css = Path(tmp) / 'app.css'
-            subprocess.run(['node', 'node_modules/tailwindcss/lib/cli.js', '-i', '-', '-o',
-                            str(css), '--content', './radio.html', '--minify'], cwd=ROOT,
-                           input=b'@tailwind base; @tailwind components; @tailwind utilities;', check=True)
-            cls.css = css.read_text()
+        cls.css = (ROOT / "app.css").read_text()
         html = (ROOT / 'radio.html').read_text()
         entry = "document.addEventListener('DOMContentLoaded', bootstrap);"
         assert html.count(entry) == 1
         cls.html = html.replace(entry, """
           window.fixture = { state, nativeAudioState, setLibraryTab, closeAllBottomSheets,
+            switchView, enterMultiSelectMode, enterPlaylistMultiSelectMode, openPlaylistDetail,
+            syncLandscapeStagePlayIcon, loadRibbonInspectLyricsForItem, cfState,
             showTrackMetadata, updateCanvasTransportProgress, parseLrcText, renderLyricsList,
             getLyricNoteKey, setNowPlayingTab, syncActiveLyric, syncActiveLyricWordSweepLoop,
+            loadTrack, togglePlayPause, buildAppStatePayload, relinkLocalFiles, sessionFileMap,
+            BackupSpace, dbGet, dbPutBatch, setSleepTimer, audioFxRuntime, saveAppState,
+            fakeAudio: () => activeWebAudioEl = {
+              src: 'previous', paused: false, currentTime: 17, duration: 120,
+              play() { this.paused=false; }, pause() { this.paused=true; }
+            },
             syncLandscapeStageMode, sweeping: () => Boolean(_npWordSweepRaf) };
           document.addEventListener('DOMContentLoaded', async () => {
             await bootstrap();
@@ -59,10 +59,6 @@ class PlayerTest(unittest.TestCase):
             url = req.request.url
             if url == URL:
                 req.fulfill(body=self.html, content_type='text/html')
-            elif url == 'https://cdn.tailwindcss.com/':
-                req.fulfill(body="const sheet=document.createElement('style');sheet.textContent=" +
-                            json.dumps(self.css) + ";document.head.appendChild(sheet)",
-                            content_type='application/javascript')
             elif url == URL.replace('radio.html', 'app.css'):
                 req.fulfill(body=self.css, content_type='text/css')
             else:
@@ -91,6 +87,7 @@ class PlayerTest(unittest.TestCase):
           state.libViewMode = 'list';
           setLibraryTab('songs');
           showTrackMetadata(state.tracks[0]);
+          fixture.syncLandscapeStagePlayIcon();
         }""")
 
     def tearDown(self):
@@ -164,6 +161,29 @@ class PlayerTest(unittest.TestCase):
               });
             }"""))
 
+        p.set_viewport_size({'width':844,'height':390})
+        p.evaluate("""()=>{
+          fixture.state.playlists.push({id:'p0',name:'Demo list',trackIds:fixture.state.tracks.map(t=>t.id)});
+          fixture.enterMultiSelectMode('t1');
+        }""")
+        self.assertTrue(p.locator('#library-multiselect-bar').is_visible())
+        self.capture('editing-library')
+        for view in p.eval_on_selector_all('.app-view .collapsible-compact-bar',
+                                          'bars=>bars.map(b=>b.closest(".app-view").id.slice(5))'):
+            p.evaluate("""v=>{
+              if (v==='playlist-detail') fixture.openPlaylistDetail('p0');
+              else fixture.switchView(v);
+              for (const el of document.querySelectorAll('#view-'+v+' .overflow-y-auto')) el.scrollTop=200;
+            }""",view)
+            p.wait_for_timeout(120)
+            self.assertTrue(p.locator('#view-'+view).is_visible(),view)
+            self.assertIn('0.44',p.eval_on_selector('#view-'+view+' .collapsible-compact-bar',
+                                                    'e=>getComputedStyle(e).backgroundImage'))
+            if view == 'playlist-detail':
+                p.evaluate('fixture.enterPlaylistMultiSelectMode("t2")')
+                self.assertTrue(p.locator('#playlist-multiselect-bar').is_visible())
+                self.capture('editing-playlist')
+
     def test_lyrics(self):
         p = self.page
         p.locator('#mini-player-bar').click()
@@ -204,6 +224,119 @@ class PlayerTest(unittest.TestCase):
         p.evaluate('fixture.state.isPlaying=false;fixture.syncActiveLyricWordSweepLoop()')
         self.assertFalse(p.evaluate('fixture.sweeping()'))
         self.assertEqual(p.eval_on_selector('.lyric-active','a=>getComputedStyle(a).animationPlayState'), 'paused')
+
+    def test_lyric_preview_and_long_seek(self):
+        p = self.page
+        p.locator('#mini-player-bar').click()
+        self.assertEqual(p.evaluate("""async()=>{
+          const f=fixture, s=f.state;
+          f.setNowPlayingTab('lyrics');
+          const t=s.tracks[1];
+          Object.assign(t,{src:'https://test.invalid/silent',lrc:'[00:01]First',tlyric:'[00:01]Second',
+            romalrc:'[00:01]Third',ylrc:'[1000,1000](1000,1000,0)First'});
+          const preview=()=>{
+            f.loadRibbonInspectLyricsForItem({trackId:t.id});
+            return f.cfState.ribbonInspectLrcLines[0];
+          };
+          const timed=preview();
+          s.customLyrics[t.id]='[00:01]Replacement';
+          const custom=preview();
+          await f.loadTrack(t.id,false);
+          return [timed.text,!!timed.words,custom.text,!!custom.words,
+            JSON.stringify(custom)===JSON.stringify(s.parsedLyrics[0]),s.currentTrackId];
+        }"""), ['First',True,'Replacement',False,True,'t1'])
+        p.evaluate("""()=>{
+          const f=fixture;
+          Object.assign(f.nativeAudioState,{active:true,paused:true,currentTime:5.2});
+          f.state.parsedLyrics=Array.from({length:3000},(_,i)=>({time:i,text:'Sample '+i}));
+          f.renderLyricsList();
+        }""")
+        p.eval_on_selector('[data-lyric-style=karaoke]', 'b=>b.click()')
+        for target, color in [(2900, '#002244'), (10, '#ffddaa')]:
+            p.eval_on_selector('#btn-np-lyric-3d', 'b=>b.click()')
+            self.assertTrue(p.evaluate("""([target,color])=>{
+              const f=fixture,box=document.querySelector('#lyrics-scroll-container');
+              box.style.setProperty('--aurora-1',color);
+              const obs=new MutationObserver(()=>{});
+              obs.observe(box,{subtree:true,attributes:true});
+              f.nativeAudioState.currentTime=target+0.2;
+              f.syncActiveLyric(true);
+              const changed=new Set(obs.takeRecords().map(m=>m.target).filter(e=>e.matches('.lyric-line')));
+              obs.disconnect();
+              const active=box.querySelector('.lyric-active');
+              return changed.size<=30 && Number(active.dataset.lyricIdx)===target &&
+                box.classList.contains('lyrics-opt-3d')===f.state.diy.lyric3d &&
+                getComputedStyle(active).backgroundImage.includes('linear-gradient');
+            }""",[target,color]))
+
+    def test_failed_selection_and_relink(self):
+        result = self.page.evaluate("""async()=>{
+          const f=fixture, s=f.state, fileInput=document.getElementById('relink-file-input');
+          const old=f.fakeAudio();
+          fileInput.click=()=>{};
+          const snapshot=()=>[s.currentTrackId,old.src,old.paused,f.buildAppStatePayload().lastTime,
+            document.getElementById('mini-title').textContent===s.tracks[0].title];
+          Object.assign(s.tracks[1],{isNativeDoc:true,nativePath:'missing'});
+          await f.loadTrack('t1');
+          const before=snapshot();
+          await f.loadTrack('t2');
+          fileInput.dispatchEvent(new Event('cancel'));
+          const cancel=s.pendingRelinkTrackId;
+          await f.togglePlayPause();
+          await f.togglePlayPause();
+          const after=snapshot();
+          let done;
+          s.tracks[3].fileHandle={queryPermission:()=>new Promise(resolve=>done=resolve)};
+          const slow=f.loadTrack('t3');
+          await f.loadTrack('t2');
+          const file=new File(['sample'],'2.mp3',{type:'audio/mpeg'});
+          const binding=f.relinkLocalFiles([file]);
+          s.tracks[4].src='https://test.invalid/silent';
+          await f.loadTrack('t4',false);
+          done('denied');
+          await Promise.all([slow,binding]);
+          return [before,after,cancel,s.currentTrackId,f.sessionFileMap.has('t2'),s.pendingRelinkTrackId];
+        }""")
+        old = ['t0','previous',False,17,True]
+        self.assertEqual(result, [old,old,None,'t4',True,None])
+
+    def test_queue_and_rate(self):
+        p = self.page
+        observed = p.evaluate("""async()=>{
+          const f=fixture,s=f.state;
+          const low=f.BackupSpace.buildBackupPayload({diy:true,playlists:false,stats:false,lyrics:false});
+          low.playbackRate=0.05;
+          await f.BackupSpace.applyBackupPayload(low,"merge");
+          if (s.playbackRate!==0.05) throw Error("Low slider rate lost");
+          s.playbackRate=1.5;
+          const backup=f.BackupSpace.buildBackupPayload({diy:true,playlists:false,stats:false,lyrics:false});
+          s.playbackRate=1;
+          await f.BackupSpace.applyBackupPayload(backup,'merge');
+          const rate=(await f.dbGet('kv','appState')).playbackRate;
+          f.setSleepTimer(1,true,Date.now()+5000);
+          const faded=f.audioFxRuntime.sleepFadeFactor;
+          f.setSleepTimer(0,true);
+          s.tracks=Array.from({length:2501},(_,i)=>({id:'id'+i,title:'Item '+i,artist:'Demo',fileName:i+'.mp3'}));
+          await f.dbPutBatch('tracks',s.tracks);
+          s.queue=s.tracks.map(t=>t.id);
+          s.currentTrackId='id2300';
+          s.playMode='shuffle';
+          s.shuffleBag=s.queue.slice(2301).concat(s.queue.slice(0,2100));
+          s.shuffleBagPlayed=s.queue.slice(2100,2301);
+          return [rate,faded<0.3,f.audioFxRuntime.sleepFadeFactor,await f.saveAppState(true)];
+        }""")
+        self.assertEqual(observed,[1.5,True,1,True])
+        p.reload()
+        p.wait_for_function('window.readyForTest', timeout=20000)
+        self.assertTrue(p.evaluate("""()=>{
+          const s=fixture.state;
+          const order=s.shuffleBagPlayed.concat(s.shuffleBag);
+          return s.playbackRate===1.5 && s.queue.length===2501 &&
+            s.queue.every((id,i)=>id==='id'+i) && s.queue.indexOf(s.currentTrackId)===2300 &&
+            s.shuffleBag.length===2300 && s.shuffleBag[0]==='id2301' && order.length===2501 &&
+            order.every((id,i)=>id==='id'+((2100+i)%2501));
+        }"""))
+        self.assertEqual(p.locator('#playback-rate-slider').input_value(), '1.5')
 
 
 if __name__ == '__main__':
