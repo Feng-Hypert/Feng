@@ -552,7 +552,7 @@
                     <div class="cd-jewel-spine"></div>
                     <div class="cd-jewel-disc-well">
                       <div id="album-cd-disc" class="cd-jewel-disc ${albumPlaying ? 'spin-disc' : 'spin-disc spin-paused'}">
-                        <img src="${cover}" alt="" class="cd-jewel-disc-art pointer-events-none" />
+                        <img src="${escapeHtml(sanitizeCoverUrl(cover))}" alt="" class="cd-jewel-disc-art pointer-events-none" />
                         <div class="cd-jewel-disc-hub pointer-events-none"></div>
                       </div>
                       <div id="album-cd-hud" class="absolute z-30 px-3 py-1 rounded-full liquid-dock text-[11px] font-semibold text-white tabular-nums opacity-0 scale-90 pointer-events-none transition-all duration-150">00:00</div>
@@ -561,7 +561,7 @@
                   <div class="cd-jewel-lid">
                     <div class="cd-jewel-lid-front">
                       <div class="cd-jewel-spine"></div>
-                      <img src="${cover}" alt="" class="flex-1 w-full h-full object-cover" />
+                      <img src="${escapeHtml(sanitizeCoverUrl(cover))}" alt="" class="flex-1 w-full h-full object-cover" />
                       <div class="cd-jewel-lid-glare"></div>
                       ${(state.favoriteAlbums || []).includes(name) ? '<div class="absolute top-2 right-2 z-20 w-6 h-6 rounded-full bg-black/45 backdrop-blur-md border border-amber-300/50 text-amber-300 text-xs shadow flex items-center justify-center pointer-events-none" aria-label="已收藏">★</div>' : ''}
                     </div>
@@ -885,9 +885,9 @@
           const uniqueCovers = [...new Set(artistAlbums.map((a) => a.cover).filter((c) => c && c !== DEFAULT_APP_COVER))];
           let avatarInnerHtml = '';
           if (uniqueCovers.length >= 4) {
-            avatarInnerHtml = `<div class="w-full h-full grid grid-cols-2 grid-rows-2">${uniqueCovers.slice(0, 4).map((c) => `<img src="${c}" alt="" class="w-full h-full object-cover" />`).join('')}</div>`;
+            avatarInnerHtml = `<div class="w-full h-full grid grid-cols-2 grid-rows-2">${uniqueCovers.slice(0, 4).map((c) => `<img src="${escapeHtml(sanitizeCoverUrl(c))}" alt="" class="w-full h-full object-cover" />`).join('')}</div>`;
           } else if (uniqueCovers.length >= 1) {
-            avatarInnerHtml = `<img src="${uniqueCovers[0]}" alt="" class="w-full h-full object-cover" />`;
+            avatarInnerHtml = `<img src="${escapeHtml(sanitizeCoverUrl(uniqueCovers[0]))}" alt="" class="w-full h-full object-cover" />`;
           } else {
             const initial = escapeHtml((name || '?').trim().slice(0, 1).toUpperCase());
             avatarInnerHtml = `<div class="w-full h-full bg-gradient-to-br from-sky-400/40 via-indigo-400/35 to-fuchsia-400/35 flex items-center justify-center text-3xl font-bold text-white/90">${initial}</div>`;
@@ -908,7 +908,7 @@
                 ${artistAlbums.map((alb) => `
                   <div class="artist-detail-album-card clear-liquid-card rounded-2xl p-2.5 cursor-pointer transition hover:bg-white/15 active:scale-[0.98] ${favAlbumSet.has(alb.name) ? 'fav-gold-ring' : ''}" data-open-album="${escapeHtml(alb.name)}">
                     <div class="aspect-square rounded-xl overflow-hidden bg-black/30 mb-2 border border-white/10">
-                      <img src="${alb.cover}" alt="" loading="lazy" decoding="async" class="w-full h-full object-cover" />
+                      <img src="${escapeHtml(sanitizeCoverUrl(alb.cover))}" alt="" loading="lazy" decoding="async" class="w-full h-full object-cover" />
                     </div>
                     <div class="text-xs font-semibold text-white truncate">${escapeHtml(alb.name)}</div>
                     <div class="text-[11px] text-white/50 tabular-nums">${alb.tracks.length} 首歌曲</div>
@@ -927,7 +927,7 @@
                 ${topTracks.filter((x) => x.plays > 0).map((item, idx) => `
                   <button class="artist-top-track-row w-full song-card-glass rounded-xl px-3 py-2 flex items-center gap-3 text-left hover:bg-white/15 active:scale-[0.99] transition" data-top-track-id="${escapeHtml(item.track.id)}">
                     <span class="w-5 text-center text-xs font-bold tabular-nums ${idx < 3 ? 'text-amber-300' : 'text-white/45'}">${idx + 1}</span>
-                    <img src="${item.track.cover}" alt="" loading="lazy" decoding="async" class="w-9 h-9 rounded-lg object-cover border border-white/10 shrink-0" />
+                    <img src="${escapeHtml(sanitizeCoverUrl(item.track.cover))}" alt="" loading="lazy" decoding="async" class="w-9 h-9 rounded-lg object-cover border border-white/10 shrink-0" />
                     <div class="min-w-0 flex-1">
                       <div class="text-xs font-semibold text-white truncate">${escapeHtml(item.track.title)}</div>
                       <div class="text-[11px] text-white/50 truncate">${escapeHtml(item.track.album)}</div>

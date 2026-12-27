@@ -491,6 +491,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onDestroy() {
         destroyedFlag = true;
+        invokeOptionalAuthDestroy();
         if (playback != null) playback.detach(this);
         if (playbackBound) unbindService(playbackConnection);
         playback = null;
@@ -676,14 +677,19 @@ public class MainActivity extends BridgeActivity {
 
     private static final String SECRET_KEY_ALIAS = "feng_music_secret_aes_v1";
     private static final String SECRET_PREFS_NAME = "feng_secure_secrets_v1";
+    private final Object secretKeyLock = new Object();
 
-    private SecretKey getOrCreateSecretKey() throws Exception {
+    private SecretKey getOrCreateSecretKeyLocked(boolean forceRegenerate) throws Exception {
         KeyStore ks = KeyStore.getInstance("AndroidKeyStore");
         ks.load(null);
-        if (ks.containsAlias(SECRET_KEY_ALIAS)) {
+        if (forceRegenerate && ks.containsAlias(SECRET_KEY_ALIAS)) {
+            ks.deleteEntry(SECRET_KEY_ALIAS);
+        }
+        if (!forceRegenerate && ks.containsAlias(SECRET_KEY_ALIAS)) {
             KeyStore.Entry entry = ks.getEntry(SECRET_KEY_ALIAS, null);
             if (entry instanceof KeyStore.SecretKeyEntry) {
-                return ((KeyStore.SecretKeyEntry) entry).getSecretKey();
+                SecretKey existing = ((KeyStore.SecretKeyEntry) entry).getSecretKey();
+                if (existing != null) return existing;
             }
         }
         KeyGenerator kg = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore");
@@ -698,45 +704,79 @@ public class MainActivity extends BridgeActivity {
         return kg.generateKey();
     }
 
+    private byte[] encryptSecretWithKeyLocked(String key, String value, SecretKey secretKey) throws Exception {
+        Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+        cipher.init(Cipher.ENCRYPT_MODE, secretKey);
+        cipher.updateAAD(key.getBytes(StandardCharsets.UTF_8));
+        byte[] iv = cipher.getIV();
+        if (iv == null || iv.length != 12) {
+            throw new IllegalStateException("Unexpected GCM IV length");
+        }
+        byte[] ct = cipher.doFinal((value != null ? value : "").getBytes(StandardCharsets.UTF_8));
+        byte[] combined = new byte[1 + iv.length + ct.length];
+        combined[0] = (byte) iv.length;
+        System.arraycopy(iv, 0, combined, 1, iv.length);
+        System.arraycopy(ct, 0, combined, 1 + iv.length, ct.length);
+        return combined;
+    }
+
     private boolean saveEncryptedSecret(String key, String value) {
         if (key == null || key.isEmpty()) return false;
-        try {
-            SecretKey secretKey = getOrCreateSecretKey();
-            Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
-            cipher.init(Cipher.ENCRYPT_MODE, secretKey);
-            byte[] iv = cipher.getIV();
-            byte[] ct = cipher.doFinal((value != null ? value : "").getBytes("UTF-8"));
-            byte[] combined = new byte[1 + iv.length + ct.length];
-            combined[0] = (byte) iv.length;
-            System.arraycopy(iv, 0, combined, 1, iv.length);
-            System.arraycopy(ct, 0, combined, 1 + iv.length, ct.length);
-            String encoded = Base64.encodeToString(combined, Base64.NO_WRAP);
-            getSharedPreferences(SECRET_PREFS_NAME, MODE_PRIVATE).edit().putString(key, encoded).apply();
-            return true;
-        } catch (Exception ignored) {
-            return false;
+        synchronized (secretKeyLock) {
+            try {
+                byte[] combined;
+                try {
+                    combined = encryptSecretWithKeyLocked(key, value, getOrCreateSecretKeyLocked(false));
+                } catch (Exception firstErr) {
+                    // Auto-recover if the AndroidKeyStore alias was invalidated/corrupted
+                    combined = encryptSecretWithKeyLocked(key, value, getOrCreateSecretKeyLocked(true));
+                }
+                String encoded = Base64.encodeToString(combined, Base64.NO_WRAP);
+                getSharedPreferences(SECRET_PREFS_NAME, MODE_PRIVATE).edit().putString(key, encoded).apply();
+                return true;
+            } catch (Throwable ignored) {
+                return false;
+            }
         }
     }
 
     private String readEncryptedSecret(String key) {
         if (key == null || key.isEmpty()) return "";
-        try {
-            String encoded = getSharedPreferences(SECRET_PREFS_NAME, MODE_PRIVATE).getString(key, null);
-            if (encoded == null || encoded.isEmpty()) return "";
-            byte[] combined = Base64.decode(encoded, Base64.NO_WRAP);
-            if (combined.length < 14) return "";
-            int ivLen = combined[0] & 0xFF;
-            if (ivLen <= 0 || combined.length <= 1 + ivLen) return "";
-            byte[] iv = new byte[ivLen];
-            byte[] ct = new byte[combined.length - 1 - ivLen];
-            System.arraycopy(combined, 1, iv, 0, ivLen);
-            System.arraycopy(combined, 1 + ivLen, ct, 0, ct.length);
-            SecretKey secretKey = getOrCreateSecretKey();
-            Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
-            cipher.init(Cipher.DECRYPT_MODE, secretKey, new GCMParameterSpec(128, iv));
-            return new String(cipher.doFinal(ct), "UTF-8");
-        } catch (Exception ignored) {
-            return "";
+        synchronized (secretKeyLock) {
+            try {
+                String encoded = getSharedPreferences(SECRET_PREFS_NAME, MODE_PRIVATE).getString(key, null);
+                if (encoded == null || encoded.isEmpty()) return "";
+                byte[] combined = Base64.decode(encoded, Base64.NO_WRAP);
+                if (combined == null || combined.length < 29) return "";
+                int ivLen = combined[0] & 0xFF;
+                if (ivLen != 12 || combined.length < 1 + ivLen + 16) return "";
+                byte[] iv = new byte[ivLen];
+                byte[] ct = new byte[combined.length - 1 - ivLen];
+                System.arraycopy(combined, 1, iv, 0, ivLen);
+                System.arraycopy(combined, 1 + ivLen, ct, 0, ct.length);
+                SecretKey secretKey = getOrCreateSecretKeyLocked(false);
+                try {
+                    Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+                    cipher.init(Cipher.DECRYPT_MODE, secretKey, new GCMParameterSpec(128, iv));
+                    cipher.updateAAD(key.getBytes(StandardCharsets.UTF_8));
+                    return new String(cipher.doFinal(ct), StandardCharsets.UTF_8);
+                } catch (javax.crypto.AEADBadTagException legacyCheck) {
+                    // Backward-compatible read & transparent upgrade for pre-AAD secrets
+                    Cipher legacyCipher = Cipher.getInstance("AES/GCM/NoPadding");
+                    legacyCipher.init(Cipher.DECRYPT_MODE, secretKey, new GCMParameterSpec(128, iv));
+                    String plain = new String(legacyCipher.doFinal(ct), StandardCharsets.UTF_8);
+                    try {
+                        byte[] upgraded = encryptSecretWithKeyLocked(key, plain, secretKey);
+                        getSharedPreferences(SECRET_PREFS_NAME, MODE_PRIVATE)
+                            .edit()
+                            .putString(key, Base64.encodeToString(upgraded, Base64.NO_WRAP))
+                            .apply();
+                    } catch (Throwable ignored) {}
+                    return plain;
+                }
+            } catch (Throwable ignored) {
+                return "";
+            }
         }
     }
 
@@ -1265,38 +1305,119 @@ public class MainActivity extends BridgeActivity {
     }
 
     private String extractEmbeddedLyrics(Uri uri) {
-        byte[] bytes = readHeadBytes(uri, 2 * 1024 * 1024);
-        if (bytes == null || bytes.length < 16) return "";
-        try {
-            if (bytes[0] == 0x49 && bytes[1] == 0x44 && bytes[2] == 0x33) {
+        try (InputStream in = getContentResolver().openInputStream(uri)) {
+            if (in == null) return "";
+            byte[] head = new byte[16];
+            int headRead = readStreamExact(in, head, 0, head.length);
+            if (headRead < 12) return "";
+
+            // 1. ID3v2 ("ID3"): read exact 10 + synchsafe tagSize (capped at 2 MB) instead of fixed 2 MB
+            if (head[0] == 0x49 && head[1] == 0x44 && head[2] == 0x33) {
+                int major = head[3] & 0xFF;
+                if (major < 2 || major > 4) return "";
+                int tagSize = ((head[6] & 0x7F) << 21) | ((head[7] & 0x7F) << 14) | ((head[8] & 0x7F) << 7) | (head[9] & 0x7F);
+                if (tagSize <= 0) return "";
+                int want = Math.min(2 * 1024 * 1024, Math.max(headRead, 10 + tagSize));
+                byte[] bytes = readRemainderWithPrefix(in, head, headRead, want);
                 return parseId3v2Lyrics(bytes);
             }
-            if (bytes[0] == 0x66 && bytes[1] == 0x4C && bytes[2] == 0x61 && bytes[3] == 0x43) {
-                return parseFlacLyrics(bytes);
+
+            // 2. FLAC ("fLaC"): stream metadata blocks and skip huge PICTURE blocks without buffering them
+            if (head[0] == 0x66 && head[1] == 0x4C && head[2] == 0x61 && head[3] == 0x43) {
+                return streamFlacLyrics(in, head, headRead);
             }
-            if (bytes.length >= 12 && bytes[4] == 0x66 && bytes[5] == 0x74 && bytes[6] == 0x79 && bytes[7] == 0x70) {
-                return parseMp4Lyrics(bytes, 0, bytes.length);
+
+            // 3. MP4/M4A ("....ftyp"): read bounded head window up to 2 MB
+            if (head[4] == 0x66 && head[5] == 0x74 && head[6] == 0x79 && head[7] == 0x70) {
+                byte[] bytes = readRemainderWithPrefix(in, head, headRead, 2 * 1024 * 1024);
+                return parseMp4Lyrics(bytes, 0, bytes.length, 0);
             }
-        } catch (Exception ignored) {
+
+            // 4. Other containers (WAV/OGG/OPUS/etc.): avoid unnecessary 2 MB disk I/O
+            return "";
+        } catch (Exception | StackOverflowError ignored) {
+            return "";
         }
-        return "";
     }
 
-    private byte[] readHeadBytes(Uri uri, int maxBytes) {
-        try (InputStream in = getContentResolver().openInputStream(uri)) {
-            if (in == null) return null;
-            ByteArrayOutputStream baos = new ByteArrayOutputStream();
-            byte[] buf = new byte[16384];
-            int total = 0;
-            int n;
-            while (total < maxBytes && (n = in.read(buf, 0, Math.min(buf.length, maxBytes - total))) > 0) {
-                baos.write(buf, 0, n);
-                total += n;
-            }
-            return baos.toByteArray();
-        } catch (Exception e) {
-            return null;
+    private static int readStreamExact(InputStream in, byte[] dst, int off, int len) throws Exception {
+        int total = 0;
+        while (total < len) {
+            int n = in.read(dst, off + total, len - total);
+            if (n <= 0) break;
+            total += n;
         }
+        return total;
+    }
+
+    private static boolean skipStreamExact(InputStream in, long len) throws Exception {
+        long remaining = len;
+        byte[] discard = null;
+        while (remaining > 0) {
+            long skipped = in.skip(remaining);
+            if (skipped > 0) {
+                remaining -= skipped;
+                continue;
+            }
+            if (discard == null) discard = new byte[8192];
+            int n = in.read(discard, 0, (int) Math.min(discard.length, remaining));
+            if (n <= 0) return false;
+            remaining -= n;
+        }
+        return true;
+    }
+
+    private static byte[] readRemainderWithPrefix(InputStream in, byte[] prefix, int prefixLen, int maxBytes) throws Exception {
+        int cap = Math.max(prefixLen, maxBytes);
+        ByteArrayOutputStream baos = new ByteArrayOutputStream(Math.min(cap, 65536));
+        baos.write(prefix, 0, prefixLen);
+        int total = prefixLen;
+        byte[] buf = new byte[16384];
+        int n;
+        while (total < cap && (n = in.read(buf, 0, Math.min(buf.length, cap - total))) > 0) {
+            baos.write(buf, 0, n);
+            total += n;
+        }
+        return baos.toByteArray();
+    }
+
+    private static String streamFlacLyrics(InputStream in, byte[] head, int headRead) throws Exception {
+        java.io.SequenceInputStream seq = new java.io.SequenceInputStream(
+            new java.io.ByteArrayInputStream(head, 4, headRead - 4),
+            in
+        );
+        byte[] bh = new byte[4];
+        long totalSkipped = 0;
+        String best = "";
+        for (int blk = 0; blk < 64; blk++) {
+            if (readStreamExact(seq, bh, 0, 4) < 4) break;
+            int hdr = bh[0] & 0xFF;
+            boolean isLast = (hdr & 0x80) != 0;
+            int type = hdr & 0x7F;
+            int len = ((bh[1] & 0xFF) << 16) | ((bh[2] & 0xFF) << 8) | (bh[3] & 0xFF);
+            if (type == 4 && len >= 8 && len <= 1024 * 1024) {
+                byte[] synthetic = new byte[8 + len];
+                synthetic[0] = 0x66;
+                synthetic[1] = 0x4C;
+                synthetic[2] = 0x61;
+                synthetic[3] = 0x43;
+                synthetic[4] = (byte) (hdr | 0x80);
+                synthetic[5] = bh[1];
+                synthetic[6] = bh[2];
+                synthetic[7] = bh[3];
+                int got = readStreamExact(seq, synthetic, 8, len);
+                if (got == len) {
+                    String txt = parseFlacLyrics(synthetic);
+                    if (txt.length() > best.length()) best = txt;
+                }
+            } else if (len > 0) {
+                totalSkipped += len;
+                if (totalSkipped > 16L * 1024L * 1024L) break;
+                if (!skipStreamExact(seq, len)) break;
+            }
+            if (isLast) break;
+        }
+        return best;
     }
 
     private static String decodeTagStr(byte[] data, int off, int len, int enc) {
@@ -1362,7 +1483,7 @@ public class MainActivity extends BridgeActivity {
                 int ss = ((b[pos + 4] & 0x7F) << 21) | ((b[pos + 5] & 0x7F) << 14) | ((b[pos + 6] & 0x7F) << 7) | (b[pos + 7] & 0x7F);
                 fSize = (major == 4 && pos + hdrLen + ss <= end) ? ss : raw;
             }
-            if (fSize <= 0 || pos + hdrLen + fSize > end) break;
+            if (fSize <= 0 || fSize > end - pos - hdrLen) break;
             int fStart = pos + hdrLen;
             int fEnd = fStart + fSize;
             pos = fEnd;
@@ -1411,17 +1532,22 @@ public class MainActivity extends BridgeActivity {
             int type = hdr & 0x7F;
             int len = ((b[pos + 1] & 0xFF) << 16) | ((b[pos + 2] & 0xFF) << 8) | (b[pos + 3] & 0xFF);
             pos += 4;
-            if (pos + len > b.length) break;
+            if (len < 0 || len > b.length - pos) break;
             if (type == 4 && len >= 8) {
                 int vLen = readU32LE(b, pos);
+                if (vLen < 0 || vLen > len - 4) {
+                    pos += len;
+                    if (isLast) break;
+                    continue;
+                }
                 int cPos = pos + 4 + vLen;
-                if (cPos + 4 <= pos + len) {
+                if (cPos <= pos + len - 4) {
                     int count = readU32LE(b, cPos);
                     cPos += 4;
-                    for (int i = 0; i < count && cPos + 4 <= pos + len; i++) {
+                    for (int i = 0; i < count && cPos <= pos + len - 4; i++) {
                         int eLen = readU32LE(b, cPos);
                         cPos += 4;
-                        if (eLen < 0 || cPos + eLen > pos + len) break;
+                        if (eLen < 0 || eLen > (pos + len) - cPos) break;
                         String entry = new String(b, cPos, eLen, StandardCharsets.UTF_8);
                         cPos += eLen;
                         int eq = entry.indexOf('=');
@@ -1441,24 +1567,27 @@ public class MainActivity extends BridgeActivity {
         return best;
     }
 
-    private static String parseMp4Lyrics(byte[] b, int start, int end) {
+    private static String parseMp4Lyrics(byte[] b, int start, int end, int depth) {
+        if (depth > 16 || start < 0 || end > b.length || start >= end) return "";
         int pos = start;
-        while (pos + 8 <= end) {
+        while (pos <= end - 8) {
             int size = readU32BE(b, pos);
-            if (size < 8 || pos + size > end) break;
+            if (size < 8 || size > end - pos) break;
             int t0 = b[pos + 4] & 0xFF;
             String type = new String(b, pos + 4, 4, StandardCharsets.ISO_8859_1);
             int bodyStart = pos + 8 + ("meta".equals(type) ? 4 : 0);
             int bodyEnd = pos + size;
             if ("moov".equals(type) || "udta".equals(type) || "meta".equals(type) || "ilst".equals(type)) {
-                String found = parseMp4Lyrics(b, bodyStart, bodyEnd);
-                if (!found.isEmpty()) return found;
+                if (bodyStart < bodyEnd) {
+                    String found = parseMp4Lyrics(b, bodyStart, bodyEnd, depth + 1);
+                    if (!found.isEmpty()) return found;
+                }
             } else if (t0 == 0xA9 && b[pos + 5] == 'l' && b[pos + 6] == 'y' && b[pos + 7] == 'r') {
                 int inner = bodyStart;
-                while (inner + 16 <= bodyEnd) {
+                while (inner <= bodyEnd - 16) {
                     int dSize = readU32BE(b, inner);
                     String dType = new String(b, inner + 4, 4, StandardCharsets.ISO_8859_1);
-                    if (dSize < 16 || inner + dSize > bodyEnd) break;
+                    if (dSize < 16 || dSize > bodyEnd - inner) break;
                     if ("data".equals(dType)) {
                         String txt = new String(b, inner + 16, dSize - 16, StandardCharsets.UTF_8).trim();
                         if (!txt.isEmpty()) return txt;
@@ -1611,6 +1740,16 @@ public class MainActivity extends BridgeActivity {
         if (h == null) return;
         try {
             h.getClass().getMethod("handleAction", String.class, String.class).invoke(h, action, provider);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private void invokeOptionalAuthDestroy() {
+        Object h = optionalAuthHelper;
+        optionalAuthHelper = null;
+        if (h == null) return;
+        try {
+            h.getClass().getMethod("destroy").invoke(h);
         } catch (Throwable ignored) {
         }
     }

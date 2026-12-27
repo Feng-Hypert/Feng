@@ -22,6 +22,7 @@ public class FengMediaKeepAliveService extends Service {
 
     private static volatile FengMediaKeepAliveService activeInstance = null;
     private PowerManager.WakeLock wakeLock;
+    private long wakeLockAcquiredAtMs = 0L;
     private MediaSession mediaSession;
 
     private FengPlaybackEngine player;
@@ -409,8 +410,10 @@ public class FengMediaKeepAliveService extends Service {
                     wakeLock.setReferenceCounted(false);
                 }
             }
-            if (wakeLock != null && !wakeLock.isHeld()) {
-                wakeLock.acquire(4 * 60 * 60 * 1000L);
+            long nowMs = android.os.SystemClock.elapsedRealtime();
+            if (wakeLock != null && (!wakeLock.isHeld() || wakeLockAcquiredAtMs <= 0L || (nowMs - wakeLockAcquiredAtMs) >= 3L * 60L * 60L * 1000L)) {
+                wakeLock.acquire(4L * 60L * 60L * 1000L);
+                wakeLockAcquiredAtMs = nowMs;
             }
         } catch (Exception ignored) {}
     }
@@ -420,6 +423,8 @@ public class FengMediaKeepAliveService extends Service {
             if (wakeLock != null && wakeLock.isHeld()) {
                 wakeLock.release();
             }
-        } catch (Exception ignored) {}
+        } catch (Exception ignored) {} finally {
+            wakeLockAcquiredAtMs = 0L;
+        }
     }
 }

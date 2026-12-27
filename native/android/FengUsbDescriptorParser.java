@@ -183,8 +183,41 @@ final class FengUsbDescriptorParser {
     }
 
     static ParsedDevice parse(byte[] raw) {
+        if (raw == null || raw.length < 4) return new ParsedDevice();
+
+        // Isolate multi-configuration descriptors (e.g. dual UAC 1.0 + UAC 2.0 DACs) so interfaces & units never mix
+        List<int[]> configRanges = new ArrayList<>();
+        int scan = 0;
+        while (scan + 2 <= raw.length) {
+            int len = u8(raw, scan);
+            int type = u8(raw, scan + 1);
+            if (len < 2 || scan + len > raw.length) break;
+            if (type == 0x02 && len >= 9) { // CONFIGURATION
+                int totalLen = u16(raw, scan + 2);
+                int cfgEnd = (totalLen >= len && scan + totalLen <= raw.length) ? (scan + totalLen) : raw.length;
+                configRanges.add(new int[] { scan + len, cfgEnd });
+                scan = cfgEnd;
+                continue;
+            }
+            scan += len;
+        }
+        if (configRanges.isEmpty()) {
+            return parseRange(raw, 0, raw.length);
+        }
+        ParsedDevice best = null;
+        for (int[] range : configRanges) {
+            ParsedDevice cand = parseRange(raw, range[0], range[1]);
+            if (cand.playbackAlts.isEmpty()) continue;
+            if (best == null || (cand.isUac2() && !best.isUac2())) {
+                best = cand;
+            }
+        }
+        return best != null ? best : parseRange(raw, configRanges.get(0)[0], configRanges.get(0)[1]);
+    }
+
+    private static ParsedDevice parseRange(byte[] raw, int startOff, int endOff) {
         ParsedDevice dev = new ParsedDevice();
-        if (raw == null || raw.length < 4) return dev;
+        if (raw == null || startOff < 0 || endOff > raw.length || endOff - startOff < 2) return dev;
 
         int curIfClass = -1;
         int curIfSubClass = -1;
@@ -198,11 +231,11 @@ final class FengUsbDescriptorParser {
         Map<Integer, Integer> inputTermType = new HashMap<>();
         Map<Integer, Integer> clockSelectorFirstPin = new HashMap<>();
 
-        int off = 0;
-        while (off + 2 <= raw.length) {
+        int off = startOff;
+        while (off + 2 <= endOff) {
             int len = u8(raw, off);
             int type = u8(raw, off + 1);
-            if (len < 2 || off + len > raw.length) break;
+            if (len < 2 || off + len > endOff) break;
 
             if (type == 0x04 && len >= 9) { // INTERFACE
                 if (currentAlt != null && currentAlt.isPcm && currentAlt.outEpAddr > 0 && currentAlt.channels > 0 && currentAlt.subslotBytes > 0) {
@@ -491,6 +524,12 @@ final class FengUsbDescriptorParser {
         int bestScore = Integer.MIN_VALUE;
 
         for (AltSetting alt : dev.playbackAlts) {
+            if (alt.channels < 1 || alt.channels > 32) continue;
+            if (alt.subslotBytes < 2 || alt.subslotBytes > 4) continue;
+            if (alt.bitDepth < 8 || alt.bitDepth > 32 || alt.bitDepth > alt.subslotBytes * 8) continue;
+            if (alt.outEpAddr <= 0 || (alt.outEpAddr & 0x80) != 0) continue;
+            int frameBytes = alt.channels * alt.subslotBytes;
+            if (alt.outMaxPacketSize < frameBytes || alt.outMaxPacketSize > 65536) continue;
             if (alt.channels != wantCh && !channelCompat) continue;
             if (alt.bitDepth != wantBits && !bitDepthCompat) continue;
             List<Integer> rates = alt.collectRates(uac2ClockRates);

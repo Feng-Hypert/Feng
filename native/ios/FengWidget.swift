@@ -1,6 +1,7 @@
 import WidgetKit
 import SwiftUI
 import UIKit
+import ImageIO
 import AppIntents
 
 private let fengURLScheme = Bundle.main.object(forInfoDictionaryKey: "FengURLScheme") as? String ?? "fengmusic"
@@ -38,13 +39,26 @@ private func postDarwinWidgetCommand(_ suffix: String) async {
     defaults.synchronize()
     let name = CFNotificationName("\(groupID).widget.\(suffix)" as CFString)
     CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), name, nil, nil, true)
-    for _ in 0..<12 {
-        try? await Task.sleep(nanoseconds: 75_000_000)
+    for _ in 0..<10 {
+        try? await Task.sleep(nanoseconds: 70_000_000)
         if Task.isCancelled || (defaults.dictionary(forKey: key)?["id"] as? String) != token { return }
         if defaults.string(forKey: "widget_ack_" + suffix) == token { return }
     }
     defaults.set(sent, forKey: "widget_unansweredAt")
     WidgetCenter.shared.reloadTimelines(ofKind: "FengNowPlayingWidget")
+}
+
+private func loadDownsampledWidgetImage(at url: URL, maxPixelSize: CGFloat = 240) -> UIImage? {
+    let sourceOpts = [kCGImageSourceShouldCache: false] as CFDictionary
+    guard let src = CGImageSourceCreateWithURL(url as CFURL, sourceOpts) else { return nil }
+    let thumbOpts: [CFString: Any] = [
+        kCGImageSourceCreateThumbnailFromImageAlways: true,
+        kCGImageSourceCreateThumbnailWithTransform: true,
+        kCGImageSourceShouldCacheImmediately: true,
+        kCGImageSourceThumbnailMaxPixelSize: maxPixelSize
+    ]
+    guard let cgImg = CGImageSourceCreateThumbnailAtIndex(src, 0, thumbOpts as CFDictionary) else { return nil }
+    return UIImage(cgImage: cgImg)
 }
 
 private func loadBundledAppIcon() -> UIImage? {
@@ -154,9 +168,7 @@ struct FengWidgetProvider: TimelineProvider {
             let fileName = defaults?.string(forKey: "widget_cover_file") ?? "widget_cover.jpg"
             let primaryURL = containerURL.appendingPathComponent(fileName)
             let fallbackURL = containerURL.appendingPathComponent("widget_cover.jpg")
-            if let data = (try? Data(contentsOf: primaryURL)) ?? (try? Data(contentsOf: fallbackURL)) {
-                cover = UIImage(data: data)
-            }
+            cover = loadDownsampledWidgetImage(at: primaryURL) ?? loadDownsampledWidgetImage(at: fallbackURL)
         }
 
         let hasLive = !syncedTitle.isEmpty && syncedTitle != "FENG MUSIC"
@@ -221,9 +233,7 @@ struct FengWidgetProvider: TimelineProvider {
             let fileName = defaults.string(forKey: "widget_next_cover_file") ?? "widget_next_cover.jpg"
             let primaryURL = containerURL.appendingPathComponent(fileName)
             let fallbackURL = containerURL.appendingPathComponent("widget_next_cover.jpg")
-            if let data = (try? Data(contentsOf: primaryURL)) ?? (try? Data(contentsOf: fallbackURL)) {
-                nextCover = UIImage(data: data)
-            }
+            nextCover = loadDownsampledWidgetImage(at: primaryURL) ?? loadDownsampledWidgetImage(at: fallbackURL)
         }
 
         let sub: String
@@ -270,7 +280,9 @@ struct FengWidgetProvider: TimelineProvider {
         var entries = [entry]
         if entry.isPlaying && entry.rate != 1 && entry.duration > entry.elapsed {
             let span = min(nextRefresh.timeIntervalSince(now), (entry.duration - entry.elapsed) / entry.rate)
-            for offset in stride(from: 15.0, to: span, by: 15.0) {
+            // Cap sampled non-unit-rate entries to <=12 to stay well under WidgetKit's ~30 MB memory budget
+            let step = max(30.0, ceil(span / 12.0))
+            for offset in stride(from: step, to: span, by: step) {
                 let stamp = now.addingTimeInterval(offset)
                 entries.append(FengWidgetEntry(date: stamp, title: entry.title, subtitle: entry.subtitle,
                     qualityBadge: entry.qualityBadge, isPlaying: true, hasLiveSync: entry.hasLiveSync,
@@ -279,7 +291,7 @@ struct FengWidgetProvider: TimelineProvider {
             }
         }
         // Predictive transition entry: flips the widget cleanly to the pre-armed next track at track end
-        // even if iOS throttles background WidgetCenter.reloadTimelines.
+        // even if iOS throttles background WidgetCenter.reloadTimelines, and expires cleanly after next track ends.
         if entry.isPlaying && entry.duration > 1.0 && expectedEndTs > now.timeIntervalSince1970 + 0.5 {
             let transitionDate = Date(timeIntervalSince1970: expectedEndTs)
             if (entries.last?.date ?? now) < transitionDate,
@@ -292,6 +304,23 @@ struct FengWidgetProvider: TimelineProvider {
                 fallbackCover: entry.coverImage
             ) {
                 entries.append(nextEntry)
+                if nextEntry.duration > 1.0 {
+                    let nextEndDate = transitionDate.addingTimeInterval(nextEntry.duration / max(0.25, entry.rate) + 2.5)
+                    entries.append(FengWidgetEntry(
+                        date: nextEndDate,
+                        title: nextEntry.title,
+                        subtitle: nextEntry.subtitle,
+                        qualityBadge: nextEntry.qualityBadge,
+                        isPlaying: false,
+                        hasLiveSync: nextEntry.hasLiveSync,
+                        coverImage: nextEntry.coverImage,
+                        elapsed: nextEntry.duration,
+                        duration: nextEntry.duration,
+                        updatedAt: nextEndDate.timeIntervalSince1970,
+                        rate: nextEntry.rate,
+                        needsApp: true
+                    ))
+                }
             }
         }
         completion(Timeline(entries: entries, policy: .after(nextRefresh)))

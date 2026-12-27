@@ -359,6 +359,48 @@ final class FengPiPLyricsManager: NSObject, AVPictureInPictureControllerDelegate
     }
 }
 
+private func finiteDouble(_ value: Any?, fallback: Double = 0.0, min lo: Double? = nil, max hi: Double? = nil) -> Double {
+    let raw: Double
+    if let d = value as? Double {
+        raw = d
+    } else if let n = value as? NSNumber {
+        raw = n.doubleValue
+    } else {
+        raw = fallback
+    }
+    var out = raw.isFinite ? raw : fallback
+    if let lo = lo, out < lo { out = lo }
+    if let hi = hi, out > hi { out = hi }
+    return out
+}
+
+private func safeRoundedInt(_ value: Double, fallback: Int = 0, min lo: Int = 0, max hi: Int = 1_000_000_000) -> Int {
+    guard value.isFinite else { return fallback }
+    let rounded = value.rounded()
+    let effHi = min(hi, 1_000_000_000)
+    let effLo = max(lo, -1_000_000_000)
+    if rounded <= Double(effLo) { return effLo }
+    if rounded >= Double(effHi) { return effHi }
+    return Int(rounded)
+}
+
+private func safeFramePosition(_ seconds: Double, sampleRate: Double, maxFrame: AVAudioFramePosition) -> AVAudioFramePosition {
+    guard seconds.isFinite, sampleRate.isFinite, sampleRate > 0, maxFrame >= 0 else { return 0 }
+    let raw = seconds * sampleRate
+    guard raw.isFinite, raw > 0 else { return 0 }
+    if raw >= Double(Int64.max / 2) || raw >= Double(maxFrame) { return maxFrame }
+    return min(maxFrame, max(0, AVAudioFramePosition(raw)))
+}
+
+private func jsStringLiteral(_ s: String) -> String {
+    if let data = try? JSONSerialization.data(withJSONObject: [s], options: []),
+       let arrStr = String(data: data, encoding: .utf8),
+       arrStr.count >= 2 {
+        return String(arrStr.dropFirst().dropLast())
+    }
+    return "\"\""
+}
+
 // Native AVAudioEngine Dual-Deck Player with 5-Band EQ, Spatial Reverb, Overlapping Crossfade / Gapless, and Smooth Gain Ramp
 final class FengAudioEnginePlayer {
     private let engine = AVAudioEngine()
@@ -398,9 +440,12 @@ final class FengAudioEnginePlayer {
     private var timeTimer: DispatchSourceTimer?
     private var energyMonitorDesired = false
     private var energyTapInstalled = false
-    private var lastEnergyEmitAt: TimeInterval = 0
-    private var bassLpState: Float = 0
     private var configChangeObserver: NSObjectProtocol?
+
+    private final class EnergyTapState {
+        var lastEmitAt: TimeInterval = 0
+        var bassLp: Float = 0
+    }
 
     var currentAudioSpec: [String: Any] = [:]
     var onTimeUpdate: ((Double, Double) -> Void)?
@@ -429,11 +474,12 @@ final class FengAudioEnginePlayer {
         let outFmt = engine.mainMixerNode.outputFormat(forBus: 0)
         guard outFmt.sampleRate > 0, outFmt.channelCount > 0 else { return }
         energyTapInstalled = true
-        bassLpState = 0
+        // Dedicated per-tap state accessed exclusively on the CoreAudio tap thread (eliminates main/audio data race)
+        let tapState = EnergyTapState()
         engine.mainMixerNode.installTap(onBus: 0, bufferSize: 1024, format: nil) { [weak self] buffer, _ in
             guard let self = self else { return }
             let now = ProcessInfo.processInfo.systemUptime
-            if now - self.lastEnergyEmitAt < 0.068 { return }
+            if now - tapState.lastEmitAt < 0.068 { return }
             guard let chData = buffer.floatChannelData else { return }
             let frames = Int(buffer.frameLength)
             guard frames > 0 else { return }
@@ -441,24 +487,27 @@ final class FengAudioEnginePlayer {
             let step = frames >= 256 ? 4 : 1
             var sumSq: Float = 0
             var bassSq: Float = 0
-            var lp = self.bassLpState
+            var lp = tapState.bassLp
             var count = 0
             var i = 0
             while i < frames {
                 let s = ptr[i]
-                sumSq += s * s
-                lp += 0.12 * (s - lp)
-                bassSq += lp * lp
-                count += 1
+                if s.isFinite {
+                    sumSq += s * s
+                    lp += 0.12 * (s - lp)
+                    bassSq += lp * lp
+                    count += 1
+                }
                 i += step
             }
-            self.bassLpState = lp
+            tapState.bassLp = lp.isFinite ? lp : 0
             guard count > 0 else { return }
             let rawRms = sqrt(sumSq / Float(count))
             let rawBass = sqrt(bassSq / Float(count))
+            guard rawRms.isFinite && rawBass.isFinite else { return }
             let normRms = min(1.0, max(0.0, (rawRms - 0.015) * 3.2))
             let normBass = min(1.0, max(0.0, (rawBass - 0.012) * 3.8))
-            self.lastEnergyEmitAt = now
+            tapState.lastEmitAt = now
             DispatchQueue.main.async { [weak self] in
                 guard let self = self, self.isRunningPlay, self.energyMonitorDesired else { return }
                 self.onAudioEnergy?(normRms, normBass)
@@ -469,7 +518,6 @@ final class FengAudioEnginePlayer {
     private func removeEnergyTapIfNeeded() {
         guard energyTapInstalled else { return }
         energyTapInstalled = false
-        bassLpState = 0
         engine.mainMixerNode.removeTap(onBus: 0)
     }
 
@@ -567,10 +615,7 @@ final class FengAudioEnginePlayer {
         playerNodeB.stop()
         isRunningPlay = false
         guard audioFile != nil, let fmt = currentFormat else { return }
-        seekOffsetFrames = min(
-            max(0, AVAudioFramePosition(savedSec * sampleRate)),
-            max(0, totalFrames - 1)
-        )
+        seekOffsetFrames = safeFramePosition(savedSec, sampleRate: sampleRate, maxFrame: max(0, totalFrames - 1))
         engine.disconnectNodeOutput(activePlayer)
         engine.disconnectNodeOutput(activePitch)
         engine.connect(activePlayer, to: activePitch, format: fmt)
@@ -666,15 +711,12 @@ final class FengAudioEnginePlayer {
             self.currentFormat = fmt
             self.sampleRate = fmt.sampleRate
             self.totalFrames = file.length
-            self.currentRate = max(0.25, min(2.0, rate))
+            self.currentRate = rate.isFinite ? max(0.25, min(2.0, rate)) : 1.0
             self.timePitch.rate = self.currentRate
             self.timePitchB.rate = self.currentRate
             self.playerNode.volume = 1.0
             self.playerNodeB.volume = 1.0
-            self.seekOffsetFrames = min(
-                max(0, AVAudioFramePosition(resumeTime * fmt.sampleRate)),
-                max(0, file.length - 1)
-            )
+            self.seekOffsetFrames = safeFramePosition(resumeTime, sampleRate: fmt.sampleRate, maxFrame: max(0, file.length - 1))
             self.currentAudioSpec = buildAudioSpec(url: url, file: file, fmt: fmt)
 
             // Safely remove tap, pause & reconnect active deck into crossfadeMixer with file format
@@ -731,6 +773,35 @@ final class FengAudioEnginePlayer {
         }
     }
 
+    private func handleSegmentCompleted(expectedGen myGen: Int) {
+        guard scheduleGeneration == myGen, isRunningPlay else { return }
+        if isGaplessChained, let nextF = armedNextFile, !armedNextTrackId.isEmpty {
+            let transitionedId = armedNextTrackId
+            let nextLen = armedNextFrames
+            let nextURL = armedNextURL
+            let nextFmt = nextF.processingFormat
+            let prevTotal = totalFrames
+            let prevSeek = seekOffsetFrames
+            audioFile = nextF
+            currentFormat = nextFmt
+            sampleRate = nextFmt.sampleRate
+            totalFrames = nextLen
+            // Exact sample-accurate offset shift across arbitrary consecutive gapless chains (A -> B -> C -> ...)
+            seekOffsetFrames = prevSeek - prevTotal
+            if let nu = nextURL {
+                currentAudioSpec = buildAudioSpec(url: nu, file: nextF, fmt: nextFmt)
+            }
+            resetArmedNextMetadata()
+            onGaplessTransition?(transitionedId, duration)
+            return
+        }
+        isRunningPlay = false
+        seekOffsetFrames = totalFrames
+        timeTimer?.cancel()
+        timeTimer = nil
+        onEnded?()
+    }
+
     func armNextGapless(url: URL, trackId: String) {
         let wantChained = !(crossfadeEnabled && crossfadeSecs >= 0.5)
         if armedNextTrackId == trackId && armedNextURL == url && isGaplessChained == wantChained {
@@ -762,12 +833,7 @@ final class FengAudioEnginePlayer {
             let myGen = scheduleGeneration
             activePlayer.scheduleFile(nextFile, at: nil, completionCallbackType: .dataPlayedBack) { [weak self] _ in
                 DispatchQueue.main.async {
-                    guard let self = self, self.scheduleGeneration == myGen, self.isRunningPlay else { return }
-                    self.isRunningPlay = false
-                    self.seekOffsetFrames = self.totalFrames
-                    self.timeTimer?.cancel()
-                    self.timeTimer = nil
-                    self.onEnded?()
+                    self?.handleSegmentCompleted(expectedGen: myGen)
                 }
             }
         } catch {}
@@ -795,6 +861,15 @@ final class FengAudioEnginePlayer {
         inPitch.rate = currentRate
         inPlayer.volume = 0.0
 
+        guard ensureEngineRunning() else {
+            inPlayer.stop()
+            inPlayer.volume = 1.0
+            outPlayer.volume = 1.0
+            isCrossfading = false
+            onEngineStartFailed?()
+            return
+        }
+
         scheduleGeneration += 1
         let myGen = scheduleGeneration
         inPlayer.scheduleSegment(
@@ -805,28 +880,7 @@ final class FengAudioEnginePlayer {
             completionCallbackType: .dataPlayedBack
         ) { [weak self] _ in
             DispatchQueue.main.async {
-                guard let self = self, self.scheduleGeneration == myGen, self.isRunningPlay else { return }
-                if self.isGaplessChained, let nextF = self.armedNextFile, !self.armedNextTrackId.isEmpty {
-                    let transitionedId = self.armedNextTrackId
-                    let nextFCount = self.armedNextFrames
-                    let prevTotal = self.totalFrames
-                    let prevSeek = self.seekOffsetFrames
-                    self.audioFile = nextF
-                    self.totalFrames = nextFCount
-                    self.seekOffsetFrames = -(prevTotal - prevSeek)
-                    if let nodeTime = self.activePlayer.lastRenderTime,
-                       let pt = self.activePlayer.playerTime(forNodeTime: nodeTime) {
-                        self.seekOffsetFrames = -pt.sampleTime
-                    }
-                    self.resetArmedNextMetadata()
-                    self.onGaplessTransition?(transitionedId, self.duration)
-                    return
-                }
-                self.isRunningPlay = false
-                self.seekOffsetFrames = self.totalFrames
-                self.timeTimer?.cancel()
-                self.timeTimer = nil
-                self.onEnded?()
+                self?.handleSegmentCompleted(expectedGen: myGen)
             }
         }
 
@@ -839,22 +893,12 @@ final class FengAudioEnginePlayer {
         if let nu = nextURL {
             currentAudioSpec = buildAudioSpec(url: nu, file: nextFile, fmt: nextFmt)
         }
-        guard ensureEngineRunning() else {
-            isCrossfading = false
-            isRunningPlay = false
-            timeTimer?.cancel()
-            timeTimer = nil
-            outPlayer.stop()
-            outPlayer.volume = 1.0
-            inPlayer.volume = 1.0
-            onEngineStartFailed?()
-            return
-        }
         inPlayer.play()
         isRunningPlay = true
         onGaplessTransition?(nextTid, duration)
 
-        let steps = max(4, Int(round(max(0.35, fadeDuration) / 0.02)))
+        let safeFadeDur = fadeDuration.isFinite ? max(0.35, min(10.0, fadeDuration)) : 0.5
+        let steps = safeRoundedInt(safeFadeDur / 0.02, fallback: 25, min: 4, max: 500)
         var stepIdx = 0
         crossfadeTimer?.invalidate()
         let timer = Timer(timeInterval: 0.02, repeats: true) { [weak self] t in
@@ -896,29 +940,7 @@ final class FengAudioEnginePlayer {
             completionCallbackType: .dataPlayedBack
         ) { [weak self] _ in
             DispatchQueue.main.async {
-                guard let self = self, self.scheduleGeneration == myGen, self.isRunningPlay else { return }
-                if self.isGaplessChained, let nextF = self.armedNextFile, !self.armedNextTrackId.isEmpty {
-                    let transitionedId = self.armedNextTrackId
-                    let nextLen = self.armedNextFrames
-                    let prevTotal = self.totalFrames
-                    let prevSeek = self.seekOffsetFrames
-                    self.audioFile = nextF
-                    self.totalFrames = nextLen
-                    // Shift seekOffsetFrames negatively by frames already played so currentTime resets cleanly to 0
-                    self.seekOffsetFrames = -(prevTotal - prevSeek)
-                    if let nodeTime = self.activePlayer.lastRenderTime,
-                       let pt = self.activePlayer.playerTime(forNodeTime: nodeTime) {
-                        self.seekOffsetFrames = -pt.sampleTime
-                    }
-                    self.resetArmedNextMetadata()
-                    self.onGaplessTransition?(transitionedId, self.duration)
-                    return
-                }
-                self.isRunningPlay = false
-                self.seekOffsetFrames = self.totalFrames
-                self.timeTimer?.cancel()
-                self.timeTimer = nil
-                self.onEnded?()
+                self?.handleSegmentCompleted(expectedGen: myGen)
             }
         }
         if autoPlay {
@@ -961,7 +983,7 @@ final class FengAudioEnginePlayer {
         cancelCrossfade()
         removeEnergyTapIfNeeded()
         let curSec = currentTime
-        seekOffsetFrames = min(max(0, AVAudioFramePosition(curSec * sampleRate)), max(0, totalFrames - 1))
+        seekOffsetFrames = safeFramePosition(curSec, sampleRate: sampleRate, maxFrame: max(0, totalFrames - 1))
         isRunningPlay = false
         scheduleGeneration += 1
         timeTimer?.cancel()
@@ -982,16 +1004,17 @@ final class FengAudioEnginePlayer {
     }
 
     func seek(to seconds: Double) {
-        guard audioFile != nil, sampleRate > 0 else { return }
+        guard audioFile != nil, sampleRate > 0, seconds.isFinite else { return }
         cancelCrossfade()
-        let clamped = max(0, min(duration > 0 ? duration - 0.05 : seconds, seconds))
+        let maxSeek = duration > 0.05 ? duration - 0.05 : max(0.0, duration)
+        let clamped = max(0.0, duration > 0 ? min(maxSeek, seconds) : seconds)
         let wasPlaying = isPlaying
-        seekOffsetFrames = AVAudioFramePosition(clamped * sampleRate)
+        seekOffsetFrames = safeFramePosition(clamped, sampleRate: sampleRate, maxFrame: max(0, totalFrames - 1))
         scheduleFromOffset(autoPlay: wasPlaying)
     }
 
     func setRate(_ rate: Float) {
-        currentRate = max(0.25, min(2.0, rate))
+        currentRate = rate.isFinite ? max(0.25, min(2.0, rate)) : 1.0
         timePitch.rate = currentRate
         timePitchB.rate = currentRate
     }
@@ -1000,20 +1023,24 @@ final class FengAudioEnginePlayer {
         setupEngineIfNeeded()
         eqNode.bypass = !eqEnabled
         for i in 0..<min(5, eqGains.count) {
-            eqNode.bands[i].gain = eqEnabled ? max(-12.0, min(12.0, eqGains[i])) : 0.0
+            let g = eqGains[i].isFinite ? eqGains[i] : 0.0
+            eqNode.bands[i].gain = eqEnabled ? max(-12.0, min(12.0, g)) : 0.0
         }
         applySpatialReverb(reverbPreset)
         crossfadeEnabled = fadeEnabled
-        crossfadeSecs = max(0.0, min(8.0, fadeSecs))
-        let newVol = max(0.0, min(2.0, loudnessGain * fadeFactor))
+        crossfadeSecs = fadeSecs.isFinite ? max(0.0, min(8.0, fadeSecs)) : 0.0
+        let safeLoud = loudnessGain.isFinite ? max(0.0, min(2.0, loudnessGain)) : 1.0
+        let safeFade = fadeFactor.isFinite ? max(0.0, min(1.0, fadeFactor)) : 1.0
+        let newVol = max(0.0, min(2.0, safeLoud * safeFade))
         targetVolume = newVol
         rampTimer?.invalidate()
         rampTimer = nil
-        if rampSec <= 0.04 {
+        let safeRamp = rampSec.isFinite ? max(0.0, min(10.0, rampSec)) : 0.0
+        if safeRamp <= 0.04 {
             engine.mainMixerNode.outputVolume = newVol
         } else {
             let startVol = engine.mainMixerNode.outputVolume
-            let steps = max(2, Int(rampSec / 0.02))
+            let steps = safeRoundedInt(safeRamp / 0.02, fallback: 2, min: 2, max: 500)
             var stepIdx = 0
             let timer = Timer(timeInterval: 0.02, repeats: true) { [weak self] t in
                 guard let self = self else { t.invalidate(); return }
@@ -1234,6 +1261,8 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
     private var animatedTask1x1: URLSessionDownloadTask?
     private var widgetDarwinRegistered = false
     private var widgetReloadWorkItem: DispatchWorkItem?
+    private let widgetCoverQueue = DispatchQueue(label: "com.feng.widget.cover", qos: .utility)
+    private var pendingExportTempDir: URL?
     private var pendingOpenNowPlaying = false
 
     // Native iOS UITabBar Liquid Glass Dock + Collapsed Circle Pill
@@ -1278,6 +1307,12 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
             self,
             selector: #selector(handleRouteChange(_:)),
             name: AVAudioSession.routeChangeNotification,
+            object: nil
+        )
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(handleMediaServicesWereReset(_:)),
+            name: AVAudioSession.mediaServicesWereResetNotification,
             object: nil
         )
         NotificationCenter.default.addObserver(
@@ -1426,9 +1461,29 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
                 let previous = self.interruptedTrackId
                 self.interruptedTrackId = nil
                 guard let trackId = previous, trackId == self.currentTrackId,
-                      !self.didSendError, options.contains(.shouldResume) else { return }
+                      !self.didSendError, options.contains(.shouldResume) else {
+                    self.scheduleIdleIslandReleaseIfPaused()
+                    return
+                }
                 self.setPlaybackRequested(true)
             @unknown default: break
+            }
+        }
+    }
+
+    @objc private func handleMediaServicesWereReset(_ notification: Notification) {
+        DispatchQueue.main.async {
+            self.interruptedTrackId = nil
+            self.configureLongFormAudioSession(activate: false)
+            if self.useEnginePlayer {
+                self.enginePlayer.stop()
+            } else {
+                self.player?.pause()
+            }
+            if self.playbackRequested {
+                self.playbackRequested = false
+                self.updateNowPlayingInfo(forceWidgetReload: true)
+                self.sendEvent("pause", extra: [:])
             }
         }
     }
@@ -1681,7 +1736,8 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
 
     @objc private func handleCollapsedPillTap() {
         setDockVisibility(hidden: false, collapsed: false)
-        webView?.evaluateJavaScript("window.__fengSwitchTab && window.__fengSwitchTab('\(activeTabId)')", completionHandler: nil)
+        let safeTab = tabIds.contains(activeTabId) ? activeTabId : (tabIds.first ?? "library")
+        webView?.evaluateJavaScript("window.__fengSwitchTab && window.__fengSwitchTab(\(jsStringLiteral(safeTab)))", completionHandler: nil)
     }
 
     func tabBar(_ tabBar: UITabBar, didSelect item: UITabBarItem) {
@@ -1691,7 +1747,7 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
         activeTabId = tabId
         updateCollapsedPillIcon()
         setDockVisibility(hidden: isTabBarHidden, collapsed: false)
-        webView?.evaluateJavaScript("window.__fengSwitchTab && window.__fengSwitchTab('\(tabId)')", completionHandler: nil)
+        webView?.evaluateJavaScript("window.__fengSwitchTab && window.__fengSwitchTab(\(jsStringLiteral(tabId)))", completionHandler: nil)
     }
 
     private func updateCollapsedPillIcon() {
@@ -1704,6 +1760,7 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
     }
 
     private func selectNativeTab(_ tabId: String) {
+        guard tabIds.contains(tabId) else { return }
         activeTabId = tabId
         updateCollapsedPillIcon()
         if let idx = tabIds.firstIndex(of: tabId), idx < tabItems.count {
@@ -1777,7 +1834,8 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
                       let jsonStr = String(data: data, encoding: .utf8) {
                 argJS = jsonStr
             }
-            let script = "if (typeof window['\(fnName)'] === 'function') { window['\(fnName)'](\(argJS)); }"
+            let fnLit = jsStringLiteral(fnName)
+            let script = "if (typeof window[\(fnLit)] === 'function') { window[\(fnLit)](\(argJS)); }"
             wv.evaluateJavaScript(script) { _, err in
                 if err != nil && retryCount < 2 {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
@@ -1813,11 +1871,18 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
                 dispatchJSONToWeb("__fengSecretResult", payload: ["reqId": reqId, "ok": false, "value": ""])
                 return
             }
-            SecItemDelete(baseQuery as CFDictionary)
-            var addQuery = baseQuery
-            addQuery[kSecValueData as String] = data
-            addQuery[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-            let status = SecItemAdd(addQuery as CFDictionary, nil)
+            // Atomic update-first avoids losing the existing secret if Keychain write fails
+            let updateAttrs: [String: Any] = [
+                kSecValueData as String: data,
+                kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+            ]
+            var status = SecItemUpdate(baseQuery as CFDictionary, updateAttrs as CFDictionary)
+            if status == errSecItemNotFound {
+                var addQuery = baseQuery
+                addQuery[kSecValueData as String] = data
+                addQuery[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+                status = SecItemAdd(addQuery as CFDictionary, nil)
+            }
             dispatchJSONToWeb("__fengSecretResult", payload: ["reqId": reqId, "ok": status == errSecSuccess, "value": ""])
         } else if action == "get" {
             var getQuery = baseQuery
@@ -1839,18 +1904,38 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
         }
     }
 
+    private func cleanupPendingExportTempDir() {
+        if let dir = pendingExportTempDir {
+            pendingExportTempDir = nil
+            try? FileManager.default.removeItem(at: dir)
+        }
+    }
+
     private func exportDocument(filename: String, content: String) {
         DispatchQueue.main.async {
-            let safeName = (filename as NSString).lastPathComponent
-            let fileName = safeName.isEmpty ? "FENG-MUSIC-backup.json" : safeName
-            let tmpURL = FileManager.default.temporaryDirectory.appendingPathComponent(fileName)
-            do {
-                try content.write(to: tmpURL, atomically: true, encoding: .utf8)
-            } catch {
+            if let existing = self.activeFolderPicker, existing.presentingViewController == nil {
+                self.activeFolderPicker = nil
+            }
+            guard self.activeFolderPicker == nil else {
                 self.dispatchJSONToWeb("__fengExportResult", payload: "error")
                 return
             }
+            self.cleanupPendingExportTempDir()
+            let safeName = (filename as NSString).lastPathComponent
+            let fileName = safeName.isEmpty ? "FENG-MUSIC-backup.json" : safeName
+            let tmpDir = FileManager.default.temporaryDirectory.appendingPathComponent("feng-export-\(UUID().uuidString)", isDirectory: true)
+            let tmpURL = tmpDir.appendingPathComponent(fileName)
+            do {
+                try FileManager.default.createDirectory(at: tmpDir, withIntermediateDirectories: true)
+                try content.write(to: tmpURL, atomically: true, encoding: .utf8)
+            } catch {
+                try? FileManager.default.removeItem(at: tmpDir)
+                self.dispatchJSONToWeb("__fengExportResult", payload: "error")
+                return
+            }
+            self.pendingExportTempDir = tmpDir
             guard let presenter = self.topMostViewController() else {
+                self.cleanupPendingExportTempDir()
                 self.dispatchJSONToWeb("__fengExportResult", payload: "error")
                 return
             }
@@ -1858,11 +1943,14 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
                 let picker = UIDocumentPickerViewController(forExporting: [tmpURL], asCopy: true)
                 picker.delegate = self
                 self.isExportingDocument = true
+                self.isPickingAudioFiles = false
+                self.activeFolderPicker = picker
                 presenter.present(picker, animated: true, completion: nil)
             } else {
                 let share = UIActivityViewController(activityItems: [tmpURL], applicationActivities: nil)
                 share.popoverPresentationController?.sourceView = presenter.view
                 share.completionWithItemsHandler = { [weak self] _, completed, _, error in
+                    self?.cleanupPendingExportTempDir()
                     if error != nil {
                         self?.dispatchJSONToWeb("__fengExportResult", payload: "error")
                     } else {
@@ -1956,6 +2044,7 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
         self.activeFolderPicker = nil
         if isExportingDocument {
             isExportingDocument = false
+            cleanupPendingExportTempDir()
             reportExportResult(false)
             return
         }
@@ -1973,6 +2062,7 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
         }
         if isExportingDocument {
             isExportingDocument = false
+            cleanupPendingExportTempDir()
             reportExportResult(true)
             return
         }
@@ -1989,12 +2079,15 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
 
         let granted = pickedURL.startAccessingSecurityScopedResource()
         let canonicalKey = pickedURL.standardizedFileURL.path
-        scopedURLsLock.lock()
-        if let old = activeScopedURLs[canonicalKey], old != pickedURL {
-            old.stopAccessingSecurityScopedResource()
+        if granted {
+            scopedURLsLock.lock()
+            let prev = activeScopedURLs.removeValue(forKey: canonicalKey)
+            activeScopedURLs[canonicalKey] = pickedURL
+            scopedURLsLock.unlock()
+            if let old = prev {
+                old.stopAccessingSecurityScopedResource()
+            }
         }
-        activeScopedURLs[canonicalKey] = pickedURL
-        scopedURLsLock.unlock()
 
         if let bookmarkData = try? pickedURL.bookmarkData(
             options: .minimalBookmark,
@@ -2076,7 +2169,7 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
         guard let dict = UserDefaults.standard.dictionary(forKey: bookmarkDefaultsKey) as? [String: Data],
               !dict.isEmpty else { return }
         var updatedDict = dict
-        var didRefreshStale = false
+        var didModifyDict = false
 
         for (key, bmData) in dict {
             scopedURLsLock.lock()
@@ -2093,20 +2186,35 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
                 let canonicalPath = resolvedURL.standardizedFileURL.path
                 scopedURLsLock.lock()
                 let canonExists = activeScopedURLs[canonicalPath] != nil
-                if !canonExists {
-                    _ = resolvedURL.startAccessingSecurityScopedResource()
-                    activeScopedURLs[canonicalPath] = resolvedURL
-                }
                 scopedURLsLock.unlock()
-                if canonExists { continue }
-                if isStale,
-                   let freshData = try? resolvedURL.bookmarkData(options: .minimalBookmark, includingResourceValuesForKeys: nil, relativeTo: nil) {
+                if !canonExists {
+                    if resolvedURL.startAccessingSecurityScopedResource() {
+                        scopedURLsLock.lock()
+                        if activeScopedURLs[canonicalPath] == nil {
+                            activeScopedURLs[canonicalPath] = resolvedURL
+                        } else {
+                            resolvedURL.stopAccessingSecurityScopedResource()
+                        }
+                        scopedURLsLock.unlock()
+                    }
+                }
+                if canonicalPath != key {
+                    // Folder was renamed in Files app: migrate key so removal and subsequent resumes stay aligned
+                    updatedDict.removeValue(forKey: key)
+                    if let freshData = try? resolvedURL.bookmarkData(options: .minimalBookmark, includingResourceValuesForKeys: nil, relativeTo: nil) {
+                        updatedDict[canonicalPath] = freshData
+                    } else {
+                        updatedDict[canonicalPath] = bmData
+                    }
+                    didModifyDict = true
+                } else if isStale,
+                          let freshData = try? resolvedURL.bookmarkData(options: .minimalBookmark, includingResourceValuesForKeys: nil, relativeTo: nil) {
                     updatedDict[key] = freshData
-                    didRefreshStale = true
+                    didModifyDict = true
                 }
             }
         }
-        if didRefreshStale {
+        if didModifyDict {
             UserDefaults.standard.set(updatedDict, forKey: bookmarkDefaultsKey)
         }
     }
@@ -2179,7 +2287,10 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
                     width: max(1, round(img.size.width * scale)),
                     height: max(1, round(img.size.height * scale))
                 )
-                let renderer = UIGraphicsImageRenderer(size: targetSize)
+                let format = UIGraphicsImageRendererFormat()
+                format.scale = 1.0
+                format.opaque = true
+                let renderer = UIGraphicsImageRenderer(size: targetSize, format: format)
                 let resized = renderer.image { _ in
                     img.draw(in: CGRect(origin: .zero, size: targetSize))
                 }
@@ -2215,36 +2326,43 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
         if url.pathExtension.lowercased() == "flac",
            let fh = try? FileHandle(forReadingFrom: url) {
             defer { try? fh.close() }
-            let head = fh.readData(ofLength: 512 * 1024)
+            let head: Data
+            if #available(iOS 13.4, *) {
+                head = (try? fh.read(upToCount: 512 * 1024)) ?? Data()
+            } else {
+                head = fh.readData(ofLength: 512 * 1024)
+            }
             if head.count > 16,
                head[0] == 0x66, head[1] == 0x4C, head[2] == 0x61, head[3] == 0x43 {
                 var pos = 4
-                while pos + 4 <= head.count {
+                while pos <= head.count - 4 {
                     let hdr = head[pos]
                     let isLast = (hdr & 0x80) != 0
                     let bType = hdr & 0x7F
                     let bLen = (Int(head[pos + 1]) << 16) | (Int(head[pos + 2]) << 8) | Int(head[pos + 3])
                     pos += 4
-                    if pos + bLen > head.count { break }
+                    if bLen < 0 || bLen > head.count - pos { break }
                     if bType == 4 && bLen >= 8 {
                         let vLen = Int(head[pos]) | (Int(head[pos + 1]) << 8) | (Int(head[pos + 2]) << 16) | (Int(head[pos + 3]) << 24)
-                        var cPos = pos + 4 + vLen
-                        if cPos + 4 <= pos + bLen {
-                            let count = Int(head[cPos]) | (Int(head[cPos + 1]) << 8) | (Int(head[cPos + 2]) << 16) | (Int(head[cPos + 3]) << 24)
-                            cPos += 4
-                            for _ in 0..<min(count, 200) {
-                                if cPos + 4 > pos + bLen { break }
-                                let eLen = Int(head[cPos]) | (Int(head[cPos + 1]) << 8) | (Int(head[cPos + 2]) << 16) | (Int(head[cPos + 3]) << 24)
+                        if vLen >= 0 && vLen <= bLen - 4 {
+                            var cPos = pos + 4 + vLen
+                            if cPos <= pos + bLen - 4 {
+                                let count = Int(head[cPos]) | (Int(head[cPos + 1]) << 8) | (Int(head[cPos + 2]) << 16) | (Int(head[cPos + 3]) << 24)
                                 cPos += 4
-                                if eLen < 0 || cPos + eLen > pos + bLen { break }
-                                let slice = head[cPos..<(cPos + eLen)]
-                                cPos += eLen
-                                if let entry = String(data: slice, encoding: .utf8),
-                                   let eq = entry.firstIndex(of: "=") {
-                                    let k = String(entry[..<eq]).uppercased()
-                                    if k == "LYRICS" || k == "UNSYNCEDLYRICS" || k == "SYNCEDLYRICS" || k == "LRC" {
-                                        let v = String(entry[entry.index(after: eq)...]).trimmingCharacters(in: .whitespacesAndNewlines)
-                                        if !v.isEmpty { return v }
+                                for _ in 0..<min(max(0, count), 200) {
+                                    if cPos > pos + bLen - 4 { break }
+                                    let eLen = Int(head[cPos]) | (Int(head[cPos + 1]) << 8) | (Int(head[cPos + 2]) << 16) | (Int(head[cPos + 3]) << 24)
+                                    cPos += 4
+                                    if eLen < 0 || eLen > (pos + bLen) - cPos { break }
+                                    let slice = head[cPos..<(cPos + eLen)]
+                                    cPos += eLen
+                                    if let entry = String(data: slice, encoding: .utf8),
+                                       let eq = entry.firstIndex(of: "=") {
+                                        let k = String(entry[..<eq]).uppercased()
+                                        if k == "LYRICS" || k == "UNSYNCEDLYRICS" || k == "SYNCEDLYRICS" || k == "LRC" {
+                                            let v = String(entry[entry.index(after: eq)...]).trimmingCharacters(in: .whitespacesAndNewlines)
+                                            if !v.isEmpty { return v }
+                                        }
                                     }
                                 }
                             }
@@ -2263,21 +2381,23 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
         DispatchQueue.global(qos: .utility).async {
             var batch: [[String: String]] = []
             for item in items {
-                let asset = AVURLAsset(url: item.url)
-                let meta = self.extractTextMetadata(from: asset)
-                let cover = self.extractArtworkDataURL(from: asset)
-                let embeddedLrc = self.extractEmbeddedLyrics(from: asset, url: item.url)
-                if !meta.title.isEmpty || !meta.artist.isEmpty || !meta.album.isEmpty || !meta.year.isEmpty || !cover.isEmpty || !embeddedLrc.isEmpty {
-                    batch.append([
-                        "relKey": item.relKey,
-                        "uri": item.uri,
-                        "title": meta.title,
-                        "artist": meta.artist,
-                        "album": meta.album,
-                        "year": meta.year,
-                        "cover": cover,
-                        "lrc": embeddedLrc
-                    ])
+                autoreleasepool {
+                    let asset = AVURLAsset(url: item.url)
+                    let meta = self.extractTextMetadata(from: asset)
+                    let cover = self.extractArtworkDataURL(from: asset)
+                    let embeddedLrc = self.extractEmbeddedLyrics(from: asset, url: item.url)
+                    if !meta.title.isEmpty || !meta.artist.isEmpty || !meta.album.isEmpty || !meta.year.isEmpty || !cover.isEmpty || !embeddedLrc.isEmpty {
+                        batch.append([
+                            "relKey": item.relKey,
+                            "uri": item.uri,
+                            "title": meta.title,
+                            "artist": meta.artist,
+                            "album": meta.album,
+                            "year": meta.year,
+                            "cover": cover,
+                            "lrc": embeddedLrc
+                        ])
+                    }
                 }
                 if batch.count >= 6 {
                     let chunk = batch
@@ -2451,8 +2571,9 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
            let s = String(data: data, encoding: .utf8) {
             jsonStr = s
         }
+        let typeLit = jsStringLiteral(type)
         DispatchQueue.main.async {
-            self.webView?.evaluateJavaScript("window.__fengNativeAudioEvent && window.__fengNativeAudioEvent('\(type)', \(jsonStr))", completionHandler: nil)
+            self.webView?.evaluateJavaScript("window.__fengNativeAudioEvent && window.__fengNativeAudioEvent(\(typeLit), \(jsonStr))", completionHandler: nil)
         }
     }
 
@@ -2603,38 +2724,50 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
         }
     }
 
-    private func writeWidgetCoverImage(_ img: UIImage?, prefix: String, defaultsKey: String, fallbackName: String, defaults: UserDefaults, groupID: String) {
-        guard let containerURL = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: groupID) else { return }
-        let prevFile = defaults.string(forKey: defaultsKey)
-        if let img = img {
-            let maxDim: CGFloat = 300
-            let maxSide = max(img.size.width, img.size.height)
-            let scale = maxSide > maxDim ? (maxDim / maxSide) : 1.0
-            let targetSize = CGSize(
-                width: max(1, round(img.size.width * scale)),
-                height: max(1, round(img.size.height * scale))
-            )
-            let renderer = UIGraphicsImageRenderer(size: targetSize)
-            let resized = renderer.image { _ in
-                img.draw(in: CGRect(origin: .zero, size: targetSize))
-            }
-            if let data = resized.jpegData(compressionQuality: 0.78) {
-                let newName = "\(prefix)_\(Int(Date().timeIntervalSince1970 * 1000)).jpg"
-                let newURL = containerURL.appendingPathComponent(newName)
-                if (try? data.write(to: newURL, options: .atomic)) != nil {
-                    defaults.set(newName, forKey: defaultsKey)
-                    if let old = prevFile, old != newName {
-                        try? FileManager.default.removeItem(at: containerURL.appendingPathComponent(old))
-                    }
-                    try? data.write(to: containerURL.appendingPathComponent(fallbackName), options: .atomic)
+    private func writeWidgetCoverImage(_ img: UIImage?, prefix: String, defaultsKey: String, fallbackName: String, defaults: UserDefaults, groupID: String, completion: (() -> Void)? = nil) {
+        guard let containerURL = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: groupID) else {
+            completion?()
+            return
+        }
+        widgetCoverQueue.async {
+            let prevFile = defaults.string(forKey: defaultsKey)
+            if let img = img {
+                let maxDim: CGFloat = 240
+                let maxSide = max(img.size.width, img.size.height)
+                let scale = maxSide > maxDim ? (maxDim / maxSide) : 1.0
+                let targetSize = CGSize(
+                    width: max(1, round(img.size.width * scale)),
+                    height: max(1, round(img.size.height * scale))
+                )
+                let format = UIGraphicsImageRendererFormat()
+                format.scale = 1.0
+                format.opaque = true
+                let renderer = UIGraphicsImageRenderer(size: targetSize, format: format)
+                let resized = renderer.image { _ in
+                    img.draw(in: CGRect(origin: .zero, size: targetSize))
                 }
+                if let data = resized.jpegData(compressionQuality: 0.78) {
+                    let newName = "\(prefix)_\(Int(Date().timeIntervalSince1970 * 1000)).jpg"
+                    let newURL = containerURL.appendingPathComponent(newName)
+                    if (try? data.write(to: newURL, options: .atomic)) != nil {
+                        defaults.set(newName, forKey: defaultsKey)
+                        if let old = prevFile, old != newName {
+                            try? FileManager.default.removeItem(at: containerURL.appendingPathComponent(old))
+                        }
+                        try? data.write(to: containerURL.appendingPathComponent(fallbackName), options: .atomic)
+                    }
+                }
+            } else {
+                defaults.removeObject(forKey: defaultsKey)
+                if let old = prevFile {
+                    try? FileManager.default.removeItem(at: containerURL.appendingPathComponent(old))
+                }
+                try? FileManager.default.removeItem(at: containerURL.appendingPathComponent(fallbackName))
             }
-        } else {
-            defaults.removeObject(forKey: defaultsKey)
-            if let old = prevFile {
-                try? FileManager.default.removeItem(at: containerURL.appendingPathComponent(old))
+            defaults.synchronize()
+            if let completion = completion {
+                DispatchQueue.main.async(execute: completion)
             }
-            try? FileManager.default.removeItem(at: containerURL.appendingPathComponent(fallbackName))
         }
     }
 
@@ -2657,9 +2790,9 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
                 let nextArtist = (next["artist"] as? String) ?? ""
                 let nextAlbum = (next["album"] as? String) ?? ""
                 let nextQuality = (next["qualityBadge"] as? String) ?? "LOSSLESS"
-                let nextDur = max(0.0, (next["duration"] as? Double) ?? 0.0)
+                let nextDur = finiteDouble(next["duration"], fallback: 0.0, min: 0.0, max: 86400.0)
                 let boundForId = forTid.isEmpty ? currentTrackId : forTid
-                let nextSig = "\(boundForId)|\(nextTid)|\(nextTitle)|\(Int(nextDur.rounded()))"
+                let nextSig = "\(boundForId)|\(nextTid)|\(nextTitle)|\(safeRoundedInt(nextDur))"
                 defaults.set(boundForId, forKey: "widget_next_forTrackId")
                 defaults.set(nextTid, forKey: "widget_next_trackId")
                 defaults.set(nextTitle, forKey: "widget_next_title")
@@ -2669,12 +2802,12 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
                 defaults.set(nextDur, forKey: "widget_next_duration")
                 if nextSig != lastWidgetNextSig {
                     let nextCoverImg = decodeCoverUIImage(from: (next["cover"] as? String) ?? "")
-                    writeWidgetCoverImage(nextCoverImg, prefix: "widget_next_cover", defaultsKey: "widget_next_cover_file", fallbackName: "widget_next_cover.jpg", defaults: defaults, groupID: groupID)
                     lastWidgetNextSig = nextSig
-                    defaults.synchronize()
-                    let isPlayingNow = useEnginePlayer ? enginePlayer.isPlaying : ((player?.rate ?? 0) > 0)
-                    if reloadTimelineIfPlaying && isPlayingNow && currentDuration > 1.0 {
-                        triggerTargetedWidgetReloadNow(isTrackChange: false)
+                    let shouldReload = reloadTimelineIfPlaying && (useEnginePlayer ? enginePlayer.isPlaying : ((player?.rate ?? 0) > 0)) && currentDuration > 1.0
+                    writeWidgetCoverImage(nextCoverImg, prefix: "widget_next_cover", defaultsKey: "widget_next_cover_file", fallbackName: "widget_next_cover.jpg", defaults: defaults, groupID: groupID) { [weak self] in
+                        if shouldReload {
+                            self?.triggerTargetedWidgetReloadNow(isTrackChange: false)
+                        }
                     }
                 } else {
                     defaults.synchronize()
@@ -2743,17 +2876,26 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
             defaults.removeObject(forKey: "widget_expectedEndAt")
         }
 
-        if saveCover {
-            writeWidgetCoverImage(currentCoverImage, prefix: "widget_cover", defaultsKey: "widget_cover_file", fallbackName: "widget_cover.jpg", defaults: defaults, groupID: groupID)
-            syncWidgetNextUpToAppGroup(reloadTimelineIfPlaying: false)
-        }
-        defaults.synchronize()
-        let reloadSig = "\(currentTrackId)|\(rateVal)|\(currentTitle)|\(Int(currentDuration.rounded()))|\(isPlaying ? 1 : 0)|\(Int(safeElapsed / 5.0))"
+        let safeDuration = currentDuration.isFinite && currentDuration >= 0 ? currentDuration : 0.0
+        let reloadSig = "\(currentTrackId)|\(rateVal)|\(currentTitle)|\(safeRoundedInt(safeDuration))|\(isPlaying ? 1 : 0)|\(safeRoundedInt(safeElapsed / 5.0))"
         let nowReload = Date().timeIntervalSince1970
-        if saveCover || forceReload || reloadSig != lastWidgetReloadSig || (nowReload - lastWidgetReloadAt) >= 4.0 {
+        let shouldReload = saveCover || forceReload || reloadSig != lastWidgetReloadSig || (nowReload - lastWidgetReloadAt) >= 4.0
+        if shouldReload {
             lastWidgetReloadSig = reloadSig
             lastWidgetReloadAt = nowReload
-            triggerTargetedWidgetReloadNow(isTrackChange: saveCover)
+        }
+        if saveCover {
+            syncWidgetNextUpToAppGroup(reloadTimelineIfPlaying: false)
+            writeWidgetCoverImage(currentCoverImage, prefix: "widget_cover", defaultsKey: "widget_cover_file", fallbackName: "widget_cover.jpg", defaults: defaults, groupID: groupID) { [weak self] in
+                if shouldReload {
+                    self?.triggerTargetedWidgetReloadNow(isTrackChange: true)
+                }
+            }
+        } else {
+            defaults.synchronize()
+            if shouldReload {
+                triggerTargetedWidgetReloadNow(isTrackChange: false)
+            }
         }
     }
 
@@ -2958,9 +3100,9 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
         if let gp = body["gaplessEnabled"] as? Bool {
             gaplessEnabled = gp
         }
-        currentRate = max(0.25, min(2.0, Float((body["rate"] as? Double) ?? 1.0)))
-        pendingResumeTime = isAutoAdvance ? 0 : ((body["resumeTime"] as? Double) ?? 0)
-        currentDuration = (body["duration"] as? Double) ?? 0
+        currentRate = Float(finiteDouble(body["rate"], fallback: 1.0, min: 0.25, max: 2.0))
+        pendingResumeTime = isAutoAdvance ? 0 : finiteDouble(body["resumeTime"], fallback: 0.0, min: 0.0, max: 86400.0)
+        currentDuration = finiteDouble(body["duration"], fallback: 0.0, min: 0.0, max: 86400.0)
         didSendMeta = false
         didSendError = false
         currentArtwork = decodeArtwork(from: (body["cover"] as? String) ?? "")
@@ -2970,12 +3112,15 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
 
         if let eqOn = body["eqEnabled"] as? Bool { fxEqEnabled = eqOn }
         if let gains = body["eqGains"] as? [NSNumber], gains.count == 5 {
-            fxEqGains = gains.map { $0.floatValue }
+            fxEqGains = gains.map {
+                let v = $0.floatValue
+                return v.isFinite ? max(-12.0, min(12.0, v)) : 0.0
+            }
         }
         if let rev = body["reverbPreset"] as? String { fxReverbPreset = rev }
         if let fOn = body["fadeEnabled"] as? Bool { fxFadeEnabled = fOn }
-        if let fSec = body["fadeSecs"] as? Double { fxFadeSecs = max(0.0, min(8.0, fSec)) }
-        if let lg = body["loudnessGain"] as? Double { fxLoudnessGain = Float(lg) }
+        if body["fadeSecs"] != nil { fxFadeSecs = finiteDouble(body["fadeSecs"], fallback: fxFadeSecs, min: 0.0, max: 8.0) }
+        if body["loudnessGain"] != nil { fxLoudnessGain = Float(finiteDouble(body["loudnessGain"], fallback: Double(fxLoudnessGain), min: 0.25, max: 2.0)) }
         currentLyricLine = ""
         nativeLyrics = []
         activeNativeLyricIdx = -1
@@ -3026,6 +3171,9 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
                 if let qb = next["qualityBadge"] as? String, !qb.isEmpty { self.currentQualityBadge = qb }
                 self.currentArtwork = self.decodeArtwork(from: (next["cover"] as? String) ?? "")
                 self.currentDuration = nextDur
+                if nextTid != self.currentAnimatedTrackId {
+                    self.clearAnimatedArtworkState()
+                }
                 let forTid = (next["forTrackId"] as? String) ?? ""
                 if forTid != nextTid { self.nextUpPayload = nil }
                 if let rawLyrics = next["lyrics"] as? [[String: Any]], !rawLyrics.isEmpty {
@@ -3034,6 +3182,11 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
                     self.nativeLyrics = []
                     self.currentLyricLine = ""
                     self.syncPiPLyrics()
+                }
+                if !self.enginePlayer.currentAudioSpec.isEmpty {
+                    var sp = self.enginePlayer.currentAudioSpec
+                    sp["trackId"] = nextTid
+                    self.sendEvent("audiospec", extra: sp)
                 }
                 self.updateNowPlayingInfo(saveCoverToWidget: true, forceWidgetReload: true)
                 self.sendEvent("autoAdvanced", extra: ["trackId": nextTid, "duration": nextDur, "gapless": true])
@@ -3257,9 +3410,9 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
     }
 
     private func pushAnimatedArtworkStatusToWeb(_ statusText: String) {
-        let escaped = statusText.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "'", with: "\\'")
+        let lit = jsStringLiteral(statusText)
         DispatchQueue.main.async {
-            self.webView?.evaluateJavaScript("window.__fengAnimatedArtworkStatus && window.__fengAnimatedArtworkStatus('\(escaped)');", completionHandler: nil)
+            self.webView?.evaluateJavaScript("window.__fengAnimatedArtworkStatus && window.__fengAnimatedArtworkStatus(\(lit));", completionHandler: nil)
         }
     }
 
@@ -3545,7 +3698,26 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
         }
     }
 
+    private func isTrustedScriptMessage(_ message: WKScriptMessage) -> Bool {
+        guard message.frameInfo.isMainFrame else { return false }
+        let origin = message.frameInfo.securityOrigin
+        let proto = origin.protocol.lowercased()
+        let host = origin.host.lowercased()
+        if proto == "capacitor" && host == "localhost" {
+            return true
+        }
+        if let pageURL = (message.webView ?? self.webView)?.url,
+           let pageScheme = pageURL.scheme?.lowercased(),
+           let pageHost = pageURL.host?.lowercased(),
+           (pageScheme == "capacitor" || pageScheme == "ionic" || pageScheme == "app"),
+           proto == pageScheme && host == pageHost {
+            return true
+        }
+        return false
+    }
+
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+        guard isTrustedScriptMessage(message) else { return }
         if message.name == "fengHaptic" {
             guard message.frameInfo.isMainFrame, let kind = message.body as? String else { return }
             DispatchQueue.main.async {
@@ -3625,9 +3797,9 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
                     AppDelegate.orientationLock = mask
                     if let scene = self.webView?.window?.windowScene {
                         if #available(iOS 16.0, *) {
+                            self.webView?.window?.rootViewController?.setNeedsUpdateOfSupportedInterfaceOrientations()
                             let prefs = UIWindowScene.GeometryPreferences.iOS(interfaceOrientations: mask)
                             scene.requestGeometryUpdate(prefs) { _ in }
-                            self.webView?.window?.rootViewController?.setNeedsUpdateOfSupportedInterfaceOrientations()
                         } else if let orient = targetOrient {
                             UIDevice.current.setValue(orient.rawValue, forKey: "orientation")
                             UIViewController.attemptRotationToDeviceOrientation()
@@ -3686,7 +3858,7 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
             setPlaybackRequested(false, notifyWeb: false)
         } else if action == "seek" {
             pendingWidgetSeek = nil
-            let t = (body["time"] as? Double) ?? 0
+            let t = finiteDouble(body["time"], fallback: 0.0, min: 0.0, max: 86400.0)
             if useEnginePlayer {
                 enginePlayer.seek(to: t)
                 updateNowPlayingInfo()
@@ -3696,7 +3868,7 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
                 }
             }
         } else if action == "rate" {
-            currentRate = max(0.25, min(2.0, Float((body["rate"] as? Double) ?? 1.0)))
+            currentRate = Float(finiteDouble(body["rate"], fallback: 1.0, min: 0.25, max: 2.0))
             if useEnginePlayer {
                 enginePlayer.setRate(currentRate)
             } else if (player?.rate ?? 0) != 0 {
@@ -3706,21 +3878,24 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
         } else if action == "setAudioFx" {
             if let eqOn = body["eqEnabled"] as? Bool { fxEqEnabled = eqOn }
             if let gains = body["eqGains"] as? [NSNumber], gains.count == 5 {
-                fxEqGains = gains.map { $0.floatValue }
+                fxEqGains = gains.map {
+                    let v = $0.floatValue
+                    return v.isFinite ? max(-12.0, min(12.0, v)) : 0.0
+                }
             }
             if let rev = body["reverbPreset"] as? String { fxReverbPreset = rev }
             let prevFadeOn = fxFadeEnabled
             let prevFadeSecs = fxFadeSecs
             let prevGapless = gaplessEnabled
             if let fOn = body["fadeEnabled"] as? Bool { fxFadeEnabled = fOn }
-            if let fSec = body["fadeSecs"] as? Double { fxFadeSecs = max(0.0, min(8.0, fSec)) }
-            if let lg = body["loudnessGain"] as? Double { fxLoudnessGain = Float(lg) }
-            if let ff = body["fadeFactor"] as? Double { fxFadeFactor = Float(ff) }
+            if body["fadeSecs"] != nil { fxFadeSecs = finiteDouble(body["fadeSecs"], fallback: fxFadeSecs, min: 0.0, max: 8.0) }
+            if body["loudnessGain"] != nil { fxLoudnessGain = Float(finiteDouble(body["loudnessGain"], fallback: Double(fxLoudnessGain), min: 0.25, max: 2.0)) }
+            if body["fadeFactor"] != nil { fxFadeFactor = Float(finiteDouble(body["fadeFactor"], fallback: Double(fxFadeFactor), min: 0.0, max: 1.0)) }
             if let gp = body["gaplessEnabled"] as? Bool {
                 gaplessEnabled = gp
                 if !gp && !(fxFadeEnabled && fxFadeSecs >= 0.5) { enginePlayer.clearArmedNext() }
             }
-            let ramp = (body["rampSec"] as? Double) ?? 0.08
+            let ramp = finiteDouble(body["rampSec"], fallback: 0.08, min: 0.0, max: 10.0)
             if useEnginePlayer {
                 enginePlayer.applyFx(
                     eqEnabled: fxEqEnabled,

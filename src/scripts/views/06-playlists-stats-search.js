@@ -119,15 +119,15 @@
 
             const renderCover = (sizeCls) => {
               if (pl.cover) {
-                return `<img src="${pl.cover}" onerror="this.onerror=null;this.src='./icon-512.png'" alt="" loading="lazy" decoding="async" class="${sizeCls} ${shapeClass} object-cover bg-white/10 shrink-0" />`;
+                return `<img src="${escapeHtml(sanitizeCoverUrl(pl.cover))}" onerror="this.onerror=null;this.src='./icon-512.png'" alt="" loading="lazy" decoding="async" class="${sizeCls} ${shapeClass} object-cover bg-white/10 shrink-0" />`;
               }
               if (covers.length >= 4 && shape !== 'circle') {
                 return `<div class="${sizeCls} ${shapeClass} overflow-hidden grid grid-cols-2 grid-rows-2 gap-0.5 bg-white/10 shrink-0">
-                  ${covers.map((c) => `<img src="${c}" alt="" loading="lazy" decoding="async" class="w-full h-full object-cover" />`).join('')}
+                  ${covers.map((c) => `<img src="${escapeHtml(sanitizeCoverUrl(c))}" alt="" loading="lazy" decoding="async" class="w-full h-full object-cover" />`).join('')}
                 </div>`;
               }
               const singleCover = covers[0] || DEFAULT_APP_COVER;
-              return `<img src="${singleCover}" alt="" loading="lazy" decoding="async" class="${sizeCls} ${shapeClass} object-cover bg-white/10 shrink-0" />`;
+              return `<img src="${escapeHtml(sanitizeCoverUrl(singleCover))}" alt="" loading="lazy" decoding="async" class="${sizeCls} ${shapeClass} object-cover bg-white/10 shrink-0" />`;
             };
 
             const isCloudPl = isCloudPlaylistObj(pl);
@@ -540,18 +540,18 @@
           syncPlaylistMultiSelectBar(validTracks.length);
           container.innerHTML = validTracks
             .map((t, idx) => `
-              <div data-track-id="${t.id}" class="song-row song-card-glass rounded-2xl p-2.5 flex items-center justify-between gap-3 transition">
+              <div data-track-id="${escapeHtml(t.id)}" class="song-row song-card-glass rounded-2xl p-2.5 flex items-center justify-between gap-3 transition">
                 <div class="flex items-center gap-3 min-w-0 flex-1">
                   <span class="w-5 text-center text-[11px] font-semibold text-white/45 tabular-nums shrink-0">${idx + 1}</span>
-                  <img src="${t.cover}" alt="" class="w-11 h-11 rounded-xl object-cover bg-white/10 shrink-0" />
+                  <img src="${escapeHtml(sanitizeCoverUrl(t.cover))}" alt="" class="w-11 h-11 rounded-xl object-cover bg-white/10 shrink-0" />
                   <div class="min-w-0 flex-1">
                     <div class="text-sm font-semibold text-white truncate">${escapeHtml(t.title)}</div>
                     <div class="text-xs text-white/55 truncate mt-0.5">${escapeHtml(t.artist)}</div>
                   </div>
                 </div>
                 <div class="flex items-center gap-1.5 shrink-0">
-                  <button data-pl-move-up="${t.id}" ${idx === 0 ? 'disabled' : ''} class="btn-pl-move-up w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 disabled:opacity-25 flex items-center justify-center text-white text-xs" title="上移">↑</button>
-                  <button data-pl-move-down="${t.id}" ${idx === validTracks.length - 1 ? 'disabled' : ''} class="btn-pl-move-down w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 disabled:opacity-25 flex items-center justify-center text-white text-xs" title="下移">↓</button>
+                  <button data-pl-move-up="${escapeHtml(t.id)}" ${idx === 0 ? 'disabled' : ''} class="btn-pl-move-up w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 disabled:opacity-25 flex items-center justify-center text-white text-xs" title="上移">↑</button>
+                  <button data-pl-move-down="${escapeHtml(t.id)}" ${idx === validTracks.length - 1 ? 'disabled' : ''} class="btn-pl-move-down w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 disabled:opacity-25 flex items-center justify-center text-white text-xs" title="下移">↓</button>
                 </div>
               </div>`)
             .join('');
@@ -814,10 +814,10 @@
                     .map((item, idx) => {
                       const t = getTrackDisplay(item.track);
                       return `
-                        <div data-report-track="${t.id}" class="report-track-row rounded-2xl p-2 hover:bg-white/10 flex items-center justify-between gap-3 cursor-pointer transition">
+                        <div data-report-track="${escapeHtml(t.id)}" class="report-track-row rounded-2xl p-2 hover:bg-white/10 flex items-center justify-between gap-3 cursor-pointer transition">
                           <div class="flex items-center gap-3 min-w-0 flex-1">
                             <span class="w-5 text-center text-xs font-bold tabular-nums ${idx === 0 ? 'text-amber-300' : 'text-white/55'}">${idx + 1}</span>
-                            <img src="${t.cover}" alt="" class="w-10 h-10 rounded-xl object-cover bg-white/10 shrink-0" />
+                            <img src="${escapeHtml(sanitizeCoverUrl(t.cover))}" alt="" class="w-10 h-10 rounded-xl object-cover bg-white/10 shrink-0" />
                             <div class="min-w-0 flex-1">
                               <div class="text-xs font-semibold text-white truncate">${escapeHtml(t.title)}</div>
                               <div class="text-[11px] text-white/50 truncate">${escapeHtml(t.artist)}</div>
@@ -927,10 +927,10 @@
                   ? 'bg-orange-400/20 text-orange-300 border border-orange-300/30'
                   : 'text-white/50';
               return `
-                <div data-stat-id="${t.id}" class="stat-track-row rounded-2xl p-2 hover:bg-white/10 flex items-center justify-between gap-3 cursor-pointer transition">
+                <div data-stat-id="${escapeHtml(t.id)}" class="stat-track-row rounded-2xl p-2 hover:bg-white/10 flex items-center justify-between gap-3 cursor-pointer transition">
                   <div class="flex items-center gap-3 min-w-0 flex-1">
                     <span class="w-6 h-6 rounded-lg flex items-center justify-center text-xs font-bold shrink-0 tabular-nums ${rankBadge}">${idx + 1}</span>
-                    <img src="${t.cover}" alt="" class="w-10 h-10 rounded-xl object-cover shrink-0 bg-white/10" />
+                    <img src="${escapeHtml(sanitizeCoverUrl(t.cover))}" alt="" class="w-10 h-10 rounded-xl object-cover shrink-0 bg-white/10" />
                     <div class="min-w-0 flex-1">
                       <div class="text-xs font-semibold text-white truncate">${escapeHtml(t.title)}</div>
                       <div class="text-[11px] text-white/50 truncate">${escapeHtml(t.artist)}</div>
@@ -967,9 +967,9 @@
               const t = getTrackDisplay(item.track);
               const count = state.stats.trackPlays?.[t.id] || 1;
               return `
-                <div data-recent-id="${t.id}" class="recent-track-row rounded-2xl px-2.5 py-2 hover:bg-white/10 flex items-center justify-between gap-2.5 cursor-pointer">
+                <div data-recent-id="${escapeHtml(t.id)}" class="recent-track-row rounded-2xl px-2.5 py-2 hover:bg-white/10 flex items-center justify-between gap-2.5 cursor-pointer">
                   <div class="flex items-center gap-2.5 min-w-0">
-                    <img src="${t.cover}" alt="" class="w-9 h-9 rounded-xl object-cover shrink-0 bg-white/10" />
+                    <img src="${escapeHtml(sanitizeCoverUrl(t.cover))}" alt="" class="w-9 h-9 rounded-xl object-cover shrink-0 bg-white/10" />
                     <div class="min-w-0">
                       <div class="text-xs font-medium text-white truncate">${escapeHtml(t.title)}</div>
                       <div class="text-[10px] text-white/50 truncate">${escapeHtml(t.artist)} · 累计 ${count} 次</div>
@@ -994,7 +994,7 @@
         const isCurrent = track.id === state.currentTrackId;
         const isChecked = enableMultiSelect && state.plSelectedTrackIds.has(track.id);
         const safeId = escapeHtml(track.id);
-        const safeCover = escapeHtml(track.cover || DEFAULT_APP_COVER);
+        const safeCover = escapeHtml(sanitizeCoverUrl(track.cover || DEFAULT_APP_COVER));
         const inner = `
           <div data-track-id="${safeId}" class="song-row song-card-glass rounded-2xl p-2.5 flex items-center justify-between gap-3 cursor-pointer transition hover:bg-white/15 ${isChecked ? 'ring-1 ring-sky-400 bg-sky-500/20' : isCurrent ? 'ring-1 ring-sky-400/65 bg-sky-500/15' : ''}">
             <div class="flex items-center gap-3 min-w-0 flex-1">

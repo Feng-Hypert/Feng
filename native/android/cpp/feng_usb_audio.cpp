@@ -10,10 +10,14 @@
 
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
+#include <memory>
+#include <mutex>
+#include <new>
 #include <vector>
 
 #define LOG_TAG "FengUsbNative"
@@ -50,26 +54,53 @@ struct XorShift64 {
 };
 
 struct SpscRingBuffer {
-    std::vector<uint8_t> data;
+    std::unique_ptr<uint8_t[]> data;
+    uint32_t cap = 0;
     uint32_t mask = 0;
     std::atomic<uint32_t> writePos{0};
     std::atomic<uint32_t> readPos{0};
 
-    explicit SpscRingBuffer(uint32_t powerOfTwoSize)
-        : data(powerOfTwoSize, 0), mask(powerOfTwoSize - 1u) {}
+    SpscRingBuffer() = default;
 
-    inline uint32_t capacity() const { return mask + 1u; }
+    bool allocate(uint32_t powerOfTwoSize) {
+        if (powerOfTwoSize < 4096u || (powerOfTwoSize & (powerOfTwoSize - 1u)) != 0u) return false;
+        if (!data || cap != powerOfTwoSize) {
+            std::unique_ptr<uint8_t[]> next(new (std::nothrow) uint8_t[powerOfTwoSize]);
+            if (!next) {
+                release();
+                return false;
+            }
+            data = std::move(next);
+            cap = powerOfTwoSize;
+            mask = powerOfTwoSize - 1u;
+        }
+        writePos.store(0, std::memory_order_relaxed);
+        readPos.store(0, std::memory_order_release);
+        return true;
+    }
+
+    void release() {
+        data.reset();
+        cap = 0;
+        mask = 0;
+        writePos.store(0, std::memory_order_relaxed);
+        readPos.store(0, std::memory_order_release);
+    }
+
+    inline uint32_t capacity() const { return cap; }
 
     inline uint32_t availableRead() const {
+        if (!data || cap == 0u) return 0u;
         const uint32_t w = writePos.load(std::memory_order_acquire);
         const uint32_t r = readPos.load(std::memory_order_relaxed);
         return w - r;
     }
 
     inline uint32_t availableWrite() const {
+        if (!data || cap == 0u) return 0u;
         const uint32_t w = writePos.load(std::memory_order_relaxed);
         const uint32_t r = readPos.load(std::memory_order_acquire);
-        return capacity() - (w - r);
+        return cap - (w - r);
     }
 
     inline void clear() {
@@ -78,30 +109,32 @@ struct SpscRingBuffer {
     }
 
     uint32_t write(const uint8_t* src, uint32_t len) {
+        if (!data || cap == 0u) return 0u;
         const uint32_t freeBytes = availableWrite();
         const uint32_t toWrite = std::min(len, freeBytes);
         if (toWrite == 0) return 0;
         const uint32_t w = writePos.load(std::memory_order_relaxed);
         const uint32_t idx = w & mask;
-        const uint32_t first = std::min(toWrite, capacity() - idx);
-        std::memcpy(data.data() + idx, src, first);
+        const uint32_t first = std::min(toWrite, cap - idx);
+        std::memcpy(data.get() + idx, src, first);
         if (toWrite > first) {
-            std::memcpy(data.data(), src + first, toWrite - first);
+            std::memcpy(data.get(), src + first, toWrite - first);
         }
         writePos.store(w + toWrite, std::memory_order_release);
         return toWrite;
     }
 
     uint32_t read(uint8_t* dst, uint32_t len) {
+        if (!data || cap == 0u) return 0u;
         const uint32_t avail = availableRead();
         const uint32_t toRead = std::min(len, avail);
         if (toRead == 0) return 0;
         const uint32_t r = readPos.load(std::memory_order_relaxed);
         const uint32_t idx = r & mask;
-        const uint32_t first = std::min(toRead, capacity() - idx);
-        std::memcpy(dst, data.data() + idx, first);
+        const uint32_t first = std::min(toRead, cap - idx);
+        std::memcpy(dst, data.get() + idx, first);
         if (toRead > first) {
-            std::memcpy(dst + first, data.data(), toRead - first);
+            std::memcpy(dst + first, data.get(), toRead - first);
         }
         readPos.store(r + toRead, std::memory_order_release);
         return toRead;
@@ -114,6 +147,11 @@ struct UrbSlot {
     bool inFlight = false;
     bool isFeedback = false;
     int numPackets = 0;
+    uint64_t sessionTag = 0;
+
+    UrbSlot() = default;
+    UrbSlot(const UrbSlot&) = delete;
+    UrbSlot& operator=(const UrbSlot&) = delete;
 
     ~UrbSlot() {
         if (urb) {
@@ -124,10 +162,14 @@ struct UrbSlot {
 };
 
 struct FengUsbEngine {
-    SpscRingBuffer ring{kDefaultRingBytes};
+    SpscRingBuffer ring;
+    std::mutex lifecycleMutex;
+    std::mutex producerMutex;
 
-    // Active USB stream configuration
-    int fd = -1;
+    // Active USB stream configuration (protected by lifecycleMutex)
+    int ownedFd = -1;
+    uint64_t activeSessionTag = 0;
+    std::vector<std::unique_ptr<UrbSlot>> orphanedUrbs;
     int outEpAddr = 0;
     int outMaxPacketSize = 0;
     int outSampleRate = 48000;
@@ -139,7 +181,7 @@ struct FengUsbEngine {
     int feedbackMaxPacket = 4;
     bool highSpeed = false;
 
-    // Resampler & DSP state (producer thread only)
+    // Resampler & DSP state (producer thread only, protected by producerMutex)
     double resamplePhase = 0.0;
     std::vector<float> prevSample;
     std::vector<float> currSample;
@@ -161,6 +203,11 @@ struct FengUsbEngine {
     std::atomic<bool> fatalError{false};
     std::atomic<int> lastErrno{0};
 
+    // Consumer-owned flush handshake (avoids cross-thread SPSC ring mutation)
+    std::atomic<uint32_t> flushReqSeq{0};
+    std::atomic<uint32_t> flushAckSeq{0};
+    std::atomic<bool> flushing{false};
+
     // Real-time telemetry (written by ISO thread, read by Java)
     std::atomic<int64_t> isoPackets{0};
     std::atomic<int64_t> xruns{0};
@@ -169,14 +216,14 @@ struct FengUsbEngine {
     std::atomic<int32_t> minBufferMs{-1};
     std::atomic<int32_t> feedbackRateHz{0};
 
-    // Threading
+    // Threading (protected by lifecycleMutex)
     pthread_t isoThread{};
     bool threadStarted = false;
 
     // Fractional packet frame accumulator & feedback servo (ISO thread)
     double effectiveRateHz = 48000.0;
     double framePhaseAcc = 0.0;
-    bool primed = false;
+    std::atomic<bool> primed{false};
     float rampEnv = 0.0f;
 
     inline int outFrameBytes() const {
@@ -194,7 +241,10 @@ struct FengUsbEngine {
         const uint32_t frameBytes = static_cast<uint32_t>(outFrameBytes());
         uint64_t raw = static_cast<uint64_t>(std::llround((bytesPerSec * std::max(0, ms)) / 1000.0));
         raw = (raw / frameBytes) * frameBytes;
-        const uint32_t maxCap = ring.capacity() - frameBytes * 64u;
+        const uint32_t capBytes = ring.capacity();
+        const uint32_t reserve = frameBytes * 64u;
+        if (capBytes <= reserve) return 0u;
+        const uint32_t maxCap = capBytes - reserve;
         return static_cast<uint32_t>(std::min<uint64_t>(raw, maxCap));
     }
 
@@ -220,9 +270,12 @@ struct FengUsbEngine {
                 }
                 case kEncPcm24Packed: {
                     const uint8_t* p = src + sampleIdx * 3u;
-                    int32_t v = static_cast<int32_t>(p[0]) |
-                                (static_cast<int32_t>(p[1]) << 8) |
-                                (static_cast<int32_t>(static_cast<int8_t>(p[2])) << 16);
+                    const uint32_t raw24 = static_cast<uint32_t>(p[0]) |
+                                           (static_cast<uint32_t>(p[1]) << 8) |
+                                           (static_cast<uint32_t>(p[2]) << 16);
+                    const int32_t v = (raw24 & 0x800000u)
+                        ? static_cast<int32_t>(raw24 | 0xFF000000u)
+                        : static_cast<int32_t>(raw24);
                     return static_cast<float>(v) * (1.0f / 8388608.0f);
                 }
                 case kEncPcm32: {
@@ -298,11 +351,11 @@ struct FengUsbEngine {
             if (outBitDepth <= 24) {
                 // 24-bit left-justified in 32-bit slot (S24_32LE / standard UAC 4-byte 24-bit container)
                 const int32_t q = std::clamp<int32_t>(static_cast<int32_t>(std::llround(clamped * 8388607.0)), -8388608, 8388607);
-                const int32_t shifted = q << 8;
-                dst[0] = static_cast<uint8_t>(shifted & 0xFF);
-                dst[1] = static_cast<uint8_t>((shifted >> 8) & 0xFF);
-                dst[2] = static_cast<uint8_t>((shifted >> 16) & 0xFF);
-                dst[3] = static_cast<uint8_t>((shifted >> 24) & 0xFF);
+                const uint32_t shifted = static_cast<uint32_t>(q) << 8;
+                dst[0] = static_cast<uint8_t>(shifted & 0xFFu);
+                dst[1] = static_cast<uint8_t>((shifted >> 8) & 0xFFu);
+                dst[2] = static_cast<uint8_t>((shifted >> 16) & 0xFFu);
+                dst[3] = static_cast<uint8_t>((shifted >> 24) & 0xFFu);
             } else {
                 const int64_t q = std::clamp<int64_t>(static_cast<int64_t>(std::llround(clamped * 2147483647.0)), -2147483648LL, 2147483647LL);
                 const uint32_t u = static_cast<uint32_t>(static_cast<int32_t>(q));
@@ -315,14 +368,18 @@ struct FengUsbEngine {
     }
 
     int writePcm(const uint8_t* src, int byteLen, int srcRate, int srcChannels, int srcEncoding) {
+        std::lock_guard<std::mutex> lock(producerMutex);
         if (!running.load(std::memory_order_acquire) || fatalError.load(std::memory_order_acquire)) {
             return -1;
+        }
+        if (flushing.load(std::memory_order_acquire)) {
+            return 0;
         }
         const int srcSampleBytes = (srcEncoding == kEncPcm16) ? 2
                                  : (srcEncoding == kEncPcm24Packed) ? 3
                                  : (srcEncoding == kEncPcm32 || srcEncoding == kEncPcmFloat) ? 4
                                  : 0;
-        if (srcSampleBytes == 0 || srcChannels <= 0 || srcRate <= 0) return -2;
+        if (srcSampleBytes == 0 || srcChannels <= 0 || srcChannels > 32 || srcRate <= 0 || srcRate > 1536000) return -2;
         const int srcFrameBytes = srcSampleBytes * srcChannels;
         const int numInFrames = byteLen / srcFrameBytes;
         if (numInFrames <= 0) return 0;
@@ -362,22 +419,33 @@ struct FengUsbEngine {
 
         const int dstFrameBytes = outFrameBytes();
         const double rateRatio = static_cast<double>(outSampleRate) / static_cast<double>(srcRate);
-        const uint32_t worstOutBytes = static_cast<uint32_t>(
-            (static_cast<size_t>(std::ceil(static_cast<double>(numInFrames) * rateRatio)) + 16u) *
-            static_cast<size_t>(dstFrameBytes));
-        if (ring.availableWrite() < worstOutBytes) {
-            return 0; // Back-pressure cleanly so the whole source chunk is converted atomically on retry
+        const uint32_t availWrite = ring.availableWrite();
+        const uint32_t safetyPadBytes = 16u * static_cast<uint32_t>(dstFrameBytes);
+        if (availWrite <= safetyPadBytes) {
+            return 0;
+        }
+        const uint32_t maxOutFrames = (availWrite - safetyPadBytes) / static_cast<uint32_t>(dstFrameBytes);
+        if (maxOutFrames == 0) {
+            return 0;
+        }
+        // Dynamically split oversized input chunks so upsampling never deadlocks against ring capacity
+        const double maxInByOut = std::floor(static_cast<double>(maxOutFrames) / std::max(1e-6, rateRatio));
+        const int chunkInFrames = std::min<int>(
+            numInFrames,
+            static_cast<int>(std::min<double>(maxInByOut, 65536.0)));
+        if (chunkInFrames <= 0) {
+            return 0;
         }
 
-        decodeSourceToFloat(src, numInFrames, srcChannels, srcEncoding, scratchIn);
+        decodeSourceToFloat(src, chunkInFrames, srcChannels, srcEncoding, scratchIn);
         const int dstCh = outChannels;
         const bool wantTpdf = tpdfEnabled.load(std::memory_order_relaxed) && (outSubslotBytes == 2) &&
                               (srcEncoding != kEncPcm16 || !isBalanceCentered || std::fabs(goalGain - 1.0f) > 1e-5f || srcRate != outSampleRate);
         const float gainStep = 1.0f / std::max(1.0f, static_cast<float>(outSampleRate) * 0.010f); // 10ms smoothing
 
         if (srcRate == outSampleRate) {
-            scratchOut.resize(static_cast<size_t>(numInFrames) * static_cast<size_t>(dstFrameBytes));
-            for (int f = 0; f < numInFrames; ++f) {
+            scratchOut.resize(static_cast<size_t>(chunkInFrames) * static_cast<size_t>(dstFrameBytes));
+            for (int f = 0; f < chunkInFrames; ++f) {
                 const float diff = goalGain - smoothedGain;
                 if (std::fabs(diff) <= gainStep) smoothedGain = goalGain;
                 else smoothedGain += (diff > 0.0f ? gainStep : -gainStep);
@@ -392,12 +460,12 @@ struct FengUsbEngine {
                 }
             }
             ring.write(scratchOut.data(), static_cast<uint32_t>(scratchOut.size()));
-            return numInFrames * srcFrameBytes;
+            return chunkInFrames * srcFrameBytes;
         }
 
         // Fractional linear interpolation resampler across chunk boundaries
         const double step = static_cast<double>(srcRate) / static_cast<double>(outSampleRate);
-        const int estOutFrames = static_cast<int>(std::ceil(static_cast<double>(numInFrames) / step)) + 8;
+        const int estOutFrames = static_cast<int>(std::ceil(static_cast<double>(chunkInFrames) / step)) + 8;
         scratchOut.clear();
         scratchOut.reserve(static_cast<size_t>(estOutFrames) * static_cast<size_t>(dstFrameBytes));
 
@@ -410,7 +478,7 @@ struct FengUsbEngine {
         }
 
         int inIdx = 0;
-        while (inIdx < numInFrames) {
+        while (inIdx < chunkInFrames) {
             const float* nextFrame = scratchIn.data() + static_cast<size_t>(inIdx) * static_cast<size_t>(dstCh);
             while (resamplePhase < 1.0) {
                 const float diff = goalGain - smoothedGain;
@@ -438,29 +506,46 @@ struct FengUsbEngine {
         if (!scratchOut.empty()) {
             ring.write(scratchOut.data(), static_cast<uint32_t>(scratchOut.size()));
         }
-        return numInFrames * srcFrameBytes;
+        return chunkInFrames * srcFrameBytes;
+    }
+
+    void handlePendingFlushOnIsoThread() {
+        const uint32_t req = flushReqSeq.load(std::memory_order_acquire);
+        if (req != flushAckSeq.load(std::memory_order_relaxed)) {
+            ring.clear();
+            playedFrames.store(0, std::memory_order_relaxed);
+            primed.store(false, std::memory_order_release);
+            rampEnv = 0.0f;
+            currentBufferMs.store(0, std::memory_order_relaxed);
+            minBufferMs.store(-1, std::memory_order_relaxed);
+            flushAckSeq.store(req, std::memory_order_release);
+        }
     }
 
     void fillOutUrb(UrbSlot& slot) {
+        handlePendingFlushOnIsoThread();
+
         const int frameBytes = outFrameBytes();
         const int maxFramesPerPkt = std::max(1, outMaxPacketSize / frameBytes);
         const double packetsPerSec = 1000000.0 / static_cast<double>(std::max(125, packetPeriodUs));
         const double nominalFramesPerPkt = effectiveRateHz / packetsPerSec;
 
-        const bool isPaused = paused.load(std::memory_order_acquire);
+        const bool isPaused = paused.load(std::memory_order_acquire) || flushing.load(std::memory_order_acquire);
         const bool isEos = eos.load(std::memory_order_acquire);
         const uint32_t availNow = ring.availableRead();
         const int32_t curMs = bytesToMs(availNow);
         currentBufferMs.store(curMs, std::memory_order_relaxed);
 
-        if (!primed && !isPaused) {
+        bool isPrimed = primed.load(std::memory_order_acquire);
+        if (!isPrimed && !isPaused) {
             const int primeMs = std::min(std::max(40, targetBufferMs.load(std::memory_order_relaxed) / 2), 120);
             if (curMs >= primeMs || (isEos && availNow > 0)) {
-                primed = true;
+                isPrimed = true;
+                primed.store(true, std::memory_order_release);
                 minBufferMs.store(curMs, std::memory_order_relaxed);
             }
         }
-        if (primed && !isPaused && !isEos) {
+        if (isPrimed && !isPaused && !isEos) {
             int32_t prevMin = minBufferMs.load(std::memory_order_relaxed);
             if (prevMin < 0 || curMs < prevMin) {
                 minBufferMs.store(curMs, std::memory_order_relaxed);
@@ -468,16 +553,25 @@ struct FengUsbEngine {
         }
 
         size_t offset = 0;
-        int totalFrames = 0;
         for (int p = 0; p < slot.numPackets; ++p) {
             framePhaseAcc += nominalFramesPerPkt;
             int frames = static_cast<int>(std::floor(framePhaseAcc + 1e-9));
-            framePhaseAcc -= static_cast<double>(frames);
             frames = std::clamp(frames, 1, maxFramesPerPkt);
-            const uint32_t pktBytes = static_cast<uint32_t>(frames * frameBytes);
+            framePhaseAcc = std::clamp(framePhaseAcc - static_cast<double>(frames), -2.0, 2.0);
+            uint32_t pktBytes = static_cast<uint32_t>(frames * frameBytes);
+            if (offset + pktBytes > slot.buf.size()) {
+                const size_t rem = (offset < slot.buf.size()) ? (slot.buf.size() - offset) : 0u;
+                pktBytes = static_cast<uint32_t>((rem / static_cast<size_t>(frameBytes)) * static_cast<size_t>(frameBytes));
+                if (pktBytes == 0) {
+                    slot.urb->iso_frame_desc[p].length = 0;
+                    slot.urb->iso_frame_desc[p].actual_length = 0;
+                    slot.urb->iso_frame_desc[p].status = 0;
+                    continue;
+                }
+            }
 
             uint8_t* dst = slot.buf.data() + offset;
-            if (isPaused || !primed) {
+            if (isPaused || !isPrimed) {
                 std::memset(dst, 0, pktBytes);
                 rampEnv = 0.0f;
             } else {
@@ -486,7 +580,8 @@ struct FengUsbEngine {
                     std::memset(dst + got, 0, pktBytes - got);
                     if (!isEos) {
                         xruns.fetch_add(1, std::memory_order_relaxed);
-                        primed = false;
+                        isPrimed = false;
+                        primed.store(false, std::memory_order_release);
                         rampEnv = 0.0f;
                     }
                 }
@@ -506,9 +601,12 @@ struct FengUsbEngine {
                                     sp[0] = static_cast<uint8_t>(scaled & 0xFF);
                                     sp[1] = static_cast<uint8_t>((scaled >> 8) & 0xFF);
                                 } else if (outSubslotBytes == 3) {
-                                    int32_t v = static_cast<int32_t>(sp[0]) |
-                                                (static_cast<int32_t>(sp[1]) << 8) |
-                                                (static_cast<int32_t>(static_cast<int8_t>(sp[2])) << 16);
+                                    const uint32_t raw24 = static_cast<uint32_t>(sp[0]) |
+                                                           (static_cast<uint32_t>(sp[1]) << 8) |
+                                                           (static_cast<uint32_t>(sp[2]) << 16);
+                                    const int32_t v = (raw24 & 0x800000u)
+                                        ? static_cast<int32_t>(raw24 | 0xFF000000u)
+                                        : static_cast<int32_t>(raw24);
                                     int32_t scaled = static_cast<int32_t>(std::lrint(static_cast<double>(v) * static_cast<double>(rampEnv)));
                                     sp[0] = static_cast<uint8_t>(scaled & 0xFF);
                                     sp[1] = static_cast<uint8_t>((scaled >> 8) & 0xFF);
@@ -533,9 +631,7 @@ struct FengUsbEngine {
             slot.urb->iso_frame_desc[p].actual_length = 0;
             slot.urb->iso_frame_desc[p].status = 0;
             offset += pktBytes;
-            totalFrames += frames;
         }
-        (void)totalFrames;
         slot.urb->buffer_length = static_cast<int>(offset);
         slot.urb->actual_length = 0;
         slot.urb->status = 0;
@@ -581,48 +677,61 @@ struct FengUsbEngine {
     void runIsoLoop() {
         setpriority(PRIO_PROCESS, 0, -19);
 
+        const int usbFd = ownedFd;
+        const uint64_t myTag = activeSessionTag;
+        if (usbFd < 0) {
+            fatalError.store(true, std::memory_order_release);
+            lastErrno.store(EBADF, std::memory_order_release);
+            return;
+        }
+
         const int pktPerUrb = highSpeed
             ? std::clamp(8000 / std::max(125, packetPeriodUs), 8, kMaxPacketsPerUrb) // ~8ms per URB
             : 8; // 8ms on Full-Speed
         const size_t maxUrbBytes = static_cast<size_t>(pktPerUrb) * static_cast<size_t>(std::max(16, outMaxPacketSize));
 
-        std::vector<UrbSlot> outSlots(kOutUrbCount);
+        std::vector<std::unique_ptr<UrbSlot>> outSlots;
+        outSlots.reserve(kOutUrbCount);
         for (int i = 0; i < kOutUrbCount; ++i) {
-            auto& s = outSlots[i];
-            s.numPackets = pktPerUrb;
-            s.buf.resize(maxUrbBytes, 0);
-            s.urb = static_cast<struct usbdevfs_urb*>(
+            auto s = std::make_unique<UrbSlot>();
+            s->numPackets = pktPerUrb;
+            s->sessionTag = myTag;
+            s->buf.resize(maxUrbBytes, 0);
+            s->urb = static_cast<struct usbdevfs_urb*>(
                 std::calloc(1, sizeof(struct usbdevfs_urb) + static_cast<size_t>(pktPerUrb) * sizeof(struct usbdevfs_iso_packet_desc)));
-            if (!s.urb) {
+            if (!s->urb) {
                 fatalError.store(true, std::memory_order_release);
                 lastErrno.store(ENOMEM, std::memory_order_release);
                 return;
             }
-            s.urb->type = USBDEVFS_URB_TYPE_ISO;
-            s.urb->endpoint = static_cast<unsigned char>(outEpAddr & 0xFF);
-            s.urb->flags = USBDEVFS_URB_ISO_ASAP;
-            s.urb->buffer = s.buf.data();
-            s.urb->number_of_packets = pktPerUrb;
-            s.urb->usercontext = &s;
+            s->urb->type = USBDEVFS_URB_TYPE_ISO;
+            s->urb->endpoint = static_cast<unsigned char>(outEpAddr & 0xFF);
+            s->urb->flags = USBDEVFS_URB_ISO_ASAP;
+            s->urb->buffer = s->buf.data();
+            s->urb->number_of_packets = pktPerUrb;
+            s->urb->usercontext = s.get();
+            outSlots.push_back(std::move(s));
         }
 
-        UrbSlot fbSlot;
+        std::unique_ptr<UrbSlot> fbSlot;
         const bool useFeedback = (feedbackEpAddr != 0);
         if (useFeedback) {
-            fbSlot.isFeedback = true;
-            fbSlot.numPackets = 1;
-            fbSlot.buf.resize(static_cast<size_t>(std::max(4, feedbackMaxPacket)), 0);
-            fbSlot.urb = static_cast<struct usbdevfs_urb*>(
+            fbSlot = std::make_unique<UrbSlot>();
+            fbSlot->isFeedback = true;
+            fbSlot->numPackets = 1;
+            fbSlot->sessionTag = myTag;
+            fbSlot->buf.resize(static_cast<size_t>(std::max(4, feedbackMaxPacket)), 0);
+            fbSlot->urb = static_cast<struct usbdevfs_urb*>(
                 std::calloc(1, sizeof(struct usbdevfs_urb) + sizeof(struct usbdevfs_iso_packet_desc)));
-            if (fbSlot.urb) {
-                fbSlot.urb->type = USBDEVFS_URB_TYPE_ISO;
-                fbSlot.urb->endpoint = static_cast<unsigned char>((feedbackEpAddr & 0x7F) | 0x80);
-                fbSlot.urb->flags = USBDEVFS_URB_ISO_ASAP;
-                fbSlot.urb->buffer = fbSlot.buf.data();
-                fbSlot.urb->buffer_length = static_cast<int>(fbSlot.buf.size());
-                fbSlot.urb->number_of_packets = 1;
-                fbSlot.urb->iso_frame_desc[0].length = static_cast<unsigned int>(fbSlot.buf.size());
-                fbSlot.urb->usercontext = &fbSlot;
+            if (fbSlot->urb) {
+                fbSlot->urb->type = USBDEVFS_URB_TYPE_ISO;
+                fbSlot->urb->endpoint = static_cast<unsigned char>((feedbackEpAddr & 0x7F) | 0x80);
+                fbSlot->urb->flags = USBDEVFS_URB_ISO_ASAP;
+                fbSlot->urb->buffer = fbSlot->buf.data();
+                fbSlot->urb->buffer_length = static_cast<int>(fbSlot->buf.size());
+                fbSlot->urb->number_of_packets = 1;
+                fbSlot->urb->iso_frame_desc[0].length = static_cast<unsigned int>(fbSlot->buf.size());
+                fbSlot->urb->usercontext = fbSlot.get();
             }
         }
 
@@ -636,7 +745,7 @@ struct FengUsbEngine {
                 slot.urb->iso_frame_desc[0].status = 0;
                 slot.urb->status = 0;
             }
-            if (ioctl(fd, USBDEVFS_SUBMITURB, slot.urb) < 0) {
+            if (ioctl(usbFd, USBDEVFS_SUBMITURB, slot.urb) < 0) {
                 const int err = errno;
                 if (!slot.isFeedback) {
                     LOGE("USBDEVFS_SUBMITURB out failed errno=%d", err);
@@ -652,19 +761,21 @@ struct FengUsbEngine {
         };
 
         // Prime initial URB ring
-        for (int i = 0; i < kOutUrbCount; ++i) {
-            if (!submitSlot(outSlots[i])) break;
+        for (auto& s : outSlots) {
+            if (!submitSlot(*s)) break;
         }
-        if (useFeedback && fbSlot.urb && !fatalError.load(std::memory_order_acquire)) {
-            submitSlot(fbSlot);
+        if (useFeedback && fbSlot && fbSlot->urb && !fatalError.load(std::memory_order_acquire)) {
+            submitSlot(*fbSlot);
         }
 
         struct pollfd pfd{};
-        pfd.fd = fd;
+        pfd.fd = usbFd;
         pfd.events = POLLOUT;
 
         while (running.load(std::memory_order_acquire) && !fatalError.load(std::memory_order_acquire)) {
-            const int pr = poll(&pfd, 1, 25);
+            handlePendingFlushOnIsoThread();
+            const int pr = poll(&pfd, 1, 10);
+            handlePendingFlushOnIsoThread();
             if (pr < 0) {
                 if (errno == EINTR) continue;
                 lastErrno.store(errno, std::memory_order_release);
@@ -683,7 +794,7 @@ struct FengUsbEngine {
 
             while (running.load(std::memory_order_acquire)) {
                 struct usbdevfs_urb* reaped = nullptr;
-                if (ioctl(fd, USBDEVFS_REAPURBNDELAY, &reaped) < 0) {
+                if (ioctl(usbFd, USBDEVFS_REAPURBNDELAY, &reaped) < 0) {
                     const int err = errno;
                     if (err == EAGAIN || err == EINTR) break;
                     LOGE("USBDEVFS_REAPURBNDELAY failed errno=%d", err);
@@ -694,6 +805,10 @@ struct FengUsbEngine {
                 if (!reaped || !reaped->usercontext) continue;
                 auto* slot = static_cast<UrbSlot*>(reaped->usercontext);
                 slot->inFlight = false;
+                if (slot->sessionTag != myTag) {
+                    // Safely retired an orphaned URB from a prior stream without touching active state
+                    continue;
+                }
 
                 if (slot->isFeedback) {
                     handleFeedbackUrb(*slot);
@@ -716,35 +831,123 @@ struct FengUsbEngine {
 
         // Discard and reap any remaining in-flight URBs safely before returning
         for (auto& s : outSlots) {
-            if (s.inFlight && s.urb) ioctl(fd, USBDEVFS_DISCARDURB, s.urb);
+            if (s && s->inFlight && s->urb) ioctl(usbFd, USBDEVFS_DISCARDURB, s->urb);
         }
-        if (fbSlot.inFlight && fbSlot.urb) ioctl(fd, USBDEVFS_DISCARDURB, fbSlot.urb);
+        if (fbSlot && fbSlot->inFlight && fbSlot->urb) {
+            ioctl(usbFd, USBDEVFS_DISCARDURB, fbSlot->urb);
+        }
 
-        for (int spin = 0; spin < 32; ++spin) {
-            bool anyLeft = fbSlot.inFlight;
-            for (const auto& s : outSlots) anyLeft = anyLeft || s.inFlight;
-            if (!anyLeft) break;
-            struct usbdevfs_urb* reaped = nullptr;
-            if (ioctl(fd, USBDEVFS_REAPURBNDELAY, &reaped) == 0 && reaped && reaped->usercontext) {
-                static_cast<UrbSlot*>(reaped->usercontext)->inFlight = false;
-                continue;
+        auto hasInFlight = [&]() -> bool {
+            if (fbSlot && fbSlot->inFlight) return true;
+            for (const auto& s : outSlots) {
+                if (s && s->inFlight) return true;
             }
-            usleep(2000);
+            return false;
+        };
+
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(600);
+        bool deviceGone = false;
+        while (hasInFlight() && !deviceGone) {
+            while (true) {
+                struct usbdevfs_urb* reaped = nullptr;
+                if (ioctl(usbFd, USBDEVFS_REAPURBNDELAY, &reaped) == 0) {
+                    if (reaped && reaped->usercontext) {
+                        static_cast<UrbSlot*>(reaped->usercontext)->inFlight = false;
+                    }
+                    continue;
+                }
+                const int err = errno;
+                if (err == EINTR) continue;
+                if (err == EAGAIN) break;
+                if (err == ENODEV || err == ENXIO || err == EBADF) {
+                    deviceGone = true;
+                }
+                break;
+            }
+            if (!hasInFlight() || deviceGone) break;
+            const auto now = std::chrono::steady_clock::now();
+            if (now >= deadline) break;
+            const int64_t rem = std::chrono::duration_cast<std::chrono::milliseconds>(deadline - now).count();
+            const int waitMs = static_cast<int>(std::clamp<int64_t>(rem, 1, 25));
+            const int pr = poll(&pfd, 1, waitMs);
+            if (pr < 0 && errno != EINTR) break;
+            if (pr > 0 && (pfd.revents & (POLLERR | POLLHUP | POLLNVAL)) != 0) {
+                deviceGone = true;
+            }
+        }
+
+        // Keep any unreaped URBs alive until reaped later or the underlying USB device fd is closed
+        for (auto& s : outSlots) {
+            if (s && s->inFlight) {
+                LOGW("Retaining unreaped OUT URB to prevent kernel DMA UAF");
+                orphanedUrbs.push_back(std::move(s));
+            }
+        }
+        if (fbSlot && fbSlot->inFlight) {
+            LOGW("Retaining unreaped feedback URB to prevent kernel DMA UAF");
+            orphanedUrbs.push_back(std::move(fbSlot));
+        }
+
+        handlePendingFlushOnIsoThread();
+        currentBufferMs.store(0, std::memory_order_relaxed);
+    }
+
+    void pruneRetiredOrphansLocked() {
+        orphanedUrbs.erase(
+            std::remove_if(orphanedUrbs.begin(), orphanedUrbs.end(),
+                [](const std::unique_ptr<UrbSlot>& s) { return !s || !s->inFlight; }),
+            orphanedUrbs.end());
+    }
+
+    void stopLocked() {
+        running.store(false, std::memory_order_release);
+        if (threadStarted) {
+            pthread_join(isoThread, nullptr);
+            threadStarted = false;
+        }
+        if (ownedFd >= 0) {
+            close(ownedFd);
+            ownedFd = -1;
+        }
+        pruneRetiredOrphansLocked();
+        {
+            std::lock_guard<std::mutex> prodLock(producerMutex);
+            ring.release();
+            std::vector<float>().swap(scratchIn);
+            std::vector<uint8_t>().swap(scratchOut);
+            resetProducerState();
+            primed.store(false, std::memory_order_release);
+            flushing.store(false, std::memory_order_release);
+            flushAckSeq.store(flushReqSeq.load(std::memory_order_acquire), std::memory_order_release);
         }
         currentBufferMs.store(0, std::memory_order_relaxed);
     }
 
     bool start(int usbFd, int epAddr, int maxPkt, int rate, int channels, int bitDepth,
                int subslotBytes, int periodUs, int fbEpAddr, int fbMaxPkt, bool isHighSpeed) {
-        stop();
-        if (usbFd < 0 || epAddr <= 0 || maxPkt <= 0 || rate <= 0 || channels <= 0) return false;
-        fd = usbFd;
+        std::lock_guard<std::mutex> lock(lifecycleMutex);
+        stopLocked();
+        if (usbFd < 0 || epAddr <= 0 || (epAddr & 0x80) != 0 || (epAddr & 0x0F) == 0) return false;
+        if (channels < 1 || channels > 32) return false;
+        if (subslotBytes < 2 || subslotBytes > 4) return false;
+        if (bitDepth < 8 || bitDepth > 32 || bitDepth > subslotBytes * 8) return false;
+        if (rate < 8000 || rate > 1536000) return false;
+        const int frameBytes = channels * subslotBytes;
+        if (maxPkt < frameBytes || maxPkt > 65536) return false;
+
+        const int dupFd = dup(usbFd);
+        if (dupFd < 0) {
+            lastErrno.store(errno, std::memory_order_release);
+            return false;
+        }
+        ownedFd = dupFd;
+        activeSessionTag++;
         outEpAddr = epAddr;
         outMaxPacketSize = maxPkt;
         outSampleRate = rate;
         outChannels = channels;
         outBitDepth = bitDepth;
-        outSubslotBytes = std::clamp(subslotBytes, 2, 4);
+        outSubslotBytes = subslotBytes;
         packetPeriodUs = std::clamp(periodUs, 125, 1000);
         feedbackEpAddr = fbEpAddr;
         feedbackMaxPacket = std::clamp(fbMaxPkt, 3, 16);
@@ -752,10 +955,21 @@ struct FengUsbEngine {
 
         effectiveRateHz = static_cast<double>(rate);
         framePhaseAcc = 0.0;
-        primed = false;
+        primed.store(false, std::memory_order_release);
         rampEnv = 0.0f;
-        ring.clear();
-        resetProducerState();
+        {
+            std::lock_guard<std::mutex> prodLock(producerMutex);
+            if (!ring.allocate(kDefaultRingBytes)) {
+                close(ownedFd);
+                ownedFd = -1;
+                lastErrno.store(ENOMEM, std::memory_order_release);
+                return false;
+            }
+            resetProducerState();
+            flushReqSeq.store(0, std::memory_order_relaxed);
+            flushAckSeq.store(0, std::memory_order_relaxed);
+            flushing.store(false, std::memory_order_release);
+        }
 
         isoPackets.store(0, std::memory_order_relaxed);
         xruns.store(0, std::memory_order_relaxed);
@@ -771,6 +985,10 @@ struct FengUsbEngine {
 
         if (pthread_create(&isoThread, nullptr, &FengUsbEngine::isoThreadEntry, this) != 0) {
             running.store(false, std::memory_order_release);
+            close(ownedFd);
+            ownedFd = -1;
+            std::lock_guard<std::mutex> prodLock(producerMutex);
+            ring.release();
             return false;
         }
         threadStarted = true;
@@ -781,13 +999,32 @@ struct FengUsbEngine {
     }
 
     void stop() {
-        running.store(false, std::memory_order_release);
-        if (threadStarted) {
-            pthread_join(isoThread, nullptr);
-            threadStarted = false;
-        }
-        ring.clear();
+        std::lock_guard<std::mutex> lock(lifecycleMutex);
+        stopLocked();
+    }
+
+    void flush() {
+        std::lock_guard<std::mutex> lock(producerMutex);
+        resetProducerState();
+        eos.store(false, std::memory_order_release);
+        playedFrames.store(0, std::memory_order_relaxed);
+        primed.store(false, std::memory_order_release);
         currentBufferMs.store(0, std::memory_order_relaxed);
+        flushing.store(true, std::memory_order_release);
+        const uint32_t targetSeq = flushReqSeq.fetch_add(1, std::memory_order_acq_rel) + 1u;
+        if (running.load(std::memory_order_acquire) && !fatalError.load(std::memory_order_acquire)) {
+            const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(80);
+            while (flushAckSeq.load(std::memory_order_acquire) != targetSeq &&
+                   running.load(std::memory_order_acquire) &&
+                   !fatalError.load(std::memory_order_acquire)) {
+                if (std::chrono::steady_clock::now() >= deadline) break;
+                usleep(1000);
+            }
+        } else {
+            ring.clear();
+            flushAckSeq.store(targetSeq, std::memory_order_release);
+        }
+        flushing.store(false, std::memory_order_release);
     }
 };
 
@@ -835,13 +1072,7 @@ Java_com_feng_usbaudio_FengUsbNative_nativeStop(JNIEnv*, jclass, jlong handle) {
 JNIEXPORT void JNICALL
 Java_com_feng_usbaudio_FengUsbNative_nativeFlush(JNIEnv*, jclass, jlong handle) {
     auto* eng = fromHandle(handle);
-    if (!eng) return;
-    eng->ring.clear();
-    eng->resetProducerState();
-    eng->playedFrames.store(0, std::memory_order_relaxed);
-    eng->eos.store(false, std::memory_order_release);
-    eng->primed = false;
-    eng->currentBufferMs.store(0, std::memory_order_relaxed);
+    if (eng) eng->flush();
 }
 
 JNIEXPORT void JNICALL
@@ -891,7 +1122,7 @@ Java_com_feng_usbaudio_FengUsbNative_nativeWritePcm(
     auto* eng = fromHandle(handle);
     if (!eng || !pcmArray || length <= 0 || offset < 0) return 0;
     const jsize arrLen = env->GetArrayLength(pcmArray);
-    if (offset + length > arrLen) return -2;
+    if (offset > arrLen || length > arrLen - offset) return -2;
     jbyte* ptr = env->GetByteArrayElements(pcmArray, nullptr);
     if (!ptr) return -3;
     const int written = eng->writePcm(

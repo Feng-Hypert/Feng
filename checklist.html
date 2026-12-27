@@ -233,7 +233,13 @@
     </div>
 
     <script>
-        let todos = JSON.parse(localStorage.getItem('eris_cel_todos')) || [];
+        let todos = [];
+        try {
+            const parsedTodos = JSON.parse(localStorage.getItem('eris_cel_todos') || '[]');
+            if (Array.isArray(parsedTodos)) todos = parsedTodos;
+        } catch {
+            todos = [];
+        }
         let currentPalette = localStorage.getItem('eris_cel_palette_todo') || 'c1';
         let currentPattern = localStorage.getItem('eris_cel_pattern') || 'dots';
         let currentRadius = localStorage.getItem('eris_cel_radius') || '20px';
@@ -304,44 +310,45 @@
                 if (editingId === todo.id) {
                     item.innerHTML = `
                         <div class="flex items-center space-x-2 flex-1">
-                            <input id="edit-input-${todo.id}" type="text" value="${escapeHtml(todo.text)}" class="flex-1 cel-input rounded-lg px-2.5 py-1 text-xs font-mono" />
-                            <button type="button" onclick="saveEdit(${todo.id})" class="font-mono font-black text-[10px] border-2 border-[var(--text-color)] bg-[var(--ink-2)] text-[#1E2229] px-2.5 py-1 rounded-lg">保存</button>
-                            <button type="button" onclick="cancelEdit()" class="font-mono font-black text-[10px] border-2 border-[var(--text-color)] bg-white text-[#1E2229] px-2 py-1 rounded-lg">取消</button>
+                            <input data-role="edit-input" type="text" class="flex-1 cel-input rounded-lg px-2.5 py-1 text-xs font-mono" />
+                            <button type="button" data-action="save" class="font-mono font-black text-[10px] border-2 border-[var(--text-color)] bg-[var(--ink-2)] text-[#1E2229] px-2.5 py-1 rounded-lg">保存</button>
+                            <button type="button" data-action="cancel" class="font-mono font-black text-[10px] border-2 border-[var(--text-color)] bg-white text-[#1E2229] px-2 py-1 rounded-lg">取消</button>
                         </div>
                     `;
+                    const input = item.querySelector('[data-role="edit-input"]');
+                    input.value = String(todo.text ?? '');
+                    item.querySelector('[data-action="save"]').addEventListener('click', () => saveEdit(todo.id, input.value));
+                    item.querySelector('[data-action="cancel"]').addEventListener('click', () => cancelEdit());
+                    container.appendChild(item);
+                    input.focus();
+                    input.setSelectionRange(input.value.length, input.value.length);
+                    input.addEventListener('keydown', (e) => {
+                        if (e.key === 'Enter') saveEdit(todo.id, input.value);
+                        if (e.key === 'Escape') cancelEdit();
+                    });
                 } else {
                     item.innerHTML = `
                         <div class="flex items-center space-x-3 flex-1 min-w-0">
-                            <button type="button" onclick="toggleTodo(${todo.id})" aria-label="切换完成状态" class="w-5 h-5 shrink-0 rounded-md border-2 border-[var(--text-color)] flex items-center justify-center font-display font-black text-xs transition-colors ${todo.completed ? 'bg-[var(--ink-2)] text-black' : 'bg-white text-black'}">${todo.completed ? '✓' : ''}</button>
-                            <span ondblclick="startEdit(${todo.id})" class="leading-relaxed font-mono text-xs font-bold break-all cursor-pointer flex-1">${escapeHtml(todo.text)}</span>
+                            <button type="button" data-action="toggle" aria-label="切换完成状态" class="w-5 h-5 shrink-0 rounded-md border-2 border-[var(--text-color)] flex items-center justify-center font-display font-black text-xs transition-colors ${todo.completed ? 'bg-[var(--ink-2)] text-black' : 'bg-white text-black'}">${todo.completed ? '✓' : ''}</button>
+                            <span data-action="edit-text" class="leading-relaxed font-mono text-xs font-bold break-all cursor-pointer flex-1">${escapeHtml(todo.text)}</span>
                         </div>
                         <div class="flex items-center space-x-1.5 ml-2 shrink-0">
-                            <button type="button" onclick="startEdit(${todo.id})" class="font-display font-black text-[10px] border-2 border-[var(--text-color)] bg-[var(--ink-3)] text-[#1E2229] px-2 py-0.5 rounded-lg shadow-[1px_1px_0px_0px_var(--shadow-color)] active:translate-y-px transition-all">✎</button>
-                            <button type="button" onclick="deleteTodo(${todo.id})" class="font-display font-black text-[10px] border-2 border-[var(--text-color)] bg-[var(--ink-1)] text-[#1E2229] px-2 py-0.5 rounded-lg shadow-[1px_1px_0px_0px_var(--shadow-color)] active:translate-y-px transition-all">X</button>
+                            <button type="button" data-action="edit" class="font-display font-black text-[10px] border-2 border-[var(--text-color)] bg-[var(--ink-3)] text-[#1E2229] px-2 py-0.5 rounded-lg shadow-[1px_1px_0px_0px_var(--shadow-color)] active:translate-y-px transition-all">✎</button>
+                            <button type="button" data-action="delete" class="font-display font-black text-[10px] border-2 border-[var(--text-color)] bg-[var(--ink-1)] text-[#1E2229] px-2 py-0.5 rounded-lg shadow-[1px_1px_0px_0px_var(--shadow-color)] active:translate-y-px transition-all">X</button>
                         </div>
                     `;
-                }
-                container.appendChild(item);
-
-                if (editingId === todo.id) {
-                    const input = document.getElementById(`edit-input-${todo.id}`);
-                    if (input) {
-                        input.focus();
-                        input.setSelectionRange(input.value.length, input.value.length);
-                        input.addEventListener('keydown', (e) => {
-                            if (e.key === 'Enter') saveEdit(todo.id);
-                            if (e.key === 'Escape') cancelEdit();
-                        });
-                    }
+                    item.querySelector('[data-action="toggle"]').addEventListener('click', () => toggleTodo(todo.id));
+                    item.querySelector('[data-action="edit-text"]').addEventListener('dblclick', () => startEdit(todo.id));
+                    item.querySelector('[data-action="edit"]').addEventListener('click', () => startEdit(todo.id));
+                    item.querySelector('[data-action="delete"]').addEventListener('click', () => deleteTodo(todo.id));
+                    container.appendChild(item);
                 }
             });
         }
 
         function startEdit(id) { editingId = id; renderTodos(); playSquishBleep(false); }
-        function saveEdit(id) {
-            const input = document.getElementById(`edit-input-${id}`);
-            if (!input) return;
-            const val = input.value.trim();
+        function saveEdit(id, nextVal) {
+            const val = String(nextVal ?? '').trim();
             if (val) {
                 todos = todos.map(t => t.id === id ? { ...t, text: val } : t);
                 localStorage.setItem('eris_cel_todos', JSON.stringify(todos));

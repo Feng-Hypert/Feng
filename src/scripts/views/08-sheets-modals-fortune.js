@@ -1468,7 +1468,7 @@
               const addedCount = targetIds.filter((id) => existingSet.has(id)).length;
               const allAdded = addedCount === targetIds.length;
               return `
-                <button data-pick-pl="${pl.id}" class="pick-pl-btn w-full py-3 px-4 rounded-2xl bg-white/[0.08] hover:bg-white/15 flex items-center justify-between text-left">
+                <button data-pick-pl="${escapeHtml(pl.id)}" class="pick-pl-btn w-full py-3 px-4 rounded-2xl bg-white/[0.08] hover:bg-white/15 flex items-center justify-between text-left">
                   <span class="text-sm font-medium text-white truncate">${escapeHtml(pl.name)}</span>
                   <span class="text-xs ${allAdded ? 'text-emerald-300' : 'text-white/45'}">${allAdded ? '已添加' : `${(pl.trackIds || []).length} 首`}</span>
                 </button>`;

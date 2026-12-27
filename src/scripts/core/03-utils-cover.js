@@ -19,7 +19,17 @@
           .replace(/&/g, '&amp;')
           .replace(/</g, '&lt;')
           .replace(/>/g, '&gt;')
-          .replace(/"/g, '&quot;');
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function sanitizeCoverUrl(raw, fallback = DEFAULT_APP_COVER) {
+        const s = String(raw ?? '').trim();
+        if (!s || /[\x00-\x20"'<>`\\]/.test(s)) return fallback;
+        if (s.startsWith('./') || s.startsWith('/icon-512.png') || s.startsWith('icon-512.png')) return s;
+        if (/^(?:https?|blob|capacitor|capacitor-file):\/\//i.test(s) || /^blob:https?:/i.test(s) || /^blob:capacitor:/i.test(s)) return s;
+        if (/^data:image\/(?:png|jpe?g|webp|gif|bmp|avif);base64,[A-Za-z0-9+/=\s]+$/i.test(s)) return s;
+        return fallback;
       }
 
       function formatTime(sec) {

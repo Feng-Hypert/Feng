@@ -552,6 +552,16 @@
             return out;
           };
 
+          const safeBackupImgUrl = (raw) => {
+            if (typeof sanitizeCoverUrl === 'function') return sanitizeCoverUrl(raw, '');
+            const s = String(raw ?? '').trim();
+            if (!s || /[\x00-\x20"'<>`\\]/.test(s)) return '';
+            if (s.startsWith('./') || s.startsWith('/icon-512.png') || s.startsWith('icon-512.png')) return s;
+            if (/^(?:https?|blob|capacitor|capacitor-file):\/\//i.test(s) || /^blob:https?:/i.test(s) || /^blob:capacitor:/i.test(s)) return s;
+            if (/^data:image\/(?:png|jpe?g|webp|gif|bmp|avif);base64,[A-Za-z0-9+/=\s]+$/i.test(s)) return s;
+            return '';
+          };
+
           // Stage 1: Validate and compute EVERY next field into local staging variables (ZERO mutation to `state`!)
           let nextPlaylists = undefined;
           if (Array.isArray(parsed.playlists)) {
@@ -559,14 +569,21 @@
               if (!pl || typeof pl !== 'object') throw new Error('备份歌单条目损坏');
               const nextIds = [...new Set(pl.trackIds.map(remapTrackId))];
               if (hasOnlineSources() && typeof OnlineBridge.normalizeBackupPlaylist === 'function') {
-                return OnlineBridge.normalizeBackupPlaylist(pl, nextIds, remapTrackId);
+                const normalizedPl = OnlineBridge.normalizeBackupPlaylist(pl, nextIds, remapTrackId);
+                if (normalizedPl && 'cover' in normalizedPl) {
+                  const safePlCover = safeBackupImgUrl(normalizedPl.cover);
+                  if (safePlCover) normalizedPl.cover = safePlCover;
+                  else delete normalizedPl.cover;
+                }
+                return normalizedPl;
               }
               const cleanPl = {
                 id: pl.id,
                 name: pl.name || '未命名歌单',
                 trackIds: nextIds
               };
-              if (pl.cover) cleanPl.cover = pl.cover;
+              const safePlCover = pl.cover ? safeBackupImgUrl(pl.cover) : '';
+              if (safePlCover) cleanPl.cover = safePlCover;
               if (pl.sortMode) cleanPl.sortMode = pl.sortMode;
               if (pl.createdAt) cleanPl.createdAt = pl.createdAt;
               if (Array.isArray(pl.customOrder)) cleanPl.customOrder = pl.customOrder.map(remapTrackId);
@@ -647,8 +664,23 @@
           const nextLyricOffsets = parsed.lyricOffsets
             ? (isMerge ? { ...state.lyricOffsets, ...remapRecordMap(parsed.lyricOffsets) } : remapRecordMap(parsed.lyricOffsets))
             : undefined;
+          const sanitizeCustomMetaMap = (rawMap) => {
+            const remapped = remapRecordMap(rawMap);
+            const clean = {};
+            for (const [tid, entry] of Object.entries(remapped)) {
+              if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue;
+              const copy = { ...entry };
+              if ('cover' in copy) {
+                const safeCover = safeBackupImgUrl(copy.cover);
+                if (safeCover) copy.cover = safeCover;
+                else delete copy.cover;
+              }
+              clean[tid] = copy;
+            }
+            return clean;
+          };
           const nextCustomMeta = parsed.customMeta
-            ? (isMerge ? { ...state.customMeta, ...remapRecordMap(parsed.customMeta) } : remapRecordMap(parsed.customMeta))
+            ? (isMerge ? { ...state.customMeta, ...sanitizeCustomMetaMap(parsed.customMeta) } : sanitizeCustomMetaMap(parsed.customMeta))
             : undefined;
           const nextCustomLyrics = parsed.customLyrics
             ? (isMerge ? { ...state.customLyrics, ...remapRecordMap(parsed.customLyrics) } : remapRecordMap(parsed.customLyrics))
@@ -717,25 +749,20 @@
             const incomingDiy = { ...parsed.diy };
             if (incomingDiy.showWaves === false) incomingDiy.waveStyle = 'off';
             delete incomingDiy.showWaves;
-            if (incomingDiy.homeBgUrl) {
-              wallpaperKvRecords.push({ key: 'homeBgDataUrl', value: incomingDiy.homeBgUrl });
-            } else {
-              delete incomingDiy.homeBgUrl;
-            }
-            if (incomingDiy.homeBgLandscapeUrl) {
-              wallpaperKvRecords.push({ key: 'homeBgLandscapeDataUrl', value: incomingDiy.homeBgLandscapeUrl });
-            } else {
-              delete incomingDiy.homeBgLandscapeUrl;
-            }
-            if (incomingDiy.playerBgUrl) {
-              wallpaperKvRecords.push({ key: 'playerBgDataUrl', value: incomingDiy.playerBgUrl });
-            } else {
-              delete incomingDiy.playerBgUrl;
-            }
-            if (incomingDiy.playerBgLandscapeUrl) {
-              wallpaperKvRecords.push({ key: 'playerBgLandscapeDataUrl', value: incomingDiy.playerBgLandscapeUrl });
-            } else {
-              delete incomingDiy.playerBgLandscapeUrl;
+            const bgPairs = [
+              ['homeBgUrl', 'homeBgDataUrl'],
+              ['homeBgLandscapeUrl', 'homeBgLandscapeDataUrl'],
+              ['playerBgUrl', 'playerBgDataUrl'],
+              ['playerBgLandscapeUrl', 'playerBgLandscapeDataUrl']
+            ];
+            for (const [field, kvKey] of bgPairs) {
+              const safeBg = incomingDiy[field] ? safeBackupImgUrl(incomingDiy[field]) : '';
+              if (safeBg) {
+                incomingDiy[field] = safeBg;
+                wallpaperKvRecords.push({ key: kvKey, value: safeBg });
+              } else {
+                delete incomingDiy[field];
+              }
             }
             nextDiy = { ...state.diy, ...incomingDiy };
             if (incomingDiy.accentMode === 'glass' || incomingDiy.accentMode === 'cover' || incomingDiy.accentMode === 'ice') {

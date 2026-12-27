@@ -77,7 +77,13 @@ function expandDirectives(content, depth = 0) {
 
 const template = fs.readFileSync(tplPath, 'utf8').replace(/\r\n/g, '\n');
 const { APP_VERSION } = releaseFor(variantArg);
-const bundled = expandDirectives(template, 0).replaceAll('__FENG_APP_VERSION__', APP_VERSION);
+let bundled = expandDirectives(template, 0).replaceAll('__FENG_APP_VERSION__', APP_VERSION);
+if (variantArg === 'public') {
+  bundled = bundled.replace(
+    '<!-- WEB_MANIFEST -->',
+    '<!-- WEB_MANIFEST --><link rel="manifest" href="./manifest.json" data-worker="./sw.js" /><!-- /WEB_MANIFEST -->'
+  );
+}
 
 if (variantArg === 'public') {
   const leakedMarkers = [

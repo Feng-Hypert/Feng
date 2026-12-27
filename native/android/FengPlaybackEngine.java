@@ -464,7 +464,7 @@ final class FengPlaybackEngine extends android.content.ContextWrapper {
         if (playing && androidOverlayLyricsEnabled && overlayLyricView == null) {
             setAndroidOverlayLyricsEnabled(true, false);
         }
-        service.publish(playing, title, artist, album, elapsedSec, durationSec, nativePlaybackRate, forceMeta);
+        service.publish(playing, title, artist, album, elapsedSec, durationSec, usbConfigured() ? 1.0f : nativePlaybackRate, forceMeta);
     }
 
     private boolean requestAudioFocus() {
@@ -814,6 +814,22 @@ final class FengPlaybackEngine extends android.content.ContextWrapper {
 
     private int widgetPositionBucket = -1;
     private int widgetSecondBucket = -1;
+    private volatile boolean appInForeground = false;
+
+    private boolean isScreenInteractive() {
+        try {
+            android.os.PowerManager pm = (android.os.PowerManager) getApplicationContext().getSystemService(Context.POWER_SERVICE);
+            if (pm == null) return true;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT_WATCH) {
+                return pm.isInteractive();
+            }
+            @SuppressWarnings("deprecation")
+            boolean on = pm.isScreenOn();
+            return on;
+        } catch (Throwable ignored) {
+            return true;
+        }
+    }
 
     private void syncWidgetProgressTick(double curSec, double durSec) {
         if (durSec <= 1.0) return;
@@ -828,7 +844,10 @@ final class FengPlaybackEngine extends android.content.ContextWrapper {
                     .putFloat("w_duration", (float) Math.max(0.0, durSec))
                     .apply();
             }
-            FengWidgetProvider.refreshProgressOnly(getApplicationContext(), curSec, durSec);
+            // Skip home-screen widget Binder IPC while app is foregrounded or no widget is installed
+            if (!appInForeground && FengWidgetProvider.hasInstalledWidgets()) {
+                FengWidgetProvider.refreshProgressOnly(getApplicationContext(), curSec, durSec);
+            }
         }
     }
 
@@ -856,6 +875,7 @@ final class FengPlaybackEngine extends android.content.ContextWrapper {
                         } catch (Exception ignored) {}
                     }
                 }
+                boolean hasClient = (client.get() != null);
                 if (playingNow) {
                     if (!crossfadeInProgress && fxFadeEnabled && fxFadeSecs >= 0.5 && nextCrossfadeReady && nextGaplessPlayer != null && nextUpSpec != null
                         && durSec > fxFadeSecs * 2.0 + 1.5 && (durSec - curSec) <= fxFadeSecs && (durSec - curSec) > 0.12) {
@@ -871,15 +891,25 @@ final class FengPlaybackEngine extends android.content.ContextWrapper {
                     widgetPositionBucket = bucket;
                     syncWidgetProgressTick(curSec, durSec);
                     updateAndroidNativeLyricsForTime(curSec, false);
-                    try {
-                        JSONObject extra = new JSONObject();
-                        extra.put("currentTime", curSec);
-                        extra.put("duration", durSec);
-                        emitNativeAudioEvent("timeupdate", extra);
-                    } catch (Exception ignored) {}
+                    if (hasClient) {
+                        try {
+                            JSONObject extra = new JSONObject();
+                            extra.put("currentTime", curSec);
+                            extra.put("duration", durSec);
+                            emitNativeAudioEvent("timeupdate", extra);
+                        } catch (Exception ignored) {}
+                    }
                 }
                 // A transient buffering interval must not permanently stop the ticker.
-                if (nativeAudioPlaying && audioTimeTicker == this) audioTimerHandler.postDelayed(this, 250L);
+                // Slow down to 1.5s when WebView is detached and screen is off (outside crossfade window) to save battery.
+                long delayMs = 250L;
+                if (!hasClient && !isScreenInteractive()) {
+                    boolean nearCrossfade = !crossfadeInProgress && fxFadeEnabled && fxFadeSecs >= 0.5
+                        && nextCrossfadeReady && nextGaplessPlayer != null && nextUpSpec != null
+                        && durSec > 0 && (durSec - curSec) <= (fxFadeSecs + 3.0);
+                    if (!nearCrossfade) delayMs = 1500L;
+                }
+                if (nativeAudioPlaying && audioTimeTicker == this) audioTimerHandler.postDelayed(this, delayMs);
             }
         };
         audioTimerHandler.postDelayed(audioTimeTicker, 250L);
@@ -938,6 +968,17 @@ final class FengPlaybackEngine extends android.content.ContextWrapper {
         pendingSeekSetNs = 0L;
     }
 
+    private Map<String, String> buildHttpHeaders(String urlStr) {
+        Map<String, String> headers = new HashMap<>();
+        headers.put("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/126.0.0.0 Mobile Safari/537.36");
+        if (urlStr.contains("qqmusic") || urlStr.contains("qq.com")) {
+            headers.put("Referer", "https://y.qq.com/");
+        } else if (urlStr.contains("126.net") || urlStr.contains("163.com")) {
+            headers.put("Referer", "https://music.163.com/");
+        }
+        return headers;
+    }
+
     private void setMediaPlayerDataSource(MediaPlayer mp, String urlStr) throws Exception {
         if (urlStr.startsWith("content://")) {
             mp.setDataSource(getApplicationContext(), Uri.parse(urlStr));
@@ -952,14 +993,7 @@ final class FengPlaybackEngine extends android.content.ContextWrapper {
         } else if (urlStr.startsWith("/")) {
             mp.setDataSource(urlStr);
         } else {
-            Map<String, String> headers = new HashMap<>();
-            headers.put("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/126.0.0.0 Mobile Safari/537.36");
-            if (urlStr.contains("qqmusic") || urlStr.contains("qq.com")) {
-                headers.put("Referer", "https://y.qq.com/");
-            } else if (urlStr.contains("126.net") || urlStr.contains("163.com")) {
-                headers.put("Referer", "https://music.163.com/");
-            }
-            mp.setDataSource(getApplicationContext(), Uri.parse(urlStr), headers);
+            mp.setDataSource(getApplicationContext(), Uri.parse(urlStr), buildHttpHeaders(urlStr));
         }
     }
 
@@ -1269,8 +1303,19 @@ final class FengPlaybackEngine extends android.content.ContextWrapper {
                 nativeAudioAutoPlay = false;
                 emitNativeAudioEvent("pause", new JSONObject());
             }
-            if (usbAudio.startTrack(effectiveUrl, null, nativePendingResumeMs, nativeAudioAutoPlay)) {
-                queue.checkpoint(nativeCurrentTrackId, nativePendingResumeMs / 1000.0, nativeCurrentDurationSec, nativePlaybackRate);
+            Map<String, String> usbHeaders = (effectiveUrl.startsWith("http://") || effectiveUrl.startsWith("https://"))
+                ? buildHttpHeaders(effectiveUrl)
+                : null;
+            if (usbAudio.startTrack(effectiveUrl, usbHeaders, nativePendingResumeMs, nativeAudioAutoPlay)) {
+                queue.checkpoint(nativeCurrentTrackId, nativePendingResumeMs / 1000.0, nativeCurrentDurationSec, 1.0f);
+                cancelPrepareTimeout();
+                prepareTimeout = () -> {
+                    if (!destroyedFlag && myGen == audioLoadGeneration && !nativeAudioPrepared) {
+                        releaseUsbOutput();
+                        handleNativeAudioError(myGen, "USB 独占音频加载超时");
+                    }
+                };
+                audioTimerHandler.postDelayed(prepareTimeout, 60_000L);
                 return;
             }
         }
@@ -1446,7 +1491,7 @@ final class FengPlaybackEngine extends android.content.ContextWrapper {
                         handleNativeTrackCompleted(usbTrackGeneration);
                     }
 
-                    @Override public void onFallbackToSystem(String reason) {
+                    @Override public void onFallbackToSystem(String reason, double resumeSec) {
                         if (destroyedFlag || usbTrackGeneration != audioLoadGeneration) return;
                         JSONObject fb = usbFallbackPayload;
                         int gen = usbTrackGeneration;
@@ -1454,6 +1499,11 @@ final class FengPlaybackEngine extends android.content.ContextWrapper {
                         String cov = usbCurrentCoverStr;
                         usbTrackGeneration = -1;
                         usbFallbackPayload = null;
+                        nativeAudioPrepared = false;
+                        nativeAudioPlaying = false;
+                        if (Double.isFinite(resumeSec) && resumeSec > 0.0) {
+                            nativePendingResumeMs = (int) Math.min(Integer.MAX_VALUE, Math.round(resumeSec * 1000.0));
+                        }
                         if (fb != null) {
                             String url = fb.optString("url", "");
                             if (!url.isEmpty()) {
@@ -1478,12 +1528,14 @@ final class FengPlaybackEngine extends android.content.ContextWrapper {
                         widgetPositionBucket = bucket;
                         syncWidgetProgressTick(posSec, nativeCurrentDurationSec);
                         updateAndroidNativeLyricsForTime(posSec, false);
-                        try {
-                            JSONObject extra = new JSONObject();
-                            extra.put("currentTime", posSec);
-                            extra.put("duration", nativeCurrentDurationSec);
-                            emitNativeAudioEvent("timeupdate", extra);
-                        } catch (Exception ignored) {}
+                        if (client.get() != null) {
+                            try {
+                                JSONObject extra = new JSONObject();
+                                extra.put("currentTime", posSec);
+                                extra.put("duration", nativeCurrentDurationSec);
+                                emitNativeAudioEvent("timeupdate", extra);
+                            } catch (Exception ignored) {}
+                        }
                     }
 
                     @Override public void onUsbVolumeControlChanged(boolean active, int step300) {
@@ -1505,7 +1557,15 @@ final class FengPlaybackEngine extends android.content.ContextWrapper {
     }
 
     void setAppForeground(boolean fg) {
+        boolean wasFg = appInForeground;
+        appInForeground = fg;
         if (usbAudio != null) usbAudio.setAppForeground(fg);
+        if (fg && nativeAudioActive && nativeAudioPlaying && !usbConfigured()) {
+            // Snap ticker immediately back to 250ms responsiveness when returning to foreground
+            startAudioTimeTicker();
+        } else if (wasFg && !fg && nativeAudioActive && nativeAudioPlaying && nativeCurrentDurationSec > 1.0 && FengWidgetProvider.hasInstalledWidgets()) {
+            FengWidgetProvider.refreshProgressOnly(getApplicationContext(), position(), nativeCurrentDurationSec);
+        }
     }
 
     void onUsbDeviceAttached(android.hardware.usb.UsbDevice dev) {
@@ -1813,6 +1873,11 @@ final class FengPlaybackEngine extends android.content.ContextWrapper {
                         long nowMs = System.currentTimeMillis();
                         if (nowMs - lastTapMs[0] < 320L) {
                             setAndroidOverlayLyricsEnabled(false, false);
+                            try {
+                                JSONObject ev = new JSONObject();
+                                ev.put("enabled", false);
+                                emitNativeAudioEvent("androidOverlayLyricsChanged", ev);
+                            } catch (Exception ignored) {}
                             lastTapMs[0] = 0L;
                         } else {
                             lastTapMs[0] = nowMs;
@@ -1891,7 +1956,12 @@ final class FengPlaybackEngine extends android.content.ContextWrapper {
                             String b64 = coverDataUrl;
                             int comma = b64.indexOf(',');
                             if (comma >= 0) b64 = b64.substring(comma + 1);
-                            byte[] decoded = Base64.decode(b64, Base64.DEFAULT);
+                            byte[] decoded = null;
+                            try {
+                                decoded = Base64.decode(b64, Base64.DEFAULT);
+                            } catch (IllegalArgumentException ignored) {
+                                decoded = null;
+                            }
                             if (decoded != null && decoded.length > 0) {
                                 String digest = decoded.length + ":" + java.util.Arrays.hashCode(decoded);
                                 if (!coverFile.exists() || !digest.equals(lastWidgetCoverDigest)) {
@@ -2034,12 +2104,16 @@ final class FengPlaybackEngine extends android.content.ContextWrapper {
                 seekNativeAudioInternal(msg.optDouble("time", 0.0), false);
             } else if ("rate".equals(action)) {
                 nativePlaybackRate = (float) Math.max(0.25, Math.min(2.0, msg.optDouble("rate", 1.0)));
+                boolean sessionLive = false;
                 synchronized (audioLock) {
-                    if (hasSession()) {
-                        if (nativeAudioPrepared && nativeAudioPlaying) applyPlaybackSpeed(activePlayer);
-                        publishPlayback(nativeAudioPlaying, nativeCurrentTitle, nativeCurrentArtist,
-                            nativeCurrentAlbum, position(), nativeCurrentDurationSec, false);
+                    sessionLive = hasSession();
+                    if (sessionLive && !usbConfigured() && nativeAudioPrepared && nativeAudioPlaying) {
+                        applyPlaybackSpeed(activePlayer);
                     }
+                }
+                if (sessionLive) {
+                    publishPlayback(nativeAudioPlaying, nativeCurrentTitle, nativeCurrentArtist,
+                        nativeCurrentAlbum, position(), nativeCurrentDurationSec, false);
                 }
             } else if ("setAudioFx".equals(action)) {
                 if (msg.has("eqEnabled")) fxEqEnabled = msg.optBoolean("eqEnabled", false);

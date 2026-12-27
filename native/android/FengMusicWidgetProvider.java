@@ -33,9 +33,14 @@ public class FengWidgetProvider extends AppWidgetProvider {
     private static volatile String cachedVinylKey = "";
     private static volatile boolean hasFullRender = false;
     private static volatile boolean skippedWhileScreenOff = false;
+    private static volatile int cachedWidgetCount = -1;
 
     public static void invalidateCoverCache() {
         cachedVinylKey = "";
+    }
+
+    public static boolean hasInstalledWidgets() {
+        return cachedWidgetCount != 0;
     }
 
     private static boolean isScreenInteractive(Context context) {
@@ -58,7 +63,8 @@ public class FengWidgetProvider extends AppWidgetProvider {
         AppWidgetManager mgr = AppWidgetManager.getInstance(context);
         ComponentName cn = new ComponentName(context, FengWidgetProvider.class);
         int[] ids = mgr.getAppWidgetIds(cn);
-        if (ids == null || ids.length == 0) return;
+        cachedWidgetCount = (ids != null) ? ids.length : 0;
+        if (cachedWidgetCount == 0) return;
         RemoteViews views = buildViews(context);
         hasFullRender = true;
         skippedWhileScreenOff = false;
@@ -69,10 +75,11 @@ public class FengWidgetProvider extends AppWidgetProvider {
 
     /**
      * Ultra-lightweight (<1 KB Binder IPC) 1-second progress & elapsed time partial update.
-     * Avoids re-sending the cover bitmap and skips IPC entirely while the screen is off.
+     * Avoids re-sending the cover bitmap and skips IPC entirely while the screen is off or no widget is placed.
      */
     public static void refreshProgressOnly(Context context, double elapsedSec, double durationSec) {
         if (context == null || durationSec <= 1.0) return;
+        if (cachedWidgetCount == 0) return;
         if (!isScreenInteractive(context)) {
             skippedWhileScreenOff = true;
             return;
@@ -80,7 +87,8 @@ public class FengWidgetProvider extends AppWidgetProvider {
         AppWidgetManager mgr = AppWidgetManager.getInstance(context);
         ComponentName cn = new ComponentName(context, FengWidgetProvider.class);
         int[] ids = mgr.getAppWidgetIds(cn);
-        if (ids == null || ids.length == 0) return;
+        cachedWidgetCount = (ids != null) ? ids.length : 0;
+        if (cachedWidgetCount == 0) return;
         if (!hasFullRender || skippedWhileScreenOff) {
             refreshAll(context);
             return;
@@ -100,7 +108,28 @@ public class FengWidgetProvider extends AppWidgetProvider {
     }
 
     @Override
+    public void onEnabled(Context context) {
+        super.onEnabled(context);
+        cachedWidgetCount = -1;
+    }
+
+    @Override
+    public void onDeleted(Context context, int[] appWidgetIds) {
+        super.onDeleted(context, appWidgetIds);
+        cachedWidgetCount = -1;
+    }
+
+    @Override
+    public void onDisabled(Context context) {
+        super.onDisabled(context);
+        cachedWidgetCount = 0;
+        hasFullRender = false;
+    }
+
+    @Override
     public void onUpdate(Context context, AppWidgetManager appWidgetManager, int[] appWidgetIds) {
+        cachedWidgetCount = (appWidgetIds != null) ? appWidgetIds.length : 0;
+        if (cachedWidgetCount == 0) return;
         RemoteViews views = buildViews(context);
         hasFullRender = true;
         skippedWhileScreenOff = false;

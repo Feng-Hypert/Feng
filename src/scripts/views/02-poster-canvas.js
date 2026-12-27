@@ -896,9 +896,9 @@
           return tracks.map((t, idx) => {
             const isCur = t.id === state.currentTrackId;
             return `
-              <div data-popup-track-id="${t.id}" class="canvas-popup-track flex items-center gap-3 p-2 rounded-2xl ${isCur ? 'bg-sky-500/[0.18] ring-1 ring-sky-400/50' : 'bg-white/[0.06] hover:bg-white/[0.12]'} cursor-pointer transition active:scale-[0.99]">
+              <div data-popup-track-id="${escapeHtml(t.id)}" class="canvas-popup-track flex items-center gap-3 p-2 rounded-2xl ${isCur ? 'bg-sky-500/[0.18] ring-1 ring-sky-400/50' : 'bg-white/[0.06] hover:bg-white/[0.12]'} cursor-pointer transition active:scale-[0.99]">
                 <span class="w-5 text-center text-[11px] font-semibold ${isCur ? 'text-sky-300' : 'text-white/40'} tabular-nums shrink-0">${idx + 1}</span>
-                <img src="${t.cover || DEFAULT_APP_COVER}" alt="" class="w-10 h-10 rounded-xl object-cover bg-white/10 shrink-0" />
+                <img src="${escapeHtml(sanitizeCoverUrl(t.cover || DEFAULT_APP_COVER))}" alt="" class="w-10 h-10 rounded-xl object-cover bg-white/10 shrink-0" />
                 <div class="min-w-0 flex-1">
                   <div class="text-sm font-semibold truncate ${isCur ? 'text-sky-200' : 'text-white'}">${escapeHtml(t.title)}</div>
                   <div class="text-[11px] text-white/55 truncate">${escapeHtml(t.artist)}</div>
@@ -935,7 +935,7 @@
 
           headerEl.innerHTML = `
             <div class="flex items-center gap-3 min-w-0 flex-1">
-              <img src="${cover}" alt="" class="w-12 h-12 ${isAlbum ? 'rounded-2xl' : 'rounded-full'} object-cover border border-white/15 shrink-0" />
+              <img src="${escapeHtml(sanitizeCoverUrl(cover))}" alt="" class="w-12 h-12 ${isAlbum ? 'rounded-2xl' : 'rounded-full'} object-cover border border-white/15 shrink-0" />
               <div class="min-w-0 flex-1">
                 <h3 class="text-sm font-bold text-white truncate">${escapeHtml(name)}</h3>
                 <p class="text-[11px] text-white/55 truncate">${isAlbum ? escapeHtml(matched[0]?.artist || '未知歌手') : '歌手'} · ${matched.length} 首</p>
@@ -976,7 +976,7 @@
           headerEl.innerHTML = `
             <div class="flex items-center gap-2.5 min-w-0 flex-1">
               <button id="btn-cpop-back-pl" class="w-8 h-8 rounded-full bg-white/10 text-white/80 flex items-center justify-center shrink-0" title="返回歌单">←</button>
-              <img src="${cover}" alt="" class="w-11 h-11 rounded-2xl object-cover border border-white/15 shrink-0" />
+              <img src="${escapeHtml(sanitizeCoverUrl(cover))}" alt="" class="w-11 h-11 rounded-2xl object-cover border border-white/15 shrink-0" />
               <div class="min-w-0 flex-1">
                 <h3 class="text-sm font-bold text-white truncate">${escapeHtml(pl.name)}</h3>
                 <p class="text-[11px] text-white/55">歌单 · ${tracks.length} 首</p>
@@ -1024,8 +1024,8 @@
               const cnt = isCloudPlaylistObj(pl) && !pl._loaded ? (pl.kgCount || loadedCnt) : loadedCnt;
               const isSelectedCfPl = state.libViewMode === 'coverflow' && state.cfPlaylistId === pl.id;
               return `
-                <div data-cpop-pl="${pl.id}" class="cpop-pl-row flex items-center gap-3 p-2.5 rounded-2xl ${isSelectedCfPl ? 'bg-sky-400/[0.18] border border-sky-300/35' : 'bg-white/[0.08] hover:bg-white/[0.14]'} cursor-pointer transition active:scale-[0.99]">
-                  <img src="${cover}" onerror="this.onerror=null;this.src='./icon-512.png'" alt="" class="w-12 h-12 rounded-2xl object-cover bg-white/10 shrink-0" />
+                <div data-cpop-pl="${escapeHtml(pl.id)}" class="cpop-pl-row flex items-center gap-3 p-2.5 rounded-2xl ${isSelectedCfPl ? 'bg-sky-400/[0.18] border border-sky-300/35' : 'bg-white/[0.08] hover:bg-white/[0.14]'} cursor-pointer transition active:scale-[0.99]">
+                  <img src="${escapeHtml(sanitizeCoverUrl(cover))}" onerror="this.onerror=null;this.src='./icon-512.png'" alt="" class="w-12 h-12 rounded-2xl object-cover bg-white/10 shrink-0" />
                   <div class="min-w-0 flex-1">
                     <div class="text-sm font-semibold text-white truncate">${escapeHtml(pl.name)}</div>
                     <div class="text-[11px] text-white/55 mt-0.5">${cnt} 首歌曲</div>

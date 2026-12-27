@@ -66,7 +66,7 @@ jobs:
           '
           printf '@tailwind base;\n@tailwind components;\n@tailwind utilities;\n' > tailwind.input.css
           npx tailwindcss -i tailwind.input.css -o www/app.css --content ./www/index.html --minify
-          node -e 'const fs=require("fs"); let h=fs.readFileSync("www/index.html","utf8"); h=h.replace(/<!-- TAILWIND_CDN_TAG -->[\s\S]*?<!-- \/TAILWIND_CDN_TAG -->/, "<link rel=\"stylesheet\" href=\"./app.css\" />"); fs.writeFileSync("www/index.html",h,"utf8");'
+          node -e 'const fs=require("fs"); let h=fs.readFileSync("www/index.html","utf8"); h=h.replace(/<!-- WEB_MANIFEST -->[\s\S]*?<!-- \/WEB_MANIFEST -->/, ""); h=h.replace(/<!-- TAILWIND_CDN_TAG -->[\s\S]*?<!-- \/TAILWIND_CDN_TAG -->/, "<link rel=\"stylesheet\" href=\"./app.css\" />"); if (!h.includes("href=\"./app.css\"") || h.includes("cdn.tailwindcss.com") || h.includes("data-worker=")) throw new Error("Public native www/index.html asset replacement failed"); fs.writeFileSync("www/index.html",h,"utf8");'
           npx cap add android
           if ! command -v convert >/dev/null 2>&1 && ! command -v magick >/dev/null 2>&1; then
             sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends imagemagick
@@ -152,6 +152,26 @@ jobs:
           fi
           if ! grep -q "networkSecurityConfig" "$MANIFEST"; then
             sed -i 's|<application |<application android:networkSecurityConfig="@xml/network_security_config" |' "$MANIFEST"
+          fi
+          cat << 'BKEOF' > android/app/src/main/res/xml/feng_backup_rules.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <full-backup-content>
+              <exclude domain="sharedpref" path="feng_secure_secrets_v1.xml" />
+          </full-backup-content>
+          BKEOF
+          cat << 'DEREOF' > android/app/src/main/res/xml/feng_data_extraction_rules.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <data-extraction-rules>
+              <cloud-backup>
+                  <exclude domain="sharedpref" path="feng_secure_secrets_v1.xml" />
+              </cloud-backup>
+              <device-transfer>
+                  <exclude domain="sharedpref" path="feng_secure_secrets_v1.xml" />
+              </device-transfer>
+          </data-extraction-rules>
+          DEREOF
+          if ! grep -q "feng_backup_rules" "$MANIFEST"; then
+            sed -i 's|<application |<application android:fullBackupContent="@xml/feng_backup_rules" android:dataExtractionRules="@xml/feng_data_extraction_rules" |' "$MANIFEST"
           fi
 
           # 3. Write MainActivity.java implementing FengAndroidBridge (SAF + MediaStore + pickAudioFiles)
@@ -604,12 +624,13 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleRelease
           node ../scripts/stamp-android.mjs --check-output
+          cp app/build/outputs/apk/release/app-release.apk ../FENG_MUSIC_Android.apk
 
       - name: Upload Android APK
         uses: actions/upload-artifact@v6
         with:
           name: FENG_MUSIC_Android_APK
-          path: android/app/build/outputs/apk/release/app-release.apk
+          path: FENG_MUSIC_Android.apk
 
   build-ios:
     runs-on: macos-latest
@@ -648,7 +669,7 @@ jobs:
           '
           printf '@tailwind base;\n@tailwind components;\n@tailwind utilities;\n' > tailwind.input.css
           npx tailwindcss -i tailwind.input.css -o www/app.css --content ./www/index.html --minify
-          node -e 'const fs=require("fs"); let h=fs.readFileSync("www/index.html","utf8"); h=h.replace(/<!-- TAILWIND_CDN_TAG -->[\s\S]*?<!-- \/TAILWIND_CDN_TAG -->/, "<link rel=\"stylesheet\" href=\"./app.css\" />"); fs.writeFileSync("www/index.html",h,"utf8");'
+          node -e 'const fs=require("fs"); let h=fs.readFileSync("www/index.html","utf8"); h=h.replace(/<!-- WEB_MANIFEST -->[\s\S]*?<!-- \/WEB_MANIFEST -->/, ""); h=h.replace(/<!-- TAILWIND_CDN_TAG -->[\s\S]*?<!-- \/TAILWIND_CDN_TAG -->/, "<link rel=\"stylesheet\" href=\"./app.css\" />"); if (!h.includes("href=\"./app.css\"") || h.includes("cdn.tailwindcss.com") || h.includes("data-worker=")) throw new Error("Public native www/index.html asset replacement failed"); fs.writeFileSync("www/index.html",h,"utf8");'
           npx cap add ios
 
       - name: Configure iOS Files App Sharing & Background Audio
@@ -663,8 +684,8 @@ jobs:
           /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:0 dict" "$PLIST" || true
           /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:0:CFBundleURLName string ${BUNDLE_ID}.url" "$PLIST" || true
           /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:0:CFBundleURLSchemes array" "$PLIST" || true
-          /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:0:CFBundleURLSchemes:0 string $URL_SCHEME" "$PLIST"
-          /usr/libexec/PlistBuddy -c "Add :FengURLScheme string $URL_SCHEME" "$PLIST"
+          /usr/libexec/PlistBuddy -c "Set :CFBundleURLTypes:0:CFBundleURLSchemes:0 $URL_SCHEME" "$PLIST" || /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:0:CFBundleURLSchemes:0 string $URL_SCHEME" "$PLIST"
+          /usr/libexec/PlistBuddy -c "Set :FengURLScheme $URL_SCHEME" "$PLIST" || /usr/libexec/PlistBuddy -c "Add :FengURLScheme string $URL_SCHEME" "$PLIST"
           /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity dict" "$PLIST" || true
           /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity:NSAllowsLocalNetworking bool true" "$PLIST" || /usr/libexec/PlistBuddy -c "Set :NSAppTransportSecurity:NSAllowsLocalNetworking true" "$PLIST"
           /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity:NSAllowsArbitraryLoadsForMedia bool true" "$PLIST" || /usr/libexec/PlistBuddy -c "Set :NSAppTransportSecurity:NSAllowsArbitraryLoadsForMedia true" "$PLIST"
@@ -846,7 +867,7 @@ jobs:
           embed_phase.dst_subfolder_spec = '13'
           embed_phase.dst_path = ''
           build_file = embed_phase.add_file_reference(widget_target.product_reference)
-          build_file.settings = { 'ATTRIBUTES' => ['RemoveHeadersOnCopy'] }
+          build_file.settings = { 'ATTRIBUTES' => ['RemoveHeadersOnCopy', 'CodeSignOnCopy'] }
 
           project.save
           puts "Successfully added FengWidgetExtension (#{widget_bundle_id}) to #{project_path}"

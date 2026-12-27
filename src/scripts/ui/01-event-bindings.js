@@ -941,11 +941,11 @@
             .map(
               (t) => `
               <label class="flex items-center gap-3 p-2.5 rounded-2xl hover:bg-white/10 active:bg-white/[0.12] cursor-pointer transition">
-                <input type="checkbox" value="${t.id}" ${existingSet.has(t.id) ? 'checked' : ''} class="sr-only peer" />
+                <input type="checkbox" value="${escapeHtml(t.id)}" ${existingSet.has(t.id) ? 'checked' : ''} class="sr-only peer" />
                 <span class="glass-check-ring">
                   <svg class="w-3.5 h-3.5 transition-all duration-150" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
                 </span>
-                <img src="${t.cover}" alt="" loading="lazy" decoding="async" class="w-10 h-10 rounded-xl object-cover bg-white/10 border border-white/15 shrink-0" />
+                <img src="${escapeHtml(sanitizeCoverUrl(t.cover))}" alt="" loading="lazy" decoding="async" class="w-10 h-10 rounded-xl object-cover bg-white/10 border border-white/15 shrink-0" />
                 <div class="min-w-0 flex-1">
                   <div class="text-xs font-semibold text-white truncate">${escapeHtml(t.title)}</div>
                   <div class="text-[11px] text-white/55 truncate">${escapeHtml(t.artist)}</div>

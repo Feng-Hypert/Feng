@@ -153,14 +153,19 @@
         return null;
       }
 
+      const _libZhCollator = typeof Intl !== 'undefined' && typeof Intl.Collator === 'function'
+        ? new Intl.Collator('zh-CN')
+        : null;
+      const _compareLibZh = (a, b) => (_libZhCollator ? _libZhCollator.compare(a, b) : String(a).localeCompare(String(b), 'zh-CN'));
+
       function getSortedTracks() {
         const list = getActiveLibraryTracks().map(getTrackDisplay);
         if (state.sortMode === 'title') {
-          list.sort((a, b) => a.title.localeCompare(b.title, 'zh-CN'));
+          list.sort((a, b) => _compareLibZh(a.title || '', b.title || ''));
         } else if (state.sortMode === 'artist') {
-          list.sort((a, b) => a.artist.localeCompare(b.artist, 'zh-CN'));
+          list.sort((a, b) => _compareLibZh(a.artist || '', b.artist || ''));
         } else if (state.sortMode === 'album') {
-          list.sort((a, b) => (a.album || '').localeCompare(b.album || '', 'zh-CN'));
+          list.sort((a, b) => _compareLibZh(a.album || '', b.album || ''));
         } else if (state.sortMode === 'custom' && (!hasOnlineSources() || state.musicSource !== 'aggregate')) {
           const order = ensureCustomTrackOrder();
           const rank = new Map(order.map((id, idx) => [id, idx]));
@@ -188,9 +193,9 @@
           .map(getTrackDisplay);
         const mode = pl?.sortMode || 'default';
         if (mode === 'title') {
-          valid.sort((a, b) => a.title.localeCompare(b.title, 'zh-CN'));
+          valid.sort((a, b) => _compareLibZh(a.title || '', b.title || ''));
         } else if (mode === 'artist') {
-          valid.sort((a, b) => a.artist.localeCompare(b.artist, 'zh-CN'));
+          valid.sort((a, b) => _compareLibZh(a.artist || '', b.artist || ''));
         }
         return valid;
       }
@@ -528,7 +533,7 @@
         const isCurrent = track.id === state.currentTrackId;
         const isChecked = enableMultiSelect && state.selectedTrackIds.has(track.id);
         const safeId = escapeHtml(track.id);
-        const safeCover = escapeHtml(getListThumbCoverUrl(track.cover || DEFAULT_APP_COVER));
+        const safeCover = escapeHtml(sanitizeCoverUrl(getListThumbCoverUrl(track.cover || DEFAULT_APP_COVER)));
         const inner = `
           <div data-track-id="${safeId}" class="song-row song-card-glass rounded-2xl p-2.5 flex items-center justify-between gap-3 cursor-pointer transition hover:bg-white/15 ${isChecked ? 'ring-1 ring-sky-400 bg-sky-500/20' : isCurrent ? 'is-cur-track-card ring-1 ring-sky-400/65 bg-sky-500/15' : ''}">
             <div class="flex items-center gap-3 min-w-0 flex-1">
@@ -1326,7 +1331,7 @@
                   : ''
               }
               <div class="w-full aspect-square rounded-2xl overflow-hidden bg-white/10 shadow-md ${isFav ? 'fav-album-cover-wrap' : ''}">
-                <img src="${alb.cover}" alt="" loading="lazy" decoding="async" class="w-full h-full object-cover" />
+                <img src="${escapeHtml(sanitizeCoverUrl(alb.cover))}" alt="" loading="lazy" decoding="async" class="w-full h-full object-cover" />
               </div>
               <div class="px-0.5 flex items-center justify-between gap-1.5">
                 <div class="min-w-0 flex-1">
@@ -1395,7 +1400,7 @@
                   ? `<button data-fav-artist="${escapeHtml(art.name)}" class="btn-fav-artist absolute top-2.5 right-2.5 z-10 w-7 h-7 rounded-full flex items-center justify-center transition active:scale-90 ${isFav ? 'text-amber-300 bg-amber-400/15' : 'text-white/35 hover:text-white/75 hover:bg-white/10'}" title="${isFav ? '取消收藏' : '收藏歌手'}" aria-label="收藏歌手">${buildStarIconSvg(isFav)}</button>`
                   : ''
               }
-              <img src="${art.cover}" alt="" loading="lazy" decoding="async" class="w-24 h-24 rounded-full object-cover mx-auto border-2 border-white/15 bg-white/10 shadow-lg" />
+              <img src="${escapeHtml(sanitizeCoverUrl(art.cover))}" alt="" loading="lazy" decoding="async" class="w-24 h-24 rounded-full object-cover mx-auto border-2 border-white/15 bg-white/10 shadow-lg" />
               <div>
                 <div class="text-xs sm:text-sm font-bold text-white truncate">${escapeHtml(art.name)}</div>
                 <div class="text-[11px] text-white/55 mt-0.5">${art.tracks.length} 首歌曲</div>

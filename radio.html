@@ -11,7 +11,7 @@
 
   <link rel="apple-touch-icon" href="./icon-512.png" />
   <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png" />
-  <!-- WEB_MANIFEST -->
+  <!-- WEB_MANIFEST --><link rel="manifest" href="./manifest.json" data-worker="./sw.js" /><!-- /WEB_MANIFEST -->
 
   <!-- TAILWIND_CDN_TAG -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -13054,7 +13054,17 @@
           .replace(/&/g, '&amp;')
           .replace(/</g, '&lt;')
           .replace(/>/g, '&gt;')
-          .replace(/"/g, '&quot;');
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function sanitizeCoverUrl(raw, fallback = DEFAULT_APP_COVER) {
+        const s = String(raw ?? '').trim();
+        if (!s || /[\x00-\x20"'<>`\\]/.test(s)) return fallback;
+        if (s.startsWith('./') || s.startsWith('/icon-512.png') || s.startsWith('icon-512.png')) return s;
+        if (/^(?:https?|blob|capacitor|capacitor-file):\/\//i.test(s) || /^blob:https?:/i.test(s) || /^blob:capacitor:/i.test(s)) return s;
+        if (/^data:image\/(?:png|jpe?g|webp|gif|bmp|avif);base64,[A-Za-z0-9+/=\s]+$/i.test(s)) return s;
+        return fallback;
       }
 
       function formatTime(sec) {
@@ -17963,14 +17973,19 @@
         return null;
       }
 
+      const _libZhCollator = typeof Intl !== 'undefined' && typeof Intl.Collator === 'function'
+        ? new Intl.Collator('zh-CN')
+        : null;
+      const _compareLibZh = (a, b) => (_libZhCollator ? _libZhCollator.compare(a, b) : String(a).localeCompare(String(b), 'zh-CN'));
+
       function getSortedTracks() {
         const list = getActiveLibraryTracks().map(getTrackDisplay);
         if (state.sortMode === 'title') {
-          list.sort((a, b) => a.title.localeCompare(b.title, 'zh-CN'));
+          list.sort((a, b) => _compareLibZh(a.title || '', b.title || ''));
         } else if (state.sortMode === 'artist') {
-          list.sort((a, b) => a.artist.localeCompare(b.artist, 'zh-CN'));
+          list.sort((a, b) => _compareLibZh(a.artist || '', b.artist || ''));
         } else if (state.sortMode === 'album') {
-          list.sort((a, b) => (a.album || '').localeCompare(b.album || '', 'zh-CN'));
+          list.sort((a, b) => _compareLibZh(a.album || '', b.album || ''));
         } else if (state.sortMode === 'custom' && (!hasOnlineSources() || state.musicSource !== 'aggregate')) {
           const order = ensureCustomTrackOrder();
           const rank = new Map(order.map((id, idx) => [id, idx]));
@@ -17998,9 +18013,9 @@
           .map(getTrackDisplay);
         const mode = pl?.sortMode || 'default';
         if (mode === 'title') {
-          valid.sort((a, b) => a.title.localeCompare(b.title, 'zh-CN'));
+          valid.sort((a, b) => _compareLibZh(a.title || '', b.title || ''));
         } else if (mode === 'artist') {
-          valid.sort((a, b) => a.artist.localeCompare(b.artist, 'zh-CN'));
+          valid.sort((a, b) => _compareLibZh(a.artist || '', b.artist || ''));
         }
         return valid;
       }
@@ -18338,7 +18353,7 @@
         const isCurrent = track.id === state.currentTrackId;
         const isChecked = enableMultiSelect && state.selectedTrackIds.has(track.id);
         const safeId = escapeHtml(track.id);
-        const safeCover = escapeHtml(getListThumbCoverUrl(track.cover || DEFAULT_APP_COVER));
+        const safeCover = escapeHtml(sanitizeCoverUrl(getListThumbCoverUrl(track.cover || DEFAULT_APP_COVER)));
         const inner = `
           <div data-track-id="${safeId}" class="song-row song-card-glass rounded-2xl p-2.5 flex items-center justify-between gap-3 cursor-pointer transition hover:bg-white/15 ${isChecked ? 'ring-1 ring-sky-400 bg-sky-500/20' : isCurrent ? 'is-cur-track-card ring-1 ring-sky-400/65 bg-sky-500/15' : ''}">
             <div class="flex items-center gap-3 min-w-0 flex-1">
@@ -19136,7 +19151,7 @@
                   : ''
               }
               <div class="w-full aspect-square rounded-2xl overflow-hidden bg-white/10 shadow-md ${isFav ? 'fav-album-cover-wrap' : ''}">
-                <img src="${alb.cover}" alt="" loading="lazy" decoding="async" class="w-full h-full object-cover" />
+                <img src="${escapeHtml(sanitizeCoverUrl(alb.cover))}" alt="" loading="lazy" decoding="async" class="w-full h-full object-cover" />
               </div>
               <div class="px-0.5 flex items-center justify-between gap-1.5">
                 <div class="min-w-0 flex-1">
@@ -19205,7 +19220,7 @@
                   ? `<button data-fav-artist="${escapeHtml(art.name)}" class="btn-fav-artist absolute top-2.5 right-2.5 z-10 w-7 h-7 rounded-full flex items-center justify-center transition active:scale-90 ${isFav ? 'text-amber-300 bg-amber-400/15' : 'text-white/35 hover:text-white/75 hover:bg-white/10'}" title="${isFav ? '取消收藏' : '收藏歌手'}" aria-label="收藏歌手">${buildStarIconSvg(isFav)}</button>`
                   : ''
               }
-              <img src="${art.cover}" alt="" loading="lazy" decoding="async" class="w-24 h-24 rounded-full object-cover mx-auto border-2 border-white/15 bg-white/10 shadow-lg" />
+              <img src="${escapeHtml(sanitizeCoverUrl(art.cover))}" alt="" loading="lazy" decoding="async" class="w-24 h-24 rounded-full object-cover mx-auto border-2 border-white/15 bg-white/10 shadow-lg" />
               <div>
                 <div class="text-xs sm:text-sm font-bold text-white truncate">${escapeHtml(art.name)}</div>
                 <div class="text-[11px] text-white/55 mt-0.5">${art.tracks.length} 首歌曲</div>
@@ -20135,9 +20150,9 @@
           return tracks.map((t, idx) => {
             const isCur = t.id === state.currentTrackId;
             return `
-              <div data-popup-track-id="${t.id}" class="canvas-popup-track flex items-center gap-3 p-2 rounded-2xl ${isCur ? 'bg-sky-500/[0.18] ring-1 ring-sky-400/50' : 'bg-white/[0.06] hover:bg-white/[0.12]'} cursor-pointer transition active:scale-[0.99]">
+              <div data-popup-track-id="${escapeHtml(t.id)}" class="canvas-popup-track flex items-center gap-3 p-2 rounded-2xl ${isCur ? 'bg-sky-500/[0.18] ring-1 ring-sky-400/50' : 'bg-white/[0.06] hover:bg-white/[0.12]'} cursor-pointer transition active:scale-[0.99]">
                 <span class="w-5 text-center text-[11px] font-semibold ${isCur ? 'text-sky-300' : 'text-white/40'} tabular-nums shrink-0">${idx + 1}</span>
-                <img src="${t.cover || DEFAULT_APP_COVER}" alt="" class="w-10 h-10 rounded-xl object-cover bg-white/10 shrink-0" />
+                <img src="${escapeHtml(sanitizeCoverUrl(t.cover || DEFAULT_APP_COVER))}" alt="" class="w-10 h-10 rounded-xl object-cover bg-white/10 shrink-0" />
                 <div class="min-w-0 flex-1">
                   <div class="text-sm font-semibold truncate ${isCur ? 'text-sky-200' : 'text-white'}">${escapeHtml(t.title)}</div>
                   <div class="text-[11px] text-white/55 truncate">${escapeHtml(t.artist)}</div>
@@ -20174,7 +20189,7 @@
 
           headerEl.innerHTML = `
             <div class="flex items-center gap-3 min-w-0 flex-1">
-              <img src="${cover}" alt="" class="w-12 h-12 ${isAlbum ? 'rounded-2xl' : 'rounded-full'} object-cover border border-white/15 shrink-0" />
+              <img src="${escapeHtml(sanitizeCoverUrl(cover))}" alt="" class="w-12 h-12 ${isAlbum ? 'rounded-2xl' : 'rounded-full'} object-cover border border-white/15 shrink-0" />
               <div class="min-w-0 flex-1">
                 <h3 class="text-sm font-bold text-white truncate">${escapeHtml(name)}</h3>
                 <p class="text-[11px] text-white/55 truncate">${isAlbum ? escapeHtml(matched[0]?.artist || '未知歌手') : '歌手'} · ${matched.length} 首</p>
@@ -20215,7 +20230,7 @@
           headerEl.innerHTML = `
             <div class="flex items-center gap-2.5 min-w-0 flex-1">
               <button id="btn-cpop-back-pl" class="w-8 h-8 rounded-full bg-white/10 text-white/80 flex items-center justify-center shrink-0" title="返回歌单">←</button>
-              <img src="${cover}" alt="" class="w-11 h-11 rounded-2xl object-cover border border-white/15 shrink-0" />
+              <img src="${escapeHtml(sanitizeCoverUrl(cover))}" alt="" class="w-11 h-11 rounded-2xl object-cover border border-white/15 shrink-0" />
               <div class="min-w-0 flex-1">
                 <h3 class="text-sm font-bold text-white truncate">${escapeHtml(pl.name)}</h3>
                 <p class="text-[11px] text-white/55">歌单 · ${tracks.length} 首</p>
@@ -20263,8 +20278,8 @@
               const cnt = isCloudPlaylistObj(pl) && !pl._loaded ? (pl.kgCount || loadedCnt) : loadedCnt;
               const isSelectedCfPl = state.libViewMode === 'coverflow' && state.cfPlaylistId === pl.id;
               return `
-                <div data-cpop-pl="${pl.id}" class="cpop-pl-row flex items-center gap-3 p-2.5 rounded-2xl ${isSelectedCfPl ? 'bg-sky-400/[0.18] border border-sky-300/35' : 'bg-white/[0.08] hover:bg-white/[0.14]'} cursor-pointer transition active:scale-[0.99]">
-                  <img src="${cover}" onerror="this.onerror=null;this.src='./icon-512.png'" alt="" class="w-12 h-12 rounded-2xl object-cover bg-white/10 shrink-0" />
+                <div data-cpop-pl="${escapeHtml(pl.id)}" class="cpop-pl-row flex items-center gap-3 p-2.5 rounded-2xl ${isSelectedCfPl ? 'bg-sky-400/[0.18] border border-sky-300/35' : 'bg-white/[0.08] hover:bg-white/[0.14]'} cursor-pointer transition active:scale-[0.99]">
+                  <img src="${escapeHtml(sanitizeCoverUrl(cover))}" onerror="this.onerror=null;this.src='./icon-512.png'" alt="" class="w-12 h-12 rounded-2xl object-cover bg-white/10 shrink-0" />
                   <div class="min-w-0 flex-1">
                     <div class="text-sm font-semibold text-white truncate">${escapeHtml(pl.name)}</div>
                     <div class="text-[11px] text-white/55 mt-0.5">${cnt} 首歌曲</div>
@@ -28711,7 +28726,7 @@
                     <div class="cd-jewel-spine"></div>
                     <div class="cd-jewel-disc-well">
                       <div id="album-cd-disc" class="cd-jewel-disc ${albumPlaying ? 'spin-disc' : 'spin-disc spin-paused'}">
-                        <img src="${cover}" alt="" class="cd-jewel-disc-art pointer-events-none" />
+                        <img src="${escapeHtml(sanitizeCoverUrl(cover))}" alt="" class="cd-jewel-disc-art pointer-events-none" />
                         <div class="cd-jewel-disc-hub pointer-events-none"></div>
                       </div>
                       <div id="album-cd-hud" class="absolute z-30 px-3 py-1 rounded-full liquid-dock text-[11px] font-semibold text-white tabular-nums opacity-0 scale-90 pointer-events-none transition-all duration-150">00:00</div>
@@ -28720,7 +28735,7 @@
                   <div class="cd-jewel-lid">
                     <div class="cd-jewel-lid-front">
                       <div class="cd-jewel-spine"></div>
-                      <img src="${cover}" alt="" class="flex-1 w-full h-full object-cover" />
+                      <img src="${escapeHtml(sanitizeCoverUrl(cover))}" alt="" class="flex-1 w-full h-full object-cover" />
                       <div class="cd-jewel-lid-glare"></div>
                       ${(state.favoriteAlbums || []).includes(name) ? '<div class="absolute top-2 right-2 z-20 w-6 h-6 rounded-full bg-black/45 backdrop-blur-md border border-amber-300/50 text-amber-300 text-xs shadow flex items-center justify-center pointer-events-none" aria-label="已收藏">★</div>' : ''}
                     </div>
@@ -29044,9 +29059,9 @@
           const uniqueCovers = [...new Set(artistAlbums.map((a) => a.cover).filter((c) => c && c !== DEFAULT_APP_COVER))];
           let avatarInnerHtml = '';
           if (uniqueCovers.length >= 4) {
-            avatarInnerHtml = `<div class="w-full h-full grid grid-cols-2 grid-rows-2">${uniqueCovers.slice(0, 4).map((c) => `<img src="${c}" alt="" class="w-full h-full object-cover" />`).join('')}</div>`;
+            avatarInnerHtml = `<div class="w-full h-full grid grid-cols-2 grid-rows-2">${uniqueCovers.slice(0, 4).map((c) => `<img src="${escapeHtml(sanitizeCoverUrl(c))}" alt="" class="w-full h-full object-cover" />`).join('')}</div>`;
           } else if (uniqueCovers.length >= 1) {
-            avatarInnerHtml = `<img src="${uniqueCovers[0]}" alt="" class="w-full h-full object-cover" />`;
+            avatarInnerHtml = `<img src="${escapeHtml(sanitizeCoverUrl(uniqueCovers[0]))}" alt="" class="w-full h-full object-cover" />`;
           } else {
             const initial = escapeHtml((name || '?').trim().slice(0, 1).toUpperCase());
             avatarInnerHtml = `<div class="w-full h-full bg-gradient-to-br from-sky-400/40 via-indigo-400/35 to-fuchsia-400/35 flex items-center justify-center text-3xl font-bold text-white/90">${initial}</div>`;
@@ -29067,7 +29082,7 @@
                 ${artistAlbums.map((alb) => `
                   <div class="artist-detail-album-card clear-liquid-card rounded-2xl p-2.5 cursor-pointer transition hover:bg-white/15 active:scale-[0.98] ${favAlbumSet.has(alb.name) ? 'fav-gold-ring' : ''}" data-open-album="${escapeHtml(alb.name)}">
                     <div class="aspect-square rounded-xl overflow-hidden bg-black/30 mb-2 border border-white/10">
-                      <img src="${alb.cover}" alt="" loading="lazy" decoding="async" class="w-full h-full object-cover" />
+                      <img src="${escapeHtml(sanitizeCoverUrl(alb.cover))}" alt="" loading="lazy" decoding="async" class="w-full h-full object-cover" />
                     </div>
                     <div class="text-xs font-semibold text-white truncate">${escapeHtml(alb.name)}</div>
                     <div class="text-[11px] text-white/50 tabular-nums">${alb.tracks.length} 首歌曲</div>
@@ -29086,7 +29101,7 @@
                 ${topTracks.filter((x) => x.plays > 0).map((item, idx) => `
                   <button class="artist-top-track-row w-full song-card-glass rounded-xl px-3 py-2 flex items-center gap-3 text-left hover:bg-white/15 active:scale-[0.99] transition" data-top-track-id="${escapeHtml(item.track.id)}">
                     <span class="w-5 text-center text-xs font-bold tabular-nums ${idx < 3 ? 'text-amber-300' : 'text-white/45'}">${idx + 1}</span>
-                    <img src="${item.track.cover}" alt="" loading="lazy" decoding="async" class="w-9 h-9 rounded-lg object-cover border border-white/10 shrink-0" />
+                    <img src="${escapeHtml(sanitizeCoverUrl(item.track.cover))}" alt="" loading="lazy" decoding="async" class="w-9 h-9 rounded-lg object-cover border border-white/10 shrink-0" />
                     <div class="min-w-0 flex-1">
                       <div class="text-xs font-semibold text-white truncate">${escapeHtml(item.track.title)}</div>
                       <div class="text-[11px] text-white/50 truncate">${escapeHtml(item.track.album)}</div>
@@ -29321,15 +29336,15 @@
 
             const renderCover = (sizeCls) => {
               if (pl.cover) {
-                return `<img src="${pl.cover}" onerror="this.onerror=null;this.src='./icon-512.png'" alt="" loading="lazy" decoding="async" class="${sizeCls} ${shapeClass} object-cover bg-white/10 shrink-0" />`;
+                return `<img src="${escapeHtml(sanitizeCoverUrl(pl.cover))}" onerror="this.onerror=null;this.src='./icon-512.png'" alt="" loading="lazy" decoding="async" class="${sizeCls} ${shapeClass} object-cover bg-white/10 shrink-0" />`;
               }
               if (covers.length >= 4 && shape !== 'circle') {
                 return `<div class="${sizeCls} ${shapeClass} overflow-hidden grid grid-cols-2 grid-rows-2 gap-0.5 bg-white/10 shrink-0">
-                  ${covers.map((c) => `<img src="${c}" alt="" loading="lazy" decoding="async" class="w-full h-full object-cover" />`).join('')}
+                  ${covers.map((c) => `<img src="${escapeHtml(sanitizeCoverUrl(c))}" alt="" loading="lazy" decoding="async" class="w-full h-full object-cover" />`).join('')}
                 </div>`;
               }
               const singleCover = covers[0] || DEFAULT_APP_COVER;
-              return `<img src="${singleCover}" alt="" loading="lazy" decoding="async" class="${sizeCls} ${shapeClass} object-cover bg-white/10 shrink-0" />`;
+              return `<img src="${escapeHtml(sanitizeCoverUrl(singleCover))}" alt="" loading="lazy" decoding="async" class="${sizeCls} ${shapeClass} object-cover bg-white/10 shrink-0" />`;
             };
 
             const isCloudPl = isCloudPlaylistObj(pl);
@@ -29742,18 +29757,18 @@
           syncPlaylistMultiSelectBar(validTracks.length);
           container.innerHTML = validTracks
             .map((t, idx) => `
-              <div data-track-id="${t.id}" class="song-row song-card-glass rounded-2xl p-2.5 flex items-center justify-between gap-3 transition">
+              <div data-track-id="${escapeHtml(t.id)}" class="song-row song-card-glass rounded-2xl p-2.5 flex items-center justify-between gap-3 transition">
                 <div class="flex items-center gap-3 min-w-0 flex-1">
                   <span class="w-5 text-center text-[11px] font-semibold text-white/45 tabular-nums shrink-0">${idx + 1}</span>
-                  <img src="${t.cover}" alt="" class="w-11 h-11 rounded-xl object-cover bg-white/10 shrink-0" />
+                  <img src="${escapeHtml(sanitizeCoverUrl(t.cover))}" alt="" class="w-11 h-11 rounded-xl object-cover bg-white/10 shrink-0" />
                   <div class="min-w-0 flex-1">
                     <div class="text-sm font-semibold text-white truncate">${escapeHtml(t.title)}</div>
                     <div class="text-xs text-white/55 truncate mt-0.5">${escapeHtml(t.artist)}</div>
                   </div>
                 </div>
                 <div class="flex items-center gap-1.5 shrink-0">
-                  <button data-pl-move-up="${t.id}" ${idx === 0 ? 'disabled' : ''} class="btn-pl-move-up w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 disabled:opacity-25 flex items-center justify-center text-white text-xs" title="上移">↑</button>
-                  <button data-pl-move-down="${t.id}" ${idx === validTracks.length - 1 ? 'disabled' : ''} class="btn-pl-move-down w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 disabled:opacity-25 flex items-center justify-center text-white text-xs" title="下移">↓</button>
+                  <button data-pl-move-up="${escapeHtml(t.id)}" ${idx === 0 ? 'disabled' : ''} class="btn-pl-move-up w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 disabled:opacity-25 flex items-center justify-center text-white text-xs" title="上移">↑</button>
+                  <button data-pl-move-down="${escapeHtml(t.id)}" ${idx === validTracks.length - 1 ? 'disabled' : ''} class="btn-pl-move-down w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 disabled:opacity-25 flex items-center justify-center text-white text-xs" title="下移">↓</button>
                 </div>
               </div>`)
             .join('');
@@ -30016,10 +30031,10 @@
                     .map((item, idx) => {
                       const t = getTrackDisplay(item.track);
                       return `
-                        <div data-report-track="${t.id}" class="report-track-row rounded-2xl p-2 hover:bg-white/10 flex items-center justify-between gap-3 cursor-pointer transition">
+                        <div data-report-track="${escapeHtml(t.id)}" class="report-track-row rounded-2xl p-2 hover:bg-white/10 flex items-center justify-between gap-3 cursor-pointer transition">
                           <div class="flex items-center gap-3 min-w-0 flex-1">
                             <span class="w-5 text-center text-xs font-bold tabular-nums ${idx === 0 ? 'text-amber-300' : 'text-white/55'}">${idx + 1}</span>
-                            <img src="${t.cover}" alt="" class="w-10 h-10 rounded-xl object-cover bg-white/10 shrink-0" />
+                            <img src="${escapeHtml(sanitizeCoverUrl(t.cover))}" alt="" class="w-10 h-10 rounded-xl object-cover bg-white/10 shrink-0" />
                             <div class="min-w-0 flex-1">
                               <div class="text-xs font-semibold text-white truncate">${escapeHtml(t.title)}</div>
                               <div class="text-[11px] text-white/50 truncate">${escapeHtml(t.artist)}</div>
@@ -30129,10 +30144,10 @@
                   ? 'bg-orange-400/20 text-orange-300 border border-orange-300/30'
                   : 'text-white/50';
               return `
-                <div data-stat-id="${t.id}" class="stat-track-row rounded-2xl p-2 hover:bg-white/10 flex items-center justify-between gap-3 cursor-pointer transition">
+                <div data-stat-id="${escapeHtml(t.id)}" class="stat-track-row rounded-2xl p-2 hover:bg-white/10 flex items-center justify-between gap-3 cursor-pointer transition">
                   <div class="flex items-center gap-3 min-w-0 flex-1">
                     <span class="w-6 h-6 rounded-lg flex items-center justify-center text-xs font-bold shrink-0 tabular-nums ${rankBadge}">${idx + 1}</span>
-                    <img src="${t.cover}" alt="" class="w-10 h-10 rounded-xl object-cover shrink-0 bg-white/10" />
+                    <img src="${escapeHtml(sanitizeCoverUrl(t.cover))}" alt="" class="w-10 h-10 rounded-xl object-cover shrink-0 bg-white/10" />
                     <div class="min-w-0 flex-1">
                       <div class="text-xs font-semibold text-white truncate">${escapeHtml(t.title)}</div>
                       <div class="text-[11px] text-white/50 truncate">${escapeHtml(t.artist)}</div>
@@ -30169,9 +30184,9 @@
               const t = getTrackDisplay(item.track);
               const count = state.stats.trackPlays?.[t.id] || 1;
               return `
-                <div data-recent-id="${t.id}" class="recent-track-row rounded-2xl px-2.5 py-2 hover:bg-white/10 flex items-center justify-between gap-2.5 cursor-pointer">
+                <div data-recent-id="${escapeHtml(t.id)}" class="recent-track-row rounded-2xl px-2.5 py-2 hover:bg-white/10 flex items-center justify-between gap-2.5 cursor-pointer">
                   <div class="flex items-center gap-2.5 min-w-0">
-                    <img src="${t.cover}" alt="" class="w-9 h-9 rounded-xl object-cover shrink-0 bg-white/10" />
+                    <img src="${escapeHtml(sanitizeCoverUrl(t.cover))}" alt="" class="w-9 h-9 rounded-xl object-cover shrink-0 bg-white/10" />
                     <div class="min-w-0">
                       <div class="text-xs font-medium text-white truncate">${escapeHtml(t.title)}</div>
                       <div class="text-[10px] text-white/50 truncate">${escapeHtml(t.artist)} · 累计 ${count} 次</div>
@@ -30196,7 +30211,7 @@
         const isCurrent = track.id === state.currentTrackId;
         const isChecked = enableMultiSelect && state.plSelectedTrackIds.has(track.id);
         const safeId = escapeHtml(track.id);
-        const safeCover = escapeHtml(track.cover || DEFAULT_APP_COVER);
+        const safeCover = escapeHtml(sanitizeCoverUrl(track.cover || DEFAULT_APP_COVER));
         const inner = `
           <div data-track-id="${safeId}" class="song-row song-card-glass rounded-2xl p-2.5 flex items-center justify-between gap-3 cursor-pointer transition hover:bg-white/15 ${isChecked ? 'ring-1 ring-sky-400 bg-sky-500/20' : isCurrent ? 'ring-1 ring-sky-400/65 bg-sky-500/15' : ''}">
             <div class="flex items-center gap-3 min-w-0 flex-1">
@@ -35756,7 +35771,7 @@
               const addedCount = targetIds.filter((id) => existingSet.has(id)).length;
               const allAdded = addedCount === targetIds.length;
               return `
-                <button data-pick-pl="${pl.id}" class="pick-pl-btn w-full py-3 px-4 rounded-2xl bg-white/[0.08] hover:bg-white/15 flex items-center justify-between text-left">
+                <button data-pick-pl="${escapeHtml(pl.id)}" class="pick-pl-btn w-full py-3 px-4 rounded-2xl bg-white/[0.08] hover:bg-white/15 flex items-center justify-between text-left">
                   <span class="text-sm font-medium text-white truncate">${escapeHtml(pl.name)}</span>
                   <span class="text-xs ${allAdded ? 'text-emerald-300' : 'text-white/45'}">${allAdded ? '已添加' : `${(pl.trackIds || []).length} 首`}</span>
                 </button>`;
@@ -38877,6 +38892,16 @@
             return out;
           };
 
+          const safeBackupImgUrl = (raw) => {
+            if (typeof sanitizeCoverUrl === 'function') return sanitizeCoverUrl(raw, '');
+            const s = String(raw ?? '').trim();
+            if (!s || /[\x00-\x20"'<>`\\]/.test(s)) return '';
+            if (s.startsWith('./') || s.startsWith('/icon-512.png') || s.startsWith('icon-512.png')) return s;
+            if (/^(?:https?|blob|capacitor|capacitor-file):\/\//i.test(s) || /^blob:https?:/i.test(s) || /^blob:capacitor:/i.test(s)) return s;
+            if (/^data:image\/(?:png|jpe?g|webp|gif|bmp|avif);base64,[A-Za-z0-9+/=\s]+$/i.test(s)) return s;
+            return '';
+          };
+
           // Stage 1: Validate and compute EVERY next field into local staging variables (ZERO mutation to `state`!)
           let nextPlaylists = undefined;
           if (Array.isArray(parsed.playlists)) {
@@ -38884,14 +38909,21 @@
               if (!pl || typeof pl !== 'object') throw new Error('备份歌单条目损坏');
               const nextIds = [...new Set(pl.trackIds.map(remapTrackId))];
               if (hasOnlineSources() && typeof OnlineBridge.normalizeBackupPlaylist === 'function') {
-                return OnlineBridge.normalizeBackupPlaylist(pl, nextIds, remapTrackId);
+                const normalizedPl = OnlineBridge.normalizeBackupPlaylist(pl, nextIds, remapTrackId);
+                if (normalizedPl && 'cover' in normalizedPl) {
+                  const safePlCover = safeBackupImgUrl(normalizedPl.cover);
+                  if (safePlCover) normalizedPl.cover = safePlCover;
+                  else delete normalizedPl.cover;
+                }
+                return normalizedPl;
               }
               const cleanPl = {
                 id: pl.id,
                 name: pl.name || '未命名歌单',
                 trackIds: nextIds
               };
-              if (pl.cover) cleanPl.cover = pl.cover;
+              const safePlCover = pl.cover ? safeBackupImgUrl(pl.cover) : '';
+              if (safePlCover) cleanPl.cover = safePlCover;
               if (pl.sortMode) cleanPl.sortMode = pl.sortMode;
               if (pl.createdAt) cleanPl.createdAt = pl.createdAt;
               if (Array.isArray(pl.customOrder)) cleanPl.customOrder = pl.customOrder.map(remapTrackId);
@@ -38972,8 +39004,23 @@
           const nextLyricOffsets = parsed.lyricOffsets
             ? (isMerge ? { ...state.lyricOffsets, ...remapRecordMap(parsed.lyricOffsets) } : remapRecordMap(parsed.lyricOffsets))
             : undefined;
+          const sanitizeCustomMetaMap = (rawMap) => {
+            const remapped = remapRecordMap(rawMap);
+            const clean = {};
+            for (const [tid, entry] of Object.entries(remapped)) {
+              if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue;
+              const copy = { ...entry };
+              if ('cover' in copy) {
+                const safeCover = safeBackupImgUrl(copy.cover);
+                if (safeCover) copy.cover = safeCover;
+                else delete copy.cover;
+              }
+              clean[tid] = copy;
+            }
+            return clean;
+          };
           const nextCustomMeta = parsed.customMeta
-            ? (isMerge ? { ...state.customMeta, ...remapRecordMap(parsed.customMeta) } : remapRecordMap(parsed.customMeta))
+            ? (isMerge ? { ...state.customMeta, ...sanitizeCustomMetaMap(parsed.customMeta) } : sanitizeCustomMetaMap(parsed.customMeta))
             : undefined;
           const nextCustomLyrics = parsed.customLyrics
             ? (isMerge ? { ...state.customLyrics, ...remapRecordMap(parsed.customLyrics) } : remapRecordMap(parsed.customLyrics))
@@ -39042,25 +39089,20 @@
             const incomingDiy = { ...parsed.diy };
             if (incomingDiy.showWaves === false) incomingDiy.waveStyle = 'off';
             delete incomingDiy.showWaves;
-            if (incomingDiy.homeBgUrl) {
-              wallpaperKvRecords.push({ key: 'homeBgDataUrl', value: incomingDiy.homeBgUrl });
-            } else {
-              delete incomingDiy.homeBgUrl;
-            }
-            if (incomingDiy.homeBgLandscapeUrl) {
-              wallpaperKvRecords.push({ key: 'homeBgLandscapeDataUrl', value: incomingDiy.homeBgLandscapeUrl });
-            } else {
-              delete incomingDiy.homeBgLandscapeUrl;
-            }
-            if (incomingDiy.playerBgUrl) {
-              wallpaperKvRecords.push({ key: 'playerBgDataUrl', value: incomingDiy.playerBgUrl });
-            } else {
-              delete incomingDiy.playerBgUrl;
-            }
-            if (incomingDiy.playerBgLandscapeUrl) {
-              wallpaperKvRecords.push({ key: 'playerBgLandscapeDataUrl', value: incomingDiy.playerBgLandscapeUrl });
-            } else {
-              delete incomingDiy.playerBgLandscapeUrl;
+            const bgPairs = [
+              ['homeBgUrl', 'homeBgDataUrl'],
+              ['homeBgLandscapeUrl', 'homeBgLandscapeDataUrl'],
+              ['playerBgUrl', 'playerBgDataUrl'],
+              ['playerBgLandscapeUrl', 'playerBgLandscapeDataUrl']
+            ];
+            for (const [field, kvKey] of bgPairs) {
+              const safeBg = incomingDiy[field] ? safeBackupImgUrl(incomingDiy[field]) : '';
+              if (safeBg) {
+                incomingDiy[field] = safeBg;
+                wallpaperKvRecords.push({ key: kvKey, value: safeBg });
+              } else {
+                delete incomingDiy[field];
+              }
             }
             nextDiy = { ...state.diy, ...incomingDiy };
             if (incomingDiy.accentMode === 'glass' || incomingDiy.accentMode === 'cover' || incomingDiy.accentMode === 'ice') {
@@ -40982,11 +41024,11 @@
             .map(
               (t) => `
               <label class="flex items-center gap-3 p-2.5 rounded-2xl hover:bg-white/10 active:bg-white/[0.12] cursor-pointer transition">
-                <input type="checkbox" value="${t.id}" ${existingSet.has(t.id) ? 'checked' : ''} class="sr-only peer" />
+                <input type="checkbox" value="${escapeHtml(t.id)}" ${existingSet.has(t.id) ? 'checked' : ''} class="sr-only peer" />
                 <span class="glass-check-ring">
                   <svg class="w-3.5 h-3.5 transition-all duration-150" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
                 </span>
-                <img src="${t.cover}" alt="" loading="lazy" decoding="async" class="w-10 h-10 rounded-xl object-cover bg-white/10 border border-white/15 shrink-0" />
+                <img src="${escapeHtml(sanitizeCoverUrl(t.cover))}" alt="" loading="lazy" decoding="async" class="w-10 h-10 rounded-xl object-cover bg-white/10 border border-white/15 shrink-0" />
                 <div class="min-w-0 flex-1">
                   <div class="text-xs font-semibold text-white truncate">${escapeHtml(t.title)}</div>
                   <div class="text-[11px] text-white/55 truncate">${escapeHtml(t.artist)}</div>

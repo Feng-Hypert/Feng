@@ -371,7 +371,13 @@
     </div>
 
     <script>
-        let notes = JSON.parse(localStorage.getItem('eris_cel_notes')) || [];
+        let notes = [];
+        try {
+            const parsedNotes = JSON.parse(localStorage.getItem('eris_cel_notes') || '[]');
+            if (Array.isArray(parsedNotes)) notes = parsedNotes;
+        } catch {
+            notes = [];
+        }
         let currentPattern = localStorage.getItem('eris_cel_pattern') || 'dots';
         let currentRadius = localStorage.getItem('eris_cel_radius') || '18px';
         let currentShadow = localStorage.getItem('eris_cel_shadow') || '5px';
@@ -529,7 +535,7 @@
                     <div>
                         <div class="flex justify-between items-center border-b-2 border-[var(--text-color)] pb-2 mb-2 gap-2">
                             <div class="flex items-center space-x-2 min-w-0">
-                                <span class="w-9 h-9 shrink-0 flex items-center justify-center text-lg bg-white border-2 border-[var(--text-color)] rounded-xl shadow-[1.5px_1.5px_0px_0px_var(--shadow-color)]">${note.stamp || '📌'}</span>
+                                <span class="w-9 h-9 shrink-0 flex items-center justify-center text-lg bg-white border-2 border-[var(--text-color)] rounded-xl shadow-[1.5px_1.5px_0px_0px_var(--shadow-color)]">${escapeHtml(note.stamp || '📌')}</span>
                                 <div class="min-w-0">
                                     <h3 class="font-display font-black text-xs sm:text-sm text-[var(--text-color)] truncate">${note.pinned ? '📌 ' : ''}${escapeHtml(note.title)}</h3>
                                     <span class="inline-block text-[9px] font-mono px-1.5 py-0.5 bg-[var(--accent-third)] border border-black rounded text-[#2B2D35] font-bold mt-0.5"># ${escapeHtml(note.category || '未分类')}</span>
@@ -540,11 +546,14 @@
                         <p class="text-xs font-mono font-semibold leading-relaxed text-[var(--text-muted)] whitespace-pre-wrap break-all">${escapeHtml(note.content)}</p>
                     </div>
                     <div class="mt-4 pt-2 border-t-2 border-dashed border-[var(--text-color)]/15 flex justify-end gap-1.5">
-                        <button type="button" onclick="togglePinNote(${note.id})" class="font-display font-black text-[10px] border-2 border-[var(--text-color)] ${note.pinned ? 'bg-[var(--ink-main)]' : 'bg-white'} text-[#2B2D35] px-2 py-1 rounded-lg shadow-[1px_1px_0px_0px_var(--shadow-color)] transition-colors">${note.pinned ? '取消置顶' : '置顶'}</button>
-                        <button type="button" onclick="startEditNote(${note.id})" class="font-display font-black text-[10px] border-2 border-[var(--text-color)] bg-[#FFDAC1] text-[#2B2D35] px-2 py-1 rounded-lg shadow-[1px_1px_0px_0px_var(--shadow-color)] transition-colors">编辑</button>
-                        <button type="button" onclick="deleteNote(${note.id})" class="font-display font-black text-[10px] border-2 border-[var(--text-color)] bg-white text-[#2B2D35] px-2.5 py-1 rounded-lg shadow-[1px_1px_0px_0px_var(--shadow-color)] hover:bg-black hover:text-white transition-colors">删除</button>
+                        <button type="button" data-action="pin" class="font-display font-black text-[10px] border-2 border-[var(--text-color)] ${note.pinned ? 'bg-[var(--ink-main)]' : 'bg-white'} text-[#2B2D35] px-2 py-1 rounded-lg shadow-[1px_1px_0px_0px_var(--shadow-color)] transition-colors">${note.pinned ? '取消置顶' : '置顶'}</button>
+                        <button type="button" data-action="edit" class="font-display font-black text-[10px] border-2 border-[var(--text-color)] bg-[#FFDAC1] text-[#2B2D35] px-2 py-1 rounded-lg shadow-[1px_1px_0px_0px_var(--shadow-color)] transition-colors">编辑</button>
+                        <button type="button" data-action="delete" class="font-display font-black text-[10px] border-2 border-[var(--text-color)] bg-white text-[#2B2D35] px-2.5 py-1 rounded-lg shadow-[1px_1px_0px_0px_var(--shadow-color)] hover:bg-black hover:text-white transition-colors">删除</button>
                     </div>
                 `;
+                card.querySelector('[data-action="pin"]').addEventListener('click', () => togglePinNote(note.id));
+                card.querySelector('[data-action="edit"]').addEventListener('click', () => startEditNote(note.id));
+                card.querySelector('[data-action="delete"]').addEventListener('click', () => deleteNote(note.id));
                 container.appendChild(card);
             });
             updateAnalytics();
@@ -597,7 +606,7 @@
             document.getElementById('noteCustomCategory').value = target.category || '';
             document.getElementById('noteCustomDate').value = target.date || new Date().toISOString().substring(0, 10);
             document.getElementById('noteContent').value = target.content || '';
-            const moodBtn = document.querySelector(`.mood-stamp-btn[data-mood="${target.stamp}"]`);
+            const moodBtn = Array.from(document.querySelectorAll('.mood-stamp-btn')).find(b => b.dataset.mood === target.stamp);
             if (moodBtn) selectMoodStamp(moodBtn, target.stamp, true);
 
             document.getElementById('btn-submit').textContent = '保存修改';

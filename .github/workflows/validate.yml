@@ -1,0 +1,39 @@
+name: Validate Public Bundle & Native Sources
+
+permissions:
+  contents: read
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Verify radio.html matches modular src/ (public variant)
+        run: node scripts/build-radio.mjs --variant public --check
+      - name: Verify native Java, Swift & C++ syntax balance and workflow integrity
+        run: node scripts/sync-native.mjs --variant public --check
+      - name: Verify PWA manifest.json and sw.js
+        run: |
+          node << 'EOF'
+          const fs = require('fs'), vm = require('vm');
+          const sw = fs.readFileSync('sw.js', 'utf8');
+          if (sw.includes('\r\n')) throw new Error('sw.js contains CRLF');
+          new vm.Script(sw, { filename: 'sw.js' });
+          const mRaw = fs.readFileSync('manifest.json', 'utf8');
+          if (mRaw.includes('\r\n')) throw new Error('manifest.json contains CRLF');
+          const m = JSON.parse(mRaw);
+          if (m.start_url !== './radio.html' || m.scope !== './') throw new Error('manifest.json paths invalid');
+          const radio = fs.readFileSync('radio.html', 'utf8');
+          if (!radio.includes('data-worker="./sw.js"')) throw new Error('radio.html missing manifest/sw link');
+          EOF
