@@ -3164,7 +3164,7 @@
         return out;
       }
 
-      function renderCoverFlowIndexSheet(mode = cfIndexState.mode) {
+      function renderCoverFlowIndexSheet(mode = cfIndexState.mode, allowHydration = true) {
         cfIndexState.mode = ['alpha', 'year', 'source'].includes(mode) ? mode : 'alpha';
         document.querySelectorAll('[data-cf-idx-mode]').forEach((btn) => {
           btn.classList.toggle('is-active', btn.dataset.cfIdxMode === cfIndexState.mode);
@@ -3238,7 +3238,7 @@
               <span>${escapeHtml(g.label)}</span>
               <span class="cf-idx-cnt">${g.indices.length} 项</span>
             </button>`).join('')}</div>`;
-          if (hasOnlineSources() && missingYearTracks.length && !cfIndexState.yearHydrating && typeof OnlineBridge.hydrateMissingTrackYears === 'function') {
+          if (allowHydration && hasOnlineSources() && missingYearTracks.length && !cfIndexState.yearHydrating && typeof OnlineBridge.hydrateMissingTrackYears === 'function') {
             cfIndexState.yearHydrating = true;
             cfIndexState.yearProgressText = `正在补全在线曲库年份 0/${missingYearTracks.length}...`;
             if (subEl) subEl.textContent = `当前共 ${items.length} 项${tabName} · ${cfIndexState.yearProgressText}`;
@@ -3250,15 +3250,15 @@
                 lastUiTick = now;
                 const sheetEl = $('sheet-cf-index');
                 if (sheetEl && !sheetEl.classList.contains('translate-y-[115%]') && cfIndexState.mode === 'year') {
-                  renderCoverFlowIndexSheet('year');
+                  renderCoverFlowIndexSheet('year', false);
                 }
               }
-            }).finally(() => {
+            }).catch(() => {}).finally(() => {
               cfIndexState.yearHydrating = false;
               cfIndexState.yearProgressText = '';
               const sheetEl = $('sheet-cf-index');
               if (sheetEl && !sheetEl.classList.contains('translate-y-[115%]') && cfIndexState.mode === 'year') {
-                renderCoverFlowIndexSheet('year');
+                renderCoverFlowIndexSheet('year', false);
               }
             });
           }

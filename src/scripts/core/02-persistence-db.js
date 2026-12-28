@@ -156,7 +156,7 @@
       let _saveAppStateResolvers = [];
 
       function buildAppStatePayload(model = state) {
-        const queueSlice = (model.queue || []).slice(0, 2000);
+        const queueIds = [...(model.queue || [])];
         const payload = {
           key: 'appState',
           playlists: model.playlists,
@@ -167,10 +167,12 @@
           lyricNotes: model.lyricNotes || {},
           pendingBackupManifest: model.pendingBackupManifest && typeof model.pendingBackupManifest === 'object' ? model.pendingBackupManifest : {},
           playMode: model.playMode,
-          queue: queueSlice,
+          queue: queueIds,
+          queueComplete: true,
+          playbackRate: model.playbackRate || 1,
           queueContext: model.queueContext || { type: 'library', id: '', label: '全部曲库' },
-          shuffleBag: (model.shuffleBag || []).slice(0, 2000),
-          shuffleBagPlayed: (model.shuffleBagPlayed || []).slice(-Math.max(300, queueSlice.length)),
+          shuffleBag: [...(model.shuffleBag || [])],
+          shuffleBagPlayed: [...(model.shuffleBagPlayed || [])],
           audioFx: model.audioFx,
           trackLoudness: model.trackLoudness,
           sortMode: model.sortMode,
@@ -230,7 +232,7 @@
           }
         };
         if (hasOnlineSources() && typeof OnlineBridge.augmentAppStatePayload === 'function') {
-          OnlineBridge.augmentAppStatePayload(payload, queueSlice, model);
+          OnlineBridge.augmentAppStatePayload(payload, queueIds, model);
         }
         return payload;
       }

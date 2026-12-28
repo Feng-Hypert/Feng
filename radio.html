@@ -424,6 +424,7 @@
     }
     /* Android WebView stable GPU-promoted frosted backing for bottom Dock & Mini-Player (prevents scroll flicker & transparency drop) */
     body.is-native-android #bottom-tab-dock > .liquid-dock,
+    body.is-native-android #cf-bottom-dock-inner,
     body.is-native-android #mini-player-bar {
       background: linear-gradient(180deg, rgba(22, 28, 42, 0.84) 0%, rgba(12, 16, 25, 0.90) 100%) !important;
       backdrop-filter: blur(20px) saturate(150%) !important;
@@ -1444,46 +1445,44 @@
       color: #ffffff;
       text-shadow: 0 2px 14px rgba(255, 255, 255, 0.16);
     }
-    /* Real word-level (YRC / QRC / KRC / ELRC) Apple Music-style luminous sweep */
-    .lyric-active.has-word-sync {
-      background: none !important;
-      animation: none !important;
-      -webkit-background-clip: border-box !important;
-      background-clip: border-box !important;
-      color: inherit !important;
+    .lyric-main {
+      display: inline;
+    }
+    /* Real word-level (YRC / QRC / KRC / ELRC) sweep tailored per lyric style (zero underlines, WebKit-safe) */
+    .lyrics-style-focus .lyric-active.has-word-sync {
       text-shadow: none;
     }
-    .lyric-active .lyric-w {
+    .lyrics-style-focus .lyric-active .lyric-w {
       display: inline;
       background-image: linear-gradient(
         90deg,
         #ffffff 0%,
-        #ffffff 47%,
-        rgba(255, 255, 255, 0.34) 53%,
-        rgba(255, 255, 255, 0.34) 100%
+        #ffffff 42%,
+        rgba(255, 255, 255, 0.40) 54%,
+        rgba(255, 255, 255, 0.40) 100%
       );
-      background-size: 210% 100%;
+      background-size: 250% 100%;
       background-position: calc(100% - var(--wp, 0) * 100%) 0;
       -webkit-background-clip: text;
       background-clip: text;
       color: transparent;
+      -webkit-text-fill-color: transparent;
       will-change: background-position;
     }
-    .lyric-active .lyric-w.is-lit {
-      filter: drop-shadow(0 0 8px rgba(255, 255, 255, 0.24));
+    .lyrics-style-neon .lyric-active.has-word-sync .lyric-w {
+      display: inline;
+      color: rgba(186, 230, 253, 0.44);
+      text-shadow: 0 0 6px rgba(56, 189, 248, 0.24);
+      transition: color 140ms ease-out;
     }
-    .lyrics-style-karaoke .lyric-active .lyric-w {
-      background-image: linear-gradient(
-        90deg,
-        #ffffff 0%,
-        var(--aurora-1, #38bdf8) 28%,
-        var(--aurora-3, #2dd4bf) 47%,
-        rgba(255, 255, 255, 0.32) 53%,
-        rgba(255, 255, 255, 0.32) 100%
-      );
+    .lyrics-style-neon .lyric-active.has-word-sync .lyric-w.is-lit,
+    .lyrics-style-neon .lyric-active.has-word-sync .lyric-w.is-done {
+      color: #f4fbff;
+      text-shadow: inherit;
     }
-    .lyrics-style-neon .lyric-active .lyric-w.is-lit {
-      filter: drop-shadow(0 0 10px rgba(125, 211, 252, 0.55));
+    :is(.lyrics-style-karaoke, .lyrics-style-neon).lyrics-motion-paused .lyric-active,
+    .lyrics-style-karaoke.lyrics-motion-paused .lyric-active .lyric-main {
+      animation-play-state: paused;
     }
     .cf-word-live {
       display: inline-block;
@@ -1508,20 +1507,24 @@
       opacity: 1;
     }
 
-    /* Mode 2: Karaoke Aurora Shimmer */
+    /* Mode 2: Karaoke Aurora Shimmer (applied cleanly to .lyric-main so sub-line & notes stay sharp) */
     .lyrics-style-karaoke .lyric-near,
     .lyrics-style-karaoke .lyric-far {
       filter: blur(0px);
       opacity: 0.38;
     }
     .lyrics-style-karaoke .lyric-active {
-      background: linear-gradient(90deg, #ffffff 0%, var(--aurora-1) 25%, #ffffff 50%, var(--aurora-3) 75%, #ffffff 100%);
+      text-shadow: none;
+    }
+    .lyrics-style-karaoke .lyric-active .lyric-main {
+      background-image: linear-gradient(90deg, #ffffff 0%, var(--aurora-1, #38bdf8) 25%, #ffffff 50%, var(--aurora-3, #2dd4bf) 75%, #ffffff 100%);
       background-size: 220% auto;
       -webkit-background-clip: text;
       background-clip: text;
       color: transparent;
+      -webkit-text-fill-color: transparent;
       animation: lyricShimmerSweep 3.2s linear infinite;
-      text-shadow: none;
+      text-shadow: none !important;
     }
 
     /* Mode 3: Cyber Neon Glow */
@@ -4405,7 +4408,7 @@
       position: relative;
       z-index: 10;
       flex: 1 1 auto;
-      min-height: 204px;
+      min-height: 0; /* Allow wheel and safe-area dock to fit on compact screens */
       display: flex;
       align-items: center;
       justify-content: center;
@@ -5148,53 +5151,64 @@
       margin: 0 auto;
       display: flex;
       align-items: center;
-      gap: 8px;
-      padding: 7px 9px 7px 7px;
+      gap: 2px;
+      padding: 10px 10px 10px 12px;
       border-radius: 26px;
-      overflow: hidden;
+      overflow: visible;
     }
     #cf-now-pill {
       position: relative;
+      z-index: 2;
       display: flex;
       align-items: center;
-      gap: 9px;
+      gap: clamp(8px, 3vw, 12px);
       min-width: 0;
       flex: 1;
-      padding: 1px 4px 1px 1px;
       cursor: pointer;
-      overflow: hidden;
-      z-index: 2;
     }
     #cf-np-cover {
-      width: 38px;
-      height: 38px;
-      border-radius: 9999px;
+      width: 44px;
+      height: 44px;
+      border-radius: 16px;
       object-fit: cover;
-      background: rgba(255, 255, 255, 0.08);
-      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: rgba(255, 255, 255, 0.10);
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.32);
       flex-shrink: 0;
-    }
-    #cf-now-pill.is-playing #cf-np-cover {
-      border-color: rgba(56, 189, 248, 0.72);
-      box-shadow: 0 0 10px rgba(56, 189, 248, 0.35);
     }
     .cf-dock-btn {
       position: relative;
       z-index: 2;
-      width: 35px;
-      height: 35px;
+      width: 40px;
+      height: 40px;
       border-radius: 9999px;
       display: flex;
       align-items: center;
       justify-content: center;
-      color: rgba(255, 255, 255, 0.88);
-      background: rgba(255, 255, 255, 0.08);
-      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: rgba(255, 255, 255, 0.94);
+      background: transparent !important;
+      border: 0 !important;
+      box-shadow: none !important;
+      outline: none !important;
+      -webkit-tap-highlight-color: transparent;
       cursor: pointer;
       flex-shrink: 0;
-      transition: transform 0.14s ease, background 0.16s ease, color 0.16s ease;
+      transition: transform 0.16s cubic-bezier(0.2, 0, 0, 1), color 0.16s ease;
+    }
+    .cf-dock-btn svg {
+      width: 20px;
+      height: 20px;
+      filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.34));
+    }
+    .cf-dock-btn:hover,
+    .cf-dock-btn:focus {
+      background: transparent !important;
+      box-shadow: none !important;
+    }
+    .cf-dock-btn:focus-visible svg {
+      filter: drop-shadow(0 0 12px rgba(var(--fg-accent-glow-rgb, 147, 217, 252), 0.72));
     }
     .cf-dock-btn:active {
+      background: transparent !important;
       transform: scale(0.88);
     }
 
@@ -7212,6 +7226,24 @@
       html.notch-left #view-search .collapsible-compact-bar {
         padding-right: 18px !important;
       }
+      /* Lighten landscape top & bottom scrims so list rows stay crisp and unobstructed */
+      #bottom-dock-scrim,
+      html.dock-hidden #bottom-dock-scrim {
+        height: calc(var(--safe-bottom) + clamp(44px, 13vh, 58px));
+        background: linear-gradient(0deg, rgba(9, 11, 16, 0.32) 0%, rgba(9, 11, 16, 0.10) 48%, rgba(9, 11, 16, 0) 100%);
+      }
+      html.dock-collapsed #bottom-dock-scrim {
+        opacity: 0;
+      }
+      .app-view .collapsible-compact-bar {
+        padding-bottom: 8px;
+        text-shadow: 0 1px 4px rgba(0, 0, 0, 0.48);
+        background: linear-gradient(180deg, rgba(9, 11, 16, 0.34) 0%, rgba(9, 11, 16, 0.12) 55%, rgba(9, 11, 16, 0) 100%);
+      }
+      .app-view .collapsible-compact-bar::before {
+        backdrop-filter: blur(10px) saturate(135%);
+        -webkit-backdrop-filter: blur(10px) saturate(135%);
+      }
       /* Right-Side Icon-Only Liquid Glass Dock in Landscape (safe fallback clears right notch; hugs right edge when notch is on left) */
       #bottom-tab-dock,
       html.dock-collapsed #bottom-tab-dock {
@@ -8757,17 +8789,26 @@
           </div>
         </div>
 
-        <!-- Portrait Persistent Bottom Dock (Mini-Player Rim Progress + Playlists / Stats / Settings Popups) -->
+        <!-- Portrait Persistent Bottom Dock (Top-Layer Tapered Arch Rim + View / Playlists / Settings) -->
         <div id="cf-bottom-dock" aria-label="音乐流底部控制栏">
           <div id="cf-bottom-dock-inner" class="liquid-dock">
-            <svg id="cf-dock-progress-svg" class="absolute inset-0 w-full h-full pointer-events-none z-20 overflow-visible" aria-hidden="true">
+            <svg id="cf-dock-progress-svg" class="absolute -inset-[1px] pointer-events-none z-30 overflow-visible" style="width: calc(100% + 2px); height: calc(100% + 2px);" aria-hidden="true">
               <defs>
                 <linearGradient id="cf-dock-glass-grad" x1="0%" y1="0%" x2="100%" y2="0%">
-                  <stop offset="0%" stop-color="rgba(255,255,255,0.75)" />
+                  <stop offset="0%" stop-color="rgba(255,255,255,0.78)" />
                   <stop offset="35%" stop-color="var(--aurora-1, #38bdf8)" />
                   <stop offset="70%" stop-color="#ffffff" />
                   <stop offset="100%" stop-color="var(--aurora-3, #2dd4bf)" />
                 </linearGradient>
+                <linearGradient id="cf-dock-progress-taper-fade" x1="0%" y1="0%" x2="100%" y2="0%">
+                  <stop offset="0%" stop-color="#ffffff" stop-opacity="0.24" />
+                  <stop offset="9%" stop-color="#ffffff" stop-opacity="1" />
+                  <stop offset="91%" stop-color="#ffffff" stop-opacity="1" />
+                  <stop offset="100%" stop-color="#ffffff" stop-opacity="0.24" />
+                </linearGradient>
+                <mask id="cf-dock-progress-taper-mask" maskUnits="userSpaceOnUse" x="-12" y="-12" width="420" height="100">
+                  <path id="cf-dock-progress-taper-shape" fill="url(#cf-dock-progress-taper-fade)" />
+                </mask>
                 <filter id="cf-dock-glass-glow" x="-20%" y="-80%" width="140%" height="260%">
                   <feGaussianBlur stdDeviation="2.8" result="blur" />
                   <feMerge>
@@ -8776,25 +8817,27 @@
                   </feMerge>
                 </filter>
               </defs>
-              <path id="cf-dock-progress-track" fill="none" stroke="rgba(255,255,255,0.16)" stroke-width="1.8" stroke-linecap="round" />
-              <path id="cf-dock-progress-glow" fill="none" stroke="url(#cf-dock-glass-grad)" stroke-width="5.2" stroke-linecap="round" filter="url(#cf-dock-glass-glow)" style="opacity:0; transition: opacity 0.25s ease;" />
-              <path id="cf-dock-progress-fill" fill="none" stroke="url(#cf-dock-glass-grad)" stroke-width="2.4" stroke-linecap="round" style="opacity:0; transition: opacity 0.25s ease;" />
+              <g mask="url(#cf-dock-progress-taper-mask)">
+                <path id="cf-dock-progress-track" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="3.4" stroke-linecap="round" />
+                <path id="cf-dock-progress-glow" fill="none" stroke="url(#cf-dock-glass-grad)" stroke-width="5.2" stroke-linecap="round" filter="url(#cf-dock-glass-glow)" style="opacity:0; transition: opacity 0.25s ease;" />
+                <path id="cf-dock-progress-fill" fill="none" stroke="url(#cf-dock-glass-grad)" stroke-width="3.6" stroke-linecap="round" style="opacity:0; transition: opacity 0.25s ease;" />
+              </g>
               <circle id="cf-dock-progress-tip" r="3" fill="#ffffff" filter="url(#cf-dock-glass-glow)" style="opacity:0; transition: opacity 0.25s ease;" />
             </svg>
             <div id="cf-now-pill" title="打开正在播放" aria-label="打开正在播放">
               <img id="cf-np-cover" src="./icon-512.png" alt="" />
               <div class="min-w-0 flex-1">
-                <div id="cf-np-title" class="text-xs font-semibold text-white truncate">未在播放</div>
-                <div id="cf-np-artist" class="text-[10.5px] text-white/55 truncate">点此打开播放页</div>
+                <div id="cf-np-title" class="text-sm font-semibold text-white truncate">未在播放</div>
+                <div id="cf-np-artist" class="text-xs text-white/60 truncate">点此打开播放页</div>
               </div>
             </div>
-            <button id="btn-cf-dock-view-sort" class="cf-dock-btn fg-adaptive-orb" title="视图模式与排序" aria-label="视图模式与排序">
+            <button id="btn-cf-dock-view-sort" class="cf-dock-btn" title="视图模式与排序" aria-label="视图模式与排序">
               <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.6"/><rect x="14" y="3" width="7" height="7" rx="1.6"/><rect x="3" y="14" width="7" height="7" rx="1.6"/><path d="M14 15.5h7M14 19.5h4.5"/></svg>
             </button>
-            <button id="btn-cf-dock-playlists" class="cf-dock-btn fg-adaptive-orb" title="歌单" aria-label="歌单">
+            <button id="btn-cf-dock-playlists" class="cf-dock-btn" title="歌单" aria-label="歌单">
               <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h10M4 18h7m9-4v6m0 0l-2-2m2 2l2-2"/></svg>
             </button>
-            <button id="btn-cf-dock-diy" class="cf-dock-btn fg-adaptive-orb" title="设置" aria-label="设置">
+            <button id="btn-cf-dock-diy" class="cf-dock-btn" title="设置" aria-label="设置">
               <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><circle cx="12" cy="12" r="3"/></svg>
             </button>
           </div>
@@ -12485,7 +12528,7 @@
           if (nativeAudioState.active) {
             postNativeAudioMessage({ action: 'rate', rate: r });
           } else {
-            activeWebAudioEl.playbackRate = r;
+            activeWebAudioEl.playbackRate = Math.max(0.1, r);
           }
         },
         get src() { return nativeAudioState.active ? nativeAudioState.src : activeWebAudioEl.src; },
@@ -12749,7 +12792,8 @@
         posterTheme: 'aurora',
         fortuneTrackId: null,
         fortuneWnId: 'rain',
-        pendingRelinkTrackId: null
+        pendingRelinkTrackId: null,
+        relinkIntent: null
       };
       const sessionFileMap = new Map();
 
@@ -12911,7 +12955,7 @@
       let _saveAppStateResolvers = [];
 
       function buildAppStatePayload(model = state) {
-        const queueSlice = (model.queue || []).slice(0, 2000);
+        const queueIds = [...(model.queue || [])];
         const payload = {
           key: 'appState',
           playlists: model.playlists,
@@ -12922,10 +12966,12 @@
           lyricNotes: model.lyricNotes || {},
           pendingBackupManifest: model.pendingBackupManifest && typeof model.pendingBackupManifest === 'object' ? model.pendingBackupManifest : {},
           playMode: model.playMode,
-          queue: queueSlice,
+          queue: queueIds,
+          queueComplete: true,
+          playbackRate: model.playbackRate || 1,
           queueContext: model.queueContext || { type: 'library', id: '', label: '全部曲库' },
-          shuffleBag: (model.shuffleBag || []).slice(0, 2000),
-          shuffleBagPlayed: (model.shuffleBagPlayed || []).slice(-Math.max(300, queueSlice.length)),
+          shuffleBag: [...(model.shuffleBag || [])],
+          shuffleBagPlayed: [...(model.shuffleBagPlayed || [])],
           audioFx: model.audioFx,
           trackLoudness: model.trackLoudness,
           sortMode: model.sortMode,
@@ -12985,7 +13031,7 @@
           }
         };
         if (hasOnlineSources() && typeof OnlineBridge.augmentAppStatePayload === 'function') {
-          OnlineBridge.augmentAppStatePayload(payload, queueSlice, model);
+          OnlineBridge.augmentAppStatePayload(payload, queueIds, model);
         }
         return payload;
       }
@@ -13060,10 +13106,14 @@
 
       function sanitizeCoverUrl(raw, fallback = DEFAULT_APP_COVER) {
         const s = String(raw ?? '').trim();
-        if (!s || /[\x00-\x20"'<>`\\]/.test(s)) return fallback;
+        if (!s) return fallback;
+        if (/^data:image\/(?:png|jpe?g|webp|gif|bmp|avif);base64,[A-Za-z0-9+/=\s]+$/i.test(s)) {
+          const idx = s.indexOf(',');
+          return s.slice(0, idx + 1) + s.slice(idx + 1).replace(/\s+/g, '');
+        }
+        if (/[\x00-\x20"'<>`\\]/.test(s)) return fallback;
         if (s.startsWith('./') || s.startsWith('/icon-512.png') || s.startsWith('icon-512.png')) return s;
         if (/^(?:https?|blob|capacitor|capacitor-file):\/\//i.test(s) || /^blob:https?:/i.test(s) || /^blob:capacitor:/i.test(s)) return s;
-        if (/^data:image\/(?:png|jpe?g|webp|gif|bmp|avif);base64,[A-Za-z0-9+/=\s]+$/i.test(s)) return s;
         return fallback;
       }
 
@@ -15128,6 +15178,7 @@
           for (const item of primary) {
             if (item.words && item.words.length) continue;
             const itemNorm = normKey(item.text);
+            if (!itemNorm) continue;
             let bestIdx = -1;
             let bestScore = Infinity;
             for (let wi = 0; wi < wordLines.length; wi++) {
@@ -15135,8 +15186,8 @@
               const wl = wordLines[wi];
               const diff = Math.abs(wl.time - item.time);
               if (diff > 0.65) continue;
-              const sameText = itemNorm && itemNorm === normKey(wl.text);
-              const score = sameText ? diff * 0.25 : diff + 0.22;
+              if (itemNorm !== normKey(wl.text)) continue;
+              const score = diff;
               if (score < bestScore) {
                 bestScore = score;
                 bestIdx = wi;
@@ -15329,13 +15380,10 @@
         }).join('');
       }
 
-      function buildLyricInnerHtml(item, useBounce = false, useWordSync = false) {
-        let mainHtml;
-        if (useBounce) mainHtml = buildBounceCharsHtml(item.text);
-        else if (useWordSync && Array.isArray(item.words) && item.words.length) mainHtml = buildWordSyncHtml(item.words);
-        else mainHtml = escapeHtml(item.text);
+      function buildLyricInnerHtml(item) {
+        const main = '<span class="lyric-main">' + escapeHtml(item.text) + '</span>';
         const sub = getLyricSubText(item);
-        return sub ? `${mainHtml}<span class="lyric-sub-line">${escapeHtml(sub)}</span>` : mainHtml;
+        return sub ? main + '<span class="lyric-sub-line">' + escapeHtml(sub) + '</span>' : main;
       }
 
       let _npWordSweepRaf = 0;
@@ -15353,20 +15401,28 @@
           el._lastProgress = p;
           el.style.setProperty('--wp', p.toFixed(3));
           el.classList.toggle('is-lit', p > 0.08 && p < 0.99);
+          el.classList.toggle('is-done', p >= 0.99);
         }
+      }
+
+      function lyricStyleUsesWordSync(style = state.diy.lyricStyle || 'focus') {
+        return style === 'focus' || style === 'neon';
       }
 
       function syncActiveLyricWordSweepLoop() {
         const isNpOpen = Boolean(nowPlayingModal && !nowPlayingModal.classList.contains('translate-y-full'));
         const curItem = state.activeLyricIdx >= 0 ? state.parsedLyrics[state.activeLyricIdx] : null;
-        const hasWords = Boolean(curItem && Array.isArray(curItem.words) && curItem.words.length && (state.diy.lyricStyle || 'focus') !== 'bounce');
-        const shouldRun = Boolean(!document.hidden && isNpOpen && currentNpTabName === 'lyrics' && state.isPlaying && hasWords && _npWordSweepEls.length);
+        const hasWords = Boolean(curItem && Array.isArray(curItem.words) && curItem.words.length && lyricStyleUsesWordSync());
+        const listVisible = !document.hidden && isNpOpen && currentNpTabName === 'lyrics' &&
+          !document.documentElement.classList.contains('np-stage-active');
+        $('lyrics-scroll-container')?.classList.toggle('lyrics-motion-paused', !listVisible || !state.isPlaying);
+        const shouldRun = listVisible && state.isPlaying && hasWords && _npWordSweepEls.length;
         if (!shouldRun) {
           if (_npWordSweepRaf) {
             cancelAnimationFrame(_npWordSweepRaf);
             _npWordSweepRaf = 0;
           }
-          if (isNpOpen && currentNpTabName === 'lyrics' && hasWords && _npWordSweepEls.length) {
+          if (listVisible && hasWords && _npWordSweepEls.length) {
             const offset = state.lyricOffsets[state.currentTrackId] || 0;
             paintActiveLyricWordSweep(getPrecisePlaybackTime() + offset);
           }
@@ -15375,7 +15431,7 @@
         if (_npWordSweepRaf) return;
         const tick = () => {
           const openNow = Boolean(nowPlayingModal && !nowPlayingModal.classList.contains('translate-y-full'));
-          if (document.hidden || !openNow || currentNpTabName !== 'lyrics' || !state.isPlaying || !_npWordSweepEls.length) {
+          if (document.hidden || document.documentElement.classList.contains('np-stage-active') || !openNow || currentNpTabName !== 'lyrics' || !state.isPlaying || !_npWordSweepEls.length) {
             _npWordSweepRaf = 0;
             return;
           }
@@ -15442,7 +15498,7 @@
           .map((item, idx) => {
             const note = typeof getTrackLyricNote === 'function' ? getTrackLyricNote(state.currentTrackId, item) : null;
             const noteTag = note ? `<span class="lyric-note-pill-tag">✎${note.mood ? ' ' + escapeHtml(note.mood) : ''}</span>` : '';
-            return `<div data-lyric-idx="${idx}" data-lyric-time="${item.time}" class="lyric-line lyric-far font-bold leading-snug cursor-pointer py-1${note ? ' has-lyric-note' : ''}">${buildLyricInnerHtml(item, false)}${noteTag}</div>`;
+            return `<div data-lyric-idx="${idx}" data-lyric-time="${item.time}" class="lyric-line lyric-far font-bold leading-snug cursor-pointer py-1${note ? ' has-lyric-note' : ''}">${buildLyricInnerHtml(item)}${noteTag}</div>`;
           })
           .join('');
 
@@ -15567,7 +15623,7 @@
           else hi = mid;
         }
         const activeIdx = lo - 1;
-        const showLines = currentNpTabName === 'lyrics' && isNowPlayingOpen();
+        const showLines = currentNpTabName === 'lyrics' && isNowPlayingOpen() && !document.documentElement.classList.contains('np-stage-active');
 
         if (typeof syncCoverFlowWordExitFx === 'function') syncCoverFlowWordExitFx(effectiveTime, Boolean(forceScroll));
         if (activeIdx === state.activeLyricIdx && !forceScroll) {
@@ -15598,7 +15654,9 @@
 
         // Keep the mini card, native lyrics and notes current, but paint the list only on its tab.
         if (!showLines) return;
-        const isBounceMode = (state.diy.lyricStyle || 'focus') === 'bounce';
+        const curStyle = state.diy.lyricStyle || 'focus';
+        const isBounceMode = curStyle === 'bounce';
+        const useWordSyncForStyle = lyricStyleUsesWordSync(curStyle);
         const container = $('lyrics-scroll-container');
         const lineEls = cachedLyricLineEls.length ? cachedLyricLineEls : Array.from(container.querySelectorAll('.lyric-line'));
         if (!lineEls.length) return;
@@ -15651,15 +15709,17 @@
           el.classList.toggle('lyric-near', idx !== activeIdx && dist <= 2);
           el.classList.toggle('lyric-far', dist > 2);
           const item = state.parsedLyrics[idx];
+          const mainEl = el.querySelector('.lyric-main');
           if (idx === activeIdx) {
-            const hasWordTimings = Boolean(!isBounceMode && Array.isArray(item?.words) && item.words.length);
+            const hasWordTimings = Boolean(useWordSyncForStyle && Array.isArray(item?.words) && item.words.length);
             el.classList.toggle('has-word-sync', hasWordTimings);
-            if (isBounceMode && (prevIdx !== activeIdx || forceScroll)) {
-              el.innerHTML = buildLyricInnerHtml(item, true, false);
+            if (isBounceMode && (prevIdx !== activeIdx || forceScroll || !el.querySelector('.lyric-char'))) {
+              if (mainEl) mainEl.innerHTML = buildBounceCharsHtml(item.text);
+              else el.innerHTML = buildLyricInnerHtml(item);
               _npWordSweepEls = [];
               _npWordSweepLineIdx = -1;
             } else if (hasWordTimings && (prevIdx !== activeIdx || forceScroll || _npWordSweepLineIdx !== activeIdx || !el.querySelector('.lyric-w'))) {
-              el.innerHTML = buildLyricInnerHtml(item, false, true);
+              if (mainEl) mainEl.innerHTML = buildWordSyncHtml(item.words);
               _npWordSweepLineIdx = activeIdx;
               _npWordSweepEls = Array.from(el.querySelectorAll('.lyric-w')).map((sp) => {
                 sp._ws = parseFloat(sp.dataset.ws) || 0;
@@ -15669,7 +15729,8 @@
               paintActiveLyricWordSweep(effectiveTime);
             } else if (!isBounceMode && !hasWordTimings) {
               if (el.querySelector('.lyric-char') || el.querySelector('.lyric-w')) {
-                el.innerHTML = buildLyricInnerHtml(item, false, false);
+                if (mainEl) mainEl.textContent = item.text;
+                else el.innerHTML = buildLyricInnerHtml(item);
               }
               _npWordSweepEls = [];
               _npWordSweepLineIdx = -1;
@@ -15677,7 +15738,8 @@
           } else {
             el.classList.toggle('has-word-sync', false);
             if (el.querySelector('.lyric-char') || el.querySelector('.lyric-w')) {
-              el.innerHTML = buildLyricInnerHtml(item, false, false);
+              if (mainEl) mainEl.textContent = item.text;
+              else el.innerHTML = buildLyricInnerHtml(item);
             }
           }
         }
@@ -16158,7 +16220,7 @@
           if (fetched.lrc && String(fetched.lrc).trim()) { rawTrack.lrc = String(fetched.lrc); ok = true; }
           if (fetched.tlyric && String(fetched.tlyric).trim()) rawTrack.tlyric = String(fetched.tlyric);
           if (fetched.romalrc && String(fetched.romalrc).trim()) rawTrack.romalrc = String(fetched.romalrc);
-          if (fetched.ylrc && String(fetched.ylrc).trim()) rawTrack.ylrc = String(fetched.ylrc);
+          if (fetched.ylrc && String(fetched.ylrc).trim()) { rawTrack.ylrc = String(fetched.ylrc); ok = true; }
           if (ok) rawTrack._lrcBundleLoaded = true;
           return ok;
         }
@@ -16212,6 +16274,7 @@
         }
         // Native auto-advance announces the item before AVPlayer has produced audio.
         // Use the same one-shot progress confirmation as a manual load, even on resume.
+        cancelRelinkIntent();
         pendingNativePlaySeq = ++loadSeq;
         pendingNativePlayTrackId = nextId;
         if (payload.fromCache) rawTrack._fromOfflineCache = true;
@@ -16251,7 +16314,7 @@
         syncLyricOffsetSliderUI(offset);
         state.parsedLyrics = parseLrcText(track.lrc, track.tlyric, track.romalrc, track.ylrc);
         renderLyricsList();
-        if (hasOnlineSources() && isCloudSourceTrack(rawTrack) && (!rawTrack.lrc || !rawTrack._lrcBundleLoaded) && typeof OnlineBridge.fetchTrackLyrics === 'function') {
+        if (hasOnlineSources() && isCloudSourceTrack(rawTrack) && (!(rawTrack.lrc || rawTrack.ylrc) || !rawTrack._lrcBundleLoaded) && typeof OnlineBridge.fetchTrackLyrics === 'function') {
           OnlineBridge.fetchTrackLyrics(rawTrack).then((lrcRes) => {
             if (!lrcRes || !applyFetchedLyricsToTrack(rawTrack, lrcRes)) return;
             if (state.currentTrackId === rawTrack.id) {
@@ -16301,7 +16364,13 @@
         }
       }
 
+      function cancelRelinkIntent() {
+        state.pendingRelinkTrackId = null;
+        state.relinkIntent = null;
+      }
+
       function invalidatePendingPlaybackLoads() {
+        cancelRelinkIntent();
         loadSeq++;
         nativeNextUpSeq++;
         pendingNativePlaySeq = 0;
@@ -16429,7 +16498,7 @@
             pushNativeLyricsToBridge();
           }
           if (raw && typeof hasOnlineSources === 'function' && hasOnlineSources() && isCloudSourceTrack(raw)
-              && (!raw.lrc || !raw._lrcBundleLoaded) && typeof OnlineBridge !== 'undefined' && typeof OnlineBridge.fetchTrackLyrics === 'function') {
+              && (!(raw.lrc || raw.ylrc) || !raw._lrcBundleLoaded) && typeof OnlineBridge !== 'undefined' && typeof OnlineBridge.fetchTrackLyrics === 'function') {
             OnlineBridge.fetchTrackLyrics(raw).then((lrcRes) => {
               if (!lrcRes || typeof applyFetchedLyricsToTrack !== 'function' || !applyFetchedLyricsToTrack(raw, lrcRes)) return;
               if (state.currentTrackId === raw.id) {
@@ -16542,32 +16611,41 @@
         pendingNativePlayTrackId = '';
         const mySeq = ++loadSeq;
 
-        if (!state.queue.length) {
-          state.queue = getSortedTracks().map((t) => t.id);
-          state.queueContext = { type: 'library', id: '', label: '全部曲库' };
-        } else if (!state.queue.includes(trackId)) {
-          const curIdx = state.queue.indexOf(state.currentTrackId);
-          state.queue.splice(curIdx >= 0 ? curIdx + 1 : 0, 0, trackId);
-        }
+        cancelRelinkIntent();
+        // Keep the last committed track, its clock and its object URL together until
+        // the replacement is ready. A superseded request may never publish metadata.
+        const commitSelection = (objectUrl = null) => {
+          if (!state.queue.length) {
+            state.queue = getSortedTracks().map((t) => t.id);
+            state.queueContext = { type: 'library', id: '', label: '全部曲库' };
+          } else if (!state.queue.includes(trackId)) {
+            const curIdx = state.queue.indexOf(state.currentTrackId);
+            state.queue.splice(curIdx >= 0 ? curIdx + 1 : 0, 0, trackId);
+          }
 
-        nativeAudioState.unlistedId = '';
-        nativeAudioState.retryRestore = false;
-        state.currentTrackId = trackId;
-        const track = showTrackMetadata(rawTrack);
-
-        // Release any previous local Blob URL cleanly when switching to a non-blob source
-        const releasePrevBlobUrl = () => {
+          nativeAudioState.unlistedId = '';
+          nativeAudioState.retryRestore = false;
+          state.currentTrackId = trackId;
           if (state.activeObjectUrl) {
             try { URL.revokeObjectURL(state.activeObjectUrl); } catch {}
-            state.activeObjectUrl = null;
+          }
+          state.activeObjectUrl = objectUrl;
+          return showTrackMetadata(rawTrack);
+        };
+        const restorePreviousGain = () => {
+          if (audioFxRuntime.pendingManualFade) {
+            audioFxRuntime.pendingManualFade = false;
+            audioFxRuntime.crossFadeFactor = 1;
+            applyMasterGain(0.12);
           }
         };
 
+        let objectUrl = null;
         let playableUrl = '';
         let nativeRawUrl = '';
         if (hasOnlineSources() && isCloudSourceTrack(rawTrack) && typeof OnlineBridge.resolveTrackForPlayback === 'function') {
-          releasePrevBlobUrl();
           if (restoreOnly && !autoPlay) {
+            commitSelection();
             const dur = Number(rawTrack.duration) || 0;
             const safePos = Math.max(0, dur > 0 ? Math.min(Number(resumeTime) || 0, dur) : (Number(resumeTime) || 0));
             nativeAudioState.active = hasNativeAudioBridge();
@@ -16589,23 +16667,33 @@
             emitAudioEvent('timeupdate');
             return;
           }
-          const res = await OnlineBridge.resolveTrackForPlayback(rawTrack, track, {
+          const res = await OnlineBridge.resolveTrackForPlayback(rawTrack, getTrackDisplay(rawTrack), {
             autoPlay,
             isCurrentSeq: () => mySeq === loadSeq
           });
-          if (!res || !res.ok) return;
+          if (mySeq !== loadSeq) return;
+          if (!res?.ok || !res.playableUrl) {
+            restorePreviousGain();
+            if (autoPlay && res?.error) {
+              if (state.currentTrackId && rawTrack.id !== state.currentTrackId && !state.queue.includes(rawTrack.id)) {
+                showToast(res.error);
+              } else {
+                handlePlaybackFailure(rawTrack, res.error);
+              }
+            }
+            return;
+          }
           playableUrl = res.playableUrl || '';
           nativeRawUrl = res.nativeRawUrl || '';
         } else if (rawTrack.src) {
-          releasePrevBlobUrl();
           playableUrl = rawTrack.src;
           if (/^https?:\/\//i.test(rawTrack.src)) nativeRawUrl = rawTrack.src;
         } else if (rawTrack.isNativeDoc && (rawTrack.nativeUri || rawTrack.nativePath)) {
-          releasePrevBlobUrl();
           nativeRawUrl = await resolveNativeRawFileUri(rawTrack.nativePath, rawTrack.nativeUri || '');
           if (mySeq !== loadSeq) return;
           playableUrl = nativeRawUrl ? window.Capacitor.convertFileSrc(nativeRawUrl) : '';
           if (!playableUrl && autoPlay) {
+            restorePreviousGain();
             showToast('未找到该音频文件，请重新选择文件夹授权');
             return;
           }
@@ -16613,25 +16701,22 @@
           const resolvedFile = await resolveTrackFile(rawTrack, autoPlay);
           if (mySeq !== loadSeq) return;
           if (resolvedFile) {
-            const nextObjectUrl = URL.createObjectURL(resolvedFile);
-            if (mySeq !== loadSeq) {
-              URL.revokeObjectURL(nextObjectUrl);
-              return;
-            }
-            releasePrevBlobUrl();
-            state.activeObjectUrl = nextObjectUrl;
-            playableUrl = nextObjectUrl;
+            objectUrl = playableUrl = URL.createObjectURL(resolvedFile);
           } else if (autoPlay) {
+            restorePreviousGain();
             state.pendingRelinkTrackId = rawTrack.id;
-            state.isPlaying = false;
-            updatePlayStateUI();
+            state.relinkIntent = { seq: mySeq, epoch: playbackQueueEpoch };
             showToast('iOS 浏览器重启后需重新选定原文件以授权读取');
             $('relink-file-input').click();
             return;
           }
         }
 
-        if (mySeq !== loadSeq) return;
+        if (mySeq !== loadSeq || (!playableUrl && !restoreOnly)) {
+          if (objectUrl) URL.revokeObjectURL(objectUrl);
+          return;
+        }
+        const track = commitSelection(objectUrl);
         audio.onloadedmetadata = async () => {
           if (mySeq !== loadSeq) return;
           // Android already applied the requested rate and initial seek at
@@ -16666,6 +16751,12 @@
             audio.src = playableUrl;
           } else {
             audio.removeAttribute('src');
+            // A cold local restore may need permission on the first user gesture.
+            nativeAudioState.retryRestore = true;
+            nativeAudioState.paused = true;
+            nativeAudioState.currentTime = Number(resumeTime) || 0;
+            nativeAudioState.duration = Number(rawTrack.duration) || 0;
+            nativeAudioState.src = '';
           }
           audio.playbackRate = state.playbackRate || 1;
         }
@@ -16747,6 +16838,7 @@
       }
 
       async function togglePlayPause() {
+        cancelRelinkIntent();
         if (!state.tracks.length) {
           showToast('曲库为空，请先导入本地音乐或搜索在线歌曲');
           return;
@@ -17101,7 +17193,7 @@
           failureSkipTimer = setTimeout(() => {
             failureSkipTimer = null;
             if (failSeq !== loadSeq) return;
-            playNext(false, true);
+            playNext(false, true, rawTrack?.id);
           }, 360);
         }
       }
@@ -17115,7 +17207,7 @@
         }
       }
 
-      async function playNext(manual = true, isAutoSkip = false) {
+      async function playNext(manual = true, isAutoSkip = false, failedId = null) {
         if (!state.queue.length) return;
         const entryEpoch = playbackQueueEpoch;
         const prevTrackId = state.currentTrackId;
@@ -17156,6 +17248,7 @@
               }
             }
             await loadTrack(pick, true, 0, isAutoSkip, false, isNaturalEnd ? 'auto' : (manual ? 'manual_next' : ''));
+            if (state.currentTrackId !== pick || playbackQueueEpoch !== entryEpoch + 1) return;
             if (hasOnlineSources() && typeof OnlineBridge.onTrackAdvanced === 'function') {
               OnlineBridge.onTrackAdvanced({
                 prevTrackId,
@@ -17170,7 +17263,9 @@
           }
         }
         let radioReplenished = false;
-        let curIdx = state.queue.indexOf(state.currentTrackId);
+        // URL resolution can fail before the candidate becomes the active track.
+        const skipFrom = failedId && state.queue.includes(failedId) ? failedId : state.currentTrackId;
+        let curIdx = state.queue.indexOf(skipFrom);
         if (
           hasOnlineSources() &&
           curIdx >= state.queue.length - 1 &&
@@ -17191,11 +17286,12 @@
             return;
           }
           radioReplenished = tailStatus === 'replenished';
-          curIdx = state.queue.indexOf(state.currentTrackId);
+          curIdx = state.queue.indexOf(skipFrom);
         }
         const nextIdx = curIdx >= 0 ? (curIdx + 1) % state.queue.length : 0;
         const nextId = state.queue[nextIdx];
         await loadTrack(nextId, true, 0, isAutoSkip, false, isNaturalEnd ? 'auto' : (manual ? 'manual_next' : ''));
+        if (state.currentTrackId !== nextId || playbackQueueEpoch !== entryEpoch + 1) return;
         if (!radioReplenished && hasOnlineSources() && typeof OnlineBridge.onTrackAdvanced === 'function') {
           OnlineBridge.onTrackAdvanced({
             prevTrackId,
@@ -19783,56 +19879,9 @@
       }
 
       let lastTransportProgressPct = 0;
-      function syncRimSvgPath(barId, trackId, glowId, fillId, tipId, pct) {
-        const bar = $(barId);
-        const track = $(trackId);
-        const glow = $(glowId);
-        const fill = $(fillId);
-        const tip = $(tipId);
-        if (!bar || !track || !fill) return;
-        const w = bar.clientWidth;
-        const h = bar.clientHeight;
-        if (w < 60 || h < 20) return;
-        const inset = 2;
-        const r = Math.min(26, Math.floor(h / 2) - 1);
-        const arcR = Math.max(4, r - inset);
-        const d = `M ${inset},${r} A ${arcR},${arcR} 0 0 1 ${r},${inset} L ${w - r},${inset} A ${arcR},${arcR} 0 0 1 ${w - inset},${r}`;
-        if (fill.dataset.pathD !== d) {
-          fill.dataset.pathD = d;
-          track.setAttribute('d', d);
-          if (glow) glow.setAttribute('d', d);
-          fill.setAttribute('d', d);
-          const len = fill.getTotalLength();
-          fill.dataset.totalLen = String(len);
-          fill.style.strokeDasharray = `${len}`;
-          if (glow) glow.style.strokeDasharray = `${len}`;
-        }
-        const len = parseFloat(fill.dataset.totalLen || '0');
-        if (len <= 0) return;
-        const clamped = Math.max(0, Math.min(100, Number(pct) || 0));
-        const drawn = len * (clamped / 100);
-        const offset = len - drawn;
-        const visible = clamped > 0.2;
-        fill.style.strokeDashoffset = `${offset}`;
-        fill.style.opacity = visible ? '1' : '0';
-        if (glow) {
-          glow.style.strokeDashoffset = `${offset}`;
-          glow.style.opacity = visible ? '0.68' : '0';
-        }
-        if (tip && typeof fill.getPointAtLength === 'function') {
-          if (visible) {
-            const pt = fill.getPointAtLength(Math.min(len, Math.max(0, drawn)));
-            tip.setAttribute('cx', pt.x.toFixed(1));
-            tip.setAttribute('cy', pt.y.toFixed(1));
-            tip.style.opacity = '1';
-          } else {
-            tip.style.opacity = '0';
-          }
-        }
-      }
-
       function syncCoverFlowDockRimBars(pct = lastTransportProgressPct) {
-        syncRimSvgPath('cf-bottom-dock-inner', 'cf-dock-progress-track', 'cf-dock-progress-glow', 'cf-dock-progress-fill', 'cf-dock-progress-tip', pct);
+        if (typeof syncDockRimPath === 'function') syncDockRimPath('cf-bottom-dock-inner', 'cf-dock');
+        if (typeof paintDockRim === 'function') paintDockRim('cf-dock', Math.max(0, Math.min(100, Number(pct) || 0)));
       }
 
       function updateCoverFlowAudioArcUI(pct) {
@@ -24396,7 +24445,7 @@
         return out;
       }
 
-      function renderCoverFlowIndexSheet(mode = cfIndexState.mode) {
+      function renderCoverFlowIndexSheet(mode = cfIndexState.mode, allowHydration = true) {
         cfIndexState.mode = ['alpha', 'year', 'source'].includes(mode) ? mode : 'alpha';
         document.querySelectorAll('[data-cf-idx-mode]').forEach((btn) => {
           btn.classList.toggle('is-active', btn.dataset.cfIdxMode === cfIndexState.mode);
@@ -24470,7 +24519,7 @@
               <span>${escapeHtml(g.label)}</span>
               <span class="cf-idx-cnt">${g.indices.length} 项</span>
             </button>`).join('')}</div>`;
-          if (hasOnlineSources() && missingYearTracks.length && !cfIndexState.yearHydrating && typeof OnlineBridge.hydrateMissingTrackYears === 'function') {
+          if (allowHydration && hasOnlineSources() && missingYearTracks.length && !cfIndexState.yearHydrating && typeof OnlineBridge.hydrateMissingTrackYears === 'function') {
             cfIndexState.yearHydrating = true;
             cfIndexState.yearProgressText = `正在补全在线曲库年份 0/${missingYearTracks.length}...`;
             if (subEl) subEl.textContent = `当前共 ${items.length} 项${tabName} · ${cfIndexState.yearProgressText}`;
@@ -24482,15 +24531,15 @@
                 lastUiTick = now;
                 const sheetEl = $('sheet-cf-index');
                 if (sheetEl && !sheetEl.classList.contains('translate-y-[115%]') && cfIndexState.mode === 'year') {
-                  renderCoverFlowIndexSheet('year');
+                  renderCoverFlowIndexSheet('year', false);
                 }
               }
-            }).finally(() => {
+            }).catch(() => {}).finally(() => {
               cfIndexState.yearHydrating = false;
               cfIndexState.yearProgressText = '';
               const sheetEl = $('sheet-cf-index');
               if (sheetEl && !sheetEl.classList.contains('translate-y-[115%]') && cfIndexState.mode === 'year') {
-                renderCoverFlowIndexSheet('year');
+                renderCoverFlowIndexSheet('year', false);
               }
             });
           }
@@ -25737,47 +25786,26 @@
           renderRibbonInspectLyricsList(state.parsedLyrics, rawTrack.id, state.activeLyricIdx);
           return;
         }
-        if (cfState.ribbonInspectLrcTrackId === rawTrack.id && cfState.ribbonInspectLrcLines.length) {
-          renderRibbonInspectLyricsList(cfState.ribbonInspectLrcLines, rawTrack.id, rawTrack.id === state.currentTrackId ? state.activeLyricIdx : 0);
-          return;
-        }
         cfState.ribbonInspectLrcTrackId = rawTrack.id;
         cfState.ribbonInspectStageTextKey = '';
         cfState.ribbonInspectLrcLines = [];
         const seq = ++cfState.ribbonInspectLrcSeq;
-        if (rawTrack.lrc && typeof parseLrcText === 'function') {
-          const parsed = parseLrcText(rawTrack.lrc, rawTrack.transLrc || '', rawTrack.romaLrc || '', rawTrack.yrcLrc || '');
-          if (parsed && parsed.length) {
-            renderRibbonInspectLyricsList(parsed, rawTrack.id, rawTrack.id === state.currentTrackId ? state.activeLyricIdx : 0);
-            return;
-          }
-        }
-        renderRibbonInspectLyricsList([], rawTrack.id, -1);
+        const display = getTrackDisplay(rawTrack);
+        const render = (data) => {
+          const lines = parseLrcText(data.lrc, data.tlyric, data.romalrc, data.ylrc);
+          renderRibbonInspectLyricsList(lines, tid, lines.length ? 0 : -1);
+        };
+        render(display);
+        if (display.lrc || display.ylrc || state.customLyrics[tid] !== undefined ||
+            !hasOnlineSources() || typeof OnlineBridge.fetchTrackLyrics !== 'function') return;
         (async () => {
-          let lrcText = rawTrack.lrc || '';
-          let transText = rawTrack.transLrc || '';
-          let romaText = rawTrack.romaLrc || '';
-          let yrcText = rawTrack.yrcLrc || '';
           try {
-            if (!lrcText && hasOnlineSources() && typeof OnlineBridge.fetchTrackLyrics === 'function') {
-              const bundle = await OnlineBridge.fetchTrackLyrics(rawTrack);
-              if (seq !== cfState.ribbonInspectLrcSeq || !cfState.ribbonInspecting) return;
-              if (typeof bundle === 'string') lrcText = bundle;
-              else if (bundle && typeof bundle === 'object') {
-                lrcText = bundle.lrc || '';
-                transText = bundle.transLrc || '';
-                romaText = bundle.romaLrc || '';
-                yrcText = bundle.yrcLrc || '';
-              }
-            }
+            const bundle = await OnlineBridge.fetchTrackLyrics(rawTrack);
+            if (!bundle || seq !== cfState.ribbonInspectLrcSeq || !cfState.ribbonInspecting ||
+                cfState.ribbonInspectLrcTrackId !== tid || state.currentTrackId === tid ||
+                state.customLyrics[tid] !== undefined) return;
+            render(typeof bundle === 'string' ? { lrc: bundle } : bundle);
           } catch {}
-          if (seq !== cfState.ribbonInspectLrcSeq || !cfState.ribbonInspecting) return;
-          if (lrcText && typeof parseLrcText === 'function') {
-            const parsed = parseLrcText(lrcText, transText, romaText, yrcText);
-            renderRibbonInspectLyricsList(parsed, rawTrack.id, rawTrack.id === state.currentTrackId ? state.activeLyricIdx : 0);
-          } else {
-            renderRibbonInspectLyricsList([], rawTrack.id, -1);
-          }
         })();
       }
 
@@ -34921,6 +34949,10 @@
         const active = Boolean(npOpen && currentNpTabName === 'lyrics' && (autoLand || manualPortrait));
         const wasActive = document.documentElement.classList.contains('np-stage-active');
         document.documentElement.classList.toggle('np-stage-active', active);
+        if (wasActive !== active) {
+          if (!active && npOpen && currentNpTabName === 'lyrics') syncActiveLyric(true);
+          syncActiveLyricWordSweepLoop();
+        }
         if (active) {
           if (typeof window.__fengSyncProgressVisualNow === 'function') window.__fengSyncProgressVisualNow();
           updateLandscapeStageLyric();
@@ -36892,6 +36924,7 @@
       async function relinkLocalFiles(fileList) {
         const files = [...(fileList || [])];
         const pendingId = state.pendingRelinkTrackId;
+        const intent = state.relinkIntent;
         state.pendingRelinkTrackId = null;
         if (!files.length) return;
         // One selection can repair only one binding. Match the stored probe
@@ -36971,7 +37004,8 @@
         if (writeFailures) return showToast('已关联 ' + matchedCount + ' 首，' + writeFailures + ' 首未保存');
         if (matchedCount > 0) {
           showToast(`已关联 ${matchedCount} 个原音频文件`);
-          if (pendingId && sessionFileMap.has(pendingId)) {
+          if (pendingId && intent && state.relinkIntent === intent && intent.seq === loadSeq &&
+              intent.epoch === playbackQueueEpoch && sessionFileMap.has(pendingId)) {
             await loadTrack(pendingId, true);
           }
         } else {
@@ -37105,6 +37139,10 @@
 
       function setSleepTimer(val, silent = false, originalDeadline = 0) {
         clearInterval(state.sleepIntervalId);
+        if (audioFxRuntime.sleepFadeFactor !== 1) {
+          audioFxRuntime.sleepFadeFactor = 1;
+          applyMasterGain(0.1);
+        }
         const timed = val !== 'track' && val !== '0' && val !== 0;
         const mins = Math.max(1, Math.min(120, parseInt(val, 10) || 1));
         state.sleepTimerEnd = timed ? (originalDeadline || Date.now() + mins * 60 * 1000) : null;
@@ -39081,7 +39119,7 @@
           const nextTrackLoudness = parsed.trackLoudness && typeof parsed.trackLoudness === 'object'
             ? (isMerge ? { ...state.trackLoudness, ...remapRecordMap(parsed.trackLoudness) } : remapRecordMap(parsed.trackLoudness))
             : undefined;
-          const nextPlaybackRate = (Number.isFinite(parsed.playbackRate) && parsed.playbackRate > 0) ? parsed.playbackRate : undefined;
+          const nextPlaybackRate = (Number.isFinite(parsed.playbackRate) && parsed.playbackRate > 0) ? Math.min(2, parsed.playbackRate) : undefined;
 
           const wallpaperKvRecords = [];
           let nextDiy = undefined;
@@ -39270,6 +39308,7 @@
           }
           if (nextPlaybackRate !== undefined) {
             audio.playbackRate = nextPlaybackRate;
+            if (typeof syncRateSliderUI === 'function') syncRateSliderUI(nextPlaybackRate);
           }
           applyDiySettings();
           renderLibrary();
@@ -40356,6 +40395,108 @@
         }, true);
       }
 
+      function buildMiniTaperMaskPath(w, r, inset, arcR, angleDeg, midHalfW, endHalfW, taperSpanDeg) {
+        const radMax = (angleDeg * Math.PI) / 180;
+        const samples = [];
+        const steps = 20;
+        for (let i = 0; i <= steps; i++) {
+          const th = radMax * (1 - i / steps);
+          const x = r - arcR * Math.sin(th);
+          const y = r - arcR * Math.cos(th);
+          const degFromEnd = angleDeg - (th * 180) / Math.PI;
+          const u = Math.min(1, Math.max(0, degFromEnd / taperSpanDeg));
+          const ease = u * u * (3 - 2 * u);
+          samples.push({ x, y, nx: -Math.sin(th), ny: -Math.cos(th), hw: endHalfW + (midHalfW - endHalfW) * ease });
+        }
+        samples.push({ x: w - r, y: inset, nx: 0, ny: -1, hw: midHalfW });
+        for (let i = 1; i <= steps; i++) {
+          const th = (radMax * i) / steps;
+          const x = (w - r) + arcR * Math.sin(th);
+          const y = r - arcR * Math.cos(th);
+          const degFromEnd = angleDeg - (th * 180) / Math.PI;
+          const u = Math.min(1, Math.max(0, degFromEnd / taperSpanDeg));
+          const ease = u * u * (3 - 2 * u);
+          samples.push({ x, y, nx: Math.sin(th), ny: -Math.cos(th), hw: endHalfW + (midHalfW - endHalfW) * ease });
+        }
+        const outer = samples.map((p) => `${(p.x + p.nx * p.hw).toFixed(2)},${(p.y + p.ny * p.hw).toFixed(2)}`);
+        const inner = samples.slice().reverse().map((p) => `${(p.x - p.nx * p.hw).toFixed(2)},${(p.y - p.ny * p.hw).toFixed(2)}`);
+        return `M ${outer[0]} L ${outer.slice(1).join(' L ')} L ${inner.join(' L ')} Z`;
+      }
+
+      function syncDockRimPath(barId, prefix) {
+        const bar = $(barId);
+        const svg = $(`${prefix}-progress-svg`);
+        const track = $(`${prefix}-progress-track`);
+        const glow = $(`${prefix}-progress-glow`);
+        const fill = $(`${prefix}-progress-fill`);
+        const taperMask = $(`${prefix}-progress-taper-mask`);
+        const taperShape = $(`${prefix}-progress-taper-shape`);
+        if (!bar || !track || !fill) return false;
+        const w = bar.offsetWidth || bar.clientWidth;
+        const h = bar.offsetHeight || bar.clientHeight;
+        if (w < 60 || h < 20) return false;
+        const inset = 0.8;
+        const r = Math.min(26, h / 2);
+        const arcR = Math.max(4, r - inset);
+        const angleDeg = 78;
+        const rad = (angleDeg * Math.PI) / 180;
+        const xL = (r - arcR * Math.sin(rad)).toFixed(2);
+        const yL = (r - arcR * Math.cos(rad)).toFixed(2);
+        const xR = (w - Number(xL)).toFixed(2);
+        const d = `M ${xL},${yL} A ${arcR},${arcR} 0 0 1 ${r},${inset} L ${w - r},${inset} A ${arcR},${arcR} 0 0 1 ${xR},${yL}`;
+        if (fill.getAttribute('d') === d && Number(fill.dataset.totalLen) > 0) return true;
+        if (svg) svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+        if (taperMask) {
+          taperMask.setAttribute('x', '-12');
+          taperMask.setAttribute('y', '-12');
+          taperMask.setAttribute('width', String(w + 24));
+          taperMask.setAttribute('height', String(h + 24));
+        }
+        if (taperShape) {
+          taperShape.setAttribute('d', buildMiniTaperMaskPath(w, r, inset, arcR, angleDeg, 1.35, 0.28, 68));
+        }
+        track.setAttribute('d', d);
+        if (glow) glow.setAttribute('d', d);
+        fill.setAttribute('d', d);
+        const len = fill.getTotalLength();
+        fill.dataset.totalLen = String(len);
+        fill.style.strokeDasharray = `${len}`;
+        if (glow) glow.style.strokeDasharray = `${len}`;
+        return len > 0;
+      }
+
+      function paintDockRim(prefix, pct) {
+        const fill = $(`${prefix}-progress-fill`);
+        const glow = $(`${prefix}-progress-glow`);
+        const tip = $(`${prefix}-progress-tip`);
+        if (!fill) return;
+        const clamped = Math.max(0, Math.min(100, Number(pct) || 0));
+        fill.dataset.pct = String(clamped);
+        const len = parseFloat(fill.dataset.totalLen || '0');
+        if (len <= 0) return;
+        const drawn = len * (clamped / 100);
+        const offset = len - drawn;
+        const visible = clamped > 0.2;
+        fill.style.strokeDasharray = `${len}`;
+        fill.style.strokeDashoffset = `${offset}`;
+        fill.style.opacity = visible ? '1' : '0';
+        if (glow) {
+          glow.style.strokeDasharray = `${len}`;
+          glow.style.strokeDashoffset = `${offset}`;
+          glow.style.opacity = visible ? '0.62' : '0';
+        }
+        if (tip && typeof fill.getPointAtLength === 'function') {
+          if (visible) {
+            const pt = fill.getPointAtLength(Math.min(len, Math.max(0, drawn)));
+            tip.setAttribute('cx', pt.x.toFixed(1));
+            tip.setAttribute('cy', pt.y.toFixed(1));
+            tip.style.opacity = '1';
+          } else {
+            tip.style.opacity = '0';
+          }
+        }
+      }
+
       function bindEvents() {
         bindGlassSelector('.lib-tab-btn');
         bindGlassSelector('.stats-tab-btn');
@@ -40711,6 +40852,7 @@
           await relinkLocalFiles(e.target.files);
           e.target.value = '';
         });
+        on('relink-file-input', 'cancel', cancelRelinkIntent);
 
         // File Import Input
         on('file-import-input', 'change', async (e) => {
@@ -41379,98 +41521,28 @@
         // Progress Slider & Audio Time Events
         const progressSlider = $('np-progress-slider');
         const progressWrap = $('np-progress-wrap');
-        const buildMiniTaperMaskPath = (w, r, inset, arcR, angleDeg, midHalfW, endHalfW, taperSpanDeg) => {
-          const radMax = (angleDeg * Math.PI) / 180;
-          const samples = [];
-          const steps = 20;
-          for (let i = 0; i <= steps; i++) {
-            const th = radMax * (1 - i / steps);
-            const x = r - arcR * Math.sin(th);
-            const y = r - arcR * Math.cos(th);
-            const degFromEnd = angleDeg - (th * 180) / Math.PI;
-            const u = Math.min(1, Math.max(0, degFromEnd / taperSpanDeg));
-            const ease = u * u * (3 - 2 * u);
-            samples.push({ x, y, nx: -Math.sin(th), ny: -Math.cos(th), hw: endHalfW + (midHalfW - endHalfW) * ease });
-          }
-          samples.push({ x: w - r, y: inset, nx: 0, ny: -1, hw: midHalfW });
-          for (let i = 1; i <= steps; i++) {
-            const th = (radMax * i) / steps;
-            const x = (w - r) + arcR * Math.sin(th);
-            const y = r - arcR * Math.cos(th);
-            const degFromEnd = angleDeg - (th * 180) / Math.PI;
-            const u = Math.min(1, Math.max(0, degFromEnd / taperSpanDeg));
-            const ease = u * u * (3 - 2 * u);
-            samples.push({ x, y, nx: Math.sin(th), ny: -Math.cos(th), hw: endHalfW + (midHalfW - endHalfW) * ease });
-          }
-          const outer = samples.map((p) => `${(p.x + p.nx * p.hw).toFixed(2)},${(p.y + p.ny * p.hw).toFixed(2)}`);
-          const inner = samples.slice().reverse().map((p) => `${(p.x - p.nx * p.hw).toFixed(2)},${(p.y - p.ny * p.hw).toFixed(2)}`);
-          return `M ${outer[0]} L ${outer.slice(1).join(' L ')} L ${inner.join(' L ')} Z`;
-        };
         const syncMiniRimPath = () => {
-          const bar = $('mini-player-bar');
-          const svg = $('mini-progress-svg');
-          const track = $('mini-progress-track');
-          const glow = $('mini-progress-glow');
+          if (!syncDockRimPath('mini-player-bar', 'mini')) return;
           const fill = $('mini-progress-fill');
-          const tip = $('mini-progress-tip');
-          const taperMask = $('mini-progress-taper-mask');
-          const taperShape = $('mini-progress-taper-shape');
-          if (!bar || !track || !fill) return;
-          const w = bar.offsetWidth || bar.clientWidth;
-          const h = bar.offsetHeight || bar.clientHeight;
-          if (w < 60 || h < 20) return;
-          const inset = 0.8;
-          const r = Math.min(26, h / 2);
-          const arcR = Math.max(4, r - inset);
-          const angleDeg = 78;
-          const rad = (angleDeg * Math.PI) / 180;
-          const xL = (r - arcR * Math.sin(rad)).toFixed(2);
-          const yL = (r - arcR * Math.cos(rad)).toFixed(2);
-          const xR = (w - Number(xL)).toFixed(2);
-          const d = `M ${xL},${yL} A ${arcR},${arcR} 0 0 1 ${r},${inset} L ${w - r},${inset} A ${arcR},${arcR} 0 0 1 ${xR},${yL}`;
-          if (fill.getAttribute('d') === d && Number(fill.dataset.totalLen) > 0) return;
-          if (svg) svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
-          if (taperMask) {
-            taperMask.setAttribute('x', '-12');
-            taperMask.setAttribute('y', '-12');
-            taperMask.setAttribute('width', String(w + 24));
-            taperMask.setAttribute('height', String(h + 24));
-          }
-          if (taperShape) {
-            taperShape.setAttribute('d', buildMiniTaperMaskPath(w, r, inset, arcR, angleDeg, 1.35, 0.28, 68));
-          }
-          track.setAttribute('d', d);
-          if (glow) glow.setAttribute('d', d);
-          fill.setAttribute('d', d);
-          const len = fill.getTotalLength();
-          fill.dataset.totalLen = String(len);
-          fill.style.strokeDasharray = `${len}`;
-          if (glow) glow.style.strokeDasharray = `${len}`;
-          const curPct = parseFloat(fill.dataset.pct || '0');
-          const drawn = len * (curPct / 100);
-          const offset = len - drawn;
-          const visible = curPct > 0.2;
-          fill.style.strokeDashoffset = `${offset}`;
-          if (glow) glow.style.strokeDashoffset = `${offset}`;
-          if (tip && typeof fill.getPointAtLength === 'function') {
-            if (visible && len > 0) {
-              const pt = fill.getPointAtLength(Math.min(len, Math.max(0, drawn)));
-              tip.setAttribute('cx', pt.x.toFixed(1));
-              tip.setAttribute('cy', pt.y.toFixed(1));
-              tip.style.opacity = '1';
-            } else {
-              tip.style.opacity = '0';
-            }
-          }
+          paintDockRim('mini', parseFloat(fill?.dataset.pct || '0'));
         };
-        syncMiniRimPath();
-        window.addEventListener('resize', syncMiniRimPath);
+        const syncAllDockRims = () => {
+          syncMiniRimPath();
+          if (typeof syncCoverFlowDockRimBars === 'function') syncCoverFlowDockRimBars();
+        };
+        syncAllDockRims();
+        window.addEventListener('resize', syncAllDockRims);
         window.addEventListener('orientationchange', () => {
-          setTimeout(syncMiniRimPath, 140);
-          setTimeout(syncMiniRimPath, 340);
+          setTimeout(syncAllDockRims, 140);
+          setTimeout(syncAllDockRims, 340);
         });
         if (typeof ResizeObserver === 'function' && $('mini-player-bar')) {
           new ResizeObserver(syncMiniRimPath).observe($('mini-player-bar'));
+        }
+        if (typeof ResizeObserver === 'function' && $('cf-bottom-dock-inner')) {
+          new ResizeObserver(() => {
+            if (typeof syncCoverFlowDockRimBars === 'function') syncCoverFlowDockRimBars();
+          }).observe($('cf-bottom-dock-inner'));
         }
         const miniWrapEl = $('mini-player-wrapper');
         // ResizeObserver already follows animated changes to the bar's dimensions.
@@ -41515,38 +41587,9 @@
           const miniVisible = (!npOpen && !inCanvasOrCf && !miniHiddenByLandscapeCollapse && !miniHiddenByOverlay);
           if (miniVisible) {
             const miniFill = $('mini-progress-fill');
-            const miniGlow = $('mini-progress-glow');
-            const miniTip = $('mini-progress-tip');
             if (miniFill) {
-              miniFill.dataset.pct = String(clamped);
-              let len = parseFloat(miniFill.dataset.totalLen || '0');
-              if (!len) {
-                syncMiniRimPath();
-                len = parseFloat(miniFill.dataset.totalLen || '0');
-              }
-              if (len > 0) {
-                const drawn = len * (clamped / 100);
-                const offset = len - drawn;
-                const visible = clamped > 0.2;
-                miniFill.style.strokeDasharray = `${len}`;
-                miniFill.style.strokeDashoffset = `${offset}`;
-                miniFill.style.opacity = visible ? '1' : '0';
-                if (miniGlow) {
-                  miniGlow.style.strokeDasharray = `${len}`;
-                  miniGlow.style.strokeDashoffset = `${offset}`;
-                  miniGlow.style.opacity = visible ? '0.62' : '0';
-                }
-                if (miniTip && typeof miniFill.getPointAtLength === 'function') {
-                  if (visible) {
-                    const pt = miniFill.getPointAtLength(Math.min(len, Math.max(0, drawn)));
-                    miniTip.setAttribute('cx', pt.x.toFixed(1));
-                    miniTip.setAttribute('cy', pt.y.toFixed(1));
-                    miniTip.style.opacity = '1';
-                  } else {
-                    miniTip.style.opacity = '0';
-                  }
-                }
-              }
+              if (!parseFloat(miniFill.dataset.totalLen || '0')) syncMiniRimPath();
+              paintDockRim('mini', clamped);
             }
           }
           if (npOpen) {
@@ -41798,6 +41841,7 @@
             }
           }
           if (showFeedback) {
+            saveAppState();
             showToast(rate <= 0.001 ? '倍速 0.00x（已暂停）' : `播放倍速已设为 ${rate.toFixed(2)}x`);
           }
         };
@@ -42895,6 +42939,10 @@
               delete state.diy.showWaves;
             }
             if (savedState.playMode) state.playMode = savedState.playMode;
+            if (Number.isFinite(savedState.playbackRate) && savedState.playbackRate > 0) {
+              state.playbackRate = Math.min(2, savedState.playbackRate);
+              syncRateSliderUI(state.playbackRate);
+            }
             if (savedState.audioFx && typeof savedState.audioFx === 'object') {
               const nextFx = {
                 ...state.audioFx,
@@ -43028,6 +43076,17 @@
         const restoredQueue = Array.isArray(savedState?.queue)
           ? [...new Set(savedState.queue.filter((id) => allValidTrackIds.has(id)))]
           : [];
+        // Recover old capped snapshots only if their full prefix matches today's
+        // source order. Never infer a custom order or expand a new 2,000-item queue.
+        if (!savedState?.queueComplete && restoredQueue.length === 2000) {
+          const context = savedState.queueContext;
+          const source = context?.type === 'playlist'
+            ? (findPlaylistById(context.id)?.trackIds || []).filter((id) => allValidTrackIds.has(id))
+            : context?.type === 'library' ? getSortedTracks().map((t) => t.id) : [];
+          if (source.length > restoredQueue.length && restoredQueue.every((id, i) => source[i] === id)) {
+            for (const id of source.slice(restoredQueue.length)) restoredQueue.push(id);
+          }
+        }
         if (restoredQueue.length) {
           state.queue = restoredQueue;
           state.queueContext = savedState.queueContext && typeof savedState.queueContext === 'object'

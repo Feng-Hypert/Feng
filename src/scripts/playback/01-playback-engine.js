@@ -464,7 +464,7 @@
           if (fetched.lrc && String(fetched.lrc).trim()) { rawTrack.lrc = String(fetched.lrc); ok = true; }
           if (fetched.tlyric && String(fetched.tlyric).trim()) rawTrack.tlyric = String(fetched.tlyric);
           if (fetched.romalrc && String(fetched.romalrc).trim()) rawTrack.romalrc = String(fetched.romalrc);
-          if (fetched.ylrc && String(fetched.ylrc).trim()) rawTrack.ylrc = String(fetched.ylrc);
+          if (fetched.ylrc && String(fetched.ylrc).trim()) { rawTrack.ylrc = String(fetched.ylrc); ok = true; }
           if (ok) rawTrack._lrcBundleLoaded = true;
           return ok;
         }
@@ -518,6 +518,7 @@
         }
         // Native auto-advance announces the item before AVPlayer has produced audio.
         // Use the same one-shot progress confirmation as a manual load, even on resume.
+        cancelRelinkIntent();
         pendingNativePlaySeq = ++loadSeq;
         pendingNativePlayTrackId = nextId;
         if (payload.fromCache) rawTrack._fromOfflineCache = true;
@@ -557,7 +558,7 @@
         syncLyricOffsetSliderUI(offset);
         state.parsedLyrics = parseLrcText(track.lrc, track.tlyric, track.romalrc, track.ylrc);
         renderLyricsList();
-        if (hasOnlineSources() && isCloudSourceTrack(rawTrack) && (!rawTrack.lrc || !rawTrack._lrcBundleLoaded) && typeof OnlineBridge.fetchTrackLyrics === 'function') {
+        if (hasOnlineSources() && isCloudSourceTrack(rawTrack) && (!(rawTrack.lrc || rawTrack.ylrc) || !rawTrack._lrcBundleLoaded) && typeof OnlineBridge.fetchTrackLyrics === 'function') {
           OnlineBridge.fetchTrackLyrics(rawTrack).then((lrcRes) => {
             if (!lrcRes || !applyFetchedLyricsToTrack(rawTrack, lrcRes)) return;
             if (state.currentTrackId === rawTrack.id) {
@@ -607,7 +608,13 @@
         }
       }
 
+      function cancelRelinkIntent() {
+        state.pendingRelinkTrackId = null;
+        state.relinkIntent = null;
+      }
+
       function invalidatePendingPlaybackLoads() {
+        cancelRelinkIntent();
         loadSeq++;
         nativeNextUpSeq++;
         pendingNativePlaySeq = 0;
@@ -735,7 +742,7 @@
             pushNativeLyricsToBridge();
           }
           if (raw && typeof hasOnlineSources === 'function' && hasOnlineSources() && isCloudSourceTrack(raw)
-              && (!raw.lrc || !raw._lrcBundleLoaded) && typeof OnlineBridge !== 'undefined' && typeof OnlineBridge.fetchTrackLyrics === 'function') {
+              && (!(raw.lrc || raw.ylrc) || !raw._lrcBundleLoaded) && typeof OnlineBridge !== 'undefined' && typeof OnlineBridge.fetchTrackLyrics === 'function') {
             OnlineBridge.fetchTrackLyrics(raw).then((lrcRes) => {
               if (!lrcRes || typeof applyFetchedLyricsToTrack !== 'function' || !applyFetchedLyricsToTrack(raw, lrcRes)) return;
               if (state.currentTrackId === raw.id) {
@@ -848,32 +855,41 @@
         pendingNativePlayTrackId = '';
         const mySeq = ++loadSeq;
 
-        if (!state.queue.length) {
-          state.queue = getSortedTracks().map((t) => t.id);
-          state.queueContext = { type: 'library', id: '', label: '全部曲库' };
-        } else if (!state.queue.includes(trackId)) {
-          const curIdx = state.queue.indexOf(state.currentTrackId);
-          state.queue.splice(curIdx >= 0 ? curIdx + 1 : 0, 0, trackId);
-        }
+        cancelRelinkIntent();
+        // Keep the last committed track, its clock and its object URL together until
+        // the replacement is ready. A superseded request may never publish metadata.
+        const commitSelection = (objectUrl = null) => {
+          if (!state.queue.length) {
+            state.queue = getSortedTracks().map((t) => t.id);
+            state.queueContext = { type: 'library', id: '', label: '全部曲库' };
+          } else if (!state.queue.includes(trackId)) {
+            const curIdx = state.queue.indexOf(state.currentTrackId);
+            state.queue.splice(curIdx >= 0 ? curIdx + 1 : 0, 0, trackId);
+          }
 
-        nativeAudioState.unlistedId = '';
-        nativeAudioState.retryRestore = false;
-        state.currentTrackId = trackId;
-        const track = showTrackMetadata(rawTrack);
-
-        // Release any previous local Blob URL cleanly when switching to a non-blob source
-        const releasePrevBlobUrl = () => {
+          nativeAudioState.unlistedId = '';
+          nativeAudioState.retryRestore = false;
+          state.currentTrackId = trackId;
           if (state.activeObjectUrl) {
             try { URL.revokeObjectURL(state.activeObjectUrl); } catch {}
-            state.activeObjectUrl = null;
+          }
+          state.activeObjectUrl = objectUrl;
+          return showTrackMetadata(rawTrack);
+        };
+        const restorePreviousGain = () => {
+          if (audioFxRuntime.pendingManualFade) {
+            audioFxRuntime.pendingManualFade = false;
+            audioFxRuntime.crossFadeFactor = 1;
+            applyMasterGain(0.12);
           }
         };
 
+        let objectUrl = null;
         let playableUrl = '';
         let nativeRawUrl = '';
         if (hasOnlineSources() && isCloudSourceTrack(rawTrack) && typeof OnlineBridge.resolveTrackForPlayback === 'function') {
-          releasePrevBlobUrl();
           if (restoreOnly && !autoPlay) {
+            commitSelection();
             const dur = Number(rawTrack.duration) || 0;
             const safePos = Math.max(0, dur > 0 ? Math.min(Number(resumeTime) || 0, dur) : (Number(resumeTime) || 0));
             nativeAudioState.active = hasNativeAudioBridge();
@@ -895,23 +911,33 @@
             emitAudioEvent('timeupdate');
             return;
           }
-          const res = await OnlineBridge.resolveTrackForPlayback(rawTrack, track, {
+          const res = await OnlineBridge.resolveTrackForPlayback(rawTrack, getTrackDisplay(rawTrack), {
             autoPlay,
             isCurrentSeq: () => mySeq === loadSeq
           });
-          if (!res || !res.ok) return;
+          if (mySeq !== loadSeq) return;
+          if (!res?.ok || !res.playableUrl) {
+            restorePreviousGain();
+            if (autoPlay && res?.error) {
+              if (state.currentTrackId && rawTrack.id !== state.currentTrackId && !state.queue.includes(rawTrack.id)) {
+                showToast(res.error);
+              } else {
+                handlePlaybackFailure(rawTrack, res.error);
+              }
+            }
+            return;
+          }
           playableUrl = res.playableUrl || '';
           nativeRawUrl = res.nativeRawUrl || '';
         } else if (rawTrack.src) {
-          releasePrevBlobUrl();
           playableUrl = rawTrack.src;
           if (/^https?:\/\//i.test(rawTrack.src)) nativeRawUrl = rawTrack.src;
         } else if (rawTrack.isNativeDoc && (rawTrack.nativeUri || rawTrack.nativePath)) {
-          releasePrevBlobUrl();
           nativeRawUrl = await resolveNativeRawFileUri(rawTrack.nativePath, rawTrack.nativeUri || '');
           if (mySeq !== loadSeq) return;
           playableUrl = nativeRawUrl ? window.Capacitor.convertFileSrc(nativeRawUrl) : '';
           if (!playableUrl && autoPlay) {
+            restorePreviousGain();
             showToast('未找到该音频文件，请重新选择文件夹授权');
             return;
           }
@@ -919,25 +945,22 @@
           const resolvedFile = await resolveTrackFile(rawTrack, autoPlay);
           if (mySeq !== loadSeq) return;
           if (resolvedFile) {
-            const nextObjectUrl = URL.createObjectURL(resolvedFile);
-            if (mySeq !== loadSeq) {
-              URL.revokeObjectURL(nextObjectUrl);
-              return;
-            }
-            releasePrevBlobUrl();
-            state.activeObjectUrl = nextObjectUrl;
-            playableUrl = nextObjectUrl;
+            objectUrl = playableUrl = URL.createObjectURL(resolvedFile);
           } else if (autoPlay) {
+            restorePreviousGain();
             state.pendingRelinkTrackId = rawTrack.id;
-            state.isPlaying = false;
-            updatePlayStateUI();
+            state.relinkIntent = { seq: mySeq, epoch: playbackQueueEpoch };
             showToast('iOS 浏览器重启后需重新选定原文件以授权读取');
             $('relink-file-input').click();
             return;
           }
         }
 
-        if (mySeq !== loadSeq) return;
+        if (mySeq !== loadSeq || (!playableUrl && !restoreOnly)) {
+          if (objectUrl) URL.revokeObjectURL(objectUrl);
+          return;
+        }
+        const track = commitSelection(objectUrl);
         audio.onloadedmetadata = async () => {
           if (mySeq !== loadSeq) return;
           // Android already applied the requested rate and initial seek at
@@ -972,6 +995,12 @@
             audio.src = playableUrl;
           } else {
             audio.removeAttribute('src');
+            // A cold local restore may need permission on the first user gesture.
+            nativeAudioState.retryRestore = true;
+            nativeAudioState.paused = true;
+            nativeAudioState.currentTime = Number(resumeTime) || 0;
+            nativeAudioState.duration = Number(rawTrack.duration) || 0;
+            nativeAudioState.src = '';
           }
           audio.playbackRate = state.playbackRate || 1;
         }
@@ -1053,6 +1082,7 @@
       }
 
       async function togglePlayPause() {
+        cancelRelinkIntent();
         if (!state.tracks.length) {
           showToast('曲库为空，请先导入本地音乐或搜索在线歌曲');
           return;
@@ -1407,7 +1437,7 @@
           failureSkipTimer = setTimeout(() => {
             failureSkipTimer = null;
             if (failSeq !== loadSeq) return;
-            playNext(false, true);
+            playNext(false, true, rawTrack?.id);
           }, 360);
         }
       }
@@ -1421,7 +1451,7 @@
         }
       }
 
-      async function playNext(manual = true, isAutoSkip = false) {
+      async function playNext(manual = true, isAutoSkip = false, failedId = null) {
         if (!state.queue.length) return;
         const entryEpoch = playbackQueueEpoch;
         const prevTrackId = state.currentTrackId;
@@ -1462,6 +1492,7 @@
               }
             }
             await loadTrack(pick, true, 0, isAutoSkip, false, isNaturalEnd ? 'auto' : (manual ? 'manual_next' : ''));
+            if (state.currentTrackId !== pick || playbackQueueEpoch !== entryEpoch + 1) return;
             if (hasOnlineSources() && typeof OnlineBridge.onTrackAdvanced === 'function') {
               OnlineBridge.onTrackAdvanced({
                 prevTrackId,
@@ -1476,7 +1507,9 @@
           }
         }
         let radioReplenished = false;
-        let curIdx = state.queue.indexOf(state.currentTrackId);
+        // URL resolution can fail before the candidate becomes the active track.
+        const skipFrom = failedId && state.queue.includes(failedId) ? failedId : state.currentTrackId;
+        let curIdx = state.queue.indexOf(skipFrom);
         if (
           hasOnlineSources() &&
           curIdx >= state.queue.length - 1 &&
@@ -1497,11 +1530,12 @@
             return;
           }
           radioReplenished = tailStatus === 'replenished';
-          curIdx = state.queue.indexOf(state.currentTrackId);
+          curIdx = state.queue.indexOf(skipFrom);
         }
         const nextIdx = curIdx >= 0 ? (curIdx + 1) % state.queue.length : 0;
         const nextId = state.queue[nextIdx];
         await loadTrack(nextId, true, 0, isAutoSkip, false, isNaturalEnd ? 'auto' : (manual ? 'manual_next' : ''));
+        if (state.currentTrackId !== nextId || playbackQueueEpoch !== entryEpoch + 1) return;
         if (!radioReplenished && hasOnlineSources() && typeof OnlineBridge.onTrackAdvanced === 'function') {
           OnlineBridge.onTrackAdvanced({
             prevTrackId,

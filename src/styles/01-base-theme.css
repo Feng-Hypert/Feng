@@ -404,6 +404,7 @@
     }
     /* Android WebView stable GPU-promoted frosted backing for bottom Dock & Mini-Player (prevents scroll flicker & transparency drop) */
     body.is-native-android #bottom-tab-dock > .liquid-dock,
+    body.is-native-android #cf-bottom-dock-inner,
     body.is-native-android #mini-player-bar {
       background: linear-gradient(180deg, rgba(22, 28, 42, 0.84) 0%, rgba(12, 16, 25, 0.90) 100%) !important;
       backdrop-filter: blur(20px) saturate(150%) !important;
@@ -1424,46 +1425,44 @@
       color: #ffffff;
       text-shadow: 0 2px 14px rgba(255, 255, 255, 0.16);
     }
-    /* Real word-level (YRC / QRC / KRC / ELRC) Apple Music-style luminous sweep */
-    .lyric-active.has-word-sync {
-      background: none !important;
-      animation: none !important;
-      -webkit-background-clip: border-box !important;
-      background-clip: border-box !important;
-      color: inherit !important;
+    .lyric-main {
+      display: inline;
+    }
+    /* Real word-level (YRC / QRC / KRC / ELRC) sweep tailored per lyric style (zero underlines, WebKit-safe) */
+    .lyrics-style-focus .lyric-active.has-word-sync {
       text-shadow: none;
     }
-    .lyric-active .lyric-w {
+    .lyrics-style-focus .lyric-active .lyric-w {
       display: inline;
       background-image: linear-gradient(
         90deg,
         #ffffff 0%,
-        #ffffff 47%,
-        rgba(255, 255, 255, 0.34) 53%,
-        rgba(255, 255, 255, 0.34) 100%
+        #ffffff 42%,
+        rgba(255, 255, 255, 0.40) 54%,
+        rgba(255, 255, 255, 0.40) 100%
       );
-      background-size: 210% 100%;
+      background-size: 250% 100%;
       background-position: calc(100% - var(--wp, 0) * 100%) 0;
       -webkit-background-clip: text;
       background-clip: text;
       color: transparent;
+      -webkit-text-fill-color: transparent;
       will-change: background-position;
     }
-    .lyric-active .lyric-w.is-lit {
-      filter: drop-shadow(0 0 8px rgba(255, 255, 255, 0.24));
+    .lyrics-style-neon .lyric-active.has-word-sync .lyric-w {
+      display: inline;
+      color: rgba(186, 230, 253, 0.44);
+      text-shadow: 0 0 6px rgba(56, 189, 248, 0.24);
+      transition: color 140ms ease-out;
     }
-    .lyrics-style-karaoke .lyric-active .lyric-w {
-      background-image: linear-gradient(
-        90deg,
-        #ffffff 0%,
-        var(--aurora-1, #38bdf8) 28%,
-        var(--aurora-3, #2dd4bf) 47%,
-        rgba(255, 255, 255, 0.32) 53%,
-        rgba(255, 255, 255, 0.32) 100%
-      );
+    .lyrics-style-neon .lyric-active.has-word-sync .lyric-w.is-lit,
+    .lyrics-style-neon .lyric-active.has-word-sync .lyric-w.is-done {
+      color: #f4fbff;
+      text-shadow: inherit;
     }
-    .lyrics-style-neon .lyric-active .lyric-w.is-lit {
-      filter: drop-shadow(0 0 10px rgba(125, 211, 252, 0.55));
+    :is(.lyrics-style-karaoke, .lyrics-style-neon).lyrics-motion-paused .lyric-active,
+    .lyrics-style-karaoke.lyrics-motion-paused .lyric-active .lyric-main {
+      animation-play-state: paused;
     }
     .cf-word-live {
       display: inline-block;
@@ -1488,20 +1487,24 @@
       opacity: 1;
     }
 
-    /* Mode 2: Karaoke Aurora Shimmer */
+    /* Mode 2: Karaoke Aurora Shimmer (applied cleanly to .lyric-main so sub-line & notes stay sharp) */
     .lyrics-style-karaoke .lyric-near,
     .lyrics-style-karaoke .lyric-far {
       filter: blur(0px);
       opacity: 0.38;
     }
     .lyrics-style-karaoke .lyric-active {
-      background: linear-gradient(90deg, #ffffff 0%, var(--aurora-1) 25%, #ffffff 50%, var(--aurora-3) 75%, #ffffff 100%);
+      text-shadow: none;
+    }
+    .lyrics-style-karaoke .lyric-active .lyric-main {
+      background-image: linear-gradient(90deg, #ffffff 0%, var(--aurora-1, #38bdf8) 25%, #ffffff 50%, var(--aurora-3, #2dd4bf) 75%, #ffffff 100%);
       background-size: 220% auto;
       -webkit-background-clip: text;
       background-clip: text;
       color: transparent;
+      -webkit-text-fill-color: transparent;
       animation: lyricShimmerSweep 3.2s linear infinite;
-      text-shadow: none;
+      text-shadow: none !important;
     }
 
     /* Mode 3: Cyber Neon Glow */

@@ -618,6 +618,10 @@
         const active = Boolean(npOpen && currentNpTabName === 'lyrics' && (autoLand || manualPortrait));
         const wasActive = document.documentElement.classList.contains('np-stage-active');
         document.documentElement.classList.toggle('np-stage-active', active);
+        if (wasActive !== active) {
+          if (!active && npOpen && currentNpTabName === 'lyrics') syncActiveLyric(true);
+          syncActiveLyricWordSweepLoop();
+        }
         if (active) {
           if (typeof window.__fengSyncProgressVisualNow === 'function') window.__fengSyncProgressVisualNow();
           updateLandscapeStageLyric();

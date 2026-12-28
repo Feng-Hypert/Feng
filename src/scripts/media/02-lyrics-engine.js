@@ -220,6 +220,7 @@
           for (const item of primary) {
             if (item.words && item.words.length) continue;
             const itemNorm = normKey(item.text);
+            if (!itemNorm) continue;
             let bestIdx = -1;
             let bestScore = Infinity;
             for (let wi = 0; wi < wordLines.length; wi++) {
@@ -227,8 +228,8 @@
               const wl = wordLines[wi];
               const diff = Math.abs(wl.time - item.time);
               if (diff > 0.65) continue;
-              const sameText = itemNorm && itemNorm === normKey(wl.text);
-              const score = sameText ? diff * 0.25 : diff + 0.22;
+              if (itemNorm !== normKey(wl.text)) continue;
+              const score = diff;
               if (score < bestScore) {
                 bestScore = score;
                 bestIdx = wi;
@@ -421,13 +422,10 @@
         }).join('');
       }
 
-      function buildLyricInnerHtml(item, useBounce = false, useWordSync = false) {
-        let mainHtml;
-        if (useBounce) mainHtml = buildBounceCharsHtml(item.text);
-        else if (useWordSync && Array.isArray(item.words) && item.words.length) mainHtml = buildWordSyncHtml(item.words);
-        else mainHtml = escapeHtml(item.text);
+      function buildLyricInnerHtml(item) {
+        const main = '<span class="lyric-main">' + escapeHtml(item.text) + '</span>';
         const sub = getLyricSubText(item);
-        return sub ? `${mainHtml}<span class="lyric-sub-line">${escapeHtml(sub)}</span>` : mainHtml;
+        return sub ? main + '<span class="lyric-sub-line">' + escapeHtml(sub) + '</span>' : main;
       }
 
       let _npWordSweepRaf = 0;
@@ -445,20 +443,28 @@
           el._lastProgress = p;
           el.style.setProperty('--wp', p.toFixed(3));
           el.classList.toggle('is-lit', p > 0.08 && p < 0.99);
+          el.classList.toggle('is-done', p >= 0.99);
         }
+      }
+
+      function lyricStyleUsesWordSync(style = state.diy.lyricStyle || 'focus') {
+        return style === 'focus' || style === 'neon';
       }
 
       function syncActiveLyricWordSweepLoop() {
         const isNpOpen = Boolean(nowPlayingModal && !nowPlayingModal.classList.contains('translate-y-full'));
         const curItem = state.activeLyricIdx >= 0 ? state.parsedLyrics[state.activeLyricIdx] : null;
-        const hasWords = Boolean(curItem && Array.isArray(curItem.words) && curItem.words.length && (state.diy.lyricStyle || 'focus') !== 'bounce');
-        const shouldRun = Boolean(!document.hidden && isNpOpen && currentNpTabName === 'lyrics' && state.isPlaying && hasWords && _npWordSweepEls.length);
+        const hasWords = Boolean(curItem && Array.isArray(curItem.words) && curItem.words.length && lyricStyleUsesWordSync());
+        const listVisible = !document.hidden && isNpOpen && currentNpTabName === 'lyrics' &&
+          !document.documentElement.classList.contains('np-stage-active');
+        $('lyrics-scroll-container')?.classList.toggle('lyrics-motion-paused', !listVisible || !state.isPlaying);
+        const shouldRun = listVisible && state.isPlaying && hasWords && _npWordSweepEls.length;
         if (!shouldRun) {
           if (_npWordSweepRaf) {
             cancelAnimationFrame(_npWordSweepRaf);
             _npWordSweepRaf = 0;
           }
-          if (isNpOpen && currentNpTabName === 'lyrics' && hasWords && _npWordSweepEls.length) {
+          if (listVisible && hasWords && _npWordSweepEls.length) {
             const offset = state.lyricOffsets[state.currentTrackId] || 0;
             paintActiveLyricWordSweep(getPrecisePlaybackTime() + offset);
           }
@@ -467,7 +473,7 @@
         if (_npWordSweepRaf) return;
         const tick = () => {
           const openNow = Boolean(nowPlayingModal && !nowPlayingModal.classList.contains('translate-y-full'));
-          if (document.hidden || !openNow || currentNpTabName !== 'lyrics' || !state.isPlaying || !_npWordSweepEls.length) {
+          if (document.hidden || document.documentElement.classList.contains('np-stage-active') || !openNow || currentNpTabName !== 'lyrics' || !state.isPlaying || !_npWordSweepEls.length) {
             _npWordSweepRaf = 0;
             return;
           }
@@ -534,7 +540,7 @@
           .map((item, idx) => {
             const note = typeof getTrackLyricNote === 'function' ? getTrackLyricNote(state.currentTrackId, item) : null;
             const noteTag = note ? `<span class="lyric-note-pill-tag">✎${note.mood ? ' ' + escapeHtml(note.mood) : ''}</span>` : '';
-            return `<div data-lyric-idx="${idx}" data-lyric-time="${item.time}" class="lyric-line lyric-far font-bold leading-snug cursor-pointer py-1${note ? ' has-lyric-note' : ''}">${buildLyricInnerHtml(item, false)}${noteTag}</div>`;
+            return `<div data-lyric-idx="${idx}" data-lyric-time="${item.time}" class="lyric-line lyric-far font-bold leading-snug cursor-pointer py-1${note ? ' has-lyric-note' : ''}">${buildLyricInnerHtml(item)}${noteTag}</div>`;
           })
           .join('');
 
@@ -659,7 +665,7 @@
           else hi = mid;
         }
         const activeIdx = lo - 1;
-        const showLines = currentNpTabName === 'lyrics' && isNowPlayingOpen();
+        const showLines = currentNpTabName === 'lyrics' && isNowPlayingOpen() && !document.documentElement.classList.contains('np-stage-active');
 
         if (typeof syncCoverFlowWordExitFx === 'function') syncCoverFlowWordExitFx(effectiveTime, Boolean(forceScroll));
         if (activeIdx === state.activeLyricIdx && !forceScroll) {
@@ -690,7 +696,9 @@
 
         // Keep the mini card, native lyrics and notes current, but paint the list only on its tab.
         if (!showLines) return;
-        const isBounceMode = (state.diy.lyricStyle || 'focus') === 'bounce';
+        const curStyle = state.diy.lyricStyle || 'focus';
+        const isBounceMode = curStyle === 'bounce';
+        const useWordSyncForStyle = lyricStyleUsesWordSync(curStyle);
         const container = $('lyrics-scroll-container');
         const lineEls = cachedLyricLineEls.length ? cachedLyricLineEls : Array.from(container.querySelectorAll('.lyric-line'));
         if (!lineEls.length) return;
@@ -743,15 +751,17 @@
           el.classList.toggle('lyric-near', idx !== activeIdx && dist <= 2);
           el.classList.toggle('lyric-far', dist > 2);
           const item = state.parsedLyrics[idx];
+          const mainEl = el.querySelector('.lyric-main');
           if (idx === activeIdx) {
-            const hasWordTimings = Boolean(!isBounceMode && Array.isArray(item?.words) && item.words.length);
+            const hasWordTimings = Boolean(useWordSyncForStyle && Array.isArray(item?.words) && item.words.length);
             el.classList.toggle('has-word-sync', hasWordTimings);
-            if (isBounceMode && (prevIdx !== activeIdx || forceScroll)) {
-              el.innerHTML = buildLyricInnerHtml(item, true, false);
+            if (isBounceMode && (prevIdx !== activeIdx || forceScroll || !el.querySelector('.lyric-char'))) {
+              if (mainEl) mainEl.innerHTML = buildBounceCharsHtml(item.text);
+              else el.innerHTML = buildLyricInnerHtml(item);
               _npWordSweepEls = [];
               _npWordSweepLineIdx = -1;
             } else if (hasWordTimings && (prevIdx !== activeIdx || forceScroll || _npWordSweepLineIdx !== activeIdx || !el.querySelector('.lyric-w'))) {
-              el.innerHTML = buildLyricInnerHtml(item, false, true);
+              if (mainEl) mainEl.innerHTML = buildWordSyncHtml(item.words);
               _npWordSweepLineIdx = activeIdx;
               _npWordSweepEls = Array.from(el.querySelectorAll('.lyric-w')).map((sp) => {
                 sp._ws = parseFloat(sp.dataset.ws) || 0;
@@ -761,7 +771,8 @@
               paintActiveLyricWordSweep(effectiveTime);
             } else if (!isBounceMode && !hasWordTimings) {
               if (el.querySelector('.lyric-char') || el.querySelector('.lyric-w')) {
-                el.innerHTML = buildLyricInnerHtml(item, false, false);
+                if (mainEl) mainEl.textContent = item.text;
+                else el.innerHTML = buildLyricInnerHtml(item);
               }
               _npWordSweepEls = [];
               _npWordSweepLineIdx = -1;
@@ -769,7 +780,8 @@
           } else {
             el.classList.toggle('has-word-sync', false);
             if (el.querySelector('.lyric-char') || el.querySelector('.lyric-w')) {
-              el.innerHTML = buildLyricInnerHtml(item, false, false);
+              if (mainEl) mainEl.textContent = item.text;
+              else el.innerHTML = buildLyricInnerHtml(item);
             }
           }
         }

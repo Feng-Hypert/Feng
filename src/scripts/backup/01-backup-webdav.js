@@ -741,7 +741,7 @@
           const nextTrackLoudness = parsed.trackLoudness && typeof parsed.trackLoudness === 'object'
             ? (isMerge ? { ...state.trackLoudness, ...remapRecordMap(parsed.trackLoudness) } : remapRecordMap(parsed.trackLoudness))
             : undefined;
-          const nextPlaybackRate = (Number.isFinite(parsed.playbackRate) && parsed.playbackRate > 0) ? parsed.playbackRate : undefined;
+          const nextPlaybackRate = (Number.isFinite(parsed.playbackRate) && parsed.playbackRate > 0) ? Math.min(2, parsed.playbackRate) : undefined;
 
           const wallpaperKvRecords = [];
           let nextDiy = undefined;
@@ -930,6 +930,7 @@
           }
           if (nextPlaybackRate !== undefined) {
             audio.playbackRate = nextPlaybackRate;
+            if (typeof syncRateSliderUI === 'function') syncRateSliderUI(nextPlaybackRate);
           }
           applyDiySettings();
           renderLibrary();
