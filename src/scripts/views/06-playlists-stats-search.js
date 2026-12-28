@@ -1,6 +1,7 @@
       function openEditPlaylistModal(playlistId) {
         const pl = state.playlists.find((p) => p.id === playlistId);
         if (!pl) return;
+        triggerHaptic?.('medium');
         state.editingPlaylistId = playlistId;
         const trackById = new Map(state.tracks.map((t) => [t.id, t]));
         const validTracks = (pl.trackIds || [])
@@ -273,13 +274,6 @@
           const wrapEl = card.closest('.pl-swipe-wrap');
           const actionsEl = wrapEl ? wrapEl.querySelector('.pl-swipe-actions') : null;
 
-          const showCardActions = () => {
-            if (!card.isConnected) return;
-            if (!cloudRemovals.has(plId)) return openEditPlaylistModal(plId);
-            grid.querySelectorAll('.pl-swipe-wrap.is-swiped').forEach(w => w.classList.remove('is-swiped'));
-            wrapEl.classList.add('is-swiped');
-          };
-
           const cancelPress = () => {
             clearTimeout(pressTimer);
             pressTimer = null;
@@ -312,7 +306,7 @@
             pressTimer = setTimeout(() => {
               longPressed = true;
               touchActive = false;
-              showCardActions();
+              if (card.isConnected) openEditPlaylistModal(plId);
             }, 480);
           }, { passive: true });
 
@@ -371,9 +365,11 @@
                 grid.querySelectorAll('.pl-swipe-wrap.is-swiped').forEach((w) => {
                   if (w !== wrapEl) w.classList.remove('is-swiped');
                 });
+                if (!wrapEl.classList.contains('is-swiped')) triggerHaptic?.('light');
                 wrapEl.classList.add('is-swiped');
               } else if (dx > 24) {
                 swipedJustNow = true;
+                if (wrapEl.classList.contains('is-swiped')) triggerHaptic?.('selection');
                 wrapEl.classList.remove('is-swiped');
               }
             }
@@ -391,7 +387,7 @@
             longPressed = false;
             pressTimer = setTimeout(() => {
               longPressed = true;
-              showCardActions();
+              if (card.isConnected) openEditPlaylistModal(plId);
             }, 480);
           });
           on(card, 'mouseup', cancelPress);
@@ -400,7 +396,7 @@
           on(card, 'contextmenu', (e) => {
             e.preventDefault();
             cancelPress();
-            showCardActions();
+            if (card.isConnected) openEditPlaylistModal(plId);
           });
 
           on(card, 'click', () => {
@@ -613,8 +609,211 @@
         return `${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
       }
 
-      function setStatsTab(tab) {
-        state.statsTab = tab || 'overview';
+      const STATS_TAB_ORDER = ['overview', 'weekly', 'monthly'];
+
+      function isReducedMotionPreferred() {
+        return Boolean(typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+      }
+
+      function animateNumericRoll(el, targetVal, opts = {}) {
+        if (!el) return;
+        const {
+          decimals = 0,
+          useGrouping = true,
+          format = null,
+          duration = 660,
+          shouldAnimate = true
+        } = opts;
+        if (el._rollRaf) {
+          cancelAnimationFrame(el._rollRaf);
+          el._rollRaf = 0;
+        }
+        const safeTarget = Number.isFinite(Number(targetVal)) ? Number(targetVal) : 0;
+        const renderVal = (v, isFinal) => {
+          if (typeof format === 'function') {
+            el.textContent = format(v, isFinal);
+            return;
+          }
+          if (decimals > 0) {
+            const raw = v.toFixed(decimals);
+            el.textContent = isFinal ? raw.replace(/\.0+$/, '') : raw;
+          } else {
+            const rounded = Math.round(v);
+            el.textContent = useGrouping ? rounded.toLocaleString('en-US') : String(rounded);
+          }
+        };
+        if (!shouldAnimate || isReducedMotionPreferred() || safeTarget <= 0 || typeof requestAnimationFrame !== 'function') {
+          renderVal(safeTarget, true);
+          return;
+        }
+        const startTs = performance.now();
+        renderVal(0, false);
+        const step = (now) => {
+          const t = Math.min(1, Math.max(0, (now - startTs) / duration));
+          const eased = 1 - Math.pow(1 - t, 4);
+          renderVal(safeTarget * eased, t >= 1);
+          if (t < 1) {
+            el._rollRaf = requestAnimationFrame(step);
+          } else {
+            el._rollRaf = 0;
+          }
+        };
+        el._rollRaf = requestAnimationFrame(step);
+      }
+
+      function applyStatsMidnightCompanion(nowDate = new Date()) {
+        const view = $('view-stats');
+        const subEl = $('stats-subtitle');
+        const hr = nowDate.getHours();
+        const isMidnight = hr >= 23 || hr < 4;
+        if (view) view.classList.toggle('is-midnight-companion', isMidnight);
+        if (!subEl) return isMidnight;
+        if (!isMidnight) {
+          subEl.textContent = '记录每一次律动';
+          return false;
+        }
+        // Tonight listening duration since 20:00 of the current night
+        const nightStart = new Date(nowDate.getFullYear(), nowDate.getMonth(), nowDate.getDate(), 20, 0, 0, 0);
+        if (hr < 4) nightStart.setDate(nightStart.getDate() - 1);
+        const startMs = nightStart.getTime();
+        const endMs = nowDate.getTime();
+        const rawHistory = (Array.isArray(state.stats.playHistory) && state.stats.playHistory.length)
+          ? state.stats.playHistory
+          : (state.stats.recentPlays || []);
+        const trackById = new Map((state.tracks || []).map((t) => [t.id, t]));
+        let tonightSec = 0;
+        for (const ev of rawHistory) {
+          if (!ev || ev.at < startMs || ev.at > endMs) continue;
+          const trk = trackById.get(ev.trackId);
+          const dur = Number(trk?.duration);
+          tonightSec += (Number.isFinite(dur) && dur > 20 && dur < 3600) ? dur : 210;
+        }
+        const dkToday = toLocalDateKey(endMs);
+        const recordedTodaySec = Number(state.stats.dailySeconds?.[dkToday] || 0);
+        if (hr < 4 && recordedTodaySec > tonightSec) tonightSec = recordedTodaySec;
+        const tonightMins = tonightSec > 0 ? Math.max(1, Math.round(tonightSec / 60)) : 0;
+        subEl.textContent = tonightMins > 0
+          ? `✦ 深夜陪伴 · 今晚已听 ${tonightMins} 分钟`
+          : '✦ 深夜陪伴 · 夜深听歌';
+        return true;
+      }
+
+      function ensureStatsInteractionsBound() {
+        const scrollEl = $('stats-scroll-container');
+        if (scrollEl && !scrollEl._statsSwipeBound) {
+          scrollEl._statsSwipeBound = true;
+          let active = false;
+          let axis = '';
+          let startX = 0;
+          let startY = 0;
+          let startTs = 0;
+          let lastDx = 0;
+
+          on(scrollEl, 'touchstart', (e) => {
+            if (!e.touches || e.touches.length !== 1) return;
+            if (e.target && e.target.closest && e.target.closest('input, textarea, select')) return;
+            active = true;
+            axis = '';
+            lastDx = 0;
+            startX = e.touches[0].clientX;
+            startY = e.touches[0].clientY;
+            startTs = performance.now();
+          }, { passive: true });
+
+          on(scrollEl, 'touchmove', (e) => {
+            if (!active || !e.touches || e.touches.length !== 1) return;
+            const dx = e.touches[0].clientX - startX;
+            const dy = e.touches[0].clientY - startY;
+            lastDx = dx;
+            if (!axis) {
+              if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+              if (Math.abs(dx) > Math.abs(dy) * 1.25) {
+                axis = 'h';
+              } else {
+                axis = 'v';
+                active = false;
+                return;
+              }
+            }
+            if (axis === 'h') {
+              if (e.cancelable) e.preventDefault();
+            }
+          }, { passive: false });
+
+          const finishTabSwipe = () => {
+            if (!active && axis !== 'h') return;
+            const wasH = axis === 'h';
+            const dx = lastDx;
+            const dt = Math.max(1, performance.now() - startTs);
+            active = false;
+            axis = '';
+            if (!wasH) return;
+            const curTab = state.statsTab || 'overview';
+            const curIdx = Math.max(0, STATS_TAB_ORDER.indexOf(curTab));
+            const fastFlick = dt < 260 && Math.abs(dx) > 28;
+            if ((dx < -48 || (fastFlick && dx < 0)) && curIdx < STATS_TAB_ORDER.length - 1) {
+              setStatsTab(STATS_TAB_ORDER[curIdx + 1], { fromUser: true });
+            } else if ((dx > 48 || (fastFlick && dx > 0)) && curIdx > 0) {
+              setStatsTab(STATS_TAB_ORDER[curIdx - 1], { fromUser: true });
+            }
+          };
+          on(scrollEl, 'touchend', finishTabSwipe, { passive: true });
+          on(scrollEl, 'touchcancel', finishTabSwipe, { passive: true });
+        }
+
+        // Top 3 Bento Cards Jelly Press & Spring Rebound
+        const ovPanel = $('stats-panel-overview');
+        if (ovPanel && !ovPanel._jellyBound) {
+          ovPanel._jellyBound = true;
+          ovPanel.querySelectorAll('.stat-jelly-card').forEach((card) => {
+            const releaseJelly = () => {
+              if (!card.classList.contains('is-jelly-pressing')) return;
+              card.classList.remove('is-jelly-pressing');
+              card.style.removeProperty('--jx');
+              card.style.removeProperty('--jy');
+              if (isReducedMotionPreferred()) return;
+              card.classList.remove('is-jelly-pop');
+              void card.offsetWidth;
+              card.classList.add('is-jelly-pop');
+            };
+            on(card, 'pointerdown', (e) => {
+              if (e.button && e.button !== 0) return;
+              const rect = card.getBoundingClientRect();
+              const nx = rect.width ? ((e.clientX - rect.left) / rect.width - 0.5) * 2 : 0;
+              const ny = rect.height ? ((e.clientY - rect.top) / rect.height - 0.5) * 2 : 0;
+              card.style.setProperty('--jx', `${(nx * 2.5).toFixed(1)}px`);
+              card.style.setProperty('--jy', `${(ny * 2.5).toFixed(1)}px`);
+              card.classList.remove('is-jelly-pop');
+              card.classList.add('is-jelly-pressing');
+              if (typeof triggerHaptic === 'function') triggerHaptic('light');
+            });
+            on(card, 'pointerup', releaseJelly);
+            on(card, 'pointercancel', releaseJelly);
+            on(card, 'pointerleave', releaseJelly);
+            on(card, 'animationend', (e) => {
+              if (e.animationName === 'statJellyPop') card.classList.remove('is-jelly-pop');
+            });
+          });
+        }
+      }
+
+      function replayStatsPanelSlide(panelEl, dir) {
+        if (!panelEl || !dir || isReducedMotionPreferred()) return;
+        panelEl.classList.remove('stats-slide-in-right', 'stats-slide-in-left');
+        void panelEl.offsetWidth;
+        panelEl.classList.add(dir > 0 ? 'stats-slide-in-right' : 'stats-slide-in-left');
+      }
+
+      function setStatsTab(tab, opts = {}) {
+        const prevTab = state.statsTab || 'overview';
+        const nextTab = STATS_TAB_ORDER.includes(tab) ? tab : 'overview';
+        const prevIdx = Math.max(0, STATS_TAB_ORDER.indexOf(prevTab));
+        const nextIdx = Math.max(0, STATS_TAB_ORDER.indexOf(nextTab));
+        const dir = nextIdx - prevIdx;
+        state.statsTab = nextTab;
+        if (opts.fromUser && dir !== 0 && typeof triggerHaptic === 'function') {
+          triggerHaptic('selection');
+        }
         document.querySelectorAll('.stats-tab-btn').forEach((btn) => {
           const active = btn.dataset.statsTab === state.statsTab;
           btn.classList.toggle('bg-white', active);
@@ -628,15 +827,20 @@
         if (ov) ov.classList.toggle('hidden', !isOverview);
         if (rep) rep.classList.toggle('hidden', isOverview);
         if (isOverview) {
-          renderStats();
+          replayStatsPanelSlide(ov, dir);
+          renderStats({ animate: true });
         } else {
-          renderPeriodReport(state.statsTab);
+          replayStatsPanelSlide(rep, dir);
+          renderPeriodReport(state.statsTab, { animate: true });
         }
       }
 
-      function renderPeriodReport(period = 'weekly') {
+      function renderPeriodReport(period = 'weekly', opts = {}) {
+        ensureStatsInteractionsBound();
+        applyStatsMidnightCompanion();
         const container = $('stats-panel-report');
         if (!container) return;
+        const shouldAnimate = opts.animate !== false;
         const isWeekly = period === 'weekly';
         const days = isWeekly ? 7 : 30;
         const now = new Date();
@@ -651,6 +855,38 @@
           : (state.stats.recentPlays || []);
         const periodEvents = rawHistory.filter((ev) => ev && ev.at >= startMs && ev.at <= endDate.getTime());
 
+        // Group events by local date key in a single O(N) pass for bar details
+        const eventsByDay = new Map();
+        for (const ev of periodEvents) {
+          const dk = toLocalDateKey(ev.at);
+          let arr = eventsByDay.get(dk);
+          if (!arr) {
+            arr = [];
+            eventsByDay.set(dk, arr);
+          }
+          arr.push(ev);
+        }
+
+        const trackById = new Map((state.tracks || []).map((t) => [t.id, t]));
+        const pickBucketTopTrack = (events) => {
+          const counts = new Map();
+          for (const ev of events) {
+            if (!ev || !ev.trackId || !trackById.has(ev.trackId)) continue;
+            counts.set(ev.trackId, (counts.get(ev.trackId) || 0) + 1);
+          }
+          let bestId = '';
+          let bestCnt = 0;
+          for (const [id, cnt] of counts.entries()) {
+            if (cnt > bestCnt) {
+              bestId = id;
+              bestCnt = cnt;
+            }
+          }
+          if (!bestId) return null;
+          const disp = getTrackDisplay(trackById.get(bestId));
+          return { id: disp.id, title: disp.title, artist: disp.artist, cover: disp.cover, count: bestCnt };
+        };
+
         // Daily counts & seconds buckets
         const dailySecondsMap = state.stats.dailySeconds || {};
         const dayBuckets = [];
@@ -661,15 +897,23 @@
         for (let i = 0; i < days; i++) {
           const d = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate() + i);
           const dk = toLocalDateKey(d.getTime());
-          const dayPlays = periodEvents.filter((ev) => toLocalDateKey(ev.at) === dk).length;
+          const dayEvs = eventsByDay.get(dk) || [];
+          const dayPlays = dayEvs.length;
           const daySec = dailySecondsMap[dk] || 0;
           periodSec += daySec;
           if (dayPlays > 0 || daySec > 0) activeDays++;
+          const dayMins = daySec > 0
+            ? Math.max(1, Math.round(daySec / 60))
+            : (dayPlays > 0 ? Math.max(1, Math.round(dayPlays * 3.5)) : 0);
           dayBuckets.push({
             key: dk,
             label: isWeekly ? `周${weekNames[d.getDay()]}` : `${d.getDate()}`,
+            detailTitle: `${d.getMonth() + 1}月${d.getDate()}日 周${weekNames[d.getDay()]}`,
             plays: dayPlays,
-            sec: daySec
+            sec: daySec,
+            minutes: dayMins,
+            events: dayEvs,
+            topTrack: pickBucketTopTrack(dayEvs)
           });
         }
 
@@ -679,7 +923,6 @@
           : (periodEvents.length > 0 ? Math.round(periodEvents.length * 3.5) : 0);
 
         // Top tracks & Top artist & Time-of-day persona
-        const trackById = new Map(state.tracks.map((t) => [t.id, t]));
         const trackCounts = new Map();
         const artistCounts = new Map();
         const slotCounts = { morning: 0, afternoon: 0, evening: 0, night: 0 };
@@ -718,27 +961,49 @@
           }
         }
 
-        const peakSlot = Object.entries(slotCounts).sort((a, b) => b[1] - a[1])[0]?.[0] || 'night';
+        const peakSlot = periodEvents.length
+          ? (Object.entries(slotCounts).sort((a, b) => b[1] - a[1])[0]?.[0] || 'night')
+          : 'night';
         const personaMap = {
-          morning: { title: '清晨序曲派', desc: '偏爱在 06:00–12:00 用旋律唤醒一天' },
-          afternoon: { title: '午后漫游者', desc: '12:00–18:00 是你最常沉浸音乐的时段' },
-          evening: { title: '日落微风党', desc: '偏爱在 18:00–22:00 的暮色里循环最爱' },
-          night: { title: '深夜循环家', desc: '22:00 之后的夜色里，耳机是你最安静的陪伴' }
+          morning: { icon: '🌤️', badge: '06:00–12:00', title: '清晨序曲派', desc: '偏爱在 06:00–12:00 用旋律唤醒一天' },
+          afternoon: { icon: '☀️', badge: '12:00–18:00', title: '午后漫游者', desc: '12:00–18:00 是你最常沉浸音乐的时段' },
+          evening: { icon: '🌙', badge: '18:00–22:00', title: '日落微风党', desc: '偏爱在 18:00–22:00 的暮色里循环最爱' },
+          night: { icon: '🌙', badge: '22:00–06:00', title: '深夜循环家', desc: '22:00 之后的夜色里，耳机是你最安静的陪伴' }
         };
         const persona = personaMap[peakSlot];
 
         // Bar chart buckets (7 daily bars for weekly, 10 3-day bars for monthly)
         const chartBars = isWeekly
-          ? dayBuckets.map((b) => ({ label: b.label, val: b.plays }))
+          ? dayBuckets.map((b) => ({
+              label: b.label,
+              detailTitle: b.detailTitle,
+              val: b.plays,
+              minutes: b.minutes,
+              topTrack: b.topTrack
+            }))
           : Array.from({ length: 10 }, (_, idx) => {
               const slice = dayBuckets.slice(idx * 3, idx * 3 + 3);
-              const sum = slice.reduce((acc, b) => acc + b.plays, 0);
-              return { label: slice[0]?.label || '', val: sum };
+              const sumPlays = slice.reduce((acc, b) => acc + b.plays, 0);
+              const sumSec = slice.reduce((acc, b) => acc + b.sec, 0);
+              const sumMins = sumSec > 0
+                ? Math.max(1, Math.round(sumSec / 60))
+                : (sumPlays > 0 ? Math.max(1, Math.round(sumPlays * 3.5)) : 0);
+              const mergedEvs = slice.flatMap((b) => b.events || []);
+              const firstTitle = slice[0]?.detailTitle?.split(' ')[0] || '';
+              const lastTitle = slice[slice.length - 1]?.detailTitle?.split(' ')[0] || '';
+              return {
+                label: slice[0]?.label || '',
+                detailTitle: firstTitle && lastTitle && firstTitle !== lastTitle ? `${firstTitle} – ${lastTitle}` : firstTitle,
+                val: sumPlays,
+                minutes: sumMins,
+                topTrack: pickBucketTopTrack(mergedEvs)
+              };
             });
         const maxBar = Math.max(1, ...chartBars.map((b) => b.val));
+        const cardAnimCls = shouldAnimate ? 'stat-stagger-card' : '';
 
         container.innerHTML = `
-          <div class="liquid-panel rounded-3xl p-4 space-y-3 border border-sky-400/20">
+          <div class="${cardAnimCls} liquid-panel rounded-3xl p-4 space-y-3 border border-sky-400/20" style="--stat-delay:0ms;">
             <div class="flex items-center justify-between">
               <div>
                 <span class="px-2.5 py-0.5 rounded-full bg-sky-500/20 border border-sky-400/30 text-[10px] font-semibold text-sky-200">${isWeekly ? '听歌周报' : '听歌月报'}</span>
@@ -750,30 +1015,35 @@
             <div class="grid grid-cols-3 gap-2">
               <div class="rounded-2xl bg-white/[0.06] border border-white/10 p-3">
                 <div class="text-[10px] text-white/50">听歌次数</div>
-                <div class="text-lg font-bold text-white tabular-nums mt-0.5">${periodEvents.length} <span class="text-[10px] font-normal text-white/55">次</span></div>
+                <div class="text-lg font-bold text-white tabular-nums mt-0.5"><span id="report-kpi-plays">${periodEvents.length.toLocaleString('en-US')}</span> <span class="text-[10px] font-normal text-white/55">次</span></div>
               </div>
               <div class="rounded-2xl bg-white/[0.06] border border-white/10 p-3">
                 <div class="text-[10px] text-white/50">聆听时长</div>
-                <div class="text-lg font-bold text-sky-300 tabular-nums mt-0.5">${periodMinutes} <span class="text-[10px] font-normal text-white/55">分钟</span></div>
+                <div class="text-lg font-bold text-sky-300 tabular-nums mt-0.5"><span id="report-kpi-mins">${periodMinutes.toLocaleString('en-US')}</span> <span class="text-[10px] font-normal text-white/55">分钟</span></div>
               </div>
               <div class="rounded-2xl bg-white/[0.06] border border-white/10 p-3">
                 <div class="text-[10px] text-white/50">陪伴天数</div>
-                <div class="text-lg font-bold text-teal-300 tabular-nums mt-0.5">${activeDays} <span class="text-[10px] font-normal text-white/55">/ ${days}天</span></div>
+                <div class="text-lg font-bold text-teal-300 tabular-nums mt-0.5"><span id="report-kpi-days">${activeDays}</span> <span class="text-[10px] font-normal text-white/55">/ ${days}天</span></div>
               </div>
             </div>
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div class="liquid-panel rounded-3xl p-4 flex items-center gap-3">
-              <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-sky-400/30 to-indigo-500/30 border border-white/15 flex items-center justify-center text-lg shrink-0">🌙</div>
-              <div class="min-w-0">
-                <div class="text-[10px] text-white/50">${isWeekly ? '本周' : '本月'}听歌画像</div>
+            <div data-slot="${peakSlot}" class="${cardAnimCls} stat-persona-card liquid-panel rounded-3xl p-4 flex items-center gap-3" style="--stat-delay:70ms;">
+              <div class="stat-persona-icon-box w-11 h-11 rounded-2xl border border-white/20 text-lg shrink-0">
+                <span class="stat-persona-icon-float" aria-hidden="true">${persona.icon}</span>
+              </div>
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-[10px] text-white/60">${isWeekly ? '本周' : '本月'}听歌画像</span>
+                  <span class="px-1.5 py-0.5 rounded-full bg-white/10 text-[9.5px] font-medium text-white/75 tabular-nums shrink-0">${persona.badge}</span>
+                </div>
                 <div class="text-sm font-bold text-white mt-0.5">${periodEvents.length ? persona.title : '等待开启聆听'}</div>
-                <div class="text-[11px] text-white/55 truncate mt-0.5">${periodEvents.length ? persona.desc : '播放几首歌后将自动生成你的时段画像'}</div>
+                <div class="text-[11px] text-white/65 truncate mt-0.5">${periodEvents.length ? persona.desc : '播放几首歌后将自动生成你的时段画像'}</div>
               </div>
             </div>
 
-            <div class="liquid-panel rounded-3xl p-4 flex items-center gap-3">
+            <div class="${cardAnimCls} liquid-panel rounded-3xl p-4 flex items-center gap-3" style="--stat-delay:120ms;">
               <img src="${escapeHtml(/^(https?:|data:image\/|blob:|\.?\/)/i.test(String(topArtistTrack?.cover || '')) ? String(topArtistTrack.cover) : DEFAULT_APP_COVER)}" alt="" class="w-11 h-11 rounded-full object-cover border border-white/20 bg-white/10 shrink-0" />
               <div class="min-w-0">
                 <div class="text-[10px] text-white/50">${isWeekly ? '本周' : '本月'}最爱歌手</div>
@@ -783,27 +1053,32 @@
             </div>
           </div>
 
-          <div class="liquid-panel rounded-3xl p-4 space-y-3">
-            <div class="flex items-center justify-between">
+          <div class="${cardAnimCls} liquid-panel rounded-3xl p-4" style="--stat-delay:165ms;">
+            <div class="flex items-center justify-between mb-2">
               <h3 class="text-sm font-semibold text-white">${isWeekly ? '每日听歌分布' : '近 30 天听歌趋势'}</h3>
-              <span class="text-[11px] text-white/45">单位：次</span>
+              <span class="text-[11px] text-white/45">点击柱子查看当日详情</span>
             </div>
-            <div class="h-28 flex items-end justify-between gap-1.5 pt-2">
+            <div id="stat-report-chart" class="h-32 flex items-end justify-between gap-1 pt-2">
               ${chartBars
-                .map((b) => {
+                .map((b, idx) => {
                   const pct = b.val > 0 ? Math.max(14, Math.round((b.val / maxBar) * 100)) : 6;
                   return `
-                    <div class="flex-1 h-full flex flex-col items-center justify-end gap-1.5">
-                      <span class="text-[9px] text-white/50 tabular-nums">${b.val > 0 ? b.val : ''}</span>
-                      <div class="w-full max-w-[26px] rounded-t-lg transition-all ${b.val > 0 ? 'bg-gradient-to-t from-sky-500/80 to-teal-300/90 shadow-md shadow-sky-500/20' : 'bg-white/10'}" style="height: ${pct}%;"></div>
-                      <span class="text-[10px] text-white/50 tabular-nums">${b.label}</span>
-                    </div>`;
+                    <button type="button" data-bar-idx="${idx}" class="stat-bar-col flex-1 h-full flex flex-col items-center justify-end gap-1.5" aria-pressed="false" aria-label="${escapeHtml(b.detailTitle || b.label)} ${b.val} 次">
+                      <span class="stat-bar-val text-[9px] text-white/50 tabular-nums">${b.val > 0 ? b.val : ''}</span>
+                      <div class="stat-chart-bar${shouldAnimate ? '' : ' is-grown'} w-full max-w-[26px] rounded-t-lg ${b.val > 0 ? 'bg-gradient-to-t from-sky-500/80 to-teal-300/90 shadow-md shadow-sky-500/20' : 'bg-white/10'}" style="height: ${pct}%; --bar-delay: ${idx * 36}ms;"></div>
+                      <span class="stat-bar-lbl text-[10px] text-white/50 tabular-nums">${b.label}</span>
+                    </button>`;
                 })
                 .join('')}
             </div>
+            <div id="stat-day-detail-drawer" class="stat-day-detail-drawer" aria-hidden="true">
+              <div class="stat-day-detail-inner">
+                <div id="stat-day-detail-body" class="rounded-2xl bg-white/[0.07] border border-white/[0.12] p-3 space-y-2.5"></div>
+              </div>
+            </div>
           </div>
 
-          <div class="liquid-panel rounded-3xl p-4 space-y-2.5">
+          <div class="${cardAnimCls} liquid-panel rounded-3xl p-4 space-y-2.5" style="--stat-delay:215ms;">
             <div class="flex items-center justify-between">
               <h3 class="text-sm font-semibold text-white">${isWeekly ? '本周' : '本月'}单曲循环 TOP 5</h3>
               <span class="text-[11px] text-white/45">点击播放</span>
@@ -814,7 +1089,7 @@
                     .map((item, idx) => {
                       const t = getTrackDisplay(item.track);
                       return `
-                        <div data-report-track="${escapeHtml(t.id)}" class="report-track-row rounded-2xl p-2 hover:bg-white/10 flex items-center justify-between gap-3 cursor-pointer transition">
+                        <div data-report-track="${escapeHtml(t.id)}" class="${shouldAnimate ? 'stat-stagger-row ' : ''}report-track-row rounded-2xl p-2 hover:bg-white/10 flex items-center justify-between gap-3 cursor-pointer transition" style="--row-delay:${180 + idx * 34}ms;">
                           <div class="flex items-center gap-3 min-w-0 flex-1">
                             <span class="w-5 text-center text-xs font-bold tabular-nums ${idx === 0 ? 'text-amber-300' : 'text-white/55'}">${idx + 1}</span>
                             <img src="${escapeHtml(sanitizeCoverUrl(t.cover))}" alt="" class="w-10 h-10 rounded-xl object-cover bg-white/10 shrink-0" />
@@ -831,30 +1106,120 @@
             }
           </div>`;
 
+        if (shouldAnimate) {
+          animateNumericRoll($('report-kpi-plays'), periodEvents.length, { duration: 600, shouldAnimate: true });
+          animateNumericRoll($('report-kpi-mins'), periodMinutes, { duration: 660, shouldAnimate: true });
+          animateNumericRoll($('report-kpi-days'), activeDays, { duration: 520, useGrouping: false, shouldAnimate: true });
+          requestAnimationFrame(() => {
+            requestAnimationFrame(() => {
+              container.querySelectorAll('.stat-chart-bar').forEach((bar) => bar.classList.add('is-grown'));
+            });
+          });
+        }
+
+        // Interactive bar selection & detail drawer
+        let selectedBarIdx = -1;
+        const barCols = [...container.querySelectorAll('.stat-bar-col')];
+        const drawerEl = $('stat-day-detail-drawer');
+        const detailBodyEl = $('stat-day-detail-body');
+        const renderBarDetail = (idx) => {
+          const isSame = idx === selectedBarIdx;
+          selectedBarIdx = isSame ? -1 : idx;
+          if (typeof triggerHaptic === 'function') triggerHaptic('selection');
+          barCols.forEach((col, i) => {
+            const isSel = i === selectedBarIdx;
+            col.classList.toggle('is-bar-selected', isSel);
+            col.classList.toggle('is-bar-dimmed', selectedBarIdx >= 0 && !isSel);
+            col.setAttribute('aria-pressed', isSel ? 'true' : 'false');
+          });
+          if (!drawerEl || !detailBodyEl) return;
+          if (selectedBarIdx < 0) {
+            drawerEl.classList.remove('is-open');
+            drawerEl.setAttribute('aria-hidden', 'true');
+            return;
+          }
+          const bar = chartBars[selectedBarIdx];
+          if (!bar) return;
+          const fav = bar.topTrack;
+          detailBodyEl.innerHTML = `
+            <div class="flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <div class="text-xs font-bold text-white truncate">${escapeHtml(bar.detailTitle || bar.label)}</div>
+                <div class="text-[11px] text-sky-200/85 tabular-nums mt-0.5">${bar.val > 0 ? `聆听 ${bar.minutes} 分钟 · 共 ${bar.val} 次` : '这一天安静休息，暂无听歌记录'}</div>
+              </div>
+              <button type="button" id="btn-stat-day-close" class="px-2.5 py-1 rounded-full bg-white/10 hover:bg-white/20 text-[10.5px] text-white/75 shrink-0">收起</button>
+            </div>
+            ${
+              fav
+                ? `<div data-day-fav-track="${escapeHtml(fav.id)}" class="stat-day-fav-row rounded-xl bg-white/[0.06] hover:bg-white/[0.12] px-2.5 py-2 flex items-center justify-between gap-2.5 cursor-pointer transition">
+                    <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                      <img src="${escapeHtml(sanitizeCoverUrl(fav.cover))}" alt="" class="w-9 h-9 rounded-lg object-cover bg-white/10 shrink-0" />
+                      <div class="min-w-0 flex-1">
+                        <div class="flex items-center gap-1.5">
+                          <span class="px-1.5 py-0.5 rounded-md bg-amber-400/20 text-[9.5px] font-semibold text-amber-200 shrink-0">最爱</span>
+                          <span class="text-xs font-semibold text-white truncate">${escapeHtml(fav.title)}</span>
+                        </div>
+                        <div class="text-[10.5px] text-white/55 truncate mt-0.5">${escapeHtml(fav.artist)}</div>
+                      </div>
+                    </div>
+                    <span class="text-[11px] font-semibold text-sky-300 tabular-nums shrink-0">${fav.count} 次 ›</span>
+                  </div>`
+                : ''
+            }`;
+          const closeBtn = $('btn-stat-day-close');
+          if (closeBtn) on(closeBtn, 'click', () => renderBarDetail(selectedBarIdx));
+          const favRow = detailBodyEl.querySelector('.stat-day-fav-row');
+          if (favRow) on(favRow, 'click', () => loadTrack(favRow.dataset.dayFavTrack, true));
+          drawerEl.classList.add('is-open');
+          drawerEl.setAttribute('aria-hidden', 'false');
+          setTimeout(() => {
+            if (drawerEl.classList.contains('is-open') && typeof drawerEl.scrollIntoView === 'function') {
+              drawerEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }
+          }, 110);
+        };
+        barCols.forEach((col) => {
+          on(col, 'click', () => renderBarDetail(Number(col.dataset.barIdx)));
+        });
+
         container.querySelectorAll('.report-track-row').forEach((row) => {
           on(row, 'click', () => loadTrack(row.dataset.reportTrack, true));
         });
       }
 
-      function renderStats() {
+      function renderStats(opts = {}) {
+        ensureStatsInteractionsBound();
+        applyStatsMidnightCompanion();
+        const shouldAnimate = opts.animate === true;
         if (state.statsTab && state.statsTab !== 'overview') {
-          renderPeriodReport(state.statsTab);
+          renderPeriodReport(state.statsTab, { animate: shouldAnimate });
           return;
         }
+
+        const ovPanel = $('stats-panel-overview');
+        if (ovPanel && shouldAnimate && !isReducedMotionPreferred()) {
+          ovPanel.querySelectorAll('.stat-card-enter-wrap').forEach((w) => {
+            w.classList.remove('stat-stagger-card');
+            void w.offsetWidth;
+            w.classList.add('stat-stagger-card');
+          });
+        }
+
         const totalPlays = Number(state.stats.totalPlays || 0);
         const playsEl = $('stat-total-plays');
         const playsUnitEl = $('stat-total-plays-unit');
         if (playsEl) {
           if (totalPlays >= 10000) {
-            const wanStr = (totalPlays / 10000).toFixed(1).replace(/\.0$/, '');
-            playsEl.textContent = wanStr;
+            const wanNum = totalPlays / 10000;
+            const wanStr = wanNum.toFixed(1).replace(/\.0$/, '');
             if (playsUnitEl) playsUnitEl.textContent = '万次';
             playsEl.style.fontSize = wanStr.length >= 5 ? '18px' : '21px';
+            animateNumericRoll(playsEl, wanNum, { decimals: 1, duration: 680, shouldAnimate });
           } else {
             const fmtPlays = totalPlays.toLocaleString('en-US');
-            playsEl.textContent = fmtPlays;
             if (playsUnitEl) playsUnitEl.textContent = '次';
             playsEl.style.fontSize = fmtPlays.length >= 5 ? '19px' : '23px';
+            animateNumericRoll(playsEl, totalPlays, { decimals: 0, useGrouping: true, duration: 680, shouldAnimate });
           }
         }
 
@@ -863,126 +1228,204 @@
         const minsUnitEl = $('stat-total-minutes-unit');
         const minsSubEl = $('stat-total-minutes-sub');
         if (minsEl) {
+          let mainNum = 0;
+          let mainDecimals = 0;
           let mainStr = '0';
           let unitStr = '分钟';
           let subStr = '约 0 小时 0 分';
           if (mins < 1000) {
+            mainNum = mins;
+            mainDecimals = 0;
             mainStr = String(mins);
             unitStr = '分钟';
             const h = Math.floor(mins / 60);
             const m = mins % 60;
             subStr = `约 ${h} 小时 ${m} 分`;
           } else if (mins < 10000) {
-            mainStr = (mins / 60).toFixed(1).replace(/\.0$/, '');
+            mainNum = Number((mins / 60).toFixed(1));
+            mainDecimals = 1;
+            mainStr = mainNum.toFixed(1).replace(/\.0$/, '');
             unitStr = '小时';
             subStr = `${mins.toLocaleString('en-US')} 分钟`;
           } else {
             const hrs = Math.round(mins / 60);
+            mainNum = hrs;
+            mainDecimals = 0;
             mainStr = hrs.toLocaleString('en-US');
             unitStr = '小时';
             const days = Math.max(1, Math.round(mins / 1440));
             subStr = `≈ ${days.toLocaleString('en-US')} 天`;
           }
-          minsEl.textContent = mainStr;
           if (minsUnitEl) minsUnitEl.textContent = unitStr;
           if (minsSubEl) minsSubEl.textContent = subStr;
           minsEl.style.fontSize = mainStr.length <= 3 ? '46px' : mainStr.length <= 5 ? '40px' : '34px';
+          animateNumericRoll(minsEl, mainNum, {
+            decimals: mainDecimals,
+            useGrouping: mainDecimals === 0,
+            duration: 740,
+            shouldAnimate
+          });
         }
 
-        const trackById = new Map(state.tracks.map((t) => [t.id, t]));
-        const validEntries = Object.entries(state.stats.trackPlays || {})
-          .map(([id, count]) => ({ track: trackById.get(id), count }))
-          .filter((item) => item.track && item.count > 0)
-          .sort((a, b) => b.count - a.count);
+        const libIdSet = hasOnlineSources() && typeof OnlineBridge.getLibraryTrackIdSet === 'function'
+          ? OnlineBridge.getLibraryTrackIdSet()
+          : null;
+        const libraryTracks = [];
+        const librarySeenIds = new Set();
+        for (const t of (state.tracks || [])) {
+          if (!t || !t.id || librarySeenIds.has(t.id)) continue;
+          if (libIdSet && !libIdSet.has(t.id)) continue;
+          librarySeenIds.add(t.id);
+          libraryTracks.push(t);
+        }
 
-        const uniqueCount = validEntries.length;
-        const totalTracksCount = state.tracks.length;
+        const playCounts = state.stats.trackPlays || {};
+        const allLibraryEntries = libraryTracks
+          .map((track) => ({ track, count: Math.max(0, Number(playCounts[track.id]) || 0) }))
+          .sort((a, b) => (b.count - a.count) || ((Number(b.track.addedAt) || 0) - (Number(a.track.addedAt) || 0)));
+        const listenedEntries = allLibraryEntries.filter((item) => item.count > 0);
+
+        const uniqueCount = listenedEntries.length;
+        const totalTracksCount = libraryTracks.length;
         const uniquePct = totalTracksCount > 0 ? Math.min(100, Math.round((uniqueCount / totalTracksCount) * 100)) : 0;
         const uniqueEl = $('stat-unique-tracks');
         if (uniqueEl) {
-          uniqueEl.textContent = `${uniqueCount.toLocaleString('en-US')}/${totalTracksCount.toLocaleString('en-US')}`;
+          const totalFmt = totalTracksCount.toLocaleString('en-US');
+          animateNumericRoll(uniqueEl, uniqueCount, {
+            duration: 640,
+            shouldAnimate,
+            format: (v) => `${Math.round(v).toLocaleString('en-US')}/${totalFmt}`
+          });
         }
         const uniquePctEl = $('stat-unique-pct');
-        if (uniquePctEl) uniquePctEl.textContent = `${uniquePct}%`;
+        if (uniquePctEl) {
+          animateNumericRoll(uniquePctEl, uniquePct, {
+            duration: 640,
+            shouldAnimate,
+            format: (v) => `${Math.round(v)}%`
+          });
+        }
         const uniqueBarEl = $('stat-unique-bar');
-        if (uniqueBarEl) uniqueBarEl.style.width = `${uniquePct}%`;
+        if (uniqueBarEl) {
+          if (shouldAnimate && !isReducedMotionPreferred()) {
+            uniqueBarEl.style.transition = 'none';
+            uniqueBarEl.style.width = '0%';
+            void uniqueBarEl.offsetWidth;
+            uniqueBarEl.style.transition = '';
+            requestAnimationFrame(() => {
+              uniqueBarEl.style.width = `${uniquePct}%`;
+            });
+          } else {
+            uniqueBarEl.style.width = `${uniquePct}%`;
+          }
+        }
 
-        const top20 = validEntries.slice(0, 20);
-        const maxCount = top20[0]?.count || 1;
+        const expanded = Boolean(state.statsTopExpanded);
+        const visibleLimit = Math.max(120, Number(state.statsTopVisibleLimit) || 120);
+        const displayEntries = expanded
+          ? allLibraryEntries.slice(0, visibleLimit)
+          : listenedEntries.slice(0, 20);
+        const maxCount = Math.max(1, listenedEntries[0]?.count || 1);
         const container = $('stat-top-tracks');
+        const titleEl = $('stat-top-tracks-title');
+        if (titleEl) {
+          titleEl.textContent = expanded
+            ? `曲库听歌次数 · 共 ${allLibraryEntries.length.toLocaleString('en-US')} 首`
+            : '单曲循环榜 TOP 20';
+        }
 
-        if (!top20.length) {
-          container.innerHTML = `<div class="text-xs text-white/45 py-4 text-center">播放歌曲后这里将自动记录听歌次数并生成单曲循环榜 TOP 20</div>`;
+        if (!displayEntries.length) {
+          container.innerHTML = `<div class="text-xs text-white/45 py-4 text-center">${expanded ? '当前曲库暂无歌曲' : '播放曲库歌曲后这里将自动记录听歌次数并生成单曲循环榜 TOP 20'}</div>`;
         } else {
-          container.innerHTML = top20
+          const animateRows = shouldAnimate && !isReducedMotionPreferred();
+          container.innerHTML = displayEntries
             .map((item, idx) => {
               const t = getTrackDisplay(item.track);
-              const pct = Math.max(8, Math.round((item.count / maxCount) * 100));
+              const played = item.count > 0;
+              const pct = played ? Math.max(8, Math.round((item.count / maxCount) * 100)) : 0;
               const rankBadge =
-                idx === 0
+                played && idx === 0
                   ? 'bg-amber-400/25 text-amber-300 border border-amber-300/35'
-                  : idx === 1
+                  : played && idx === 1
                   ? 'bg-slate-300/20 text-slate-200 border border-slate-300/30'
-                  : idx === 2
+                  : played && idx === 2
                   ? 'bg-orange-400/20 text-orange-300 border border-orange-300/30'
                   : 'text-white/50';
+              const rowStagger = animateRows && idx < 12;
               return `
-                <div data-stat-id="${escapeHtml(t.id)}" class="stat-track-row rounded-2xl p-2 hover:bg-white/10 flex items-center justify-between gap-3 cursor-pointer transition">
+                <div data-stat-id="${escapeHtml(t.id)}" class="${rowStagger ? 'stat-stagger-row ' : ''}stat-track-row rounded-2xl p-2 hover:bg-white/10 flex items-center justify-between gap-3 cursor-pointer transition"${rowStagger ? ` style="--row-delay:${120 + idx * 24}ms;"` : ''}>
                   <div class="flex items-center gap-3 min-w-0 flex-1">
                     <span class="w-6 h-6 rounded-lg flex items-center justify-center text-xs font-bold shrink-0 tabular-nums ${rankBadge}">${idx + 1}</span>
-                    <img src="${escapeHtml(sanitizeCoverUrl(t.cover))}" alt="" class="w-10 h-10 rounded-xl object-cover shrink-0 bg-white/10" />
+                    <img src="${escapeHtml(sanitizeCoverUrl(t.cover))}" alt="" loading="lazy" decoding="async" class="w-10 h-10 rounded-xl object-cover shrink-0 bg-white/10" />
                     <div class="min-w-0 flex-1">
                       <div class="text-xs font-semibold text-white truncate">${escapeHtml(t.title)}</div>
                       <div class="text-[11px] text-white/50 truncate">${escapeHtml(t.artist)}</div>
                       <div class="w-full h-1 rounded-full bg-white/[0.08] mt-1.5 overflow-hidden">
-                        <div class="h-full rounded-full bg-gradient-to-r from-sky-400 to-indigo-400" style="width: ${pct}%;"></div>
+                        <div class="stat-row-bar h-full rounded-full bg-gradient-to-r from-sky-400 to-indigo-400" data-target-pct="${pct}" style="width: ${animateRows && idx < 20 ? 0 : pct}%; transition: width 640ms cubic-bezier(0.16, 1, 0.3, 1) ${idx < 20 ? 200 + idx * 22 : 0}ms;"></div>
                       </div>
                     </div>
                   </div>
-                  <span class="text-xs font-semibold text-sky-300 tabular-nums shrink-0">${item.count} 次</span>
+                  <span class="text-xs font-semibold ${played ? 'text-sky-300' : 'text-white/35'} tabular-nums shrink-0">${item.count} 次</span>
                 </div>`;
             })
             .join('');
+
+          if (animateRows) {
+            requestAnimationFrame(() => {
+              requestAnimationFrame(() => {
+                container.querySelectorAll('.stat-row-bar').forEach((bar) => {
+                  bar.style.width = `${bar.dataset.targetPct || 0}%`;
+                });
+              });
+            });
+          }
 
           container.querySelectorAll('.stat-track-row').forEach((row) => {
             on(row, 'click', () => loadTrack(row.dataset.statId, true));
           });
         }
 
-        const recentContainer = $('stat-recent-tracks');
-        const recentItems = (state.stats.recentPlays || [])
-          .map((entry) => ({
-            track: trackById.get(entry.trackId),
-            at: entry.at
-          }))
-          .filter((item) => item.track)
-          .slice(0, 15);
-
-        $('stat-recent-count').textContent = `最近 ${recentItems.length} 条`;
-        if (!recentItems.length) {
-          recentContainer.innerHTML = `<div class="text-xs text-white/45 py-4 text-center">暂无最近播放记录</div>`;
-        } else {
-          recentContainer.innerHTML = recentItems
-            .map((item) => {
-              const t = getTrackDisplay(item.track);
-              const count = state.stats.trackPlays?.[t.id] || 1;
-              return `
-                <div data-recent-id="${escapeHtml(t.id)}" class="recent-track-row rounded-2xl px-2.5 py-2 hover:bg-white/10 flex items-center justify-between gap-2.5 cursor-pointer">
-                  <div class="flex items-center gap-2.5 min-w-0">
-                    <img src="${escapeHtml(sanitizeCoverUrl(t.cover))}" alt="" class="w-9 h-9 rounded-xl object-cover shrink-0 bg-white/10" />
-                    <div class="min-w-0">
-                      <div class="text-xs font-medium text-white truncate">${escapeHtml(t.title)}</div>
-                      <div class="text-[10px] text-white/50 truncate">${escapeHtml(t.artist)} · 累计 ${count} 次</div>
-                    </div>
-                  </div>
-                  <span class="text-[10px] text-white/45 tabular-nums shrink-0">${formatPlayedAt(item.at)}</span>
-                </div>`;
-            })
-            .join('');
-
-          recentContainer.querySelectorAll('.recent-track-row').forEach((row) => {
-            on(row, 'click', () => loadTrack(row.dataset.recentId, true));
-          });
+        const expandWrap = $('stat-top-expand-wrap');
+        const toggleBtn = $('btn-stat-top-toggle');
+        const toggleLabel = $('stat-top-toggle-label');
+        const toggleIcon = $('stat-top-toggle-icon');
+        const moreBtn = $('btn-stat-top-more');
+        const canExpand = allLibraryEntries.length > Math.min(20, listenedEntries.length);
+        if (expandWrap) expandWrap.classList.toggle('hidden', !canExpand && !expanded);
+        if (toggleBtn) {
+          toggleBtn.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+          if (!toggleBtn._statsToggleBound) {
+            toggleBtn._statsToggleBound = true;
+            on(toggleBtn, 'click', () => {
+              state.statsTopExpanded = !state.statsTopExpanded;
+              if (!state.statsTopExpanded) state.statsTopVisibleLimit = 120;
+              if (typeof triggerHaptic === 'function') triggerHaptic('light');
+              renderStats({ animate: false });
+            });
+          }
+        }
+        if (toggleLabel) {
+          toggleLabel.textContent = expanded
+            ? '收起至 TOP 20'
+            : `展开曲库听歌次数（共 ${allLibraryEntries.length.toLocaleString('en-US')} 首）`;
+        }
+        if (toggleIcon) {
+          toggleIcon.style.transform = expanded ? 'rotate(180deg)' : '';
+        }
+        if (moreBtn) {
+          const remaining = expanded ? Math.max(0, allLibraryEntries.length - displayEntries.length) : 0;
+          moreBtn.classList.toggle('hidden', remaining <= 0);
+          if (remaining > 0) {
+            moreBtn.textContent = `继续加载更多（剩余 ${remaining.toLocaleString('en-US')} 首）`;
+          }
+          if (!moreBtn._statsMoreBound) {
+            moreBtn._statsMoreBound = true;
+            on(moreBtn, 'click', () => {
+              state.statsTopVisibleLimit = (Number(state.statsTopVisibleLimit) || 120) + 120;
+              if (typeof triggerHaptic === 'function') triggerHaptic('light');
+              renderStats({ animate: false });
+            });
+          }
         }
       }
 

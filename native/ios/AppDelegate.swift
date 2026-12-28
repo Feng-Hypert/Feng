@@ -1262,6 +1262,11 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
     private var widgetDarwinRegistered = false
     private var widgetReloadWorkItem: DispatchWorkItem?
     private let widgetCoverQueue = DispatchQueue(label: "com.feng.widget.cover", qos: .utility)
+    private lazy var selectionHapticGenerator = UISelectionFeedbackGenerator()
+    private lazy var lightHapticGenerator = UIImpactFeedbackGenerator(style: .light)
+    private lazy var mediumHapticGenerator = UIImpactFeedbackGenerator(style: .medium)
+    private lazy var heavyHapticGenerator = UIImpactFeedbackGenerator(style: .heavy)
+    private lazy var notificationHapticGenerator = UINotificationFeedbackGenerator()
     private var pendingExportTempDir: URL?
     private var pendingOpenNowPlaying = false
 
@@ -3720,12 +3725,27 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
         guard isTrustedScriptMessage(message) else { return }
         if message.name == "fengHaptic" {
             guard message.frameInfo.isMainFrame, let kind = message.body as? String else { return }
-            DispatchQueue.main.async {
-                guard UIApplication.shared.applicationState == .active else { return }
-                if kind == "selection" {
-                    UISelectionFeedbackGenerator().selectionChanged()
-                } else {
-                    UIImpactFeedbackGenerator(style: kind == "impact" ? .medium : .light).impactOccurred()
+            DispatchQueue.main.async { [weak self] in
+                guard let self = self, UIApplication.shared.applicationState == .active else { return }
+                switch kind {
+                case "selection":
+                    self.selectionHapticGenerator.selectionChanged()
+                    self.selectionHapticGenerator.prepare()
+                case "impact", "medium":
+                    self.mediumHapticGenerator.impactOccurred()
+                    self.mediumHapticGenerator.prepare()
+                case "heavy":
+                    self.heavyHapticGenerator.impactOccurred()
+                    self.heavyHapticGenerator.prepare()
+                case "success":
+                    self.notificationHapticGenerator.notificationOccurred(.success)
+                    self.notificationHapticGenerator.prepare()
+                case "warning":
+                    self.notificationHapticGenerator.notificationOccurred(.warning)
+                    self.notificationHapticGenerator.prepare()
+                default:
+                    self.lightHapticGenerator.impactOccurred()
+                    self.lightHapticGenerator.prepare()
                 }
             }
             return

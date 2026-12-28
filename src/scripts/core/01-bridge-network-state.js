@@ -16,11 +16,27 @@
       function suppressNextClickHaptic(ms = 420) {
         suppressClickHapticUntil = Math.max(suppressClickHapticUntil, performance.now() + ms);
       }
-      function triggerHaptic(ms = 8) {
+      function triggerHaptic(kindOrMs = 8) {
         const now = performance.now();
-        if (document.hidden || state.diy.buttonHaptics === false || now - lastHapticAt < 40) return;
+        if (document.hidden || state.diy.buttonHaptics === false) return;
+        let kind = 'tap';
+        let vibrateMs = 8;
+        if (typeof kindOrMs === 'string') {
+          const k = kindOrMs.trim().toLowerCase();
+          if (k === 'selection' || k === 'tick') { kind = 'selection'; vibrateMs = 4; }
+          else if (k === 'light' || k === 'tap') { kind = 'light'; vibrateMs = 8; }
+          else if (k === 'medium' || k === 'impact') { kind = 'impact'; vibrateMs = 12; }
+          else if (k === 'heavy') { kind = 'heavy'; vibrateMs = 18; }
+          else if (k === 'success') { kind = 'success'; vibrateMs = 14; }
+          else if (k === 'warning') { kind = 'warning'; vibrateMs = 16; }
+        } else {
+          const ms = Math.max(1, Number(kindOrMs) || 8);
+          vibrateMs = ms;
+          kind = ms <= 6 ? 'selection' : ms >= 16 ? 'heavy' : ms >= 12 ? 'impact' : 'tap';
+        }
+        const minGap = kind === 'selection' ? 28 : 40;
+        if (now - lastHapticAt < minGap) return;
         lastHapticAt = now;
-        const kind = ms <= 6 ? 'selection' : ms >= 12 ? 'impact' : 'tap';
         try {
           if (typeof window.FengAndroidBridge?.performHaptic === 'function') {
             window.FengAndroidBridge.performHaptic(kind);
@@ -32,7 +48,7 @@
             return;
           }
         } catch {}
-        try { navigator.vibrate?.(ms); } catch {}
+        try { navigator.vibrate?.(vibrateMs); } catch {}
       }
 
       // Optional capability bridge — disabled in local-only builds.
@@ -956,7 +972,9 @@
         fortuneTrackId: null,
         fortuneWnId: 'rain',
         pendingRelinkTrackId: null,
-        relinkIntent: null
+        relinkIntent: null,
+        statsTopExpanded: false,
+        statsTopVisibleLimit: 120
       };
       const sessionFileMap = new Map();
 

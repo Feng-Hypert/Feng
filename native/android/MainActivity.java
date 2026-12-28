@@ -522,9 +522,22 @@ public class MainActivity extends BridgeActivity {
                 if (isFinishing() || isDestroyed() || getBridge() == null) return;
                 WebView view = getBridge().getWebView();
                 if (view == null || !view.isShown() || !view.hasWindowFocus()) return;
-                int effect = "selection".equals(kind) ? android.view.HapticFeedbackConstants.CLOCK_TICK
-                        : "impact".equals(kind) ? android.view.HapticFeedbackConstants.LONG_PRESS
-                        : android.view.HapticFeedbackConstants.KEYBOARD_TAP;
+                int effect;
+                if ("selection".equals(kind)) {
+                    effect = android.view.HapticFeedbackConstants.CLOCK_TICK;
+                } else if ("heavy".equals(kind)) {
+                    effect = android.view.HapticFeedbackConstants.LONG_PRESS;
+                } else if ("impact".equals(kind) || "medium".equals(kind)) {
+                    effect = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M
+                            ? android.view.HapticFeedbackConstants.CONTEXT_CLICK
+                            : android.view.HapticFeedbackConstants.LONG_PRESS;
+                } else if ("success".equals(kind) && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+                    effect = android.view.HapticFeedbackConstants.CONFIRM;
+                } else if ("warning".equals(kind) && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+                    effect = android.view.HapticFeedbackConstants.REJECT;
+                } else {
+                    effect = android.view.HapticFeedbackConstants.KEYBOARD_TAP;
+                }
                 view.performHapticFeedback(effect);
             });
         }

@@ -2256,15 +2256,20 @@
             if (deg > 90) deg -= 360;
             return Math.max(0, Math.min(1, (-98 - deg) / 74));
           };
+          let lastArcIdx = -1;
           const applyLibArc = (clientX, clientY) => {
             const total = cfState.items.length;
-            if (total <= 1) return;
+            if (total <= 1 || !Number.isFinite(clientX) || !Number.isFinite(clientY)) return;
             const t = getRightArcT(clientX, clientY);
             // Immediate 0ms visual lock of the star thumb & arc fill to the finger
             updateCoverFlowLibArcUI(t * 100);
             const deltaSongs = (t - dragStartT) * dragWindowSpan;
             cfState.pos = cfClampPos(dragAnchorPos + deltaSongs);
             const idx = Math.max(0, Math.min(total - 1, Math.round(cfState.pos)));
+            if (idx !== lastArcIdx) {
+              if (lastArcIdx >= 0) cfHaptic(4);
+              lastArcIdx = idx;
+            }
             const it = cfState.items[idx];
             const signedDelta = Math.round(cfState.pos - dragAnchorPos);
             const deltaTag = signedDelta > 0 ? `+${signedDelta}` : `${signedDelta}`;
@@ -2516,9 +2521,12 @@
         const starHandle = $('cf-wheel-star-handle');
         if (ringShell && starHandle) {
           let lastStarRatio = 0;
+          let lastStarCardIdx = -1;
+          let starPaintRaf = 0;
           const applyStarDrag = (clientX, clientY, isStart = false) => {
-            if (!cfState.items.length) return;
+            if (!cfState.items.length || !Number.isFinite(clientX) || !Number.isFinite(clientY)) return;
             const r = ringShell.getBoundingClientRect();
+            if (!r.width || !r.height) return;
             const cx = r.left + r.width / 2;
             const cy = r.top + r.height / 2;
             // 0 deg at 12 o'clock, sweeping clockwise 0..360
@@ -2533,12 +2541,23 @@
             lastStarRatio = ratio;
             stopCoverFlowAnim();
             cfState.pos = ratio * Math.max(0, cfState.items.length - 1);
-            paintCoverFlow();
+            const cardIdx = Math.round(cfState.pos);
+            if (cardIdx !== lastStarCardIdx) {
+              if (!isStart && lastStarCardIdx >= 0) cfHaptic(4);
+              lastStarCardIdx = cardIdx;
+            }
+            if (!starPaintRaf) {
+              starPaintRaf = requestAnimationFrame(() => {
+                starPaintRaf = 0;
+                paintCoverFlow();
+              });
+            }
           };
           const startStarDrag = (clientX, clientY) => {
             if (!cfState.items.length) return;
             cfState.starDragging = true;
             lastStarRatio = cfState.items.length > 1 ? cfClampPos(cfState.pos) / (cfState.items.length - 1) : 0;
+            lastStarCardIdx = Math.round(cfState.pos);
             starHandle.classList.add('is-dragging');
             cfHaptic(8);
             applyStarDrag(clientX, clientY, true);
@@ -2546,7 +2565,14 @@
           const endStarDrag = () => {
             if (!cfState.starDragging) return;
             cfState.starDragging = false;
+            lastStarCardIdx = -1;
             starHandle.classList.remove('is-dragging');
+            if (starPaintRaf) {
+              cancelAnimationFrame(starPaintRaf);
+              starPaintRaf = 0;
+            }
+            paintCoverFlow();
+            cfHaptic(4);
             animateCoverFlowTo(Math.round(cfState.pos));
           };
           starHandle.addEventListener('touchstart', (e) => {
@@ -2601,8 +2627,9 @@
             cfState.wheelAccumDeg = 0;
             wheel.classList.add('is-scrubbing');
           };
+          let lastWheelCardIdx = -1;
           const onWheelMove = (clientX, clientY) => {
-            if (!cfState.wheelScrubbing) return;
+            if (!cfState.wheelScrubbing || !Number.isFinite(clientX) || !Number.isFinite(clientY)) return;
             const p = getWheelPolar(clientX, clientY);
             let delta = p.angle - cfState.wheelLastAngle;
             if (delta > 180) delta -= 360;
@@ -2612,12 +2639,18 @@
             if (cfState.wheelAccumDeg > 9) cfState.wheelMoved = true;
             // ~24 degrees clockwise = +1 cover
             cfState.pos = cfClampPos(cfState.pos + delta / 24);
+            const cardIdx = Math.round(cfState.pos);
+            if (cardIdx !== lastWheelCardIdx) {
+              if (lastWheelCardIdx >= 0) cfHaptic(4);
+              lastWheelCardIdx = cardIdx;
+            }
             impulseCoverFlowWheelBoost(delta);
             paintCoverFlow();
           };
           const onWheelUp = () => {
             if (!cfState.wheelScrubbing) return;
             cfState.wheelScrubbing = false;
+            lastWheelCardIdx = -1;
             wheel.classList.remove('is-scrubbing');
             if (cfState.wheelMoved) {
               animateCoverFlowTo(Math.round(cfState.pos));

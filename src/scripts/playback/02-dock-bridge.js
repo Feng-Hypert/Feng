@@ -101,6 +101,18 @@
           const diyScroll = $('diy-scroll-container');
           diyView.classList.toggle('is-scrolled', Boolean(diyScroll && diyScroll.scrollTop > 44));
         }
+        [
+          ['view-settings-appearance', 'settings-appearance-scroll'],
+          ['view-settings-lyrics', 'settings-lyrics-scroll'],
+          ['view-settings-playback', 'settings-playback-scroll'],
+          ['view-settings-library', 'settings-library-scroll']
+        ].forEach(([vid, sid]) => {
+          const v = $(vid);
+          if (v) {
+            const sc = $(sid);
+            v.classList.toggle('is-scrolled', Boolean(sc && sc.scrollTop > 44));
+          }
+        });
         const bkView = $('view-backup');
         if (bkView) {
           const bkScroll = $('backup-scroll-container');
@@ -210,6 +222,16 @@
         });
       }
 
+      const SETTINGS_SUBVIEWS = new Set([
+        'settings-appearance',
+        'settings-lyrics',
+        'settings-playback',
+        'settings-library',
+        'backup',
+        'usb-exclusive',
+        'usb-diagnostics'
+      ]);
+
       let searchOpener = null;
       function switchView(viewName, isBackNav = false) {
         const prevView = state.activeView;
@@ -266,8 +288,24 @@
 
         enforceSingleVisibleView(viewName);
 
+        const targetViewEl = $('view-' + viewName);
+        if (targetViewEl && prevView && prevView !== viewName) {
+          const enteringSettingsSub = SETTINGS_SUBVIEWS.has(viewName) && (prevView === 'diy' || SETTINGS_SUBVIEWS.has(prevView));
+          const returningToSettingsHub = viewName === 'diy' && SETTINGS_SUBVIEWS.has(prevView);
+          const returningBetweenSettingsSubs = isBackNav && SETTINGS_SUBVIEWS.has(viewName) && SETTINGS_SUBVIEWS.has(prevView);
+          targetViewEl.classList.remove('settings-subpage-enter', 'settings-subpage-back');
+          if (returningToSettingsHub || returningBetweenSettingsSubs) {
+            void targetViewEl.offsetWidth;
+            targetViewEl.classList.add('settings-subpage-back');
+          } else if (enteringSettingsSub && !isBackNav) {
+            void targetViewEl.offsetWidth;
+            targetViewEl.classList.add('settings-subpage-enter');
+          }
+        }
+
+        const effectiveDockNav = SETTINGS_SUBVIEWS.has(viewName) ? 'diy' : viewName;
         document.querySelectorAll('.dock-nav-btn').forEach((btn) => {
-          const active = btn.dataset.nav === viewName;
+          const active = btn.dataset.nav === effectiveDockNav;
           btn.classList.toggle('is-active-tab', active);
           btn.classList.toggle('bg-white/15', active);
           btn.classList.toggle('text-white', active);
@@ -280,8 +318,9 @@
           if (state.plMultiSelectMode) exitPlaylistMultiSelectMode(false);
           renderPlaylists();
         } else if (viewName === 'stats') {
-          renderStats();
-        } else if (viewName === 'diy') {
+          renderStats({ animate: true });
+        } else if (viewName === 'diy' || viewName === 'settings-appearance' || viewName === 'settings-lyrics' || viewName === 'settings-playback' || viewName === 'settings-library') {
+          if (typeof applyDiySettings === 'function') applyDiySettings();
           if (typeof applyAudioFxUI === 'function') applyAudioFxUI();
         } else if (viewName === 'usb-exclusive') {
           if (typeof UsbExclusiveUI !== 'undefined' && typeof UsbExclusiveUI.onViewOpened === 'function') UsbExclusiveUI.onViewOpened();
@@ -420,6 +459,10 @@
           return true;
         }
         if (cur === 'usb-exclusive') {
+          switchView('settings-playback', true);
+          return true;
+        }
+        if (cur === 'settings-appearance' || cur === 'settings-lyrics' || cur === 'settings-playback' || cur === 'settings-library') {
           switchView('diy', true);
           return true;
         }

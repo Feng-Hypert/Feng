@@ -30,7 +30,11 @@
       #view-group-detail > div:not(.collapsible-expanded-area):not(.collapsible-compact-bar),
       #view-search > div:not(.collapsible-expanded-area):not(.collapsible-compact-bar),
       #view-stats > div:not(.collapsible-expanded-area):not(.collapsible-compact-bar),
-      #view-diy > div:not(.collapsible-expanded-area):not(.collapsible-compact-bar) {
+      #view-diy > div:not(.collapsible-expanded-area):not(.collapsible-compact-bar),
+      #view-settings-appearance > div:not(.collapsible-expanded-area):not(.collapsible-compact-bar),
+      #view-settings-lyrics > div:not(.collapsible-expanded-area):not(.collapsible-compact-bar),
+      #view-settings-playback > div:not(.collapsible-expanded-area):not(.collapsible-compact-bar),
+      #view-settings-library > div:not(.collapsible-expanded-area):not(.collapsible-compact-bar) {
         padding-left: max(16px, var(--safe-left)) !important;
         padding-right: max(16px, var(--safe-right)) !important;
       }
@@ -47,7 +51,11 @@
       html.notch-right #view-group-detail > div:not(.collapsible-expanded-area):not(.collapsible-compact-bar),
       html.notch-right #view-search > div:not(.collapsible-expanded-area):not(.collapsible-compact-bar),
       html.notch-right #view-stats > div:not(.collapsible-expanded-area):not(.collapsible-compact-bar),
-      html.notch-right #view-diy > div:not(.collapsible-expanded-area):not(.collapsible-compact-bar) {
+      html.notch-right #view-diy > div:not(.collapsible-expanded-area):not(.collapsible-compact-bar),
+      html.notch-right #view-settings-appearance > div:not(.collapsible-expanded-area):not(.collapsible-compact-bar),
+      html.notch-right #view-settings-lyrics > div:not(.collapsible-expanded-area):not(.collapsible-compact-bar),
+      html.notch-right #view-settings-playback > div:not(.collapsible-expanded-area):not(.collapsible-compact-bar),
+      html.notch-right #view-settings-library > div:not(.collapsible-expanded-area):not(.collapsible-compact-bar) {
         padding-left: 18px !important;
       }
       html.notch-left #view-playlist-detail > div:not(.collapsible-expanded-area):not(.collapsible-compact-bar):not(.editing-floating-bar),
@@ -156,6 +164,10 @@
       #view-playlists > div:not(.collapsible-expanded-area):not(.collapsible-compact-bar),
       #view-stats > div:not(.collapsible-expanded-area):not(.collapsible-compact-bar),
       #view-diy > div:not(.collapsible-expanded-area):not(.collapsible-compact-bar),
+      #view-settings-appearance > div:not(.collapsible-expanded-area):not(.collapsible-compact-bar),
+      #view-settings-lyrics > div:not(.collapsible-expanded-area):not(.collapsible-compact-bar),
+      #view-settings-playback > div:not(.collapsible-expanded-area):not(.collapsible-compact-bar),
+      #view-settings-library > div:not(.collapsible-expanded-area):not(.collapsible-compact-bar),
       #view-library .collapsible-expanded-area,
       #view-library .collapsible-compact-bar,
       #view-playlists .collapsible-expanded-area,
@@ -163,13 +175,25 @@
       #view-stats .collapsible-expanded-area,
       #view-stats .collapsible-compact-bar,
       #view-diy .collapsible-expanded-area,
-      #view-diy .collapsible-compact-bar {
+      #view-diy .collapsible-compact-bar,
+      #view-settings-appearance .collapsible-expanded-area,
+      #view-settings-appearance .collapsible-compact-bar,
+      #view-settings-lyrics .collapsible-expanded-area,
+      #view-settings-lyrics .collapsible-compact-bar,
+      #view-settings-playback .collapsible-expanded-area,
+      #view-settings-playback .collapsible-compact-bar,
+      #view-settings-library .collapsible-expanded-area,
+      #view-settings-library .collapsible-compact-bar {
         padding-right: calc(max(12px, var(--safe-right)) + 64px) !important;
       }
       html.notch-left #view-library > div:not(.collapsible-expanded-area):not(.collapsible-compact-bar):not(.editing-floating-bar):not(#library-canvas-stage):not(#lib-canvas):not(#lib-coverflow),
       html.notch-left #view-playlists > div:not(.collapsible-expanded-area):not(.collapsible-compact-bar),
       html.notch-left #view-stats > div:not(.collapsible-expanded-area):not(.collapsible-compact-bar),
       html.notch-left #view-diy > div:not(.collapsible-expanded-area):not(.collapsible-compact-bar),
+      html.notch-left #view-settings-appearance > div:not(.collapsible-expanded-area):not(.collapsible-compact-bar),
+      html.notch-left #view-settings-lyrics > div:not(.collapsible-expanded-area):not(.collapsible-compact-bar),
+      html.notch-left #view-settings-playback > div:not(.collapsible-expanded-area):not(.collapsible-compact-bar),
+      html.notch-left #view-settings-library > div:not(.collapsible-expanded-area):not(.collapsible-compact-bar),
       html.notch-left #view-library .collapsible-expanded-area,
       html.notch-left #view-library .collapsible-compact-bar,
       html.notch-left #view-playlists .collapsible-expanded-area,
@@ -177,7 +201,15 @@
       html.notch-left #view-stats .collapsible-expanded-area,
       html.notch-left #view-stats .collapsible-compact-bar,
       html.notch-left #view-diy .collapsible-expanded-area,
-      html.notch-left #view-diy .collapsible-compact-bar {
+      html.notch-left #view-diy .collapsible-compact-bar,
+      html.notch-left #view-settings-appearance .collapsible-expanded-area,
+      html.notch-left #view-settings-appearance .collapsible-compact-bar,
+      html.notch-left #view-settings-lyrics .collapsible-expanded-area,
+      html.notch-left #view-settings-lyrics .collapsible-compact-bar,
+      html.notch-left #view-settings-playback .collapsible-expanded-area,
+      html.notch-left #view-settings-playback .collapsible-compact-bar,
+      html.notch-left #view-settings-library .collapsible-expanded-area,
+      html.notch-left #view-settings-library .collapsible-compact-bar {
         padding-right: calc(max(14px, var(--safe-right) * 0.28) + 64px) !important;
       }
       html.multiselect-active #view-library > div:not(.collapsible-expanded-area):not(.collapsible-compact-bar):not(.editing-floating-bar):not(#library-canvas-stage):not(#lib-canvas):not(#lib-coverflow) {

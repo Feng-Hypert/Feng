@@ -2413,6 +2413,20 @@
           if ((hasIosAudioBridge() && d.pipLyrics) || (hasAndroidAudioBridge() && d.androidOverlayLyrics)) parts.push('悬浮');
           lyricsSummaryEl.textContent = parts.join(' · ');
         }
+        const appearanceSummaryEl = $('diy-appearance-summary');
+        if (appearanceSummaryEl) {
+          const accentModeNow = typeof getGlobalAccentMode === 'function' ? getGlobalAccentMode(d) : 'glass';
+          const accentLbl = accentModeNow === 'cover' ? '跟随封面' : accentModeNow === 'ice' ? '经典冰蓝' : '液态玻璃';
+          const orientLbl = d.orientationMode === 'portrait' ? '竖屏' : d.orientationMode === 'landscape' ? '横屏' : '';
+          appearanceSummaryEl.textContent = orientLbl ? `${orientLbl} · ${accentLbl}` : accentLbl;
+        }
+        const libSummaryEl = $('diy-library-summary');
+        if (libSummaryEl) {
+          const srcLbl = hasOnlineSources() && typeof OnlineBridge.getLibrarySourceLabel === 'function'
+            ? OnlineBridge.getLibrarySourceLabel()
+            : '本地';
+          libSummaryEl.textContent = srcLbl.endsWith('曲库') ? srcLbl : `${srcLbl}曲库`;
+        }
 
         const alpha = (d.glassAlpha / 100).toFixed(2);
         const borderAlpha = Math.min(0.38, d.glassAlpha / 100 + 0.08).toFixed(2);

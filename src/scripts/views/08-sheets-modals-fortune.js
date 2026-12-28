@@ -34,13 +34,16 @@
             try { if (grip.hasPointerCapture(id)) grip.releasePointerCapture(id); } catch {}
           };
           const reset = () => {
+            const wasMoved = sheet.classList.contains('sheet-moving');
             end();
             sheet.classList.remove('sheet-moving');
             sheet.style.removeProperty('transform');
+            if (wasMoved && typeof triggerHaptic === 'function') triggerHaptic('selection');
           };
           grip.addEventListener('pointerdown', e => {
             if (!e.isPrimary || (e.button != null && e.button !== 0)) return;
             if (drag) end();
+            if (typeof triggerHaptic === 'function') triggerHaptic('light');
             const rect = grip.getBoundingClientRect();
             drag = { id: e.pointerId, dx: rect.left + rect.width / 2 - e.clientX, dy: rect.top + rect.height / 2 - e.clientY };
             try { grip.setPointerCapture(e.pointerId); } catch {}
@@ -78,7 +81,7 @@
 
       function closeAllBottomSheets(skipDockSync = false) {
         modalBackdrop.classList.add('opacity-0', 'pointer-events-none');
-        ['sheet-np-settings', 'sheet-track-actions', 'sheet-queue', 'sheet-pick-playlist', 'sheet-playlist-layout', 'sheet-add-music-ios', 'sheet-add-music-android', 'sheet-sort-menu', 'sheet-canvas-subview', 'sheet-cf-diy', 'sheet-cf-index', 'sheet-library-health', 'sheet-lyric-note', 'sheet-home-bg-settings', 'sheet-player-bg-settings', 'sheet-lyrics-settings'].forEach((id) => {
+        ['sheet-np-settings', 'sheet-track-actions', 'sheet-queue', 'sheet-pick-playlist', 'sheet-playlist-layout', 'sheet-add-music-ios', 'sheet-add-music-android', 'sheet-sort-menu', 'sheet-canvas-subview', 'sheet-cf-diy', 'sheet-cf-index', 'sheet-library-health', 'sheet-lyric-note'].forEach((id) => {
           const el = $(id);
           if (el) {
             if (el.classList.contains('sheet-moving')) el.dispatchEvent(new Event('sheet-reset'));
@@ -681,9 +684,9 @@
         }
       }
 
-      // Shared 1:1 DPR Canvas Elastic Zipper Rail (eliminates WebKit SVG tile tearing + adds physical spring rebound)
+      // Shared 1:1 DPR Canvas Elastic Zipper Rail (rAF-coalesced, WebKit GPU-safe, haptic detent feedback)
       function attachElasticZipperRail(opts) {
-        const { rail, canvas, knob, list, rowSelector, getScrollFrac, scrubToFrac } = opts || {};
+        const { rail, canvas, knob, list, rowSelector, getScrollFrac, scrubToFrac, onScrubEnd } = opts || {};
         if (!rail || !canvas || !knob || !list) return null;
 
         const padY = 12;
@@ -694,10 +697,18 @@
         let zipperActive = false;
         let activePointerId = null;
         let springRaf = 0;
+        let moveRaf = 0;
+        let pendingClientY = null;
+        let resizeRaf = 0;
         let lastSpringTs = 0;
         let lastClientY = 0;
         let lastMoveTs = 0;
         let lastFocusedRow = null;
+        let lastHapticBucket = -1;
+        let lastEdgeHit = 0;
+        let cachedW = 0;
+        let cachedH = 0;
+        let cachedCtx = null;
 
         const readScrollFrac = () => {
           if (typeof getScrollFrac === 'function') {
@@ -705,33 +716,44 @@
             if (Number.isFinite(custom)) return Math.max(0, Math.min(1, custom));
           }
           const maxScroll = Math.max(1, list.scrollHeight - list.clientHeight);
-          return Math.max(0, Math.min(1, list.scrollTop / maxScroll));
+          const raw = list.scrollTop / maxScroll;
+          return Number.isFinite(raw) ? Math.max(0, Math.min(1, raw)) : 0;
         };
 
         const paintZipper = (frac, bulgePx) => {
-          const W = Math.max(32, Math.round(rail.clientWidth || 36));
-          const H = rail.clientHeight;
-          if (!H) return;
-          const dpr = Math.min(window.devicePixelRatio || 1, 3);
+          if (!rail.isConnected) return;
+          const liveW = Math.max(32, Math.round(rail.clientWidth || 36));
+          const liveH = Math.round(rail.clientHeight || 0);
+          if (liveH < 24) return;
+          // Avoid reallocating the GPU canvas backing store mid-drag while header height animates (prevents iOS WKWebView Jetsam).
+          const W = zipperActive && cachedW >= 32 ? cachedW : liveW;
+          const H = zipperActive && cachedH >= 24 ? cachedH : liveH;
+          if (!zipperActive || cachedW < 32 || cachedH < 24) {
+            cachedW = W;
+            cachedH = H;
+          }
+          const dpr = Math.min(window.devicePixelRatio || 1, 2);
           const cw = Math.round(W * dpr);
           const ch = Math.round(H * dpr);
           if (canvas.width !== cw || canvas.height !== ch) {
             canvas.width = cw;
             canvas.height = ch;
+            cachedCtx = null;
           }
-          const ctx = canvas.getContext('2d');
+          const ctx = cachedCtx || (cachedCtx = canvas.getContext('2d'));
           if (!ctx) return;
 
           ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
           ctx.clearRect(0, 0, W, H);
 
           const spanH = Math.max(1, H - padY * 2);
-          const safeFrac = Math.max(0, Math.min(1, Number(frac) || 0));
+          const safeFrac = Number.isFinite(frac) ? Math.max(0, Math.min(1, frac)) : 0;
           const activeY = padY + safeFrac * spanH;
           const baseX = W - 8.5;
           const sigma = Math.max(42, Math.min(68, spanH * 0.175));
           const maxPull = Math.max(12, W - 14.5);
-          const clampedBulge = Math.max(-6, Math.min(maxPull + 3, bulgePx));
+          const safeBulge = Number.isFinite(bulgePx) ? bulgePx : 0;
+          const clampedBulge = Math.max(-6, Math.min(maxPull + 3, safeBulge));
 
           const xAt = (y) => {
             const dy = (y - activeY) / sigma;
@@ -760,7 +782,7 @@
           }
 
           // 2. Soft luminous aura halo under the active elastic curve
-          const steps = Math.max(48, Math.min(120, Math.round(spanH / 3)));
+          const steps = Math.max(48, Math.min(96, Math.round(spanH / 4)));
           if (Math.abs(clampedBulge) > 0.35) {
             const glowAlpha = Math.min(0.32, (Math.abs(clampedBulge) / maxPull) * 0.30);
             ctx.save();
@@ -813,7 +835,7 @@
           if (springRaf) return;
           lastSpringTs = performance.now();
           const tick = (ts) => {
-            if (!rail.isConnected) {
+            if (!rail.isConnected || document.hidden) {
               springRaf = 0;
               return;
             }
@@ -822,6 +844,8 @@
             if (!zipperActive) {
               curFrac = readScrollFrac();
             }
+            if (!Number.isFinite(curBulge)) curBulge = 0;
+            if (!Number.isFinite(bulgeVel)) bulgeVel = 0;
             const k = zipperActive ? 340 : 240;
             const c = zipperActive ? 25.5 : 13.8;
             const subDt = rawDt * 0.5;
@@ -830,6 +854,8 @@
               bulgeVel += force * subDt;
               curBulge += bulgeVel * subDt;
             }
+            curBulge = Math.max(-24, Math.min(48, curBulge));
+            bulgeVel = Math.max(-420, Math.min(420, bulgeVel));
             const settled = Math.abs(curBulge - targetBulge) < 0.08 && Math.abs(bulgeVel) < 0.45;
             if (settled) {
               curBulge = targetBulge;
@@ -858,8 +884,10 @@
         };
 
         const scrubAtClientY = (clientY) => {
+          if (!Number.isFinite(clientY) || !rail.isConnected) return;
           const rect = rail.getBoundingClientRect();
-          if (!rect.height) return;
+          if (!rect.height || rect.height < 20) return;
+          const railH = Math.max(24, rail.clientHeight || rect.height);
           const W = Math.max(32, Math.round(rect.width || 36));
           const basePull = Math.max(14, Math.min(22, W - 14.5));
           const now = performance.now();
@@ -869,23 +897,46 @@
           lastMoveTs = now;
 
           // Invert the same padded track used by paintZipper, including sheet scaling.
-          const y = (clientY - rect.top) * rail.clientHeight / rect.height;
-          const frac = Math.max(0, Math.min(1, (y - padY) / Math.max(1, rail.clientHeight - padY * 2)));
+          const y = (clientY - rect.top) * railH / rect.height;
+          const frac = Math.max(0, Math.min(1, (y - padY) / Math.max(1, railH - padY * 2)));
           curFrac = frac;
           targetBulge = Math.min(basePull + 2.5, basePull + Math.min(2.5, speedPx * 1.4));
           runSpringLoop();
 
+          // Tactile haptic feedback on boundary hits and discrete row/notch steps
+          const edgeNow = frac <= 0.002 ? -1 : frac >= 0.998 ? 1 : 0;
+          if (edgeNow !== 0 && edgeNow !== lastEdgeHit) {
+            lastEdgeHit = edgeNow;
+            if (typeof triggerHaptic === 'function') triggerHaptic('light');
+          } else if (edgeNow === 0) {
+            lastEdgeHit = 0;
+          }
+
           let targetRow = null;
+          let stepBucket = Math.round(frac * 28);
           if (typeof scrubToFrac === 'function') {
-            targetRow = scrubToFrac(frac) || null;
+            const res = scrubToFrac(frac);
+            if (res && typeof res === 'object' && 'row' in res) {
+              targetRow = res.row || null;
+              if (Number.isFinite(res.stepIndex)) stepBucket = res.stepIndex;
+            } else {
+              targetRow = res || null;
+            }
           } else {
             const maxScroll = Math.max(0, list.scrollHeight - list.clientHeight);
             list.scrollTop = frac * maxScroll;
             const rows = list.querySelectorAll(rowSelector);
             if (rows.length) {
               const targetIdx = Math.min(rows.length - 1, Math.max(0, Math.round(frac * (rows.length - 1))));
+              stepBucket = targetIdx;
               targetRow = rows[targetIdx] || null;
             }
+          }
+          if (stepBucket !== lastHapticBucket) {
+            if (lastHapticBucket >= 0 && typeof triggerHaptic === 'function') {
+              triggerHaptic('selection');
+            }
+            lastHapticBucket = stepBucket;
           }
           if (targetRow !== lastFocusedRow) {
             clearFocusedRow();
@@ -896,17 +947,37 @@
           }
         };
 
+        const flushMove = () => {
+          moveRaf = 0;
+          if (!zipperActive || pendingClientY === null) return;
+          const y = pendingClientY;
+          pendingClientY = null;
+          scrubAtClientY(y);
+        };
+
         const onWindowMove = (e) => {
           if (!zipperActive) return;
           if (activePointerId !== null && e.pointerId != null && e.pointerId !== activePointerId) return;
-          scrubAtClientY(e.clientY);
+          pendingClientY = e.clientY;
+          if (!moveRaf) moveRaf = requestAnimationFrame(flushMove);
         };
+
         const endZipper = (e) => {
           if (!zipperActive) return;
           if (e && e.pointerId != null && activePointerId !== null && e.pointerId !== activePointerId) return;
           const pid = activePointerId;
+          if (moveRaf) {
+            cancelAnimationFrame(moveRaf);
+            moveRaf = 0;
+          }
+          const finalY = pendingClientY;
+          pendingClientY = null;
+          if (finalY !== null) scrubAtClientY(finalY);
           zipperActive = false;
+          list._zipperScrubbing = false;
           activePointerId = null;
+          lastHapticBucket = -1;
+          lastEdgeHit = 0;
           window.removeEventListener('pointermove', onWindowMove, true);
           window.removeEventListener('blur', endZipper);
           window.removeEventListener('pointerup', endZipper);
@@ -916,10 +987,18 @@
               rail.releasePointerCapture(pid);
             }
           } catch {}
+          if (typeof onScrubEnd === 'function') {
+            try { onScrubEnd(curFrac); } catch {}
+          }
           clearFocusedRow();
+          cachedW = 0;
+          cachedH = 0;
           curFrac = readScrollFrac();
           targetBulge = 0;
           bulgeVel = Math.min(bulgeVel, -32);
+          if (e && e.type === 'pointerup' && typeof triggerHaptic === 'function') {
+            triggerHaptic('selection');
+          }
           runSpringLoop();
         };
 
@@ -927,9 +1006,15 @@
           if (e.isPrimary === false || (e.button != null && e.button !== 0)) return;
           if (zipperActive) endZipper(null);
           zipperActive = true;
+          list._zipperScrubbing = true;
           activePointerId = e.pointerId != null ? e.pointerId : null;
           lastClientY = e.clientY;
           lastMoveTs = performance.now();
+          lastHapticBucket = -1;
+          lastEdgeHit = 0;
+          cachedW = Math.max(32, Math.round(rail.clientWidth || 36));
+          cachedH = Math.round(rail.clientHeight || 0);
+          if (typeof triggerHaptic === 'function') triggerHaptic('light');
           try { if (activePointerId !== null) rail.setPointerCapture(activePointerId); } catch {}
           // One listener handles both captured moves and WebViews without capture.
           window.addEventListener('pointermove', onWindowMove, true);
@@ -952,10 +1037,22 @@
         on(list, 'scroll', () => {
           if (!zipperActive) syncFromScroll();
         }, { passive: true });
+        document.addEventListener('visibilitychange', () => {
+          if (document.hidden && zipperActive) endZipper(null);
+        });
 
         if (typeof ResizeObserver !== 'undefined') {
           const ro = new ResizeObserver(() => {
-            if (rail.isConnected && rail.clientHeight > 0) syncFromScroll();
+            if (!rail.isConnected || zipperActive || rail.clientHeight <= 0) return;
+            if (resizeRaf) return;
+            resizeRaf = requestAnimationFrame(() => {
+              resizeRaf = 0;
+              if (!zipperActive && rail.isConnected && rail.clientHeight > 0) {
+                cachedW = 0;
+                cachedH = 0;
+                syncFromScroll();
+              }
+            });
           });
           ro.observe(rail);
         }
@@ -972,6 +1069,47 @@
         const knob = $('queue-zipper-knob');
         if (!rail || !canvas || !list || !knob) return;
         if (!queueZipperHandle) {
+          let lastRewindowAt = 0;
+          const applyQueueScrubAtFrac = (frac, forceExact = false) => {
+            const total = _queueRenderItems.length;
+            if (!total) return null;
+            const targetIdx = Math.min(total - 1, Math.max(0, Math.round(frac * (total - 1))));
+            const needRewindow =
+              targetIdx < _queueWinStart ||
+              targetIdx >= _queueWinEnd ||
+              (_queueWinStart > 0 && targetIdx < _queueWinStart + 4) ||
+              (_queueWinEnd < total && targetIdx > _queueWinEnd - 5);
+            const now = performance.now();
+            if (needRewindow && (forceExact || now - lastRewindowAt >= 48)) {
+              lastRewindowAt = now;
+              renderQueueWindow(list, targetIdx, 35);
+            }
+            const clampedLocal = Math.max(0, Math.min(Math.max(0, list.children.length - 1), targetIdx - _queueWinStart));
+            const targetWrap = list.children[clampedLocal] || null;
+            const maxScroll = Math.max(0, list.scrollHeight - list.clientHeight);
+            if (frac <= 0.001 || frac >= 0.999) {
+              list.scrollTop = frac <= 0.001 ? 0 : maxScroll;
+            } else if (targetWrap) {
+              const padTop = 6;
+              const usableH = Math.max(1, list.clientHeight - padTop - (targetWrap.offsetHeight || 52));
+              const desired = targetWrap.offsetTop - padTop - frac * usableH;
+              list.scrollTop = Math.max(0, Math.min(maxScroll, desired));
+            } else {
+              list.scrollTop = frac * maxScroll;
+            }
+            const sheetEl = $('sheet-queue');
+            if (sheetEl) {
+              const canCollapse = _queueWinStart > 0 || _queueWinEnd < _queueRenderItems.length || maxScroll > 88;
+              if (canCollapse && frac > 0.02) sheetEl.classList.add('is-queue-scrolled');
+              else if (frac <= 0.005 && _queueWinStart === 0) sheetEl.classList.remove('is-queue-scrolled');
+            }
+            if (typeof list._queueLastScrollTop === 'number') {
+              list._queueLastScrollTop = list.scrollTop;
+              list._queueScrollAccum = 0;
+            }
+            const row = targetWrap ? (targetWrap.querySelector('.queue-row') || targetWrap) : null;
+            return { row, stepIndex: targetIdx };
+          };
           queueZipperHandle = attachElasticZipperRail({
             rail,
             canvas,
@@ -992,41 +1130,8 @@
               const globalPos = _queueWinStart + winFrac * Math.max(0, winCount - visRows);
               return Math.max(0, Math.min(1, globalPos / Math.max(1, total - visRows)));
             },
-            scrubToFrac: (frac) => {
-              const total = _queueRenderItems.length;
-              if (!total) return null;
-              const targetIdx = Math.min(total - 1, Math.max(0, Math.round(frac * (total - 1))));
-              const needRewindow =
-                targetIdx < _queueWinStart ||
-                targetIdx >= _queueWinEnd ||
-                (_queueWinStart > 0 && targetIdx < _queueWinStart + 4) ||
-                (_queueWinEnd < total && targetIdx > _queueWinEnd - 5);
-              if (needRewindow) renderQueueWindow(list, targetIdx, 35);
-              const localIdx = targetIdx - _queueWinStart;
-              const targetWrap = list.children[localIdx] || null;
-              const maxScroll = Math.max(0, list.scrollHeight - list.clientHeight);
-              if (frac === 0 || frac === 1) {
-                list.scrollTop = frac * maxScroll;
-              } else if (targetWrap) {
-                const padTop = 6;
-                const usableH = Math.max(1, list.clientHeight - padTop - (targetWrap.offsetHeight || 52));
-                const desired = targetWrap.offsetTop - padTop - frac * usableH;
-                list.scrollTop = Math.max(0, Math.min(maxScroll, desired));
-              } else {
-                list.scrollTop = frac * maxScroll;
-              }
-              const sheetEl = $('sheet-queue');
-              if (sheetEl) {
-                const canCollapse = _queueWinStart > 0 || _queueWinEnd < _queueRenderItems.length || maxScroll > 88;
-                if (canCollapse && frac > 0.02) sheetEl.classList.add('is-queue-scrolled');
-                else if (frac <= 0.005 && _queueWinStart === 0) sheetEl.classList.remove('is-queue-scrolled');
-              }
-              if (typeof list._queueLastScrollTop === 'number') {
-                list._queueLastScrollTop = list.scrollTop;
-                list._queueScrollAccum = 0;
-              }
-              return targetWrap ? (targetWrap.querySelector('.queue-row') || targetWrap) : null;
-            }
+            scrubToFrac: (frac) => applyQueueScrubAtFrac(frac, false),
+            onScrubEnd: (frac) => applyQueueScrubAtFrac(frac, true)
           });
         } else {
           queueZipperHandle.syncFromScroll();
@@ -1106,10 +1211,12 @@
             if (clientY < midY && (dragWrap.compareDocumentPosition(sib) & Node.DOCUMENT_POSITION_PRECEDING)) {
               container.insertBefore(dragWrap, sib);
               dragMoved = true;
+              if (typeof triggerHaptic === 'function') triggerHaptic('selection');
               break;
             } else if (clientY > midY && (dragWrap.compareDocumentPosition(sib) & Node.DOCUMENT_POSITION_FOLLOWING)) {
               container.insertBefore(dragWrap, sib.nextSibling);
               dragMoved = true;
+              if (typeof triggerHaptic === 'function') triggerHaptic('selection');
               break;
             }
           }
@@ -1185,7 +1292,7 @@
           });
         }
         container.addEventListener('scroll', () => {
-          if (!_queueRenderItems.length) return;
+          if (!_queueRenderItems.length || container._zipperScrubbing) return;
           const EXPAND = 60;
           if (_queueWinEnd < _queueRenderItems.length && container.scrollTop + container.clientHeight >= container.scrollHeight - 280) {
             const nextEnd = Math.min(_queueRenderItems.length, _queueWinEnd + EXPAND);
@@ -1266,11 +1373,14 @@
           if (Math.abs(dx) > 42 && Math.abs(dx) > Math.abs(dy) * 1.4) {
             swipedJustNow = true;
             if (dx < -42) {
+              const wasOpen = activeWrap.classList.contains('is-swiped');
               container.querySelectorAll('.queue-swipe-wrap.is-swiped').forEach((w) => {
                 if (w !== activeWrap) w.classList.remove('is-swiped');
               });
               activeWrap.classList.add('is-swiped');
+              if (!wasOpen && typeof triggerHaptic === 'function') triggerHaptic('light');
             } else if (dx > 36) {
+              if (activeWrap.classList.contains('is-swiped') && typeof triggerHaptic === 'function') triggerHaptic('selection');
               activeWrap.classList.remove('is-swiped');
             }
           }

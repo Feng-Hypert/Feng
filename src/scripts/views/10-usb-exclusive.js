@@ -502,8 +502,8 @@
           if (settingsBox) settingsBox.classList.remove('hidden');
 
           on('btn-usb-exclusive', openPage);
-          on('btn-usb-back', () => switchView('diy', true));
-          on('btn-usb-back-compact', () => switchView('diy', true));
+          on('btn-usb-back', () => switchView('settings-playback', true));
+          on('btn-usb-back-compact', () => switchView('settings-playback', true));
           on('btn-usb-scroll-top', () => {
             const sc = $('usb-exclusive-scroll');
             if (sc) sc.scrollTo({ top: 0, behavior: 'smooth' });

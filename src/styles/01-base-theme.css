@@ -4080,3 +4080,328 @@
       }
     }
 
+    /* =========================================================================
+       SETTINGS SECONDARY FULL-SCREEN SUBPAGES & GROUPED HUB
+       ========================================================================= */
+    @keyframes settingsSubpageEnter {
+      from {
+        opacity: 0;
+        transform: translate3d(20px, 0, 0);
+      }
+      to {
+        opacity: 1;
+        transform: translate3d(0, 0, 0);
+      }
+    }
+    @keyframes settingsSubpageBack {
+      from {
+        opacity: 0;
+        transform: translate3d(-14px, 0, 0);
+      }
+      to {
+        opacity: 1;
+        transform: translate3d(0, 0, 0);
+      }
+    }
+    .settings-subpage-enter {
+      animation: settingsSubpageEnter 240ms cubic-bezier(0.2, 0, 0, 1) both;
+    }
+    .settings-subpage-back {
+      animation: settingsSubpageBack 200ms cubic-bezier(0.2, 0, 0, 1) both;
+    }
+    .settings-hub-row {
+      transition: background-color 150ms ease-out, transform 150ms ease-out;
+    }
+    .settings-hub-row:active {
+      transform: scale(0.98);
+    }
+    .settings-hub-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+
+    /* =========================================================================
+       LISTENING STATS (听歌足迹): MOTION, JELLY CARDS, INTERACTIVE CHART & MIDNIGHT
+       ========================================================================= */
+    @keyframes statCardRise {
+      from {
+        opacity: 0;
+        transform: translate3d(0, 14px, 0) scale(0.985);
+      }
+      to {
+        opacity: 1;
+        transform: translate3d(0, 0, 0) scale(1);
+      }
+    }
+    @keyframes statRowSlide {
+      from {
+        opacity: 0;
+        transform: translate3d(14px, 0, 0);
+      }
+      to {
+        opacity: 1;
+        transform: translate3d(0, 0, 0);
+      }
+    }
+    @keyframes statsSlideInRight {
+      from {
+        opacity: 0;
+        transform: translate3d(24px, 0, 0);
+      }
+      to {
+        opacity: 1;
+        transform: translate3d(0, 0, 0);
+      }
+    }
+    @keyframes statsSlideInLeft {
+      from {
+        opacity: 0;
+        transform: translate3d(-24px, 0, 0);
+      }
+      to {
+        opacity: 1;
+        transform: translate3d(0, 0, 0);
+      }
+    }
+    @keyframes statJellyPop {
+      0% { transform: scale3d(1.032, 0.942, 1); }
+      32% { transform: scale3d(0.962, 1.044, 1); }
+      60% { transform: scale3d(1.022, 0.984, 1); }
+      82% { transform: scale3d(0.994, 1.007, 1); }
+      100% { transform: scale3d(1, 1, 1); }
+    }
+    @keyframes statPersonaFloat {
+      0%, 100% { transform: translate3d(0, -3px, 0) rotate(-3deg); }
+      50% { transform: translate3d(0, 3.5px, 0) rotate(3deg); }
+    }
+    @keyframes midnightStardustBreath {
+      0%, 100% {
+        opacity: 0.62;
+        box-shadow:
+          0 0 0 1px rgba(147, 197, 253, 0.16),
+          0 0 16px rgba(129, 140, 248, 0.08),
+          inset 0 1px 0 rgba(224, 242, 254, 0.18);
+      }
+      50% {
+        opacity: 1;
+        box-shadow:
+          0 0 0 1px rgba(196, 181, 253, 0.30),
+          0 0 22px rgba(125, 211, 252, 0.16),
+          inset 0 1px 0 rgba(224, 242, 254, 0.32);
+      }
+    }
+
+    .stat-stagger-card {
+      animation-name: statCardRise;
+      animation-duration: 340ms;
+      animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
+      animation-delay: var(--stat-delay, 0ms);
+      animation-fill-mode: both;
+    }
+    .stat-stagger-row {
+      animation-name: statRowSlide;
+      animation-duration: 240ms;
+      animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
+      animation-delay: var(--row-delay, 0ms);
+      animation-fill-mode: both;
+    }
+    .stats-slide-in-right {
+      animation: statsSlideInRight 250ms cubic-bezier(0.2, 0, 0, 1) both;
+    }
+    .stats-slide-in-left {
+      animation: statsSlideInLeft 250ms cubic-bezier(0.2, 0, 0, 1) both;
+    }
+
+    /* Top 3 Bento Jelly Cards */
+    .stat-jelly-card {
+      transform-origin: center center;
+      cursor: pointer;
+      user-select: none;
+      -webkit-user-select: none;
+      transition: transform 140ms cubic-bezier(0.2, 0, 0, 1), border-color 180ms ease-out;
+    }
+    .stat-jelly-card.is-jelly-pressing {
+      transform: translate3d(var(--jx, 0px), var(--jy, 0px), 0) scale3d(1.032, 0.942, 1);
+    }
+    .stat-jelly-card.is-jelly-pop {
+      animation: statJellyPop 460ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* Progress Bar & Chart Bar Growth */
+    #stat-unique-bar {
+      transition: width 760ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .stat-chart-bar {
+      transform-origin: bottom center;
+      transform: scaleY(0);
+      transition:
+        transform 620ms cubic-bezier(0.16, 1, 0.3, 1) var(--bar-delay, 0ms),
+        filter 180ms ease-out,
+        box-shadow 180ms ease-out,
+        opacity 180ms ease-out;
+    }
+    .stat-chart-bar.is-grown {
+      transform: scaleY(1);
+    }
+    .stat-bar-col {
+      cursor: pointer;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      border-radius: 12px;
+      padding: 2px 1px;
+      transition: background-color 150ms ease-out;
+    }
+    .stat-bar-col:active .stat-chart-bar.is-grown {
+      transform: scaleY(0.95) scaleX(1.08);
+    }
+    .stat-bar-col.is-bar-selected {
+      background-color: rgba(255, 255, 255, 0.08);
+    }
+    .stat-bar-col.is-bar-selected .stat-chart-bar {
+      filter: brightness(1.22) saturate(1.18);
+      box-shadow: 0 0 16px rgba(56, 189, 248, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.55);
+    }
+    .stat-bar-col.is-bar-selected .stat-bar-val,
+    .stat-bar-col.is-bar-selected .stat-bar-lbl {
+      color: #e0f2fe;
+      font-weight: 700;
+    }
+    .stat-bar-col.is-bar-dimmed .stat-chart-bar {
+      opacity: 0.46;
+    }
+
+    /* Interactive Daily Detail Drawer */
+    .stat-day-detail-drawer {
+      display: grid;
+      grid-template-rows: 0fr;
+      opacity: 0;
+      transition: grid-template-rows 260ms cubic-bezier(0.2, 0, 0, 1), opacity 200ms ease-out, margin-top 240ms cubic-bezier(0.2, 0, 0, 1);
+      margin-top: 0;
+    }
+    .stat-day-detail-drawer.is-open {
+      grid-template-rows: 1fr;
+      opacity: 1;
+      margin-top: 10px;
+    }
+    .stat-day-detail-inner {
+      overflow: hidden;
+    }
+
+    /* Alive Persona Card (Time-of-Day Dynamic Gradient + Floating Icon) */
+    .stat-persona-card {
+      position: relative;
+      overflow: hidden;
+      transition: border-color 240ms ease-out;
+    }
+    .stat-persona-card[data-slot="morning"] {
+      background:
+        radial-gradient(circle at 12% 18%, rgba(253, 224, 71, 0.22), transparent 56%),
+        radial-gradient(circle at 90% 82%, rgba(56, 189, 248, 0.24), transparent 58%),
+        linear-gradient(135deg, rgba(14, 116, 144, 0.28) 0%, rgba(245, 158, 11, 0.14) 100%);
+      border-color: rgba(186, 230, 253, 0.30);
+    }
+    .stat-persona-card[data-slot="afternoon"] {
+      background:
+        radial-gradient(circle at 14% 20%, rgba(250, 204, 21, 0.24), transparent 56%),
+        radial-gradient(circle at 88% 80%, rgba(45, 212, 191, 0.22), transparent 58%),
+        linear-gradient(135deg, rgba(217, 119, 6, 0.20) 0%, rgba(14, 165, 233, 0.20) 100%);
+      border-color: rgba(253, 230, 138, 0.28);
+    }
+    .stat-persona-card[data-slot="evening"] {
+      background:
+        radial-gradient(circle at 14% 22%, rgba(251, 146, 60, 0.36), transparent 58%),
+        radial-gradient(circle at 86% 84%, rgba(244, 114, 182, 0.24), transparent 60%),
+        linear-gradient(135deg, rgba(234, 88, 12, 0.30) 0%, rgba(190, 24, 93, 0.20) 56%, rgba(67, 56, 202, 0.22) 100%);
+      border-color: rgba(253, 186, 116, 0.34);
+    }
+    .stat-persona-card[data-slot="night"] {
+      background:
+        radial-gradient(circle at 16% 22%, rgba(96, 165, 250, 0.30), transparent 58%),
+        radial-gradient(circle at 86% 82%, rgba(129, 140, 248, 0.28), transparent 60%),
+        linear-gradient(135deg, rgba(30, 58, 138, 0.42) 0%, rgba(49, 46, 129, 0.32) 55%, rgba(15, 23, 42, 0.44) 100%);
+      border-color: rgba(147, 197, 253, 0.32);
+    }
+    .stat-persona-icon-box {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .stat-persona-icon-float {
+      display: inline-block;
+      animation: statPersonaFloat 3.6s ease-in-out infinite;
+    }
+    .stat-persona-card[data-slot="evening"] .stat-persona-icon-box {
+      background: linear-gradient(135deg, rgba(251, 146, 60, 0.36), rgba(244, 114, 182, 0.28));
+      box-shadow: 0 0 18px rgba(251, 146, 60, 0.32);
+    }
+    .stat-persona-card[data-slot="night"] .stat-persona-icon-box {
+      background: linear-gradient(135deg, rgba(59, 130, 246, 0.36), rgba(99, 102, 241, 0.34));
+      box-shadow: 0 0 18px rgba(96, 165, 250, 0.32);
+    }
+    .stat-persona-card[data-slot="morning"] .stat-persona-icon-box {
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.32), rgba(253, 224, 71, 0.26));
+      box-shadow: 0 0 16px rgba(125, 211, 252, 0.28);
+    }
+    .stat-persona-card[data-slot="afternoon"] .stat-persona-icon-box {
+      background: linear-gradient(135deg, rgba(250, 204, 21, 0.30), rgba(45, 212, 191, 0.26));
+      box-shadow: 0 0 16px rgba(250, 204, 21, 0.26);
+    }
+
+    /* Midnight Companion Mode (23:00 - 04:00) */
+    #view-stats.is-midnight-companion #stats-subtitle {
+      color: rgba(196, 221, 255, 0.86);
+      text-shadow: 0 0 10px rgba(125, 211, 252, 0.28);
+    }
+    #view-stats.is-midnight-companion .liquid-panel {
+      position: relative;
+      border-color: rgba(165, 199, 255, 0.24);
+    }
+    #view-stats.is-midnight-companion .liquid-panel::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      pointer-events: none;
+      background-image:
+        radial-gradient(1.5px 1.5px at 14% 18%, rgba(224, 242, 254, 0.55) 0%, transparent 100%),
+        radial-gradient(1.2px 1.2px at 86% 24%, rgba(196, 181, 253, 0.48) 0%, transparent 100%),
+        radial-gradient(1px 1px at 74% 82%, rgba(186, 230, 253, 0.42) 0%, transparent 100%),
+        radial-gradient(1.3px 1.3px at 26% 78%, rgba(224, 231, 255, 0.38) 0%, transparent 100%);
+      animation: midnightStardustBreath 5.2s ease-in-out infinite;
+    }
+
+    body.is-np-open #view-stats.is-midnight-companion .liquid-panel::before,
+    body.is-np-open .stat-persona-icon-float {
+      animation-play-state: paused !important;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .settings-subpage-enter,
+      .settings-subpage-back,
+      .stat-stagger-card,
+      .stat-stagger-row,
+      .stats-slide-in-right,
+      .stats-slide-in-left,
+      .stat-jelly-card.is-jelly-pop,
+      .stat-persona-icon-float,
+      #view-stats.is-midnight-companion .liquid-panel::before {
+        animation: none !important;
+      }
+      .stat-chart-bar,
+      #stat-unique-bar,
+      .stat-day-detail-drawer {
+        transition: opacity 150ms ease-out !important;
+      }
+      .stat-chart-bar {
+        transform: scaleY(1) !important;
+      }
+    }
+

@@ -318,12 +318,26 @@
           const cp = (fx.customPresets || []).find((p) => p.id === cid);
           activeLabel = cp ? cp.name : '自定义';
         }
+        const eqBadgeText = (fx.eqEnabled && revKey !== 'off')
+          ? `${activeLabel} · ${revLabel}`
+          : fx.eqEnabled
+            ? activeLabel
+            : revKey !== 'off'
+              ? revLabel
+              : '已关闭';
         const entryBadge = $('np-eq-entry-badge');
-        if (entryBadge) {
-          if (fx.eqEnabled && revKey !== 'off') entryBadge.textContent = `${activeLabel} · ${revLabel}`;
-          else if (fx.eqEnabled) entryBadge.textContent = activeLabel;
-          else if (revKey !== 'off') entryBadge.textContent = revLabel;
-          else entryBadge.textContent = '已关闭';
+        if (entryBadge) entryBadge.textContent = eqBadgeText;
+        const settingsEqBadge = $('settings-eq-entry-badge');
+        if (settingsEqBadge) settingsEqBadge.textContent = eqBadgeText;
+        const playbackSummary = $('diy-playback-summary');
+        if (playbackSummary) {
+          const tags = [];
+          if (fx.eqEnabled) tags.push('EQ');
+          else if (revKey !== 'off') tags.push(revLabel);
+          if (fx.gaplessEnabled !== false) tags.push('无缝');
+          if (fx.fadeEnabled && Number(fx.fadeSec || 0) > 0) tags.push(`淡入${fx.fadeSec}s`);
+          if (fx.loudnessEnabled !== false) tags.push('响度');
+          playbackSummary.textContent = tags.length ? tags.slice(0, 2).join(' · ') : '默认直出';
         }
         const eqPresetLbl = $('eq-current-preset-label');
         if (eqPresetLbl) eqPresetLbl.textContent = fx.eqEnabled ? activeLabel : `${activeLabel}（未启用）`;

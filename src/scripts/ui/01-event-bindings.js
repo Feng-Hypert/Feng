@@ -390,6 +390,31 @@
           if (ev.detail && button.closest('.glass-selector')) return;
           triggerHaptic();
         }, true);
+        // Delegated tactile tick & center-detent haptics for all range sliders (speed, lyric offset, DIY, USB, EQ)
+        const sliderHapticState = new WeakMap();
+        document.addEventListener('input', ev => {
+          const inp = ev.target;
+          if (!inp || inp.tagName !== 'INPUT' || inp.type !== 'range') return;
+          if (inp.id === 'np-progress-slider' || inp.id === 'stage-progress-slider') return;
+          const val = Number(inp.value);
+          if (!Number.isFinite(val)) return;
+          const min = Number.isFinite(Number(inp.min)) ? Number(inp.min) : 0;
+          const max = Number.isFinite(Number(inp.max)) ? Number(inp.max) : 100;
+          const span = Math.max(1e-6, max - min);
+          const normBucket = Math.round(((val - min) / span) * 24);
+          const prev = sliderHapticState.get(inp);
+          const isDetent =
+            (inp.id === 'playback-rate-slider' && Math.abs(val - 1) < 0.005) ||
+            (inp.id === 'lyric-offset-slider' && Math.abs(val) < 0.05) ||
+            (inp.id === 'rng-usb-balance' && Math.abs(val) < 0.05) ||
+            (min < 0 && max > 0 && Math.abs(val) < 0.05);
+          if (isDetent && prev?.val !== val) {
+            triggerHaptic('medium');
+          } else if (prev && prev.bucket !== normBucket) {
+            triggerHaptic('selection');
+          }
+          sliderHapticState.set(inp, { val, bucket: normBucket });
+        }, true);
         enforceNativeBridgeVisibility();
         document.querySelectorAll('.dock-nav-btn').forEach((btn) => {
           on(btn, 'click', () => {
@@ -461,8 +486,8 @@
               } else if (scrollId === 'stats-scroll-container') {
                 const statsView = $('view-stats');
                 if (statsView) {
-                  if (st > 44) statsView.classList.add('is-scrolled');
-                  else if (st < 18) statsView.classList.remove('is-scrolled');
+                  if (st > 24) statsView.classList.add('is-scrolled');
+                  else if (st < 12) statsView.classList.remove('is-scrolled');
                 }
               } else if (scrollId === 'diy-scroll-container') {
                 const diyView = $('view-diy');
@@ -954,7 +979,7 @@
           });
         });
         document.querySelectorAll('.stats-tab-btn').forEach((btn) => {
-          on(btn, 'click', () => setStatsTab(btn.dataset.statsTab));
+          on(btn, 'click', () => setStatsTab(btn.dataset.statsTab, { fromUser: true }));
         });
 
         // Group Detail (Album / Artist)
@@ -1508,20 +1533,30 @@
         const stageProgressWrap = $('stage-progress-wrap');
         const stageProgressSlider = $('stage-progress-slider');
         const beginSeek = () => {
+          if (!state.isSeeking) triggerHaptic('light');
           state.isSeeking = true;
           if (progressWrap) progressWrap.classList.add('is-seeking');
           if (stageProgressWrap) stageProgressWrap.classList.add('is-seeking');
           if (typeof resetStageIdleTimer === 'function') resetStageIdleTimer();
         };
         const endSeek = () => {
+          if (state.isSeeking) triggerHaptic('selection');
           state.isSeeking = false;
           if (progressWrap) progressWrap.classList.remove('is-seeking');
           if (stageProgressWrap) stageProgressWrap.classList.remove('is-seeking');
           if (typeof resetStageIdleTimer === 'function') resetStageIdleTimer();
         };
+        let lastSeekEdge = 0;
         const handleSeekInput = (e) => {
           if (typeof resetStageIdleTimer === 'function') resetStageIdleTimer();
           const rawVal = Number(e.target.value);
+          const edge = rawVal <= 2 ? -1 : rawVal >= 998 ? 1 : 0;
+          if (edge !== 0 && edge !== lastSeekEdge) {
+            lastSeekEdge = edge;
+            triggerHaptic('selection');
+          } else if (edge === 0) {
+            lastSeekEdge = 0;
+          }
           const pct = rawVal / 1000;
           if (progressSlider && e.target !== progressSlider) progressSlider.value = rawVal;
           if (stageProgressSlider && e.target !== stageProgressSlider) stageProgressSlider.value = rawVal;
@@ -1811,7 +1846,7 @@
           });
           on(sl, 'change', saveAppState);
         });
-        on('btn-open-eq-view', () => {
+        const openEqStudioModal = () => {
           closeAllBottomSheets(true);
           const modal = $('eq-fullscreen-modal');
           if (modal) {
@@ -1819,7 +1854,9 @@
             applyAudioFxUI();
             startEqCurveLoop();
           }
-        });
+        };
+        on('btn-open-eq-view', openEqStudioModal);
+        on('btn-settings-open-eq', openEqStudioModal);
 
         on('btn-eq-ab-compare', () => {
           eqAbBypassActive = !eqAbBypassActive;
@@ -1846,7 +1883,12 @@
             }
             if (eqDragBandIdx < 0) return;
             const db = Math.round(((0.5 - ny) * 24) * 2) / 2;
-            state.audioFx.eqGains[eqDragBandIdx] = Math.max(-12, Math.min(12, db));
+            const clampedDb = Math.max(-12, Math.min(12, db));
+            const prevDb = state.audioFx.eqGains[eqDragBandIdx];
+            if (clampedDb !== prevDb) {
+              triggerHaptic(clampedDb === 0 ? 'medium' : 'selection');
+            }
+            state.audioFx.eqGains[eqDragBandIdx] = clampedDb;
             state.audioFx.eqPreset = 'custom';
             state.audioFx.eqEnabled = true;
             eqAbBypassActive = false;
@@ -1855,6 +1897,7 @@
             applyAudioFxUI();
           };
           on(eqCanvas, 'pointerdown', (e) => {
+            triggerHaptic('light');
             try { eqCanvas.setPointerCapture(e.pointerId); } catch {}
             updateCanvasBand(e.clientX, e.clientY, true);
           });
@@ -2271,10 +2314,39 @@
           });
         });
 
-        // UI DIY Settings Controls (Dedicated Secondary Sub-Sheets for Home, Player Backgrounds & Lyrics)
-        on('btn-open-home-bg-settings', () => openBottomSheet('sheet-home-bg-settings'));
-        on('btn-open-player-bg-settings', () => openBottomSheet('sheet-player-bg-settings'));
-        on('btn-open-lyrics-settings', () => openBottomSheet('sheet-lyrics-settings'));
+        // Settings Hub -> Dedicated Secondary Full-Screen Subpages
+        on('btn-settings-open-appearance', () => switchView('settings-appearance'));
+        on('btn-open-lyrics-settings', () => switchView('settings-lyrics'));
+        on('btn-settings-open-playback', () => switchView('settings-playback'));
+        on('btn-settings-open-library', () => switchView('settings-library'));
+        [
+          ['appearance', 'settings-appearance-scroll', 'view-settings-appearance'],
+          ['lyrics', 'settings-lyrics-scroll', 'view-settings-lyrics'],
+          ['playback', 'settings-playback-scroll', 'view-settings-playback'],
+          ['library', 'settings-library-scroll', 'view-settings-library']
+        ].forEach(([slug, scrollId, viewId]) => {
+          on(`btn-settings-${slug}-back`, () => switchView('diy', true));
+          on(`btn-settings-${slug}-back-compact`, () => switchView('diy', true));
+          on(`btn-settings-${slug}-scroll-top`, () => {
+            const sc = $(scrollId);
+            if (sc) sc.scrollTo({ top: 0, behavior: 'smooth' });
+          });
+          const scEl = $(scrollId);
+          if (scEl) {
+            let rafPending = false;
+            on(scEl, 'scroll', () => {
+              if (rafPending) return;
+              rafPending = true;
+              requestAnimationFrame(() => {
+                rafPending = false;
+                const v = $(viewId);
+                if (!v) return;
+                if (scEl.scrollTop > 44) v.classList.add('is-scrolled');
+                else if (scEl.scrollTop < 18) v.classList.remove('is-scrolled');
+              });
+            }, { passive: true });
+          }
+        });
         const applyGlobalAccentModeChoice = async (nextMode) => {
           const mode = (nextMode === 'cover' || nextMode === 'ice') ? nextMode : 'glass';
           state.diy.accentMode = mode;

@@ -853,12 +853,12 @@
         <span class="w-9 h-9 shrink-0"></span>
       </div>
       <div class="collapsible-expanded-area shrink-0">
-      <header class="px-4 sm:px-6 pb-2.5 flex items-center justify-between gap-3 shrink-0" style="padding-top: calc(var(--safe-top) + 12px);">
-        <div>
-          <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-white">听歌足迹</h1>
-          <p id="stats-subtitle" class="text-xs text-white/55">记录每一次律动</p>
+      <header class="px-4 sm:px-6 pb-2.5 flex items-center justify-between gap-2.5 shrink-0" style="padding-top: calc(var(--safe-top) + 12px);">
+        <div class="min-w-0 flex-1">
+          <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-white truncate">听歌足迹</h1>
+          <p id="stats-subtitle" class="text-xs text-white/55 truncate">记录每一次律动</p>
         </div>
-        <div class="liquid-pill p-1 rounded-full flex items-center gap-1 shrink-0">
+        <div class="stats-filter-tabs liquid-pill p-1 rounded-full flex items-center gap-1 shrink-0">
           <button data-stats-tab="overview" class="stats-tab-btn px-3 py-1 rounded-full text-xs font-semibold bg-white text-zinc-950 transition">总览</button>
           <button data-stats-tab="weekly" class="stats-tab-btn px-3 py-1 rounded-full text-xs font-semibold text-white/75 hover:text-white transition">周报</button>
           <button data-stats-tab="monthly" class="stats-tab-btn px-3 py-1 rounded-full text-xs font-semibold text-white/75 hover:text-white transition">月报</button>
@@ -870,50 +870,56 @@
         <div id="stats-panel-overview" class="space-y-4">
           <div class="grid grid-cols-12 gap-2.5 items-stretch">
             <!-- B2 Hero Left: Cumulative Listening Time -->
-            <div class="col-span-7 liquid-panel rounded-3xl p-4 flex flex-col justify-between min-h-[146px]">
-              <div class="text-[11px] font-medium text-white/55">累计聆听时长</div>
-              <div class="my-1">
-                <div class="flex items-baseline gap-1.5 flex-wrap">
-                  <span id="stat-total-minutes" class="stat-aurora-num font-extrabold tracking-tight tabular-nums leading-none" style="font-size:46px;">0</span>
-                  <span id="stat-total-minutes-unit" class="text-xs font-semibold text-white/65">分钟</span>
+            <div class="col-span-7 stat-card-enter-wrap flex" style="--stat-delay:0ms;">
+              <div data-stat-jelly="minutes" class="stat-jelly-card w-full liquid-panel rounded-3xl p-4 flex flex-col justify-between min-h-[146px]">
+                <div class="text-[11px] font-medium text-white/55">累计聆听时长</div>
+                <div class="my-1">
+                  <div class="flex items-baseline gap-1.5 flex-wrap">
+                    <span id="stat-total-minutes" class="stat-aurora-num font-extrabold tracking-tight tabular-nums leading-none" style="font-size:46px;">0</span>
+                    <span id="stat-total-minutes-unit" class="text-xs font-semibold text-white/65">分钟</span>
+                  </div>
                 </div>
+                <div id="stat-total-minutes-sub" class="text-[11px] text-white/50 tabular-nums truncate">约 0 小时 0 分</div>
               </div>
-              <div id="stat-total-minutes-sub" class="text-[11px] text-white/50 tabular-nums truncate">约 0 小时 0 分</div>
             </div>
             <!-- B2 Right Stacked: Plays + Explored Tracks -->
             <div class="col-span-5 flex flex-col gap-2.5">
-              <div class="liquid-panel rounded-3xl p-3.5 flex-1 flex flex-col justify-between">
-                <div class="text-[11px] text-white/55">累计听歌次数</div>
-                <div class="flex items-baseline gap-1 mt-1">
-                  <span id="stat-total-plays" class="stat-aurora-num font-extrabold tabular-nums leading-tight" style="font-size:22px;">0</span>
-                  <span id="stat-total-plays-unit" class="text-[11px] text-white/55">次</span>
+              <div class="stat-card-enter-wrap flex-1 flex" style="--stat-delay:75ms;">
+                <div data-stat-jelly="plays" class="stat-jelly-card w-full liquid-panel rounded-3xl p-3.5 flex-1 flex flex-col justify-between">
+                  <div class="text-[11px] text-white/55">累计听歌次数</div>
+                  <div class="flex items-baseline gap-1 mt-1">
+                    <span id="stat-total-plays" class="stat-aurora-num font-extrabold tabular-nums leading-tight" style="font-size:22px;">0</span>
+                    <span id="stat-total-plays-unit" class="text-[11px] text-white/55">次</span>
+                  </div>
                 </div>
               </div>
-              <div class="liquid-panel rounded-3xl p-3.5 flex-1 flex flex-col justify-between">
-                <div class="flex items-center justify-between gap-1">
-                  <span class="text-[11px] text-white/55">已听曲目</span>
-                  <span id="stat-unique-pct" class="text-[10px] text-white/45 tabular-nums">0%</span>
-                </div>
-                <div id="stat-unique-tracks" class="stat-aurora-num text-base font-extrabold tabular-nums leading-tight mt-0.5 truncate">0/0</div>
-                <div class="w-full h-1.5 rounded-full bg-white/10 overflow-hidden mt-1.5">
-                  <div id="stat-unique-bar" class="h-full rounded-full bg-gradient-to-r from-sky-300 via-indigo-300 to-pink-300 transition-all duration-500" style="width:0%;"></div>
+              <div class="stat-card-enter-wrap flex-1 flex" style="--stat-delay:150ms;">
+                <div data-stat-jelly="unique" class="stat-jelly-card w-full liquid-panel rounded-3xl p-3.5 flex-1 flex flex-col justify-between">
+                  <div class="flex items-center justify-between gap-1">
+                    <span class="text-[11px] text-white/55">已听曲目</span>
+                    <span id="stat-unique-pct" class="text-[10px] text-white/45 tabular-nums">0%</span>
+                  </div>
+                  <div id="stat-unique-tracks" class="stat-aurora-num text-base font-extrabold tabular-nums leading-tight mt-0.5 truncate">0/0</div>
+                  <div class="w-full h-1.5 rounded-full bg-white/10 overflow-hidden mt-1.5">
+                    <div id="stat-unique-bar" class="h-full rounded-full bg-gradient-to-r from-sky-300 via-indigo-300 to-pink-300" style="width:0%;"></div>
+                  </div>
                 </div>
               </div>
             </div>
           </div>
-          <div class="liquid-panel rounded-3xl p-4">
-            <div class="flex items-center justify-between mb-3">
-              <h2 class="text-sm font-semibold text-white">单曲循环榜 TOP 20</h2>
-              <span class="text-[11px] text-white/45">点击立即播放</span>
+          <div class="stat-card-enter-wrap liquid-panel rounded-3xl p-4" style="--stat-delay:210ms;">
+            <div class="flex items-center justify-between mb-3 gap-2">
+              <h2 id="stat-top-tracks-title" class="text-sm font-semibold text-white truncate">单曲循环榜 TOP 20</h2>
+              <span class="text-[11px] text-white/45 shrink-0">点击立即播放</span>
             </div>
             <div id="stat-top-tracks" class="space-y-2"></div>
-          </div>
-          <div class="liquid-panel rounded-3xl p-4">
-            <div class="flex items-center justify-between mb-3">
-              <h2 class="text-sm font-semibold text-white">最近听歌记录</h2>
-              <span id="stat-recent-count" class="text-[11px] text-white/45">最近 15 条</span>
+            <div id="stat-top-expand-wrap" class="hidden mt-3 pt-2.5 border-t border-white/10 flex flex-col gap-2">
+              <button id="btn-stat-top-more" type="button" class="hidden w-full py-2 rounded-2xl bg-white/[0.06] hover:bg-white/[0.12] text-xs font-medium text-white/80 active:scale-[0.985] transition">加载更多曲目</button>
+              <button id="btn-stat-top-toggle" type="button" class="w-full py-2.5 rounded-2xl bg-white/[0.09] hover:bg-white/[0.15] border border-white/[0.12] text-xs font-semibold text-white/90 flex items-center justify-center gap-1.5 active:scale-[0.985] transition" aria-expanded="false">
+                <span id="stat-top-toggle-label">展开曲库听歌次数</span>
+                <svg id="stat-top-toggle-icon" class="w-3.5 h-3.5 opacity-80 transition-transform duration-200" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6"/></svg>
+              </button>
             </div>
-            <div id="stat-recent-tracks" class="space-y-1.5"></div>
           </div>
         </div>
 
@@ -922,7 +928,7 @@
       </div>
     </section>
 
-    <!-- ==================== VIEW 9: UI DIY SETTINGS (界面 DIY 设置) ==================== -->
+    <!-- ==================== VIEW 9: SETTINGS HUB (设置总览 · 二级全屏入口) ==================== -->
     <section id="view-diy" class="app-view relative hidden flex-1 flex flex-col overflow-hidden">
       <div class="collapsible-compact-bar px-4 sm:px-6 items-center justify-between shrink-0" style="padding-top: calc(var(--safe-top) + 10px);">
         <button id="btn-diy-scroll-top" class="liquid-pill w-9 h-9 rounded-full text-white flex items-center justify-center shrink-0" title="返回顶部" aria-label="返回顶部">
@@ -937,15 +943,153 @@
       <header class="px-4 sm:px-6 pb-3 flex items-center justify-between gap-3 shrink-0" style="padding-top: calc(var(--safe-top) + 12px);">
         <div class="flex items-center gap-3">
           <div>
-            <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-white">界面 DIY 设置</h1>
-            <p id="diy-app-version" class="text-xs text-white/55 select-none">FENG MUSIC v__FENG_APP_VERSION__</p>
+            <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-white">设置</h1>
+            <p class="text-xs text-white/55 select-none">模块分类管理 · 点按进入详细配置</p>
           </div>
         </div>
       </header>
       </div>
 
       <div id="diy-scroll-container" class="pl-scroll-pad flex-1 overflow-y-auto no-scrollbar px-4 sm:px-6 pb-48 space-y-4">
-        <!-- 0. App Screen Orientation Mode (Auto / Portrait Lock / Landscape Lock) -->
+        <!-- Group 1: Visual & Lyrics -->
+        <div class="space-y-1.5">
+          <div class="px-2 text-[11px] font-semibold tracking-wide text-white/45">视觉与歌词</div>
+          <div class="liquid-panel rounded-3xl p-2 space-y-1">
+            <button id="btn-settings-open-appearance" type="button" class="settings-hub-row w-full px-3 py-3 rounded-2xl hover:bg-white/[0.08] flex items-center justify-between gap-3 text-left">
+              <div class="flex items-center gap-3 min-w-0">
+                <span class="settings-hub-icon bg-sky-400/20 text-sky-200">
+                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364-6.364l-.707.707M6.343 17.657l-.707.707m12.728 0l-.707-.707M6.343 6.343l-.707-.707M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                </span>
+                <div class="min-w-0">
+                  <div class="text-sm font-semibold text-white truncate">外观与显示</div>
+                  <div class="text-[11px] text-white/50 truncate">屏幕方向、动态染色、主页与播放页背景</div>
+                </div>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <span id="diy-appearance-summary" class="px-2 py-0.5 rounded-full bg-white/10 text-[10.5px] font-medium text-sky-200 max-w-[104px] truncate">液态玻璃</span>
+                <svg class="w-4 h-4 text-white/40 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+              </div>
+            </button>
+
+            <div class="mx-3.5 border-t border-white/[0.08]"></div>
+
+            <button id="btn-open-lyrics-settings" type="button" class="settings-hub-row w-full px-3 py-3 rounded-2xl hover:bg-white/[0.08] flex items-center justify-between gap-3 text-left">
+              <div class="flex items-center gap-3 min-w-0">
+                <span class="settings-hub-icon bg-indigo-400/20 text-indigo-200">
+                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h12M4 18h8"/></svg>
+                </span>
+                <div class="min-w-0">
+                  <div class="text-sm font-semibold text-white truncate">歌词体验</div>
+                  <div class="text-[11px] text-white/50 truncate">字号大小、横屏巨幕与桌面悬浮歌词</div>
+                </div>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <span id="diy-lyrics-summary" class="px-2 py-0.5 rounded-full bg-white/10 text-[10.5px] font-medium text-sky-200 max-w-[110px] truncate">21px · 巨幕</span>
+                <svg class="w-4 h-4 text-white/40 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+              </div>
+            </button>
+          </div>
+        </div>
+
+        <!-- Group 2: Audio & Playback -->
+        <div class="space-y-1.5">
+          <div class="px-2 text-[11px] font-semibold tracking-wide text-white/45">音频与播放</div>
+          <div class="liquid-panel rounded-3xl p-2 space-y-1">
+            <button id="btn-settings-open-playback" type="button" class="settings-hub-row w-full px-3 py-3 rounded-2xl hover:bg-white/[0.08] flex items-center justify-between gap-3 text-left">
+              <div class="flex items-center gap-3 min-w-0">
+                <span class="settings-hub-icon bg-emerald-400/20 text-emerald-200">
+                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2z"/></svg>
+                </span>
+                <div class="min-w-0">
+                  <div class="text-sm font-semibold text-white truncate">播放与声学</div>
+                  <div class="text-[11px] text-white/50 truncate">音效 EQ、无缝/淡入淡出、响度、动态封面、震动与输出</div>
+                </div>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <span id="diy-playback-summary" class="px-2 py-0.5 rounded-full bg-white/10 text-[10.5px] font-medium text-emerald-200 max-w-[110px] truncate">无缝 · 响度</span>
+                <svg class="w-4 h-4 text-white/40 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+              </div>
+            </button>
+          </div>
+        </div>
+
+        <!-- Group 3: Library & Data -->
+        <div class="space-y-1.5">
+          <div class="px-2 text-[11px] font-semibold tracking-wide text-white/45">曲库与数据</div>
+          <div class="liquid-panel rounded-3xl p-2 space-y-1">
+            <button id="btn-settings-open-library" type="button" class="settings-hub-row w-full px-3 py-3 rounded-2xl hover:bg-white/[0.08] flex items-center justify-between gap-3 text-left">
+              <div class="flex items-center gap-3 min-w-0">
+                <span class="settings-hub-icon bg-amber-400/20 text-amber-200">
+                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
+                </span>
+                <div class="min-w-0">
+                  <div class="text-sm font-semibold text-white truncate">曲库与音源</div>
+                  <div class="text-[11px] text-white/50 truncate">本地音乐导入、曲库体检与来源管理</div>
+                </div>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <span id="diy-library-summary" class="px-2 py-0.5 rounded-full bg-white/10 text-[10.5px] font-medium text-sky-200 max-w-[104px] truncate">本地曲库</span>
+                <svg class="w-4 h-4 text-white/40 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+              </div>
+            </button>
+
+            <div class="mx-3.5 border-t border-white/[0.08]"></div>
+
+            <button id="btn-diy-backup" type="button" class="settings-hub-row w-full px-3 py-3 rounded-2xl hover:bg-white/[0.08] flex items-center justify-between gap-3 text-left">
+              <div class="flex items-center gap-3 min-w-0">
+                <span class="settings-hub-icon bg-teal-400/20 text-teal-200">
+                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M9 19l3 3m0 0l3-3m-3 3V10"/></svg>
+                </span>
+                <div class="min-w-0">
+                  <div class="text-sm font-semibold text-white truncate">数据与备份</div>
+                  <div class="text-[11px] text-white/50 truncate">本地 JSON 快照、AES 加密与 WebDAV 云同步</div>
+                </div>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <span id="diy-backup-summary" class="px-2 py-0.5 rounded-full bg-white/10 text-[10.5px] font-medium text-white/75 max-w-[104px] truncate">备份空间</span>
+                <svg class="w-4 h-4 text-white/40 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+              </div>
+            </button>
+          </div>
+        </div>
+
+        <!-- Minimal About Footer -->
+        <div class="liquid-panel rounded-3xl px-4 py-3.5 flex items-center justify-between gap-3">
+          <div class="min-w-0">
+            <div class="text-xs font-semibold text-white/85">关于 FENG MUSIC</div>
+            <p id="diy-app-version" class="text-[11px] text-white/50 select-none mt-0.5">FENG MUSIC v__FENG_APP_VERSION__</p>
+          </div>
+          <span class="px-2.5 py-1 rounded-full bg-white/[0.08] border border-white/10 text-[10px] font-semibold text-white/65 shrink-0">Liquid Glass</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 9A: SETTINGS · APPEARANCE & DISPLAY (外观与显示) ==================== -->
+    <section id="view-settings-appearance" class="app-view relative hidden flex-1 flex flex-col overflow-hidden">
+      <div class="collapsible-compact-bar px-4 sm:px-6 items-center justify-between shrink-0" style="padding-top: calc(var(--safe-top) + 10px);">
+        <button id="btn-settings-appearance-back-compact" type="button" class="liquid-pill w-9 h-9 rounded-full text-white flex items-center justify-center shrink-0" title="返回设置" aria-label="返回设置">
+          <svg class="w-4 h-4 text-white/90" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" /></svg>
+        </button>
+        <span class="text-base font-bold tracking-tight text-white">外观与显示</span>
+        <button id="btn-settings-appearance-scroll-top" type="button" class="liquid-pill w-9 h-9 rounded-full text-white flex items-center justify-center shrink-0" title="返回顶部" aria-label="返回顶部">
+          <svg class="w-4 h-4 text-white/90" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path stroke-linecap="round" stroke-linejoin="round" d="M12 19V5m0 0l-6 6m6-6l6 6" /></svg>
+        </button>
+      </div>
+      <div class="collapsible-expanded-area shrink-0">
+      <header class="px-4 sm:px-6 pb-3 flex items-center justify-between gap-2.5 shrink-0" style="padding-top: calc(var(--safe-top) + 12px);">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <button id="btn-settings-appearance-back" type="button" class="w-10 h-10 rounded-2xl liquid-pill flex items-center justify-center text-white shrink-0" aria-label="返回设置">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" /></svg>
+          </button>
+          <div class="min-w-0">
+            <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white truncate">外观与显示</h1>
+            <p class="text-[11px] text-white/55 truncate">方向锁定、全局染色与主页/播放页壁纸氛围</p>
+          </div>
+        </div>
+      </header>
+      </div>
+      <div id="settings-appearance-scroll" class="pl-scroll-pad flex-1 overflow-y-auto no-scrollbar px-4 sm:px-6 pb-48 space-y-4">
+        <!-- Screen Orientation -->
         <div class="liquid-panel rounded-3xl p-4 space-y-3">
           <div>
             <h2 class="text-sm font-semibold text-white">屏幕显示方向</h2>
@@ -958,60 +1102,310 @@
           </div>
         </div>
 
-        <!-- 1 & 2. Minimal Background Settings Entries (Open Dedicated Secondary Sub-Sheets) -->
-        <div class="liquid-panel rounded-3xl p-2 space-y-1">
-          <button id="btn-open-home-bg-settings" type="button" class="w-full px-3.5 py-3 rounded-2xl hover:bg-white/[0.08] active:scale-[0.985] flex items-center justify-between gap-3 text-left transition">
-            <span class="text-sm font-semibold text-white truncate">主页背景设置</span>
-            <div class="flex items-center gap-1.5 shrink-0">
-              <span id="diy-home-bg-summary" class="px-2 py-0.5 rounded-full bg-white/10 text-[10.5px] font-medium fg-accent-text max-w-[104px] truncate">默认流光</span>
-              <svg class="w-4 h-4 text-white/40 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+        <!-- Global Dynamic Accent -->
+        <div class="liquid-panel rounded-3xl p-4 space-y-3">
+          <button id="btn-diy-dynamic-accent" type="button" class="w-full flex items-center justify-between gap-3 text-left active:opacity-80 transition">
+            <div class="min-w-0">
+              <div class="text-sm font-semibold text-white truncate">全局封面动态染色</div>
+              <div class="text-[11px] text-white/50 truncate mt-0.5">按键、扇形菜单、四角星与高亮态外观风格</div>
             </div>
+            <span id="diy-dynamic-accent-pill" class="px-2.5 py-1 rounded-full text-[10.5px] font-semibold fg-accent-pill is-liquid-glass shrink-0">液态玻璃</span>
           </button>
-
-          <div class="mx-3.5 border-t border-white/[0.08]"></div>
-
-          <button id="btn-open-player-bg-settings" type="button" class="w-full px-3.5 py-3 rounded-2xl hover:bg-white/[0.08] active:scale-[0.985] flex items-center justify-between gap-3 text-left transition">
-            <span class="text-sm font-semibold text-white truncate">播放页背景设置</span>
-            <div class="flex items-center gap-1.5 shrink-0">
-              <span id="diy-player-bg-summary" class="px-2 py-0.5 rounded-full bg-white/10 text-[10.5px] font-medium fg-accent-text max-w-[104px] truncate">封面流光溢彩</span>
-              <svg class="w-4 h-4 text-white/40 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
-            </div>
-          </button>
-
-          <div class="mx-3.5 border-t border-white/[0.08]"></div>
-
-          <button id="btn-open-lyrics-settings" type="button" class="w-full px-3.5 py-3 rounded-2xl hover:bg-white/[0.08] active:scale-[0.985] flex items-center justify-between gap-3 text-left transition">
-            <span class="text-sm font-semibold text-white truncate">歌词</span>
-            <div class="flex items-center gap-1.5 shrink-0">
-              <span id="diy-lyrics-summary" class="px-2 py-0.5 rounded-full bg-white/10 text-[10.5px] font-medium fg-accent-text max-w-[120px] truncate">21px · 巨幕</span>
-              <svg class="w-4 h-4 text-white/40 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
-            </div>
-          </button>
-
-          <div class="mx-3.5 border-t border-white/[0.08]"></div>
-
-          <div class="px-3.5 py-3 space-y-2.5">
-            <button id="btn-diy-dynamic-accent" type="button" class="w-full flex items-center justify-between gap-3 text-left active:opacity-80 transition">
-              <div class="min-w-0">
-                <div class="text-sm font-semibold text-white truncate">全局封面动态染色</div>
-                <div class="text-[11px] text-white/50 truncate mt-0.5">按键、扇形菜单、四角星与高亮态外观风格</div>
-              </div>
-              <span id="diy-dynamic-accent-pill" class="px-2.5 py-1 rounded-full text-[10.5px] font-semibold fg-accent-pill is-liquid-glass shrink-0">液态玻璃</span>
-            </button>
-            <div class="grid grid-cols-3 gap-2">
-              <button type="button" data-accent-mode="glass" class="diy-accent-mode-btn py-2 px-2 rounded-xl text-xs font-medium bg-white/20 text-white border border-white/25 transition">液态玻璃</button>
-              <button type="button" data-accent-mode="cover" class="diy-accent-mode-btn py-2 px-2 rounded-xl text-xs font-medium bg-white/[0.08] text-white/70 border border-transparent transition">跟随封面</button>
-              <button type="button" data-accent-mode="ice" class="diy-accent-mode-btn py-2 px-2 rounded-xl text-xs font-medium bg-white/[0.08] text-white/70 border border-transparent transition">经典冰蓝</button>
-            </div>
-            <button id="btn-diy-haptics" type="button" role="switch" aria-checked="true" aria-label="按键震动" class="w-full flex items-center justify-between gap-3 pt-2.5 border-t border-white/10 text-left active:opacity-80 transition">
-              <span class="text-sm font-semibold text-white">按键震动</span>
-              <span id="diy-haptics-pill" class="px-2.5 py-1 rounded-full text-[10.5px] font-semibold fg-accent-pill">已开启</span>
-            </button>
+          <div class="grid grid-cols-3 gap-2">
+            <button type="button" data-accent-mode="glass" class="diy-accent-mode-btn py-2 px-2 rounded-xl text-xs font-medium bg-white/20 text-white border border-white/25 transition">液态玻璃</button>
+            <button type="button" data-accent-mode="cover" class="diy-accent-mode-btn py-2 px-2 rounded-xl text-xs font-medium bg-white/[0.08] text-white/70 border border-transparent transition">跟随封面</button>
+            <button type="button" data-accent-mode="ice" class="diy-accent-mode-btn py-2 px-2 rounded-xl text-xs font-medium bg-white/[0.08] text-white/70 border border-transparent transition">经典冰蓝</button>
           </div>
         </div>
 
+        <!-- Home Background Settings -->
+        <div class="liquid-panel rounded-3xl p-4 space-y-3.5">
+          <div class="flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <h2 class="text-sm font-semibold text-white truncate">主页背景设置</h2>
+              <p class="text-[11px] text-white/50 truncate">默认随当前封面生成动态流光，支持上传离线壁纸</p>
+            </div>
+            <span id="diy-home-bg-summary" class="px-2 py-0.5 rounded-full bg-white/10 text-[10.5px] font-medium fg-accent-text max-w-[104px] truncate shrink-0">默认流光</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="btn-diy-home-upload" class="liquid-pill px-3.5 py-2 rounded-xl text-xs font-medium text-white">上传竖屏图片</button>
+            <button id="btn-diy-home-reset" class="px-3 py-2 rounded-xl bg-white/[0.08] hover:bg-white/15 text-xs text-white/75">恢复默认流光</button>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="btn-diy-home-land-upload" class="liquid-pill px-3.5 py-2 rounded-xl text-xs font-medium text-sky-200">上传横屏壁纸</button>
+            <button id="btn-diy-home-land-reset" class="px-3 py-2 rounded-xl bg-white/[0.08] hover:bg-white/15 text-xs text-white/75">清除横屏</button>
+            <span id="diy-home-land-status" class="text-[11px] text-white/45">未设置（默认沿用竖屏）</span>
+          </div>
+          <div class="space-y-1.5 pt-1">
+            <div class="flex justify-between text-xs text-white/70">
+              <span>主页背景暗化遮罩</span>
+              <span id="diy-home-dim-val" class="tabular-nums">45%</span>
+            </div>
+            <input id="diy-home-dim" type="range" min="0" max="85" value="45" class="feng-slider w-full" />
+          </div>
+          <div class="space-y-1.5">
+            <div class="flex justify-between text-xs text-white/70">
+              <span>主页背景高斯模糊</span>
+              <span id="diy-home-blur-val" class="tabular-nums">0px</span>
+            </div>
+            <input id="diy-home-blur" type="range" min="0" max="30" value="0" class="feng-slider w-full" />
+          </div>
+        </div>
+
+        <!-- Player Background Settings -->
+        <div class="liquid-panel rounded-3xl p-4 space-y-3.5">
+          <div class="flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <h2 class="text-sm font-semibold text-white truncate">播放页背景设置</h2>
+              <p class="text-[11px] text-white/50 truncate">独立定制全屏播放界面的背景氛围</p>
+            </div>
+            <span id="diy-player-bg-summary" class="px-2 py-0.5 rounded-full bg-white/10 text-[10.5px] font-medium fg-accent-text max-w-[104px] truncate shrink-0">封面流光溢彩</span>
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <button data-player-bg="aurora" class="diy-player-bg-btn py-2.5 px-2 rounded-xl text-xs font-medium bg-white/20 text-white border border-white/25">封面流光溢彩</button>
+            <button data-player-bg="custom" class="diy-player-bg-btn py-2.5 px-2 rounded-xl text-xs font-medium bg-white/[0.08] text-white/70 border border-transparent">自定义壁纸</button>
+            <button data-player-bg="oled" class="diy-player-bg-btn py-2.5 px-2 rounded-xl text-xs font-medium bg-white/[0.08] text-white/70 border border-transparent">纯净深邃黑</button>
+          </div>
+          <div class="space-y-3 pt-1">
+            <div class="flex flex-wrap items-center gap-2">
+              <button id="btn-diy-player-upload" class="liquid-pill px-3.5 py-2 rounded-xl text-xs font-medium text-white">上传竖屏图片</button>
+              <button id="btn-diy-player-reset" class="px-3 py-2 rounded-xl bg-white/[0.08] hover:bg-white/15 text-xs text-white/75">清除图片</button>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button id="btn-diy-player-land-upload" class="liquid-pill px-3.5 py-2 rounded-xl text-xs font-medium text-sky-200">上传横屏壁纸</button>
+              <button id="btn-diy-player-land-reset" class="px-3 py-2 rounded-xl bg-white/[0.08] hover:bg-white/15 text-xs text-white/75">清除横屏</button>
+              <span id="diy-player-land-status" class="text-[11px] text-white/45">未设置（默认沿用竖屏）</span>
+            </div>
+            <div class="space-y-1.5">
+              <div class="flex justify-between text-xs text-white/70">
+                <span>播放页暗化遮罩</span>
+                <span id="diy-player-dim-val" class="tabular-nums">45%</span>
+              </div>
+              <input id="diy-player-dim" type="range" min="0" max="85" value="45" class="feng-slider w-full" />
+            </div>
+            <div class="space-y-1.5">
+              <div class="flex justify-between text-xs text-white/70">
+                <span>播放页高斯模糊</span>
+                <span id="diy-player-blur-val" class="tabular-nums">8px</span>
+              </div>
+              <input id="diy-player-blur" type="range" min="0" max="30" value="8" class="feng-slider w-full" />
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 9B: SETTINGS · LYRICS EXPERIENCE (歌词体验) ==================== -->
+    <section id="view-settings-lyrics" class="app-view relative hidden flex-1 flex flex-col overflow-hidden">
+      <div class="collapsible-compact-bar px-4 sm:px-6 items-center justify-between shrink-0" style="padding-top: calc(var(--safe-top) + 10px);">
+        <button id="btn-settings-lyrics-back-compact" type="button" class="liquid-pill w-9 h-9 rounded-full text-white flex items-center justify-center shrink-0" title="返回设置" aria-label="返回设置">
+          <svg class="w-4 h-4 text-white/90" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" /></svg>
+        </button>
+        <span class="text-base font-bold tracking-tight text-white">歌词体验</span>
+        <button id="btn-settings-lyrics-scroll-top" type="button" class="liquid-pill w-9 h-9 rounded-full text-white flex items-center justify-center shrink-0" title="返回顶部" aria-label="返回顶部">
+          <svg class="w-4 h-4 text-white/90" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path stroke-linecap="round" stroke-linejoin="round" d="M12 19V5m0 0l-6 6m6-6l6 6" /></svg>
+        </button>
+      </div>
+      <div class="collapsible-expanded-area shrink-0">
+      <header class="px-4 sm:px-6 pb-3 flex items-center justify-between gap-2.5 shrink-0" style="padding-top: calc(var(--safe-top) + 12px);">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <button id="btn-settings-lyrics-back" type="button" class="w-10 h-10 rounded-2xl liquid-pill flex items-center justify-center text-white shrink-0" aria-label="返回设置">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" /></svg>
+          </button>
+          <div class="min-w-0">
+            <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white truncate">歌词体验</h1>
+            <p class="text-[11px] text-white/55 truncate">歌词字号、横屏巨幕与桌面悬浮歌词</p>
+          </div>
+        </div>
+      </header>
+      </div>
+      <div id="settings-lyrics-scroll" class="pl-scroll-pad flex-1 overflow-y-auto no-scrollbar px-4 sm:px-6 pb-48 space-y-4">
+        <div class="liquid-panel rounded-3xl p-4 space-y-3">
+          <div class="flex items-center justify-between text-xs text-white/75">
+            <span class="text-sm font-semibold text-white">歌词字号大小</span>
+            <span id="diy-lyric-size-val" class="text-sky-300 font-semibold tabular-nums">21px</span>
+          </div>
+          <div class="fluid-slider-box">
+            <div class="fluid-slider-rail">
+              <div id="lyric-size-fill" class="fluid-slider-fill" style="left: 0%; width: 50%;"></div>
+              <div id="lyric-size-thumb" class="fluid-slider-thumb" style="left: 50%;"></div>
+            </div>
+            <input id="diy-lyric-size" type="range" min="14" max="28" step="1" value="21" class="fluid-slider-input" aria-label="同步歌词字号大小" />
+          </div>
+          <div class="flex justify-between text-[10px] text-white/40 tabular-nums">
+            <span>14px</span>
+            <span>21px</span>
+            <span>28px</span>
+          </div>
+          <div class="rounded-2xl bg-white/[0.05] border border-white/10 px-3.5 py-3 text-center overflow-hidden">
+            <div id="diy-lyric-size-preview" class="font-semibold text-white/95 truncate transition-all duration-150" style="font-size: var(--lyric-font-px, 21px); line-height: 1.35;">风吹过夏夜，旋律落在耳边</div>
+          </div>
+        </div>
+
+        <div class="liquid-panel rounded-3xl p-4 space-y-3">
+          <h2 class="text-sm font-semibold text-white">舞台与桌面显示</h2>
+          <!-- Landscape Stage Single-Line Lyrics -->
+          <div id="row-np-stage-lyrics" class="flex items-center justify-between gap-2 px-3 py-2.5 rounded-2xl bg-white/[0.07] border border-white/10">
+            <div class="min-w-0">
+              <div class="text-xs text-white/90 font-medium">横屏巨幕单句歌词</div>
+              <div class="text-[10px] text-white/50 truncate">横屏歌词页自动切换大字舞台与封面动态流光</div>
+            </div>
+            <button id="btn-np-stage-lyrics" class="w-10 h-5 rounded-full bg-sky-500 p-0.5 transition-colors flex items-center justify-end shrink-0" aria-label="开关横屏巨幕单句歌词">
+              <span class="w-4 h-4 rounded-full bg-white shadow"></span>
+            </button>
+          </div>
+
+          <!-- Desktop Floating Lyrics (iOS PiP) -->
+          <div id="row-np-pip-lyrics" class="flex items-center justify-between gap-2 px-3 py-2.5 rounded-2xl bg-white/[0.07] border border-white/10">
+            <div class="min-w-0">
+              <div class="text-xs text-white/90 font-medium">桌面悬浮歌词（画中画）</div>
+              <div class="text-[10px] text-white/50 truncate">iOS 后台丝滑滚动，不卡顿不抢灵动岛</div>
+            </div>
+            <button id="btn-np-pip-lyrics" class="w-10 h-5 rounded-full bg-white/15 p-0.5 transition-colors flex items-center justify-start shrink-0" aria-label="开关桌面悬浮歌词">
+              <span class="w-4 h-4 rounded-full bg-white shadow"></span>
+            </button>
+          </div>
+
+          <!-- Desktop Floating Lyrics (Android Overlay) -->
+          <div id="row-np-android-overlay-lyrics" class="hidden flex items-center justify-between gap-2 px-3 py-2.5 rounded-2xl bg-white/[0.07] border border-white/10">
+            <div class="min-w-0">
+              <div class="text-xs text-white/90 font-medium">Android 桌面悬浮歌词</div>
+              <div class="text-[10px] text-white/50 truncate">后台悬浮双行歌词（可拖动位置，双击关闭）</div>
+            </div>
+            <button id="btn-np-android-overlay-lyrics" class="w-10 h-5 rounded-full bg-white/15 p-0.5 transition-colors flex items-center justify-start shrink-0" aria-label="开关 Android 桌面悬浮歌词">
+              <span class="w-4 h-4 rounded-full bg-white shadow"></span>
+            </button>
+          </div>
+          <p class="text-[11px] text-white/45 px-1">提示：交错滚动、立体歌词、呈现特效与时间轴校正可在播放页右上角实时预览调整。</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 9C: SETTINGS · PLAYBACK & ACOUSTICS (播放与声学) ==================== -->
+    <section id="view-settings-playback" class="app-view relative hidden flex-1 flex flex-col overflow-hidden">
+      <div class="collapsible-compact-bar px-4 sm:px-6 items-center justify-between shrink-0" style="padding-top: calc(var(--safe-top) + 10px);">
+        <button id="btn-settings-playback-back-compact" type="button" class="liquid-pill w-9 h-9 rounded-full text-white flex items-center justify-center shrink-0" title="返回设置" aria-label="返回设置">
+          <svg class="w-4 h-4 text-white/90" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" /></svg>
+        </button>
+        <span class="text-base font-bold tracking-tight text-white">播放与声学</span>
+        <button id="btn-settings-playback-scroll-top" type="button" class="liquid-pill w-9 h-9 rounded-full text-white flex items-center justify-center shrink-0" title="返回顶部" aria-label="返回顶部">
+          <svg class="w-4 h-4 text-white/90" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path stroke-linecap="round" stroke-linejoin="round" d="M12 19V5m0 0l-6 6m6-6l6 6" /></svg>
+        </button>
+      </div>
+      <div class="collapsible-expanded-area shrink-0">
+      <header class="px-4 sm:px-6 pb-3 flex items-center justify-between gap-2.5 shrink-0" style="padding-top: calc(var(--safe-top) + 12px);">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <button id="btn-settings-playback-back" type="button" class="w-10 h-10 rounded-2xl liquid-pill flex items-center justify-center text-white shrink-0" aria-label="返回设置">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" /></svg>
+          </button>
+          <div class="min-w-0">
+            <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white truncate">播放与声学</h1>
+            <p class="text-[11px] text-white/55 truncate">均衡器、无缝过渡、响度、动态封面接口与触感反馈</p>
+          </div>
+        </div>
+      </header>
+      </div>
+      <div id="settings-playback-scroll" class="pl-scroll-pad flex-1 overflow-y-auto no-scrollbar px-4 sm:px-6 pb-48 space-y-4">
+        <!-- Audio FX & Transitions -->
+        <div id="np-audiofx-section" class="liquid-panel rounded-3xl p-4 space-y-3.5">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-sm font-semibold text-white">音频效果与过渡</h2>
+            <span id="np-audiofx-ios-notice" class="hidden text-[10px] text-amber-300/90">原生播放模式下暂不生效</span>
+          </div>
+
+          <button id="btn-settings-open-eq" type="button" class="w-full py-2.5 px-3.5 rounded-2xl bg-white/[0.08] hover:bg-white/[0.14] border border-white/[0.12] flex items-center justify-between gap-2 transition active:scale-[0.99]">
+            <span class="text-xs font-semibold text-white/90">音效设置（5 段 EQ & 空间混响）</span>
+            <div class="flex items-center gap-1.5 min-w-0">
+              <span id="settings-eq-entry-badge" class="text-[11px] text-sky-300 font-medium truncate">已关闭</span>
+              <svg class="w-4 h-4 text-white/45 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+            </div>
+          </button>
+
+          <div id="np-audiofx-controls" class="space-y-3.5">
+            <!-- Overlapping Crossfade (0-8s) -->
+            <div class="space-y-2">
+              <div class="flex items-center justify-between text-xs text-white/80">
+                <span>切歌淡入淡出（Crossfade）</span>
+                <button id="btn-fx-fade-toggle" class="w-10 h-5 rounded-full bg-white/15 p-0.5 transition-colors flex items-center justify-start" aria-label="开关切歌淡入淡出">
+                  <span class="w-4 h-4 rounded-full bg-white shadow"></span>
+                </button>
+              </div>
+              <div class="grid grid-cols-5 gap-1.5">
+                <button data-fade-sec="0" class="fx-fade-btn py-1.5 rounded-xl text-[11px] font-medium bg-white/[0.08] text-white/75">0秒</button>
+                <button data-fade-sec="2" class="fx-fade-btn py-1.5 rounded-xl text-[11px] font-medium bg-white/20 text-white">2秒</button>
+                <button data-fade-sec="4" class="fx-fade-btn py-1.5 rounded-xl text-[11px] font-medium bg-white/[0.08] text-white/75">4秒</button>
+                <button data-fade-sec="6" class="fx-fade-btn py-1.5 rounded-xl text-[11px] font-medium bg-white/[0.08] text-white/75">6秒</button>
+                <button data-fade-sec="8" class="fx-fade-btn py-1.5 rounded-xl text-[11px] font-medium bg-white/[0.08] text-white/75">8秒</button>
+              </div>
+              <p class="text-[10px] text-white/45 leading-relaxed">原生本地曲目采用 0–8 秒双轨等功率交叠混音，流媒体自动平滑淡入淡出</p>
+            </div>
+
+            <!-- Loudness Normalization -->
+            <div class="space-y-1 pt-2 border-t border-white/10">
+              <div class="flex items-center justify-between text-xs text-white/80">
+                <span>响度均衡</span>
+                <button id="btn-fx-loudness-toggle" class="w-10 h-5 rounded-full bg-sky-500 p-0.5 transition-colors flex items-center justify-end" aria-label="开关响度均衡">
+                  <span class="w-4 h-4 rounded-full bg-white shadow"></span>
+                </button>
+              </div>
+              <p class="text-[10px] text-white/45 leading-relaxed">首次播放某曲自动测算平均电平，从第二次播放起自动均衡音量（±6dB）</p>
+            </div>
+
+            <!-- Gapless Playback -->
+            <div class="space-y-1 pt-2 border-t border-white/10">
+              <div class="flex items-center justify-between text-xs text-white/80">
+                <span>无缝播放（Gapless）</span>
+                <button id="btn-fx-gapless-toggle" class="w-10 h-5 rounded-full bg-sky-500 p-0.5 transition-colors flex items-center justify-end" aria-label="开关无缝播放">
+                  <span class="w-4 h-4 rounded-full bg-white shadow"></span>
+                </button>
+              </div>
+              <p class="text-[10px] text-white/45 leading-relaxed">本地曲目提前预装下一首尾帧，专辑/Live 连播 0 间隔衔接</p>
+            </div>
+
+          </div>
+        </div>
+
+        <!-- Motion Cover Auto-Matching & Custom Canvas API -->
+        <div class="liquid-panel rounded-3xl p-4 space-y-2.5">
+          <h2 class="text-sm font-semibold text-white">动态封面匹配</h2>
+          <div id="btn-np-motion-advanced-toggle" role="button" tabindex="0" aria-expanded="false" aria-controls="np-motion-advanced-panel" class="flex items-center justify-between gap-2 px-3 py-2.5 rounded-2xl bg-white/[0.06] hover:bg-white/[0.09] border border-white/10 cursor-pointer select-none transition active:scale-[0.99]">
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-1.5">
+                <span class="text-xs font-medium text-white/90 truncate">多平台自动动态封面</span>
+                <svg id="icon-np-motion-advanced-chevron" class="np-motion-adv-chevron w-3.5 h-3.5 text-white/50 shrink-0 transition-transform duration-200" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6"/></svg>
+              </div>
+              <div class="text-[10px] text-white/45 truncate">默认优先 Apple Music，点击展开自建 Spotify Canvas 接口</div>
+            </div>
+            <button id="btn-np-auto-apple-motion" type="button" class="w-10 h-5 rounded-full bg-sky-400/80 p-0.5 transition-colors flex items-center justify-end shrink-0" aria-label="开关自动匹配多平台动态封面">
+              <span class="w-4 h-4 rounded-full bg-white shadow"></span>
+            </button>
+          </div>
+          <div id="np-motion-advanced-panel" class="np-motion-adv-panel" aria-hidden="true">
+            <div class="np-motion-adv-inner space-y-2 pt-0.5">
+              <div class="flex items-center gap-1.5">
+                <input id="input-spotify-canvas-api" type="url" placeholder="可选：自建 Spotify Canvas 接口（支持 {artist} {title}）" class="flex-1 min-w-0 px-2.5 py-2 rounded-xl bg-white/[0.06] border border-white/10 text-[11px] text-white/85 placeholder-white/35 focus:outline-none focus:border-sky-400/50" />
+                <button id="btn-save-spotify-canvas-api" type="button" class="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-[11px] font-medium text-white/85 shrink-0 transition active:scale-95">保存</button>
+              </div>
+              <p class="text-[10px] text-white/45 px-0.5">单曲或整张专辑本地视频封面可在播放页「动态海报」形态下直接绑定。</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tactile Feedback -->
+        <div class="liquid-panel rounded-3xl p-4 space-y-2">
+          <h2 class="text-sm font-semibold text-white">触感与交互</h2>
+          <button id="btn-diy-haptics" type="button" role="switch" aria-checked="true" aria-label="按键震动" class="w-full flex items-center justify-between gap-3 pt-1 text-left active:opacity-80 transition">
+            <span class="min-w-0">
+              <span class="block text-xs font-semibold text-white">按键与滑动震动反馈</span>
+              <span class="block text-[10.5px] text-white/50 mt-0.5">覆盖星链、滑块居中刻度、切卡与控制按钮</span>
+            </span>
+            <span id="diy-haptics-pill" class="px-2.5 py-1 rounded-full text-[10.5px] font-semibold fg-accent-pill shrink-0">已开启</span>
+          </button>
+        </div>
+
+        <!-- Android Native Playback & USB Exclusive -->
         <div id="android-playback-settings" class="hidden liquid-panel rounded-3xl p-4 space-y-3">
-          <h2 class="text-sm font-semibold text-white">播放与输出</h2>
+          <h2 class="text-sm font-semibold text-white">Android 后台与直通输出</h2>
           <button id="btn-android-keep-playing" type="button" role="switch" aria-checked="false" aria-label="划掉应用后继续播放" aria-describedby="android-keep-playing-description" class="w-full flex items-center justify-between gap-3 text-left active:opacity-80 transition">
             <span class="min-w-0">
               <span class="block text-sm font-semibold text-white">划掉应用后继续播放</span>
@@ -1032,11 +1426,38 @@
             </button>
           </div>
         </div>
+      </div>
+    </section>
 
-        <!-- 5. Utilities & Library Health -->
+    <!-- ==================== VIEW 9D: SETTINGS · LIBRARY & SOURCES (曲库与音源) ==================== -->
+    <section id="view-settings-library" class="app-view relative hidden flex-1 flex flex-col overflow-hidden">
+      <div class="collapsible-compact-bar px-4 sm:px-6 items-center justify-between shrink-0" style="padding-top: calc(var(--safe-top) + 10px);">
+        <button id="btn-settings-library-back-compact" type="button" class="liquid-pill w-9 h-9 rounded-full text-white flex items-center justify-center shrink-0" title="返回设置" aria-label="返回设置">
+          <svg class="w-4 h-4 text-white/90" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" /></svg>
+        </button>
+        <span class="text-base font-bold tracking-tight text-white">曲库与音源</span>
+        <button id="btn-settings-library-scroll-top" type="button" class="liquid-pill w-9 h-9 rounded-full text-white flex items-center justify-center shrink-0" title="返回顶部" aria-label="返回顶部">
+          <svg class="w-4 h-4 text-white/90" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path stroke-linecap="round" stroke-linejoin="round" d="M12 19V5m0 0l-6 6m6-6l6 6" /></svg>
+        </button>
+      </div>
+      <div class="collapsible-expanded-area shrink-0">
+      <header class="px-4 sm:px-6 pb-3 flex items-center justify-between gap-2.5 shrink-0" style="padding-top: calc(var(--safe-top) + 12px);">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <button id="btn-settings-library-back" type="button" class="w-10 h-10 rounded-2xl liquid-pill flex items-center justify-center text-white shrink-0" aria-label="返回设置">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" /></svg>
+          </button>
+          <div class="min-w-0">
+            <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white truncate">曲库与音源</h1>
+            <p class="text-[11px] text-white/55 truncate">本地音乐导入、曲库体检与来源管理</p>
+          </div>
+        </div>
+      </header>
+      </div>
+      <div id="settings-library-scroll" class="pl-scroll-pad flex-1 overflow-y-auto no-scrollbar px-4 sm:px-6 pb-48 space-y-4">
         <div class="liquid-panel rounded-3xl p-4 space-y-3">
           <div>
-            <h2 class="text-sm font-semibold text-white">实用工具</h2>
+            <h2 class="text-sm font-semibold text-white">本地曲库与体检</h2>
+            <p class="text-[11px] text-white/50 mt-0.5">批量导入音频与歌词，或排查重复曲目与缺失元数据</p>
           </div>
           <div class="grid grid-cols-2 gap-2.5">
             <button id="btn-diy-add-ios" class="liquid-pill py-3 px-3 rounded-2xl text-xs font-medium text-sky-200 flex items-center justify-center gap-1.5">
@@ -1044,9 +1465,6 @@
             </button>
             <button id="btn-diy-add-android" class="liquid-pill py-3 px-3 rounded-2xl text-xs font-medium text-sky-200 flex items-center justify-center gap-1.5">
               <span>Android 添加音乐</span>
-            </button>
-            <button id="btn-diy-backup" class="col-span-2 liquid-pill py-3 px-3 rounded-2xl text-xs font-medium text-sky-200 flex items-center justify-center gap-1.5">
-              <span>备份空间</span>
             </button>
             <button id="btn-diy-library-health" class="col-span-2 py-3 px-3.5 rounded-2xl bg-emerald-500/[0.14] hover:bg-emerald-500/[0.22] border border-emerald-300/[0.28] text-xs font-semibold text-emerald-100 flex items-center justify-between gap-2 transition active:scale-[0.98]">
               <div class="flex items-center gap-2 min-w-0">
@@ -1057,7 +1475,6 @@
             </button>
           </div>
         </div>
-
       </div>
     </section>
 
