@@ -142,6 +142,9 @@ jobs:
                   <domain includeSubdomains="true">musicbrainz.org</domain>
                   <domain includeSubdomains="true">coverartarchive.org</domain>
                   <domain includeSubdomains="true">wikidata.org</domain>
+                  <domain includeSubdomains="true">wikipedia.org</domain>
+                  <domain includeSubdomains="true">lrclib.net</domain>
+                  <domain includeSubdomains="true">api.spotify.com</domain>
                   <domain includeSubdomains="false">songsearch.kugou.com</domain>
                   <domain includeSubdomains="false">kmrcdn.service.kugou.com</domain>
               </domain-config>

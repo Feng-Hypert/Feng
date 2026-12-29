@@ -1,6 +1,11 @@
 {
   "name": "feng-music-public",
   "private": true,
+  "scripts": {
+    "build": "node scripts/build-radio.mjs --variant public",
+    "check": "node scripts/build-radio.mjs --variant public --check && node scripts/sync-native.mjs --variant public --check",
+    "check:native": "node scripts/sync-native.mjs --variant public --check"
+  },
   "dependencies": {
     "@capacitor/android": "6.1.2",
     "@capacitor/core": "6.1.2",

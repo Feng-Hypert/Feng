@@ -112,7 +112,7 @@ final class FengUsbAudio {
     private final Object usbConnLock = new Object();
     private final ExecutorService usbCtrlExecutor = Executors.newSingleThreadExecutor();
     private final AtomicInteger hwVolSeq = new AtomicInteger(0);
-    private int activeDecodeCount = 0;
+    private int activeNativeUsers = 0;
     private boolean destroyDeferred = false;
     private final SecureRandom permRng = new SecureRandom();
     private volatile String pendingPermNonce = null;
@@ -353,27 +353,51 @@ final class FengUsbAudio {
         return count;
     }
 
-    private void destroyNativeHandleIfSafeLocked() {
-        if (destroyDeferred && activeDecodeCount == 0 && nativeHandle != 0L) {
-            long h = nativeHandle;
-            nativeHandle = 0L;
-            destroyDeferred = false;
-            try { FengUsbNative.nativeDestroy(h); } catch (Throwable ignored) {}
+    private long acquireNativeHandle(boolean allowWhenClosing) {
+        synchronized (nativeLifecycleLock) {
+            if (destroyDeferred || nativeHandle == 0L) return 0L;
+            if (!allowWhenClosing && closed) return 0L;
+            activeNativeUsers++;
+            return nativeHandle;
         }
     }
 
-    private void applyBalanceToDsp() {
-        if (closed) return;
-        long h = nativeHandle;
-        if (h == 0L) return;
-        float leftGain = 1.0f;
-        float rightGain = 1.0f;
-        if (balanceDb < -0.05f) {
-            rightGain = (float) Math.pow(10.0, balanceDb / 20.0);
-        } else if (balanceDb > 0.05f) {
-            leftGain = (float) Math.pow(10.0, -balanceDb / 20.0);
+    private void releaseNativeHandle() {
+        long toDestroy;
+        synchronized (nativeLifecycleLock) {
+            activeNativeUsers = Math.max(0, activeNativeUsers - 1);
+            toDestroy = takeNativeHandleForDestroyLocked();
         }
-        FengUsbNative.nativeSetBalance(h, leftGain, rightGain);
+        if (toDestroy != 0L) {
+            try { FengUsbNative.nativeDestroy(toDestroy); } catch (Throwable ignored) {}
+        }
+    }
+
+    private long takeNativeHandleForDestroyLocked() {
+        if (destroyDeferred && activeNativeUsers == 0 && nativeHandle != 0L) {
+            long h = nativeHandle;
+            nativeHandle = 0L;
+            destroyDeferred = false;
+            return h;
+        }
+        return 0L;
+    }
+
+    private void applyBalanceToDsp() {
+        long h = acquireNativeHandle(false);
+        if (h == 0L) return;
+        try {
+            float leftGain = 1.0f;
+            float rightGain = 1.0f;
+            if (balanceDb < -0.05f) {
+                rightGain = (float) Math.pow(10.0, balanceDb / 20.0);
+            } else if (balanceDb > 0.05f) {
+                leftGain = (float) Math.pow(10.0, -balanceDb / 20.0);
+            }
+            FengUsbNative.nativeSetBalance(h, leftGain, rightGain);
+        } finally {
+            releaseNativeHandle();
+        }
     }
 
     private void registerUsbReceiver() {
@@ -477,14 +501,20 @@ final class FengUsbAudio {
         if (pendingSeekUs >= 0 && pendingSec >= 0.0) {
             return sessionDurationSec > 0.0 ? Math.min(sessionDurationSec, pendingSec) : pendingSec;
         }
-        long h = nativeHandle;
+        long h = acquireNativeHandle(false);
         if (h != 0L && sessionOutRate > 0) {
-            long[] tel = new long[8];
-            FengUsbNative.nativeGetTelemetry(h, tel);
-            double played = tel[4] / (double) sessionOutRate;
-            double pos = sessionBaseSec + Math.max(0.0, played);
-            if (sessionDurationSec > 0.0) pos = Math.min(sessionDurationSec, pos);
-            return pos;
+            try {
+                long[] tel = new long[8];
+                FengUsbNative.nativeGetTelemetry(h, tel);
+                double played = tel[4] / (double) sessionOutRate;
+                double pos = sessionBaseSec + Math.max(0.0, played);
+                if (sessionDurationSec > 0.0) pos = Math.min(sessionDurationSec, pos);
+                return pos;
+            } finally {
+                releaseNativeHandle();
+            }
+        } else if (h != 0L) {
+            releaseNativeHandle();
         }
         return sessionBaseSec;
     }
@@ -493,8 +523,13 @@ final class FengUsbAudio {
 
     void setAppForeground(boolean fg) {
         appForeground = fg;
-        if (nativeHandle != 0L) {
-            FengUsbNative.nativeSetTargetBufferMs(nativeHandle, activeTargetBufferMs());
+        long h = acquireNativeHandle(false);
+        if (h != 0L) {
+            try {
+                FengUsbNative.nativeSetTargetBufferMs(h, activeTargetBufferMs());
+            } finally {
+                releaseNativeHandle();
+            }
         }
         if (fg) {
             // Re-check USB permission/device right when Activity resumes (e.g., right after system USB permission dialog closes)
@@ -736,9 +771,13 @@ final class FengUsbAudio {
         FengUsbDescriptorParser.VolumeSplit split = FengUsbDescriptorParser.computeVolumeSplit(
             volumeStep, volumeMode, smoothVolumeHandover, hwVolSupported, hwVolMinDb, hwVolMaxDb, hwVolResDb);
 
-        long h = nativeHandle;
+        long h = acquireNativeHandle(false);
         if (h != 0L) {
-            FengUsbNative.nativeSetVolume(h, split.digitalLinear);
+            try {
+                FengUsbNative.nativeSetVolume(h, split.digitalLinear);
+            } finally {
+                releaseNativeHandle();
+            }
         }
         final FengUsbDescriptorParser.FeatureUnit fu = (hwVolSupported && parsedDevice != null) ? parsedDevice.playbackFeatureUnit : null;
         if (fu != null && usbConnection != null) {
@@ -948,11 +987,19 @@ final class FengUsbAudio {
         }
         if (msg.has("fgBufferMs")) {
             fgBufferMs = clampInt(msg.optInt("fgBufferMs", fgBufferMs), 50, 500);
-            if (nativeHandle != 0L) FengUsbNative.nativeSetTargetBufferMs(nativeHandle, activeTargetBufferMs());
+            long h = acquireNativeHandle(false);
+            if (h != 0L) {
+                try { FengUsbNative.nativeSetTargetBufferMs(h, activeTargetBufferMs()); }
+                finally { releaseNativeHandle(); }
+            }
         }
         if (msg.has("bgBufferMs")) {
             bgBufferMs = clampInt(msg.optInt("bgBufferMs", bgBufferMs), 300, 3000);
-            if (nativeHandle != 0L) FengUsbNative.nativeSetTargetBufferMs(nativeHandle, activeTargetBufferMs());
+            long h = acquireNativeHandle(false);
+            if (h != 0L) {
+                try { FengUsbNative.nativeSetTargetBufferMs(h, activeTargetBufferMs()); }
+                finally { releaseNativeHandle(); }
+            }
         }
         if (msg.has("bitDepthCompat")) {
             bitDepthCompat = msg.optBoolean("bitDepthCompat", bitDepthCompat);
@@ -962,7 +1009,11 @@ final class FengUsbAudio {
         }
         if (msg.has("tpdfDither")) {
             tpdfDither = msg.optBoolean("tpdfDither", tpdfDither);
-            if (nativeHandle != 0L) FengUsbNative.nativeSetTpdfDither(nativeHandle, tpdfDither);
+            long h = acquireNativeHandle(false);
+            if (h != 0L) {
+                try { FengUsbNative.nativeSetTpdfDither(h, tpdfDither); }
+                finally { releaseNativeHandle(); }
+            }
         }
         if (msg.has("delayLinkSetup")) {
             delayLinkSetup = msg.optBoolean("delayLinkSetup", delayLinkSetup);
@@ -1092,22 +1143,17 @@ final class FengUsbAudio {
         telXruns = 0;
         telLastErrno = 0;
 
-        synchronized (nativeLifecycleLock) {
-            if (closed || destroyDeferred || nativeHandle == 0L) {
-                sessionActive = false;
-                return false;
-            }
-            activeDecodeCount++;
+        final long decodeHandle = acquireNativeHandle(false);
+        if (decodeHandle == 0L) {
+            sessionActive = false;
+            return false;
         }
-        Thread worker = new Thread(() -> runDecodeAndStream(myGen, effectiveUrl, headers, resumeMs, autoPlay), "FengUsbDecode");
+        Thread worker = new Thread(() -> runDecodeAndStream(myGen, decodeHandle, effectiveUrl, headers, resumeMs, autoPlay), "FengUsbDecode");
         decodeThread = worker;
         try {
             worker.start();
         } catch (Throwable t) {
-            synchronized (nativeLifecycleLock) {
-                activeDecodeCount = Math.max(0, activeDecodeCount - 1);
-                destroyNativeHandleIfSafeLocked();
-            }
+            releaseNativeHandle();
             decodeThread = null;
             sessionActive = false;
             return false;
@@ -1118,7 +1164,7 @@ final class FengUsbAudio {
         return true;
     }
 
-    private void runDecodeAndStream(int myGen, String effectiveUrl, Map<String, String> headers, long resumeMs, boolean autoPlay) {
+    private void runDecodeAndStream(int myGen, long decodeHandle, String effectiveUrl, Map<String, String> headers, long resumeMs, boolean autoPlay) {
         MediaExtractor extractor = null;
         MediaCodec codec = null;
         boolean startedNative = false;
@@ -1280,7 +1326,7 @@ final class FengUsbAudio {
             sessionSrcCodec = mime != null && mime.startsWith("audio/") ? mime.substring(6).toUpperCase(Locale.US) : "PCM";
             sessionEndpointLabel = String.format(Locale.US, "EP 0x%02X", neg.alt.outEpAddr);
             sessionSyncLabel = neg.alt.syncLabel();
-            long h = nativeHandle;
+            long h = decodeHandle;
             if (h == 0L) {
                 failOrFallback(myGen, "原生 USB 等时引擎未就绪");
                 return;
@@ -1323,7 +1369,7 @@ final class FengUsbAudio {
 
             long[] decodeTel = new long[8];
             if (initialDecodedChunk != null && initialDecodedLen > 0) {
-                if (!pushPcmBlocking(myGen, initialDecodedChunk, initialDecodedLen, srcRate, srcCh, srcEnc, decodeTel)) {
+                if (!pushPcmBlocking(myGen, decodeHandle, initialDecodedChunk, initialDecodedLen, srcRate, srcCh, srcEnc, decodeTel)) {
                     return;
                 }
             }
@@ -1332,12 +1378,12 @@ final class FengUsbAudio {
             boolean firstPass = true;
             while (!stopDecodeRequested && myGen == sessionGeneration) {
                 if (isRawPcm) {
-                    streamRawPcm(myGen, extractor, srcRate, srcCh, srcEnc, decodeTel);
+                    streamRawPcm(myGen, decodeHandle, extractor, srcRate, srcCh, srcEnc, decodeTel);
                 } else {
                     boolean startOutEos = firstPass && initialOutputEos;
                     boolean startInEos = firstPass && initialInputEos;
                     if (!startOutEos) {
-                        streamDecodedPcm(myGen, extractor, codec, srcRate, srcCh, srcEnc, startInEos, decodeTel);
+                        streamDecodedPcm(myGen, decodeHandle, extractor, codec, srcRate, srcCh, srcEnc, startInEos, decodeTel);
                     }
                 }
                 firstPass = false;
@@ -1348,7 +1394,7 @@ final class FengUsbAudio {
                 boolean soughtDuringDrain = false;
                 while (!stopDecodeRequested && myGen == sessionGeneration) {
                     if (pendingSeekUs >= 0) {
-                        handlePendingSeek(extractor, codec);
+                        handlePendingSeek(decodeHandle, extractor, codec);
                         soughtDuringDrain = true;
                         break;
                     }
@@ -1385,13 +1431,9 @@ final class FengUsbAudio {
                 try { extractor.release(); } catch (Throwable ignored) {}
             }
             if (startedNative && (stopDecodeRequested || myGen != sessionGeneration)) {
-                long h = nativeHandle;
-                if (h != 0L) FengUsbNative.nativeStop(h);
+                if (decodeHandle != 0L) FengUsbNative.nativeStop(decodeHandle);
             }
-            synchronized (nativeLifecycleLock) {
-                activeDecodeCount = Math.max(0, activeDecodeCount - 1);
-                destroyNativeHandleIfSafeLocked();
-            }
+            releaseNativeHandle();
         }
     }
 
@@ -1402,14 +1444,14 @@ final class FengUsbAudio {
         return 2;
     }
 
-    private void streamRawPcm(int myGen, MediaExtractor extractor, int rate, int ch, int enc, long[] decodeTel) throws InterruptedException {
+    private void streamRawPcm(int myGen, long decodeHandle, MediaExtractor extractor, int rate, int ch, int enc, long[] decodeTel) throws InterruptedException {
         int srcFrameBytes = Math.max(1, Math.max(1, ch) * encodingToSampleBytes(enc));
         int chunkCap = Math.max(srcFrameBytes, (32768 / srcFrameBytes) * srcFrameBytes);
         ByteBuffer buf = ByteBuffer.allocate(chunkCap);
         byte[] tmp = new byte[chunkCap + srcFrameBytes];
         int carry = 0;
         while (!stopDecodeRequested && myGen == sessionGeneration) {
-            if (handlePendingSeek(extractor, null)) {
+            if (handlePendingSeek(decodeHandle, extractor, null)) {
                 carry = 0;
             }
             if (sessionPaused) {
@@ -1431,7 +1473,7 @@ final class FengUsbAudio {
             int total = carry + read;
             int aligned = (total / srcFrameBytes) * srcFrameBytes;
             if (aligned > 0) {
-                if (!pushPcmBlocking(myGen, tmp, aligned, rate, ch, enc, decodeTel)) return;
+                if (!pushPcmBlocking(myGen, decodeHandle, tmp, aligned, rate, ch, enc, decodeTel)) return;
             }
             carry = total - aligned;
             if (carry > 0) {
@@ -1441,7 +1483,7 @@ final class FengUsbAudio {
         }
     }
 
-    private void streamDecodedPcm(int myGen, MediaExtractor extractor, MediaCodec codec, int initRate, int initCh, int initEnc, boolean initInputEos, long[] decodeTel) throws InterruptedException {
+    private void streamDecodedPcm(int myGen, long decodeHandle, MediaExtractor extractor, MediaCodec codec, int initRate, int initCh, int initEnc, boolean initInputEos, long[] decodeTel) throws InterruptedException {
         int curRate = initRate;
         int curCh = initCh;
         int curEnc = initEnc;
@@ -1451,7 +1493,7 @@ final class FengUsbAudio {
         byte[] pcmBuf = new byte[65536];
 
         while (!stopDecodeRequested && myGen == sessionGeneration && !outputEos) {
-            if (handlePendingSeek(extractor, codec)) {
+            if (handlePendingSeek(decodeHandle, extractor, codec)) {
                 inputEos = false;
             }
             if (sessionPaused) {
@@ -1495,7 +1537,7 @@ final class FengUsbAudio {
                         outBuf.position(info.offset);
                         outBuf.limit(info.offset + info.size);
                         outBuf.get(pcmBuf, 0, info.size);
-                        if (!pushPcmBlocking(myGen, pcmBuf, info.size, curRate, curCh, curEnc, decodeTel)) {
+                        if (!pushPcmBlocking(myGen, decodeHandle, pcmBuf, info.size, curRate, curCh, curEnc, decodeTel)) {
                             codec.releaseOutputBuffer(outIdx, false);
                             return;
                         }
@@ -1506,7 +1548,7 @@ final class FengUsbAudio {
         }
     }
 
-    private boolean handlePendingSeek(MediaExtractor extractor, MediaCodec codec) {
+    private boolean handlePendingSeek(long decodeHandle, MediaExtractor extractor, MediaCodec codec) {
         long seekUs = pendingSeekUs;
         if (seekUs < 0) return false;
         pendingSeekUs = -1L;
@@ -1515,14 +1557,13 @@ final class FengUsbAudio {
         if (codec != null) {
             try { codec.flush(); } catch (Throwable ignored) {}
         }
-        long h = nativeHandle;
-        if (h != 0L) FengUsbNative.nativeFlush(h);
+        if (decodeHandle != 0L) FengUsbNative.nativeFlush(decodeHandle);
         sessionBaseSec = Math.max(0.0, (actualUs >= 0 ? actualUs : seekUs) / 1_000_000.0);
         pendingSeekTargetSec = -1.0;
         return true;
     }
 
-    private boolean pushPcmBlocking(int myGen, byte[] data, int len, int rate, int ch, int enc, long[] decodeTel) throws InterruptedException {
+    private boolean pushPcmBlocking(int myGen, long decodeHandle, byte[] data, int len, int rate, int ch, int enc, long[] decodeTel) throws InterruptedException {
         int srcFrameBytes = Math.max(1, Math.max(1, ch) * encodingToSampleBytes(enc));
         int alignedLen = (len / srcFrameBytes) * srcFrameBytes;
         int off = 0;
@@ -1532,15 +1573,14 @@ final class FengUsbAudio {
                 Thread.sleep(20L);
                 continue;
             }
-            long h = nativeHandle;
-            if (h == 0L) return false;
-            int consumed = FengUsbNative.nativeWritePcm(h, data, off, alignedLen - off, rate, ch, enc);
+            if (decodeHandle == 0L) return false;
+            int consumed = FengUsbNative.nativeWritePcm(decodeHandle, data, off, alignedLen - off, rate, ch, enc);
             if (consumed > 0) {
                 off += consumed;
             } else if (consumed == 0) {
                 Thread.sleep(8L);
             } else {
-                FengUsbNative.nativeGetTelemetry(h, decodeTel);
+                FengUsbNative.nativeGetTelemetry(decodeHandle, decodeTel);
                 failOrFallback(myGen, "USB 等时传输写入异常 (code=" + consumed + ", errno=" + decodeTel[6] + ")");
                 return false;
             }
@@ -1565,7 +1605,11 @@ final class FengUsbAudio {
         if (!sessionActive) return;
         sessionPaused = true;
         sessionPlaying = false;
-        if (nativeHandle != 0L) FengUsbNative.nativeSetPaused(nativeHandle, true);
+        long h = acquireNativeHandle(false);
+        if (h != 0L) {
+            try { FengUsbNative.nativeSetPaused(h, true); }
+            finally { releaseNativeHandle(); }
+        }
         publishSnapshot(false);
     }
 
@@ -1573,7 +1617,11 @@ final class FengUsbAudio {
         if (!sessionActive) return;
         sessionPaused = false;
         sessionPlaying = true;
-        if (nativeHandle != 0L) FengUsbNative.nativeSetPaused(nativeHandle, false);
+        long h = acquireNativeHandle(false);
+        if (h != 0L) {
+            try { FengUsbNative.nativeSetPaused(h, false); }
+            finally { releaseNativeHandle(); }
+        }
         mainHandler.removeCallbacks(telemetryTicker);
         mainHandler.postDelayed(telemetryTicker, 250L);
         publishSnapshot(false);
@@ -1601,7 +1649,11 @@ final class FengUsbAudio {
         sessionPlaying = false;
         sessionPaused = false;
         mainHandler.removeCallbacks(telemetryTicker);
-        if (nativeHandle != 0L) FengUsbNative.nativeStop(nativeHandle);
+        long h = acquireNativeHandle(true);
+        if (h != 0L) {
+            try { FengUsbNative.nativeStop(h); }
+            finally { releaseNativeHandle(); }
+        }
         Thread t = decodeThread;
         decodeThread = null;
         if (t != null && t != Thread.currentThread()) {
@@ -1623,14 +1675,20 @@ final class FengUsbAudio {
     }
 
     private void pollTelemetryLocked() {
-        if (nativeHandle == 0L) return;
-        FengUsbNative.nativeGetTelemetry(nativeHandle, telemetryBuf);
-        telBufferMs = telemetryBuf[0];
-        telMinBufferMs = telemetryBuf[1];
-        telIsoPackets = telemetryBuf[2];
-        telXruns = telemetryBuf[3];
-        telLastErrno = telemetryBuf[6];
-        telFeedbackRate = telemetryBuf[7];
+        long h = acquireNativeHandle(false);
+        if (h == 0L) return;
+        try {
+            long[] localBuf = new long[8];
+            FengUsbNative.nativeGetTelemetry(h, localBuf);
+            telBufferMs = localBuf[0];
+            telMinBufferMs = localBuf[1];
+            telIsoPackets = localBuf[2];
+            telXruns = localBuf[3];
+            telLastErrno = localBuf[6];
+            telFeedbackRate = localBuf[7];
+        } finally {
+            releaseNativeHandle();
+        }
     }
 
     void publishSnapshot(boolean includeDiagnostics) {
@@ -1822,9 +1880,13 @@ final class FengUsbAudio {
         closed = true;
         closeDeviceConnection();
         usbCtrlExecutor.shutdownNow();
+        long toDestroy;
         synchronized (nativeLifecycleLock) {
             destroyDeferred = true;
-            destroyNativeHandleIfSafeLocked();
+            toDestroy = takeNativeHandleForDestroyLocked();
+        }
+        if (toDestroy != 0L) {
+            try { FengUsbNative.nativeDestroy(toDestroy); } catch (Throwable ignored) {}
         }
         if (receiverRegistered) {
             try { context.unregisterReceiver(usbReceiver); } catch (Throwable ignored) {}

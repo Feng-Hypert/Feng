@@ -501,10 +501,78 @@ public class MainActivity extends BridgeActivity {
         super.onDestroy();
     }
 
+    static boolean isTrustedOriginUrl(String urlStr, String expectedLocalUrl) {
+        if (urlStr == null || urlStr.isEmpty()) return false;
+        Uri u;
+        try {
+            u = Uri.parse(urlStr);
+        } catch (Throwable ignored) {
+            return false;
+        }
+        String scheme = u.getScheme() != null ? u.getScheme().toLowerCase(Locale.ROOT) : "";
+        String host = u.getHost() != null ? u.getHost().toLowerCase(Locale.ROOT) : "";
+        if (scheme.isEmpty() || host.isEmpty()) return false;
+        int port = u.getPort();
+        if (port < 0) {
+            if ("https".equals(scheme)) port = 443;
+            else if ("http".equals(scheme)) port = 80;
+        }
+        if (expectedLocalUrl != null && !expectedLocalUrl.isEmpty()) {
+            try {
+                Uri expected = Uri.parse(expectedLocalUrl);
+                String eScheme = expected.getScheme() != null ? expected.getScheme().toLowerCase(Locale.ROOT) : "";
+                String eHost = expected.getHost() != null ? expected.getHost().toLowerCase(Locale.ROOT) : "";
+                int ePort = expected.getPort();
+                if (ePort < 0) {
+                    if ("https".equals(eScheme)) ePort = 443;
+                    else if ("http".equals(eScheme)) ePort = 80;
+                }
+                if (!eScheme.isEmpty() && !eHost.isEmpty()) {
+                    return scheme.equals(eScheme) && host.equals(eHost) && port == ePort;
+                }
+            } catch (Throwable ignored) {}
+        }
+        boolean allowedScheme = "https".equals(scheme) || "http".equals(scheme)
+            || "capacitor".equals(scheme) || "ionic".equals(scheme) || "app".equals(scheme);
+        return allowedScheme && "localhost".equals(host) && (port == 443 || port == 80 || port < 0);
+    }
+
+    private boolean isTrustedWebViewOriginOnUiThread() {
+        if (destroyedFlag || isDestroyed() || getBridge() == null) return false;
+        WebView wv = getBridge().getWebView();
+        if (wv == null) return false;
+        return isTrustedOriginUrl(wv.getUrl(), getBridge().getLocalUrl());
+    }
+
+    private boolean isTrustedBridgeCaller() {
+        if (destroyedFlag || isDestroyed()) return false;
+        if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
+            return isTrustedWebViewOriginOnUiThread();
+        }
+        final java.util.concurrent.atomic.AtomicBoolean trusted = new java.util.concurrent.atomic.AtomicBoolean(false);
+        final java.util.concurrent.CountDownLatch latch = new java.util.concurrent.CountDownLatch(1);
+        runOnUiThread(() -> {
+            try {
+                trusted.set(isTrustedWebViewOriginOnUiThread());
+            } catch (Throwable ignored) {
+                trusted.set(false);
+            } finally {
+                latch.countDown();
+            }
+        });
+        try {
+            return latch.await(1500L, java.util.concurrent.TimeUnit.MILLISECONDS) && trusted.get();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return false;
+        }
+    }
+
     private class FengFolderJsBridge {
         @JavascriptInterface
         public void exportBackup(String name, String content) {
             runOnUiThread(() -> {
+                if (!isTrustedWebViewOriginOnUiThread()) return;
                 if (pendingBackup != null || destroyedFlag) return;
                 pendingBackup = content;
                 try {
@@ -519,6 +587,7 @@ public class MainActivity extends BridgeActivity {
         @JavascriptInterface
         public void performHaptic(String kind) {
             runOnUiThread(() -> {
+                if (!isTrustedWebViewOriginOnUiThread()) return;
                 if (isFinishing() || isDestroyed() || getBridge() == null) return;
                 WebView view = getBridge().getWebView();
                 if (view == null || !view.isShown() || !view.hasWindowFocus()) return;
@@ -545,6 +614,7 @@ public class MainActivity extends BridgeActivity {
         @JavascriptInterface
         public void setOrientationMode(String mode) {
             runOnUiThread(() -> {
+                if (!isTrustedWebViewOriginOnUiThread()) return;
                 try {
                     if ("portrait".equals(mode)) {
                         setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
@@ -563,6 +633,7 @@ public class MainActivity extends BridgeActivity {
         public void awaitPlayerPaint(int sequence) {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return;
             runOnUiThread(() -> {
+                if (!isTrustedWebViewOriginOnUiThread()) return;
                 if (isFinishing() || isDestroyed() || getBridge() == null) return;
                 WebView view = getBridge().getWebView();
                 if (view == null || !view.isAttachedToWindow()) return;
@@ -570,7 +641,7 @@ public class MainActivity extends BridgeActivity {
                     @Override
                     public void onComplete(long requestId) {
                         view.postOnAnimation(() -> {
-                            if (!isDestroyed() && view.isAttachedToWindow()) {
+                            if (!isDestroyed() && view.isAttachedToWindow() && isTrustedWebViewOriginOnUiThread()) {
                                 view.evaluateJavascript("window.__fengPlayerPaintReady && window.__fengPlayerPaintReady(" + requestId + ")", null);
                             }
                         });
@@ -582,6 +653,7 @@ public class MainActivity extends BridgeActivity {
         @JavascriptInterface
         public void setStatusBarHidden(boolean hidden) {
             runOnUiThread(() -> {
+                if (!isTrustedWebViewOriginOnUiThread()) return;
                 try {
                     WindowInsetsControllerCompat ic =
                         WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
@@ -601,16 +673,19 @@ public class MainActivity extends BridgeActivity {
 
         @JavascriptInterface
         public String getPlaybackSnapshot() {
+            if (!isTrustedBridgeCaller()) return "{}";
             return FengMediaKeepAliveService.snapshot(getApplicationContext());
         }
 
         @JavascriptInterface
         public boolean keepPlayingAfterSwipe() {
+            if (!isTrustedBridgeCaller()) return false;
             return FengMediaKeepAliveService.keepPlayingAfterSwipe(getApplicationContext());
         }
 
         @JavascriptInterface
         public void setKeepPlayingAfterSwipe(boolean enabled) {
+            if (!isTrustedBridgeCaller()) return;
             FengMediaKeepAliveService.setKeepPlayingAfterSwipe(getApplicationContext(), enabled);
         }
 
@@ -621,6 +696,7 @@ public class MainActivity extends BridgeActivity {
             final JSONObject msg;
             try { msg = new JSONObject(jsonStr); } catch (Exception ignored) { return; }
             runOnUiThread(() -> {
+                if (!isTrustedWebViewOriginOnUiThread()) return;
                 if (destroyedFlag) return;
                 if ("openAudioRoutePicker".equals(msg.optString("action"))) {
                     try {
@@ -644,6 +720,7 @@ public class MainActivity extends BridgeActivity {
         public void postFolderMessage(String jsonStr) {
             if (jsonStr == null || jsonStr.isEmpty()) return;
             runOnUiThread(() -> {
+                if (!isTrustedWebViewOriginOnUiThread()) return;
                 try {
                     JSONObject msg = new JSONObject(jsonStr);
                     String action = msg.optString("action", "");
@@ -674,16 +751,19 @@ public class MainActivity extends BridgeActivity {
 
         @JavascriptInterface
         public boolean setSecret(String key, String value) {
+            if (!isTrustedBridgeCaller()) return false;
             return saveEncryptedSecret(key, value);
         }
 
         @JavascriptInterface
         public String getSecret(String key) {
+            if (!isTrustedBridgeCaller()) return "";
             return readEncryptedSecret(key);
         }
 
         @JavascriptInterface
         public boolean deleteSecret(String key) {
+            if (!isTrustedBridgeCaller()) return false;
             return removeEncryptedSecret(key);
         }
     }

@@ -17,7 +17,7 @@
     #lib-coverflow.hidden {
       display: none !important;
     }
-    /* Classic Obsidian Cover Flow Stage with progressive multi-layer fusion between Lyrics -> Covers -> Wheel */
+    /* Classic Obsidian Cover Flow Stage with seamless vertically feathered atmosphere (no hard top/bottom bands) */
     #cf-backdrop {
       position: absolute;
       inset: 0;
@@ -25,10 +25,9 @@
       pointer-events: none;
       overflow: hidden;
       background:
-        radial-gradient(84% 34% at 50% 10%, rgba(4, 6, 12, 0.72) 0%, transparent 72%),
-        radial-gradient(82% 44% at 50% 34%, var(--cf-accent-1) 0%, rgba(15, 23, 42, 0.14) 54%, transparent 78%),
-        radial-gradient(76% 30% at 50% 56%, var(--cf-accent-2) 0%, transparent 76%),
-        linear-gradient(180deg, #04060b 0%, #070a13 22%, #050811 44%, #020307 64%, #000000 84%, #000000 100%);
+        radial-gradient(96% 44% at 50% 35%, var(--cf-accent-1) 0%, rgba(15, 23, 42, 0.11) 48%, transparent 82%),
+        radial-gradient(84% 34% at 50% 52%, var(--cf-accent-2) 0%, transparent 78%),
+        linear-gradient(180deg, #000000 0%, #040710 18%, #050812 40%, #020308 62%, #000000 82%, #000000 100%);
       transition: background 0.55s ease;
     }
     #cf-floor-sheen {
@@ -36,14 +35,14 @@
       left: 0;
       right: 0;
       bottom: 0;
-      height: 60%;
+      height: 68%;
       background: linear-gradient(
         180deg,
         rgba(0, 0, 0, 0) 0%,
-        rgba(2, 4, 9, 0.18) 20%,
-        rgba(1, 2, 6, 0.52) 44%,
-        rgba(0, 0, 0, 0.86) 70%,
-        #000000 90%,
+        rgba(1, 2, 6, 0.10) 18%,
+        rgba(0, 1, 4, 0.36) 42%,
+        rgba(0, 0, 0, 0.76) 66%,
+        #000000 86%,
         #000000 100%
       );
     }
@@ -228,12 +227,12 @@
       transform: rotate(0deg) scale(1);
     }
     #lib-coverflow.is-search-open #btn-cf-search {
-      border-color: rgba(125, 211, 252, 0.75);
+      border-color: rgba(255, 255, 255, 0.58);
+      border-top-color: rgba(255, 255, 255, 0.74);
       box-shadow:
-        0 8px 24px rgba(0, 0, 0, 0.52),
-        0 0 20px rgba(56, 189, 248, 0.42),
-        inset 0 1px 0 rgba(255, 255, 255, 0.56);
-      color: #e0f2fe;
+        0 8px 24px rgba(0, 0, 0, 0.50),
+        inset 0 1px 1px rgba(255, 255, 255, 0.64);
+      color: #ffffff;
     }
 
     /* Dynamic Kinetic Live Lyrics Showcase above Cover Flow (Stage Lyrics aesthetic, original line only) */
@@ -301,7 +300,7 @@
         0 0 10px rgba(255, 255, 255, 0.48);
     }
 
-    /* Classic Apple iPod Touch 3D Cover Flow Stage + Mirror Floor */
+    /* Classic Apple iPod Touch 3D Cover Flow Stage + Smooth Top/Bottom Alpha-Feathered Mirror Floor */
     #cf-stage-wrap {
       position: relative;
       z-index: 10;
@@ -312,37 +311,34 @@
       justify-content: center;
       overflow: hidden;
       cursor: grab;
+      -webkit-mask-image: linear-gradient(
+        180deg,
+        rgba(0, 0, 0, 0) 0%,
+        rgba(0, 0, 0, 0.46) 3%,
+        rgba(0, 0, 0, 0.88) 6.5%,
+        rgba(0, 0, 0, 1) 9%,
+        rgba(0, 0, 0, 1) 75%,
+        rgba(0, 0, 0, 0.72) 83%,
+        rgba(0, 0, 0, 0.30) 91%,
+        rgba(0, 0, 0, 0.06) 96.5%,
+        rgba(0, 0, 0, 0) 100%
+      );
+      mask-image: linear-gradient(
+        180deg,
+        rgba(0, 0, 0, 0) 0%,
+        rgba(0, 0, 0, 0.46) 3%,
+        rgba(0, 0, 0, 0.88) 6.5%,
+        rgba(0, 0, 0, 1) 9%,
+        rgba(0, 0, 0, 1) 75%,
+        rgba(0, 0, 0, 0.72) 83%,
+        rgba(0, 0, 0, 0.30) 91%,
+        rgba(0, 0, 0, 0.06) 96.5%,
+        rgba(0, 0, 0, 0) 100%
+      );
     }
-    /* Progressive feathered atmospheric fusion veils: Lyrics <-> Cover Stage (::before) & Cover Stage <-> Wheel (::after) */
     #cf-stage-wrap::before,
     #cf-stage-wrap::after {
-      content: '';
-      position: absolute;
-      left: 0;
-      right: 0;
-      pointer-events: none;
-      z-index: 15;
-    }
-    #cf-stage-wrap::before {
-      top: 0;
-      height: 44px;
-      background: linear-gradient(
-        180deg,
-        rgba(4, 6, 11, 0.72) 0%,
-        rgba(5, 8, 15, 0.34) 46%,
-        rgba(5, 8, 15, 0.08) 78%,
-        transparent 100%
-      );
-    }
-    #cf-stage-wrap::after {
-      bottom: 0;
-      height: 56px;
-      background: linear-gradient(
-        180deg,
-        transparent 0%,
-        rgba(2, 4, 9, 0.14) 44%,
-        rgba(0, 0, 0, 0.34) 100%
-      );
+      display: none;
     }
     #cf-stage-wrap:active {
       cursor: grabbing;
@@ -507,20 +503,36 @@
     .cf-card.has-kind-badge .cf-card-kind-badge {
       display: inline-block;
     }
-    /* Pure Classic Apple iPod Cover Flow Mirror Reflection (90% crisp clarity + opaque #000000 anti-overlap backing) */
+    /* Pure Classic Apple iPod Cover Flow Mirror Reflection (true alpha feather dissolve, zero hard black box/cutoff) */
     .cf-reflection {
       position: absolute;
       left: 0;
       top: 100%;
       width: 100%;
-      height: 52%;
+      height: 48%;
       border-radius: 0 0 3px 3px;
       overflow: hidden;
       pointer-events: none;
-      background: #000000;
+      background: transparent;
       isolation: isolate;
       backface-visibility: hidden;
       -webkit-backface-visibility: hidden;
+      -webkit-mask-image: linear-gradient(
+        to bottom,
+        rgba(0, 0, 0, 0.78) 0%,
+        rgba(0, 0, 0, 0.46) 24%,
+        rgba(0, 0, 0, 0.18) 52%,
+        rgba(0, 0, 0, 0.04) 76%,
+        rgba(0, 0, 0, 0) 94%
+      );
+      mask-image: linear-gradient(
+        to bottom,
+        rgba(0, 0, 0, 0.78) 0%,
+        rgba(0, 0, 0, 0.46) 24%,
+        rgba(0, 0, 0, 0.18) 52%,
+        rgba(0, 0, 0, 0.04) 76%,
+        rgba(0, 0, 0, 0) 94%
+      );
     }
     .cf-reflection::after {
       content: '';
@@ -529,10 +541,9 @@
       pointer-events: none;
       background: linear-gradient(
         to bottom,
-        rgba(0, 0, 0, 0.10) 0%,
-        rgba(0, 0, 0, 0.46) 40%,
-        rgba(0, 0, 0, 0.84) 76%,
-        #000000 100%
+        rgba(0, 0, 0, 0.06) 0%,
+        rgba(0, 0, 0, 0.34) 44%,
+        rgba(0, 0, 0, 0.68) 100%
       );
     }
     .cf-reflection img.cf-refl-sharp {
@@ -540,7 +551,7 @@
       left: 0;
       top: 0;
       width: 100%;
-      height: 192.308%;
+      height: 208.333%;
       object-fit: cover;
       display: block;
       transform: scaleY(-1);
@@ -707,8 +718,8 @@
       mix-blend-mode: screen;
       opacity: 0;
       transition: opacity 0.36s ease;
-      -webkit-mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.50) 14%, rgba(0, 0, 0, 1) 28%, rgba(0, 0, 0, 1) 84%, rgba(0, 0, 0, 0) 100%);
-      mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.50) 14%, rgba(0, 0, 0, 1) 28%, rgba(0, 0, 0, 1) 84%, rgba(0, 0, 0, 0) 100%);
+      -webkit-mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.22) 12%, rgba(0, 0, 0, 0.78) 24%, rgba(0, 0, 0, 1) 36%, rgba(0, 0, 0, 1) 84%, rgba(0, 0, 0, 0) 100%);
+      mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.22) 12%, rgba(0, 0, 0, 0.78) 24%, rgba(0, 0, 0, 1) 36%, rgba(0, 0, 0, 1) 84%, rgba(0, 0, 0, 0) 100%);
     }
     #cf-wheel-fx-canvas-bg {
       z-index: 0;
@@ -736,8 +747,8 @@
       height: 184%;
       width: 245.33%;
       top: 50%;
-      -webkit-mask-image: linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0.55) 14%, rgba(0,0,0,1) 28%, rgba(0,0,0,1) 86%, rgba(0,0,0,0.22) 100%);
-      mask-image: linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0.55) 14%, rgba(0,0,0,1) 28%, rgba(0,0,0,1) 86%, rgba(0,0,0,0.22) 100%);
+      -webkit-mask-image: linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0.22) 11%, rgba(0,0,0,0.78) 23%, rgba(0,0,0,1) 35%, rgba(0,0,0,1) 86%, rgba(0,0,0,0.22) 100%);
+      mask-image: linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0.22) 11%, rgba(0,0,0,0.78) 23%, rgba(0,0,0,1) 35%, rgba(0,0,0,1) 86%, rgba(0,0,0,0.22) 100%);
     }
     #lib-coverflow.cf-wheel-theme-soundwave #cf-wheel-fx-plate-fg {
       opacity: 0;
@@ -748,8 +759,8 @@
       height: 184%;
       width: 245.33%;
       top: 51.2%;
-      -webkit-mask-image: linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0.42) 13%, rgba(0,0,0,1) 27%, rgba(0,0,0,1) 86%, rgba(0,0,0,0.22) 100%);
-      mask-image: linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0.42) 13%, rgba(0,0,0,1) 27%, rgba(0,0,0,1) 86%, rgba(0,0,0,0.22) 100%);
+      -webkit-mask-image: linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0.18) 11%, rgba(0,0,0,0.72) 23%, rgba(0,0,0,1) 35%, rgba(0,0,0,1) 86%, rgba(0,0,0,0.22) 100%);
+      mask-image: linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0.18) 11%, rgba(0,0,0,0.72) 23%, rgba(0,0,0,1) 35%, rgba(0,0,0,1) 86%, rgba(0,0,0,0.22) 100%);
     }
     #lib-coverflow.cf-wheel-theme-blackhole #cf-wheel-fx-plate-fg {
       opacity: 0.88;
@@ -765,8 +776,8 @@
       height: 196%;
       width: 261.33%;
       top: 47.2%;
-      -webkit-mask-image: linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0.48) 14%, rgba(0,0,0,1) 28%, rgba(0,0,0,1) 86%, rgba(0,0,0,0.22) 100%);
-      mask-image: linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0.48) 14%, rgba(0,0,0,1) 28%, rgba(0,0,0,1) 86%, rgba(0,0,0,0.22) 100%);
+      -webkit-mask-image: linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0.20) 11%, rgba(0,0,0,0.76) 23%, rgba(0,0,0,1) 35%, rgba(0,0,0,1) 86%, rgba(0,0,0,0.22) 100%);
+      mask-image: linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0.20) 11%, rgba(0,0,0,0.76) 23%, rgba(0,0,0,1) 35%, rgba(0,0,0,1) 86%, rgba(0,0,0,0.22) 100%);
     }
     #lib-coverflow.cf-wheel-theme-stardust #cf-wheel-fx-plate-fg {
       opacity: 0.98;
@@ -1412,6 +1423,8 @@
         width: 100%;
         min-height: 184px;
         margin-top: 42px;
+        -webkit-mask-image: none;
+        mask-image: none;
       }
       #cf-stage {
         perspective-origin: 50% 42%;
@@ -3025,6 +3038,92 @@
       }
       .cf-gf-track-row {
         padding: 6px 8px;
+      }
+    }
+
+    /* Portrait iPod Mode Top Buttons (#cf-top-bar search + #cf-fan-topleft radial fan):
+       Decoupled from global dynamic cover tint — always pure neutral clear liquid glass in portrait. */
+    #cf-top-bar .cf-glass-icon-btn,
+    #cf-fan-topleft .cf-fan-trigger {
+      color: rgba(255, 255, 255, 0.96);
+      background: linear-gradient(
+        155deg,
+        rgba(255, 255, 255, 0.24) 0%,
+        rgba(255, 255, 255, 0.08) 46%,
+        rgba(14, 18, 28, 0.36) 100%
+      );
+      border-color: rgba(255, 255, 255, 0.34);
+      border-top-color: rgba(255, 255, 255, 0.56);
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.42), inset 0 1px 1px rgba(255, 255, 255, 0.52);
+    }
+    #cf-top-bar .cf-glass-icon-btn.is-active,
+    #cf-fan-topleft.is-open .cf-fan-trigger {
+      background: linear-gradient(
+        155deg,
+        rgba(255, 255, 255, 0.34) 0%,
+        rgba(255, 255, 255, 0.14) 55%,
+        rgba(16, 20, 32, 0.44) 100%
+      );
+      border-color: rgba(255, 255, 255, 0.56);
+      border-top-color: rgba(255, 255, 255, 0.72);
+      color: #ffffff;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.52), inset 0 1px 1px rgba(255, 255, 255, 0.62);
+    }
+    #cf-fan-topleft .cf-fan-item {
+      color: rgba(255, 255, 255, 0.96);
+      background: linear-gradient(
+        155deg,
+        rgba(255, 255, 255, 0.26) 0%,
+        rgba(255, 255, 255, 0.10) 46%,
+        rgba(14, 18, 28, 0.46) 100%
+      );
+      border-color: rgba(255, 255, 255, 0.36);
+      border-top-color: rgba(255, 255, 255, 0.58);
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.46), inset 0 1px 1px rgba(255, 255, 255, 0.54);
+    }
+    #cf-fan-topleft .cf-fan-item.is-active {
+      border-color: rgba(255, 255, 255, 0.58);
+      color: #ffffff;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.48), inset 0 1px 1px rgba(255, 255, 255, 0.62);
+    }
+    /* In mobile landscape iPod mode, keep 4-corner fan symmetry aligned with global accent unless Glass mode is active */
+    @media (max-height: 520px) and (orientation: landscape) {
+      html:not(.fg-accent-mode-glass) #cf-top-bar .cf-glass-icon-btn,
+      html:not(.fg-accent-mode-glass) #cf-fan-topleft .cf-fan-trigger {
+        color: var(--fg-accent-ink, rgba(255, 255, 255, 0.94));
+        background: linear-gradient(
+          150deg,
+          rgba(var(--fg-accent-glow-rgb, 147, 217, 252), 0.24) 0%,
+          rgba(var(--fg-accent-bg1-rgb, 38, 118, 168), 0.46) 48%,
+          rgba(var(--fg-accent-bg2-rgb, 28, 40, 82), 0.66) 100%
+        );
+        border-color: rgba(var(--fg-accent-glow-rgb, 147, 217, 252), 0.42);
+        box-shadow:
+          0 10px 26px rgba(0, 0, 0, 0.45),
+          0 0 14px rgba(var(--fg-accent-glow-rgb, 147, 217, 252), 0.16),
+          inset 0 1px 0 rgba(255, 255, 255, 0.48);
+      }
+      html:not(.fg-accent-mode-glass) #cf-top-bar .cf-glass-icon-btn.is-active,
+      html:not(.fg-accent-mode-glass) #cf-fan-topleft.is-open .cf-fan-trigger {
+        border-color: rgba(var(--fg-accent-glow-rgb, 147, 217, 252), 0.76);
+        box-shadow:
+          0 10px 28px rgba(0, 0, 0, 0.58),
+          0 0 22px rgba(var(--fg-accent-glow-rgb, 147, 217, 252), 0.36),
+          inset 0 1px 0 rgba(255, 255, 255, 0.54);
+      }
+      html:not(.fg-accent-mode-glass) #cf-fan-topleft .cf-fan-item {
+        color: var(--fg-accent-ink, rgba(255, 255, 255, 0.94));
+        background: linear-gradient(
+          150deg,
+          rgba(var(--fg-accent-glow-rgb, 147, 217, 252), 0.28) 0%,
+          rgba(var(--fg-accent-bg1-rgb, 38, 118, 168), 0.54) 48%,
+          rgba(var(--fg-accent-bg2-rgb, 28, 40, 82), 0.76) 100%
+        );
+        border-color: rgba(var(--fg-accent-glow-rgb, 147, 217, 252), 0.44);
+        box-shadow:
+          0 10px 24px rgba(0, 0, 0, 0.52),
+          0 0 14px rgba(var(--fg-accent-glow-rgb, 147, 217, 252), 0.18),
+          inset 0 1px 1px rgba(255, 255, 255, 0.44);
       }
     }
 

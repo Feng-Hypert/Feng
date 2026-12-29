@@ -111,6 +111,34 @@
     .fg-adaptive-orb:active {
       transform: scale(0.91);
     }
+    /* List-Mode Top Controls (Radial Trigger & Search Orbs):
+       Decoupled from global dynamic cover tint — pure neutral clear liquid glass in all accent modes. */
+    .lib-top-glass-orb {
+      color: rgba(255, 255, 255, 0.96);
+      background: linear-gradient(
+        155deg,
+        rgba(255, 255, 255, 0.24) 0%,
+        rgba(255, 255, 255, 0.09) 46%,
+        rgba(14, 18, 28, 0.34) 100%
+      );
+      border: 1px solid rgba(255, 255, 255, 0.32);
+      border-top-color: rgba(255, 255, 255, 0.56);
+      box-shadow:
+        0 8px 22px rgba(0, 0, 0, 0.30),
+        inset 0 1px 1px rgba(255, 255, 255, 0.52),
+        inset 0 -1px 1px rgba(0, 0, 0, 0.22);
+      backdrop-filter: blur(18px) saturate(180%);
+      -webkit-backdrop-filter: blur(18px) saturate(180%);
+      transition:
+        transform 0.22s var(--ease-spring-pop, cubic-bezier(0.34, 1.48, 0.64, 1)),
+        background 0.28s ease,
+        border-color 0.28s ease,
+        box-shadow 0.28s ease,
+        color 0.25s ease;
+    }
+    .lib-top-glass-orb:active {
+      transform: scale(0.91);
+    }
     /* Bottom / Landscape-Right Main Nav Dock & Segmented Glass Tabs:
        Decoupled from global dynamic cover accent. Clean neutral liquid glass + sky-blue active icon/label. */
     #bottom-tab-dock .dock-nav-btn:not(.is-active-tab) {
@@ -270,11 +298,12 @@
       cursor: pointer;
     }
     .lib-radial-fan.is-open .lib-fan-trigger {
-      border-color: rgba(var(--fg-accent-glow-rgb, 147, 217, 252), 0.78) !important;
+      border-color: rgba(255, 255, 255, 0.56);
+      border-top-color: rgba(255, 255, 255, 0.72);
       box-shadow:
-        0 10px 26px rgba(0, 0, 0, 0.44),
-        0 0 22px rgba(var(--fg-accent-glow-rgb, 147, 217, 252), 0.38),
-        inset 0 1px 1px rgba(255, 255, 255, 0.54) !important;
+        0 10px 26px rgba(0, 0, 0, 0.40),
+        inset 0 1px 1px rgba(255, 255, 255, 0.62),
+        inset 0 -1px 1px rgba(0, 0, 0, 0.22);
     }
     .lib-fan-icon-open,
     .lib-fan-icon-close {
@@ -309,18 +338,18 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      color: var(--fg-accent-ink, rgb(240, 249, 255));
+      color: rgba(255, 255, 255, 0.96);
       background: linear-gradient(
-        150deg,
-        rgba(var(--fg-accent-glow-rgb, 147, 217, 252), 0.32) 0%,
-        rgba(var(--fg-accent-bg1-rgb, 38, 118, 168), 0.62) 48%,
-        rgba(var(--fg-accent-bg2-rgb, 28, 40, 82), 0.80) 100%
+        155deg,
+        rgba(255, 255, 255, 0.26) 0%,
+        rgba(255, 255, 255, 0.10) 46%,
+        rgba(14, 18, 28, 0.42) 100%
       );
-      border: 1px solid rgba(var(--fg-accent-glow-rgb, 147, 217, 252), 0.50);
+      border: 1px solid rgba(255, 255, 255, 0.36);
+      border-top-color: rgba(255, 255, 255, 0.58);
       box-shadow:
-        0 10px 24px rgba(0, 0, 0, 0.44),
-        0 0 16px rgba(var(--fg-accent-glow-rgb, 147, 217, 252), 0.22),
-        inset 0 1px 1px rgba(255, 255, 255, 0.46);
+        0 10px 24px rgba(0, 0, 0, 0.38),
+        inset 0 1px 1px rgba(255, 255, 255, 0.54);
       backdrop-filter: blur(18px) saturate(180%);
       -webkit-backdrop-filter: blur(18px) saturate(180%);
       cursor: pointer;
@@ -331,10 +360,10 @@
         transform 0.26s cubic-bezier(0.4, 0, 0.2, 1) var(--fan-close-delay, 0ms),
         opacity 0.18s ease var(--fan-close-delay, 0ms),
         visibility 0s linear 0.36s,
-        border-color 0.45s ease,
-        background 0.45s ease,
-        box-shadow 0.45s ease,
-        color 0.4s ease;
+        border-color 0.28s ease,
+        background 0.28s ease,
+        box-shadow 0.28s ease,
+        color 0.25s ease;
     }
     .lib-radial-fan.is-open .lib-fan-item {
       opacity: 1;
@@ -343,22 +372,23 @@
       transition:
         transform 0.36s var(--ease-spring-pop, cubic-bezier(0.34, 1.48, 0.64, 1)) var(--fan-delay, 0ms),
         opacity 0.22s ease var(--fan-delay, 0ms),
-        border-color 0.45s ease,
-        background 0.45s ease,
-        box-shadow 0.45s ease,
-        color 0.4s ease;
+        border-color 0.28s ease,
+        background 0.28s ease,
+        box-shadow 0.28s ease,
+        color 0.25s ease;
     }
     .lib-radial-fan.is-open .lib-fan-item:active {
       transform: translate3d(var(--fan-x, 0px), var(--fan-y, 0px), 0) scale(0.88);
     }
     .lib-fan-item-fortune {
       background: linear-gradient(
-        150deg,
-        rgba(var(--fg-accent-glow-rgb, 147, 217, 252), 0.42) 0%,
-        rgba(var(--fg-accent-pri-rgb, 56, 168, 224), 0.64) 55%,
-        rgba(var(--fg-accent-bg1-rgb, 38, 118, 168), 0.82) 100%
+        155deg,
+        rgba(255, 255, 255, 0.34) 0%,
+        rgba(255, 255, 255, 0.14) 50%,
+        rgba(20, 24, 36, 0.46) 100%
       );
-      border-color: rgba(var(--fg-accent-glow-rgb, 147, 217, 252), 0.70);
+      border-color: rgba(255, 255, 255, 0.50);
+      border-top-color: rgba(255, 255, 255, 0.68);
     }
 
     .lib-located-pulse {
@@ -4269,6 +4299,26 @@
       justify-content: center;
       flex-shrink: 0;
       border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+    .about-logo-frame {
+      width: 96px;
+      height: 96px;
+      border-radius: 26px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.34);
+      box-shadow:
+        0 16px 38px rgba(0, 0, 0, 0.42),
+        0 0 28px rgba(88, 192, 255, 0.22),
+        inset 0 1px 0 rgba(255, 255, 255, 0.50);
+    }
+    .about-repo-link {
+      transition: background-color 150ms ease-out, border-color 180ms ease-out, transform 160ms ease-out;
+    }
+    .about-repo-link:hover {
+      border-color: rgba(125, 211, 252, 0.36);
+    }
+    .about-repo-link:active {
+      transform: scale(0.98);
     }
 
     /* =========================================================================

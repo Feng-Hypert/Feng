@@ -2323,11 +2323,13 @@
         on('btn-open-lyrics-settings', () => switchView('settings-lyrics'));
         on('btn-settings-open-playback', () => switchView('settings-playback'));
         on('btn-settings-open-library', () => switchView('settings-library'));
+        on('btn-settings-open-about', () => switchView('settings-about'));
         [
           ['appearance', 'settings-appearance-scroll', 'view-settings-appearance'],
           ['lyrics', 'settings-lyrics-scroll', 'view-settings-lyrics'],
           ['playback', 'settings-playback-scroll', 'view-settings-playback'],
-          ['library', 'settings-library-scroll', 'view-settings-library']
+          ['library', 'settings-library-scroll', 'view-settings-library'],
+          ['about', 'settings-about-scroll', 'view-settings-about']
         ].forEach(([slug, scrollId, viewId]) => {
           on(`btn-settings-${slug}-back`, () => switchView('diy', true));
           on(`btn-settings-${slug}-back-compact`, () => switchView('diy', true));

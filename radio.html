@@ -14,7 +14,7 @@
   <!-- WEB_MANIFEST --><link rel="manifest" href="./manifest.json" data-worker="./sw.js" /><!-- /WEB_MANIFEST -->
 
   <!-- TAILWIND_CDN_TAG -->
-  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="./app.css" />
   <!-- /TAILWIND_CDN_TAG -->
 
   <style>
@@ -129,6 +129,34 @@
         color 0.45s ease;
     }
     .fg-adaptive-orb:active {
+      transform: scale(0.91);
+    }
+    /* List-Mode Top Controls (Radial Trigger & Search Orbs):
+       Decoupled from global dynamic cover tint — pure neutral clear liquid glass in all accent modes. */
+    .lib-top-glass-orb {
+      color: rgba(255, 255, 255, 0.96);
+      background: linear-gradient(
+        155deg,
+        rgba(255, 255, 255, 0.24) 0%,
+        rgba(255, 255, 255, 0.09) 46%,
+        rgba(14, 18, 28, 0.34) 100%
+      );
+      border: 1px solid rgba(255, 255, 255, 0.32);
+      border-top-color: rgba(255, 255, 255, 0.56);
+      box-shadow:
+        0 8px 22px rgba(0, 0, 0, 0.30),
+        inset 0 1px 1px rgba(255, 255, 255, 0.52),
+        inset 0 -1px 1px rgba(0, 0, 0, 0.22);
+      backdrop-filter: blur(18px) saturate(180%);
+      -webkit-backdrop-filter: blur(18px) saturate(180%);
+      transition:
+        transform 0.22s var(--ease-spring-pop, cubic-bezier(0.34, 1.48, 0.64, 1)),
+        background 0.28s ease,
+        border-color 0.28s ease,
+        box-shadow 0.28s ease,
+        color 0.25s ease;
+    }
+    .lib-top-glass-orb:active {
       transform: scale(0.91);
     }
     /* Bottom / Landscape-Right Main Nav Dock & Segmented Glass Tabs:
@@ -290,11 +318,12 @@
       cursor: pointer;
     }
     .lib-radial-fan.is-open .lib-fan-trigger {
-      border-color: rgba(var(--fg-accent-glow-rgb, 147, 217, 252), 0.78) !important;
+      border-color: rgba(255, 255, 255, 0.56);
+      border-top-color: rgba(255, 255, 255, 0.72);
       box-shadow:
-        0 10px 26px rgba(0, 0, 0, 0.44),
-        0 0 22px rgba(var(--fg-accent-glow-rgb, 147, 217, 252), 0.38),
-        inset 0 1px 1px rgba(255, 255, 255, 0.54) !important;
+        0 10px 26px rgba(0, 0, 0, 0.40),
+        inset 0 1px 1px rgba(255, 255, 255, 0.62),
+        inset 0 -1px 1px rgba(0, 0, 0, 0.22);
     }
     .lib-fan-icon-open,
     .lib-fan-icon-close {
@@ -329,18 +358,18 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      color: var(--fg-accent-ink, rgb(240, 249, 255));
+      color: rgba(255, 255, 255, 0.96);
       background: linear-gradient(
-        150deg,
-        rgba(var(--fg-accent-glow-rgb, 147, 217, 252), 0.32) 0%,
-        rgba(var(--fg-accent-bg1-rgb, 38, 118, 168), 0.62) 48%,
-        rgba(var(--fg-accent-bg2-rgb, 28, 40, 82), 0.80) 100%
+        155deg,
+        rgba(255, 255, 255, 0.26) 0%,
+        rgba(255, 255, 255, 0.10) 46%,
+        rgba(14, 18, 28, 0.42) 100%
       );
-      border: 1px solid rgba(var(--fg-accent-glow-rgb, 147, 217, 252), 0.50);
+      border: 1px solid rgba(255, 255, 255, 0.36);
+      border-top-color: rgba(255, 255, 255, 0.58);
       box-shadow:
-        0 10px 24px rgba(0, 0, 0, 0.44),
-        0 0 16px rgba(var(--fg-accent-glow-rgb, 147, 217, 252), 0.22),
-        inset 0 1px 1px rgba(255, 255, 255, 0.46);
+        0 10px 24px rgba(0, 0, 0, 0.38),
+        inset 0 1px 1px rgba(255, 255, 255, 0.54);
       backdrop-filter: blur(18px) saturate(180%);
       -webkit-backdrop-filter: blur(18px) saturate(180%);
       cursor: pointer;
@@ -351,10 +380,10 @@
         transform 0.26s cubic-bezier(0.4, 0, 0.2, 1) var(--fan-close-delay, 0ms),
         opacity 0.18s ease var(--fan-close-delay, 0ms),
         visibility 0s linear 0.36s,
-        border-color 0.45s ease,
-        background 0.45s ease,
-        box-shadow 0.45s ease,
-        color 0.4s ease;
+        border-color 0.28s ease,
+        background 0.28s ease,
+        box-shadow 0.28s ease,
+        color 0.25s ease;
     }
     .lib-radial-fan.is-open .lib-fan-item {
       opacity: 1;
@@ -363,22 +392,23 @@
       transition:
         transform 0.36s var(--ease-spring-pop, cubic-bezier(0.34, 1.48, 0.64, 1)) var(--fan-delay, 0ms),
         opacity 0.22s ease var(--fan-delay, 0ms),
-        border-color 0.45s ease,
-        background 0.45s ease,
-        box-shadow 0.45s ease,
-        color 0.4s ease;
+        border-color 0.28s ease,
+        background 0.28s ease,
+        box-shadow 0.28s ease,
+        color 0.25s ease;
     }
     .lib-radial-fan.is-open .lib-fan-item:active {
       transform: translate3d(var(--fan-x, 0px), var(--fan-y, 0px), 0) scale(0.88);
     }
     .lib-fan-item-fortune {
       background: linear-gradient(
-        150deg,
-        rgba(var(--fg-accent-glow-rgb, 147, 217, 252), 0.42) 0%,
-        rgba(var(--fg-accent-pri-rgb, 56, 168, 224), 0.64) 55%,
-        rgba(var(--fg-accent-bg1-rgb, 38, 118, 168), 0.82) 100%
+        155deg,
+        rgba(255, 255, 255, 0.34) 0%,
+        rgba(255, 255, 255, 0.14) 50%,
+        rgba(20, 24, 36, 0.46) 100%
       );
-      border-color: rgba(var(--fg-accent-glow-rgb, 147, 217, 252), 0.70);
+      border-color: rgba(255, 255, 255, 0.50);
+      border-top-color: rgba(255, 255, 255, 0.68);
     }
 
     .lib-located-pulse {
@@ -4290,6 +4320,26 @@
       flex-shrink: 0;
       border: 1px solid rgba(255, 255, 255, 0.14);
     }
+    .about-logo-frame {
+      width: 96px;
+      height: 96px;
+      border-radius: 26px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.34);
+      box-shadow:
+        0 16px 38px rgba(0, 0, 0, 0.42),
+        0 0 28px rgba(88, 192, 255, 0.22),
+        inset 0 1px 0 rgba(255, 255, 255, 0.50);
+    }
+    .about-repo-link {
+      transition: background-color 150ms ease-out, border-color 180ms ease-out, transform 160ms ease-out;
+    }
+    .about-repo-link:hover {
+      border-color: rgba(125, 211, 252, 0.36);
+    }
+    .about-repo-link:active {
+      transform: scale(0.98);
+    }
 
     /* =========================================================================
        LISTENING STATS (听歌足迹): MOTION, JELLY CARDS, INTERACTIVE CHART & MIDNIGHT
@@ -4818,7 +4868,7 @@
     #lib-coverflow.hidden {
       display: none !important;
     }
-    /* Classic Obsidian Cover Flow Stage with progressive multi-layer fusion between Lyrics -> Covers -> Wheel */
+    /* Classic Obsidian Cover Flow Stage with seamless vertically feathered atmosphere (no hard top/bottom bands) */
     #cf-backdrop {
       position: absolute;
       inset: 0;
@@ -4826,10 +4876,9 @@
       pointer-events: none;
       overflow: hidden;
       background:
-        radial-gradient(84% 34% at 50% 10%, rgba(4, 6, 12, 0.72) 0%, transparent 72%),
-        radial-gradient(82% 44% at 50% 34%, var(--cf-accent-1) 0%, rgba(15, 23, 42, 0.14) 54%, transparent 78%),
-        radial-gradient(76% 30% at 50% 56%, var(--cf-accent-2) 0%, transparent 76%),
-        linear-gradient(180deg, #04060b 0%, #070a13 22%, #050811 44%, #020307 64%, #000000 84%, #000000 100%);
+        radial-gradient(96% 44% at 50% 35%, var(--cf-accent-1) 0%, rgba(15, 23, 42, 0.11) 48%, transparent 82%),
+        radial-gradient(84% 34% at 50% 52%, var(--cf-accent-2) 0%, transparent 78%),
+        linear-gradient(180deg, #000000 0%, #040710 18%, #050812 40%, #020308 62%, #000000 82%, #000000 100%);
       transition: background 0.55s ease;
     }
     #cf-floor-sheen {
@@ -4837,14 +4886,14 @@
       left: 0;
       right: 0;
       bottom: 0;
-      height: 60%;
+      height: 68%;
       background: linear-gradient(
         180deg,
         rgba(0, 0, 0, 0) 0%,
-        rgba(2, 4, 9, 0.18) 20%,
-        rgba(1, 2, 6, 0.52) 44%,
-        rgba(0, 0, 0, 0.86) 70%,
-        #000000 90%,
+        rgba(1, 2, 6, 0.10) 18%,
+        rgba(0, 1, 4, 0.36) 42%,
+        rgba(0, 0, 0, 0.76) 66%,
+        #000000 86%,
         #000000 100%
       );
     }
@@ -5029,12 +5078,12 @@
       transform: rotate(0deg) scale(1);
     }
     #lib-coverflow.is-search-open #btn-cf-search {
-      border-color: rgba(125, 211, 252, 0.75);
+      border-color: rgba(255, 255, 255, 0.58);
+      border-top-color: rgba(255, 255, 255, 0.74);
       box-shadow:
-        0 8px 24px rgba(0, 0, 0, 0.52),
-        0 0 20px rgba(56, 189, 248, 0.42),
-        inset 0 1px 0 rgba(255, 255, 255, 0.56);
-      color: #e0f2fe;
+        0 8px 24px rgba(0, 0, 0, 0.50),
+        inset 0 1px 1px rgba(255, 255, 255, 0.64);
+      color: #ffffff;
     }
 
     /* Dynamic Kinetic Live Lyrics Showcase above Cover Flow (Stage Lyrics aesthetic, original line only) */
@@ -5102,7 +5151,7 @@
         0 0 10px rgba(255, 255, 255, 0.48);
     }
 
-    /* Classic Apple iPod Touch 3D Cover Flow Stage + Mirror Floor */
+    /* Classic Apple iPod Touch 3D Cover Flow Stage + Smooth Top/Bottom Alpha-Feathered Mirror Floor */
     #cf-stage-wrap {
       position: relative;
       z-index: 10;
@@ -5113,37 +5162,34 @@
       justify-content: center;
       overflow: hidden;
       cursor: grab;
+      -webkit-mask-image: linear-gradient(
+        180deg,
+        rgba(0, 0, 0, 0) 0%,
+        rgba(0, 0, 0, 0.46) 3%,
+        rgba(0, 0, 0, 0.88) 6.5%,
+        rgba(0, 0, 0, 1) 9%,
+        rgba(0, 0, 0, 1) 75%,
+        rgba(0, 0, 0, 0.72) 83%,
+        rgba(0, 0, 0, 0.30) 91%,
+        rgba(0, 0, 0, 0.06) 96.5%,
+        rgba(0, 0, 0, 0) 100%
+      );
+      mask-image: linear-gradient(
+        180deg,
+        rgba(0, 0, 0, 0) 0%,
+        rgba(0, 0, 0, 0.46) 3%,
+        rgba(0, 0, 0, 0.88) 6.5%,
+        rgba(0, 0, 0, 1) 9%,
+        rgba(0, 0, 0, 1) 75%,
+        rgba(0, 0, 0, 0.72) 83%,
+        rgba(0, 0, 0, 0.30) 91%,
+        rgba(0, 0, 0, 0.06) 96.5%,
+        rgba(0, 0, 0, 0) 100%
+      );
     }
-    /* Progressive feathered atmospheric fusion veils: Lyrics <-> Cover Stage (::before) & Cover Stage <-> Wheel (::after) */
     #cf-stage-wrap::before,
     #cf-stage-wrap::after {
-      content: '';
-      position: absolute;
-      left: 0;
-      right: 0;
-      pointer-events: none;
-      z-index: 15;
-    }
-    #cf-stage-wrap::before {
-      top: 0;
-      height: 44px;
-      background: linear-gradient(
-        180deg,
-        rgba(4, 6, 11, 0.72) 0%,
-        rgba(5, 8, 15, 0.34) 46%,
-        rgba(5, 8, 15, 0.08) 78%,
-        transparent 100%
-      );
-    }
-    #cf-stage-wrap::after {
-      bottom: 0;
-      height: 56px;
-      background: linear-gradient(
-        180deg,
-        transparent 0%,
-        rgba(2, 4, 9, 0.14) 44%,
-        rgba(0, 0, 0, 0.34) 100%
-      );
+      display: none;
     }
     #cf-stage-wrap:active {
       cursor: grabbing;
@@ -5308,20 +5354,36 @@
     .cf-card.has-kind-badge .cf-card-kind-badge {
       display: inline-block;
     }
-    /* Pure Classic Apple iPod Cover Flow Mirror Reflection (90% crisp clarity + opaque #000000 anti-overlap backing) */
+    /* Pure Classic Apple iPod Cover Flow Mirror Reflection (true alpha feather dissolve, zero hard black box/cutoff) */
     .cf-reflection {
       position: absolute;
       left: 0;
       top: 100%;
       width: 100%;
-      height: 52%;
+      height: 48%;
       border-radius: 0 0 3px 3px;
       overflow: hidden;
       pointer-events: none;
-      background: #000000;
+      background: transparent;
       isolation: isolate;
       backface-visibility: hidden;
       -webkit-backface-visibility: hidden;
+      -webkit-mask-image: linear-gradient(
+        to bottom,
+        rgba(0, 0, 0, 0.78) 0%,
+        rgba(0, 0, 0, 0.46) 24%,
+        rgba(0, 0, 0, 0.18) 52%,
+        rgba(0, 0, 0, 0.04) 76%,
+        rgba(0, 0, 0, 0) 94%
+      );
+      mask-image: linear-gradient(
+        to bottom,
+        rgba(0, 0, 0, 0.78) 0%,
+        rgba(0, 0, 0, 0.46) 24%,
+        rgba(0, 0, 0, 0.18) 52%,
+        rgba(0, 0, 0, 0.04) 76%,
+        rgba(0, 0, 0, 0) 94%
+      );
     }
     .cf-reflection::after {
       content: '';
@@ -5330,10 +5392,9 @@
       pointer-events: none;
       background: linear-gradient(
         to bottom,
-        rgba(0, 0, 0, 0.10) 0%,
-        rgba(0, 0, 0, 0.46) 40%,
-        rgba(0, 0, 0, 0.84) 76%,
-        #000000 100%
+        rgba(0, 0, 0, 0.06) 0%,
+        rgba(0, 0, 0, 0.34) 44%,
+        rgba(0, 0, 0, 0.68) 100%
       );
     }
     .cf-reflection img.cf-refl-sharp {
@@ -5341,7 +5402,7 @@
       left: 0;
       top: 0;
       width: 100%;
-      height: 192.308%;
+      height: 208.333%;
       object-fit: cover;
       display: block;
       transform: scaleY(-1);
@@ -5508,8 +5569,8 @@
       mix-blend-mode: screen;
       opacity: 0;
       transition: opacity 0.36s ease;
-      -webkit-mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.50) 14%, rgba(0, 0, 0, 1) 28%, rgba(0, 0, 0, 1) 84%, rgba(0, 0, 0, 0) 100%);
-      mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.50) 14%, rgba(0, 0, 0, 1) 28%, rgba(0, 0, 0, 1) 84%, rgba(0, 0, 0, 0) 100%);
+      -webkit-mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.22) 12%, rgba(0, 0, 0, 0.78) 24%, rgba(0, 0, 0, 1) 36%, rgba(0, 0, 0, 1) 84%, rgba(0, 0, 0, 0) 100%);
+      mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.22) 12%, rgba(0, 0, 0, 0.78) 24%, rgba(0, 0, 0, 1) 36%, rgba(0, 0, 0, 1) 84%, rgba(0, 0, 0, 0) 100%);
     }
     #cf-wheel-fx-canvas-bg {
       z-index: 0;
@@ -5537,8 +5598,8 @@
       height: 184%;
       width: 245.33%;
       top: 50%;
-      -webkit-mask-image: linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0.55) 14%, rgba(0,0,0,1) 28%, rgba(0,0,0,1) 86%, rgba(0,0,0,0.22) 100%);
-      mask-image: linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0.55) 14%, rgba(0,0,0,1) 28%, rgba(0,0,0,1) 86%, rgba(0,0,0,0.22) 100%);
+      -webkit-mask-image: linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0.22) 11%, rgba(0,0,0,0.78) 23%, rgba(0,0,0,1) 35%, rgba(0,0,0,1) 86%, rgba(0,0,0,0.22) 100%);
+      mask-image: linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0.22) 11%, rgba(0,0,0,0.78) 23%, rgba(0,0,0,1) 35%, rgba(0,0,0,1) 86%, rgba(0,0,0,0.22) 100%);
     }
     #lib-coverflow.cf-wheel-theme-soundwave #cf-wheel-fx-plate-fg {
       opacity: 0;
@@ -5549,8 +5610,8 @@
       height: 184%;
       width: 245.33%;
       top: 51.2%;
-      -webkit-mask-image: linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0.42) 13%, rgba(0,0,0,1) 27%, rgba(0,0,0,1) 86%, rgba(0,0,0,0.22) 100%);
-      mask-image: linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0.42) 13%, rgba(0,0,0,1) 27%, rgba(0,0,0,1) 86%, rgba(0,0,0,0.22) 100%);
+      -webkit-mask-image: linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0.18) 11%, rgba(0,0,0,0.72) 23%, rgba(0,0,0,1) 35%, rgba(0,0,0,1) 86%, rgba(0,0,0,0.22) 100%);
+      mask-image: linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0.18) 11%, rgba(0,0,0,0.72) 23%, rgba(0,0,0,1) 35%, rgba(0,0,0,1) 86%, rgba(0,0,0,0.22) 100%);
     }
     #lib-coverflow.cf-wheel-theme-blackhole #cf-wheel-fx-plate-fg {
       opacity: 0.88;
@@ -5566,8 +5627,8 @@
       height: 196%;
       width: 261.33%;
       top: 47.2%;
-      -webkit-mask-image: linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0.48) 14%, rgba(0,0,0,1) 28%, rgba(0,0,0,1) 86%, rgba(0,0,0,0.22) 100%);
-      mask-image: linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0.48) 14%, rgba(0,0,0,1) 28%, rgba(0,0,0,1) 86%, rgba(0,0,0,0.22) 100%);
+      -webkit-mask-image: linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0.20) 11%, rgba(0,0,0,0.76) 23%, rgba(0,0,0,1) 35%, rgba(0,0,0,1) 86%, rgba(0,0,0,0.22) 100%);
+      mask-image: linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0.20) 11%, rgba(0,0,0,0.76) 23%, rgba(0,0,0,1) 35%, rgba(0,0,0,1) 86%, rgba(0,0,0,0.22) 100%);
     }
     #lib-coverflow.cf-wheel-theme-stardust #cf-wheel-fx-plate-fg {
       opacity: 0.98;
@@ -6213,6 +6274,8 @@
         width: 100%;
         min-height: 184px;
         margin-top: 42px;
+        -webkit-mask-image: none;
+        mask-image: none;
       }
       #cf-stage {
         perspective-origin: 50% 42%;
@@ -7829,6 +7892,92 @@
       }
     }
 
+    /* Portrait iPod Mode Top Buttons (#cf-top-bar search + #cf-fan-topleft radial fan):
+       Decoupled from global dynamic cover tint — always pure neutral clear liquid glass in portrait. */
+    #cf-top-bar .cf-glass-icon-btn,
+    #cf-fan-topleft .cf-fan-trigger {
+      color: rgba(255, 255, 255, 0.96);
+      background: linear-gradient(
+        155deg,
+        rgba(255, 255, 255, 0.24) 0%,
+        rgba(255, 255, 255, 0.08) 46%,
+        rgba(14, 18, 28, 0.36) 100%
+      );
+      border-color: rgba(255, 255, 255, 0.34);
+      border-top-color: rgba(255, 255, 255, 0.56);
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.42), inset 0 1px 1px rgba(255, 255, 255, 0.52);
+    }
+    #cf-top-bar .cf-glass-icon-btn.is-active,
+    #cf-fan-topleft.is-open .cf-fan-trigger {
+      background: linear-gradient(
+        155deg,
+        rgba(255, 255, 255, 0.34) 0%,
+        rgba(255, 255, 255, 0.14) 55%,
+        rgba(16, 20, 32, 0.44) 100%
+      );
+      border-color: rgba(255, 255, 255, 0.56);
+      border-top-color: rgba(255, 255, 255, 0.72);
+      color: #ffffff;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.52), inset 0 1px 1px rgba(255, 255, 255, 0.62);
+    }
+    #cf-fan-topleft .cf-fan-item {
+      color: rgba(255, 255, 255, 0.96);
+      background: linear-gradient(
+        155deg,
+        rgba(255, 255, 255, 0.26) 0%,
+        rgba(255, 255, 255, 0.10) 46%,
+        rgba(14, 18, 28, 0.46) 100%
+      );
+      border-color: rgba(255, 255, 255, 0.36);
+      border-top-color: rgba(255, 255, 255, 0.58);
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.46), inset 0 1px 1px rgba(255, 255, 255, 0.54);
+    }
+    #cf-fan-topleft .cf-fan-item.is-active {
+      border-color: rgba(255, 255, 255, 0.58);
+      color: #ffffff;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.48), inset 0 1px 1px rgba(255, 255, 255, 0.62);
+    }
+    /* In mobile landscape iPod mode, keep 4-corner fan symmetry aligned with global accent unless Glass mode is active */
+    @media (max-height: 520px) and (orientation: landscape) {
+      html:not(.fg-accent-mode-glass) #cf-top-bar .cf-glass-icon-btn,
+      html:not(.fg-accent-mode-glass) #cf-fan-topleft .cf-fan-trigger {
+        color: var(--fg-accent-ink, rgba(255, 255, 255, 0.94));
+        background: linear-gradient(
+          150deg,
+          rgba(var(--fg-accent-glow-rgb, 147, 217, 252), 0.24) 0%,
+          rgba(var(--fg-accent-bg1-rgb, 38, 118, 168), 0.46) 48%,
+          rgba(var(--fg-accent-bg2-rgb, 28, 40, 82), 0.66) 100%
+        );
+        border-color: rgba(var(--fg-accent-glow-rgb, 147, 217, 252), 0.42);
+        box-shadow:
+          0 10px 26px rgba(0, 0, 0, 0.45),
+          0 0 14px rgba(var(--fg-accent-glow-rgb, 147, 217, 252), 0.16),
+          inset 0 1px 0 rgba(255, 255, 255, 0.48);
+      }
+      html:not(.fg-accent-mode-glass) #cf-top-bar .cf-glass-icon-btn.is-active,
+      html:not(.fg-accent-mode-glass) #cf-fan-topleft.is-open .cf-fan-trigger {
+        border-color: rgba(var(--fg-accent-glow-rgb, 147, 217, 252), 0.76);
+        box-shadow:
+          0 10px 28px rgba(0, 0, 0, 0.58),
+          0 0 22px rgba(var(--fg-accent-glow-rgb, 147, 217, 252), 0.36),
+          inset 0 1px 0 rgba(255, 255, 255, 0.54);
+      }
+      html:not(.fg-accent-mode-glass) #cf-fan-topleft .cf-fan-item {
+        color: var(--fg-accent-ink, rgba(255, 255, 255, 0.94));
+        background: linear-gradient(
+          150deg,
+          rgba(var(--fg-accent-glow-rgb, 147, 217, 252), 0.28) 0%,
+          rgba(var(--fg-accent-bg1-rgb, 38, 118, 168), 0.54) 48%,
+          rgba(var(--fg-accent-bg2-rgb, 28, 40, 82), 0.76) 100%
+        );
+        border-color: rgba(var(--fg-accent-glow-rgb, 147, 217, 252), 0.44);
+        box-shadow:
+          0 10px 24px rgba(0, 0, 0, 0.52),
+          0 0 14px rgba(var(--fg-accent-glow-rgb, 147, 217, 252), 0.18),
+          inset 0 1px 1px rgba(255, 255, 255, 0.44);
+      }
+    }
+
     /* Preferred Clear Liquid Glass Global Accent Mode for Cover Flow / Canvas Controls */
     html.fg-accent-mode-glass .cf-glass-icon-btn,
     html.fg-accent-mode-glass .cf-fan-trigger {
@@ -7897,7 +8046,8 @@
       #view-settings-appearance > div:not(.collapsible-expanded-area):not(.collapsible-compact-bar),
       #view-settings-lyrics > div:not(.collapsible-expanded-area):not(.collapsible-compact-bar),
       #view-settings-playback > div:not(.collapsible-expanded-area):not(.collapsible-compact-bar),
-      #view-settings-library > div:not(.collapsible-expanded-area):not(.collapsible-compact-bar) {
+      #view-settings-library > div:not(.collapsible-expanded-area):not(.collapsible-compact-bar),
+      #view-settings-about > div:not(.collapsible-expanded-area):not(.collapsible-compact-bar) {
         padding-left: max(16px, var(--safe-left)) !important;
         padding-right: max(16px, var(--safe-right)) !important;
       }
@@ -7918,7 +8068,8 @@
       html.notch-right #view-settings-appearance > div:not(.collapsible-expanded-area):not(.collapsible-compact-bar),
       html.notch-right #view-settings-lyrics > div:not(.collapsible-expanded-area):not(.collapsible-compact-bar),
       html.notch-right #view-settings-playback > div:not(.collapsible-expanded-area):not(.collapsible-compact-bar),
-      html.notch-right #view-settings-library > div:not(.collapsible-expanded-area):not(.collapsible-compact-bar) {
+      html.notch-right #view-settings-library > div:not(.collapsible-expanded-area):not(.collapsible-compact-bar),
+      html.notch-right #view-settings-about > div:not(.collapsible-expanded-area):not(.collapsible-compact-bar) {
         padding-left: 18px !important;
       }
       html.notch-left #view-playlist-detail > div:not(.collapsible-expanded-area):not(.collapsible-compact-bar):not(.editing-floating-bar),
@@ -8037,6 +8188,7 @@
       #view-settings-lyrics > div:not(.collapsible-expanded-area):not(.collapsible-compact-bar),
       #view-settings-playback > div:not(.collapsible-expanded-area):not(.collapsible-compact-bar),
       #view-settings-library > div:not(.collapsible-expanded-area):not(.collapsible-compact-bar),
+      #view-settings-about > div:not(.collapsible-expanded-area):not(.collapsible-compact-bar),
       #view-library .collapsible-expanded-area,
       #view-library .collapsible-compact-bar,
       #view-playlists .collapsible-expanded-area,
@@ -8052,7 +8204,9 @@
       #view-settings-playback .collapsible-expanded-area,
       #view-settings-playback .collapsible-compact-bar,
       #view-settings-library .collapsible-expanded-area,
-      #view-settings-library .collapsible-compact-bar {
+      #view-settings-library .collapsible-compact-bar,
+      #view-settings-about .collapsible-expanded-area,
+      #view-settings-about .collapsible-compact-bar {
         padding-right: calc(max(12px, var(--safe-right)) + 64px) !important;
       }
       html.notch-left #view-library > div:not(.collapsible-expanded-area):not(.collapsible-compact-bar):not(.editing-floating-bar):not(#library-canvas-stage):not(#lib-canvas):not(#lib-coverflow),
@@ -8063,6 +8217,7 @@
       html.notch-left #view-settings-lyrics > div:not(.collapsible-expanded-area):not(.collapsible-compact-bar),
       html.notch-left #view-settings-playback > div:not(.collapsible-expanded-area):not(.collapsible-compact-bar),
       html.notch-left #view-settings-library > div:not(.collapsible-expanded-area):not(.collapsible-compact-bar),
+      html.notch-left #view-settings-about > div:not(.collapsible-expanded-area):not(.collapsible-compact-bar),
       html.notch-left #view-library .collapsible-expanded-area,
       html.notch-left #view-library .collapsible-compact-bar,
       html.notch-left #view-playlists .collapsible-expanded-area,
@@ -8078,7 +8233,9 @@
       html.notch-left #view-settings-playback .collapsible-expanded-area,
       html.notch-left #view-settings-playback .collapsible-compact-bar,
       html.notch-left #view-settings-library .collapsible-expanded-area,
-      html.notch-left #view-settings-library .collapsible-compact-bar {
+      html.notch-left #view-settings-library .collapsible-compact-bar,
+      html.notch-left #view-settings-about .collapsible-expanded-area,
+      html.notch-left #view-settings-about .collapsible-compact-bar {
         padding-right: calc(max(14px, var(--safe-right) * 0.28) + 64px) !important;
       }
       html.multiselect-active #view-library > div:not(.collapsible-expanded-area):not(.collapsible-compact-bar):not(.editing-floating-bar):not(#library-canvas-stage):not(#lib-canvas):not(#lib-coverflow) {
@@ -9043,7 +9200,7 @@
       <div class="collapsible-compact-bar px-4 sm:px-6 items-center justify-between shrink-0" style="padding-top: calc(var(--safe-top) + 10px);">
       <div id="lib-fan-compact-slot" class="flex w-10 h-10 shrink-0"></div>
         <span id="lib-compact-title" class="text-base font-bold tracking-tight text-white">曲库</span>
-        <button id="btn-open-search-compact" class="fg-adaptive-orb w-10 h-10 rounded-full flex items-center justify-center shrink-0" title="搜索" aria-label="搜索">
+        <button id="btn-open-search-compact" class="lib-top-glass-orb w-10 h-10 rounded-full flex items-center justify-center shrink-0" title="搜索" aria-label="搜索">
           <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
             <circle cx="11" cy="11" r="7" />
             <path stroke-linecap="round" d="M20 20l-3.5-3.5" />
@@ -9073,7 +9230,7 @@
                 <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.6"/><rect x="14" y="3" width="7" height="7" rx="1.6"/><rect x="3" y="14" width="7" height="7" rx="1.6"/><path d="M14 15.5h7M14 19.5h4.5"/></svg>
               </button>
             </div>
-            <button id="btn-lib-tl-menu" type="button" class="lib-fan-trigger fg-adaptive-orb w-10 h-10 rounded-full flex items-center justify-center" title="展开曲库工具菜单" aria-label="展开曲库工具菜单" aria-expanded="false">
+            <button id="btn-lib-tl-menu" type="button" class="lib-fan-trigger lib-top-glass-orb w-10 h-10 rounded-full flex items-center justify-center" title="展开曲库工具菜单" aria-label="展开曲库工具菜单" aria-expanded="false">
               <svg class="lib-fan-icon-open w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <rect x="4" y="4" width="6.5" height="6.5" rx="1.8"/>
                 <rect x="13.5" y="4" width="6.5" height="6.5" rx="1.8"/>
@@ -9096,7 +9253,7 @@
           </span>
         </button>
 
-        <button id="btn-open-search" class="fg-adaptive-orb w-10 h-10 rounded-full flex items-center justify-center shrink-0" title="搜索歌曲、专辑或歌手" aria-label="搜索">
+        <button id="btn-open-search" class="lib-top-glass-orb w-10 h-10 rounded-full flex items-center justify-center shrink-0" title="搜索歌曲、专辑或歌手" aria-label="搜索">
           <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
             <circle cx="11" cy="11" r="7" />
             <path stroke-linecap="round" d="M20 20l-3.5-3.5" />
@@ -9223,7 +9380,7 @@
           <button id="btn-canvas-playlists" class="canvas-spine-icon-btn fg-adaptive-orb" title="歌单" aria-label="歌单">
             <svg class="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h10M4 18h7m9-4v6m0 0l-2-2m2 2l2-2"/></svg>
           </button>
-          <button id="btn-canvas-diy" class="canvas-spine-icon-btn fg-adaptive-orb" title="外观与设置" aria-label="外观与设置">
+          <button id="btn-canvas-diy" class="canvas-spine-icon-btn fg-adaptive-orb" title="设置" aria-label="设置">
             <svg class="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><circle cx="12" cy="12" r="3"/></svg>
           </button>
           <button id="btn-canvas-view-sort" class="canvas-spine-icon-btn fg-adaptive-orb fg-accent-text" title="视图模式与排序" aria-label="视图模式与排序">
@@ -10092,13 +10249,22 @@
           </div>
         </div>
 
-        <!-- Minimal About Footer -->
-        <div class="liquid-panel rounded-3xl px-4 py-3.5 flex items-center justify-between gap-3">
-          <div class="min-w-0">
-            <div class="text-xs font-semibold text-white/85">关于 FENG MUSIC</div>
-            <p id="diy-app-version" class="text-[11px] text-white/50 select-none mt-0.5">FENG MUSIC v1.0.0</p>
-          </div>
-          <span class="px-2.5 py-1 rounded-full bg-white/[0.08] border border-white/10 text-[10px] font-semibold text-white/65 shrink-0">Liquid Glass</span>
+        <!-- Group 4: About Entry -->
+        <div class="liquid-panel rounded-3xl p-2">
+          <button id="btn-settings-open-about" type="button" class="settings-hub-row w-full px-3 py-3 rounded-2xl hover:bg-white/[0.08] flex items-center justify-between gap-3 text-left">
+            <div class="flex items-center gap-3 min-w-0">
+              <span class="settings-hub-icon bg-sky-400/20 text-sky-200">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" stroke-linejoin="round" d="M12 16v-4m0-4h.01"/></svg>
+              </span>
+              <div class="min-w-0">
+                <div class="text-sm font-semibold text-white truncate">关于 FENG MUSIC</div>
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <span class="px-2 py-0.5 rounded-full bg-white/10 text-[10.5px] font-medium text-white/65">Liquid Glass</span>
+              <svg class="w-4 h-4 text-white/40 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+            </div>
+          </button>
         </div>
       </div>
     </section>
@@ -10513,6 +10679,59 @@
               <span id="diy-health-badge" class="px-2 py-0.5 rounded-full bg-emerald-400/20 text-[10px] font-bold text-emerald-200 shrink-0">体检 ›</span>
             </button>
           </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 9E: SETTINGS · ABOUT (关于 FENG MUSIC) ==================== -->
+    <section id="view-settings-about" class="app-view relative hidden flex-1 flex flex-col overflow-hidden">
+      <div class="collapsible-compact-bar px-4 sm:px-6 items-center justify-between shrink-0" style="padding-top: calc(var(--safe-top) + 10px);">
+        <button id="btn-settings-about-back-compact" type="button" class="liquid-pill w-9 h-9 rounded-full text-white flex items-center justify-center shrink-0" title="返回设置" aria-label="返回设置">
+          <svg class="w-4 h-4 text-white/90" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" /></svg>
+        </button>
+        <span class="text-base font-bold tracking-tight text-white">关于 FENG MUSIC</span>
+        <button id="btn-settings-about-scroll-top" type="button" class="liquid-pill w-9 h-9 rounded-full text-white flex items-center justify-center shrink-0" title="返回顶部" aria-label="返回顶部">
+          <svg class="w-4 h-4 text-white/90" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path stroke-linecap="round" stroke-linejoin="round" d="M12 19V5m0 0l-6 6m6-6l6 6" /></svg>
+        </button>
+      </div>
+      <div class="collapsible-expanded-area shrink-0">
+      <header class="px-4 sm:px-6 pb-3 flex items-center justify-between gap-2.5 shrink-0" style="padding-top: calc(var(--safe-top) + 12px);">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <button id="btn-settings-about-back" type="button" class="w-10 h-10 rounded-2xl liquid-pill flex items-center justify-center text-white shrink-0" aria-label="返回设置">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" /></svg>
+          </button>
+          <div class="min-w-0">
+            <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white truncate">关于 FENG MUSIC</h1>
+          </div>
+        </div>
+      </header>
+      </div>
+      <div id="settings-about-scroll" class="pl-scroll-pad flex-1 overflow-y-auto no-scrollbar px-4 sm:px-6 pb-48">
+        <div class="min-h-[56vh] flex flex-col items-center justify-center py-8 gap-6">
+          <!-- 1. FENG MUSIC LOGO -->
+          <div class="flex flex-col items-center gap-3.5">
+            <div class="about-logo-frame">
+              <img src="./icon-512.png" alt="FENG MUSIC LOGO" class="w-full h-full object-cover" decoding="async" draggable="false" />
+            </div>
+            <div class="text-2xl sm:text-[26px] font-extrabold tracking-wide text-white select-none" style="text-shadow: 0 4px 18px rgba(0, 0, 0, 0.36);">FENG MUSIC</div>
+          </div>
+
+          <!-- 2. Version -->
+          <p id="diy-app-version" class="inline-flex items-center px-4 py-1.5 rounded-full bg-white/[0.09] border border-white/15 text-xs font-semibold text-sky-200 tracking-wide tabular-nums select-none">FENG MUSIC v1.0.0</p>
+
+          <!-- 3. GitHub Public Repository Link -->
+          <a id="link-about-github" href="https://github.com/Feng-Hypert/Feng" target="_blank" rel="noopener noreferrer" class="about-repo-link liquid-panel rounded-3xl px-4 py-3.5 w-full max-w-md flex items-center justify-between gap-3.5 text-left">
+            <div class="flex items-center gap-3 min-w-0">
+              <span class="w-10 h-10 rounded-2xl bg-white/[0.10] border border-white/15 flex items-center justify-center text-white shrink-0">
+                <svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" clip-rule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z"/></svg>
+              </span>
+              <div class="min-w-0">
+                <div class="text-sm font-semibold text-white truncate">GitHub 公开仓库</div>
+                <div class="text-xs text-sky-200/85 truncate mt-0.5">https://github.com/Feng-Hypert/Feng</div>
+              </div>
+            </div>
+            <svg class="w-4 h-4 text-white/50 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6m4-3h6v6m-11 5L21 3"/></svg>
+          </a>
         </div>
       </div>
     </section>
@@ -18438,7 +18657,8 @@
           ['view-settings-appearance', 'settings-appearance-scroll'],
           ['view-settings-lyrics', 'settings-lyrics-scroll'],
           ['view-settings-playback', 'settings-playback-scroll'],
-          ['view-settings-library', 'settings-library-scroll']
+          ['view-settings-library', 'settings-library-scroll'],
+          ['view-settings-about', 'settings-about-scroll']
         ].forEach(([vid, sid]) => {
           const v = $(vid);
           if (v) {
@@ -18569,6 +18789,7 @@
         'settings-lyrics',
         'settings-playback',
         'settings-library',
+        'settings-about',
         'backup',
         'usb-exclusive',
         'usb-diagnostics'
@@ -18807,7 +19028,7 @@
           switchView('settings-playback', true);
           return true;
         }
-        if (cur === 'settings-appearance' || cur === 'settings-lyrics' || cur === 'settings-playback' || cur === 'settings-library') {
+        if (cur === 'settings-appearance' || cur === 'settings-lyrics' || cur === 'settings-playback' || cur === 'settings-library' || cur === 'settings-about') {
           switchView('diy', true);
           return true;
         }
@@ -21452,60 +21673,9 @@
             switchView('stats');
           });
         } else if (mode === 'diy') {
-          const isCf = state.libViewMode === 'coverflow';
-          headerEl.innerHTML = `
-            <div>
-              <h3 class="text-base font-bold text-white">快捷设置</h3>
-              <p class="text-[11px] text-white/50">${isCf ? 'FENG MUSIC iPod 音乐流快捷控制' : 'FENG MUSIC 画布模式快捷控制'}</p>
-            </div>
-            <div class="flex items-center gap-2">
-              <button id="btn-cpop-full-diy" class="px-3 py-1.5 rounded-full bg-white/10 text-xs text-sky-200">全部设置</button>
-              ${closeBtnHtml}
-            </div>`;
-          bodyEl.innerHTML = `
-            <button id="btn-cpop-eq" class="w-full py-3 px-4 rounded-2xl bg-white/[0.08] hover:bg-white/[0.14] flex items-center justify-between text-left transition">
-              <div>
-                <div class="text-sm font-medium text-white">FENG EQ STUDIO</div>
-                <div class="text-[11px] text-white/50">专业 5 段蜂窝点阵均衡器与官方调音曲线</div>
-              </div>
-              <span class="text-xs text-sky-300">打开 ›</span>
-            </button>
-            <button id="btn-cpop-import" class="w-full py-3 px-4 rounded-2xl bg-white/[0.08] hover:bg-white/[0.14] flex items-center justify-between text-left transition">
-              <div>
-                <div class="text-sm font-medium text-white">导入 / 关联本地音乐</div>
-                <div class="text-[11px] text-white/50">批量添加音频文件或关联本地文件夹</div>
-              </div>
-              <span class="text-xs text-sky-300">添加 ›</span>
-            </button>
-            <button id="btn-cpop-np-set" class="w-full py-3 px-4 rounded-2xl bg-white/[0.08] hover:bg-white/[0.14] flex items-center justify-between text-left transition">
-              <div>
-                <div class="text-sm font-medium text-white">播放设置</div>
-                <div class="text-[11px] text-white/50">定时关闭、倍速、歌词特效、画中画歌词</div>
-              </div>
-              <span class="text-xs text-sky-300">设置 ›</span>
-            </button>`;
-          on('btn-cpop-eq', () => {
-            closeAllBottomSheets(true);
-            const modal = $('eq-fullscreen-modal');
-            if (modal) {
-              modal.classList.remove('translate-y-full');
-              applyAudioFxUI();
-              startEqCurveLoop();
-              syncNativeDockState();
-            }
-          });
-          on('btn-cpop-import', () => {
-            closeAllBottomSheets();
-            openAddMusicSheet();
-          });
-          on('btn-cpop-np-set', () => {
-            closeAllBottomSheets();
-            openBottomSheet('sheet-np-settings');
-          });
-          on('btn-cpop-full-diy', () => {
-            closeAllBottomSheets();
-            switchView('diy');
-          });
+          closeAllBottomSheets();
+          switchView('diy');
+          return;
         } else if (mode === 'coverflow-hub') {
           headerEl.innerHTML = `
             <div>
@@ -22116,7 +22286,8 @@
         });
         on('btn-canvas-diy', (e) => {
           e.stopPropagation();
-          openCanvasPopupSheet('diy');
+          closeAllBottomSheets();
+          switchView('diy');
         });
         on('btn-canvas-search', (e) => {
           e.stopPropagation();
@@ -23380,30 +23551,45 @@
         lastTs: 0,
         particles: [],
         floorY: 0,
+        floorSig: '',
         floorDirty: true,
         resizeBound: false
       };
 
       function invalidateCoverFlowLyricFloorY() {
         cfLyricFx.floorDirty = true;
+        cfLyricFx.floorSig = '';
       }
 
       function getCoverFlowLyricFloorY(cfEl, cssH) {
-        if (!cfLyricFx.floorDirty && cfLyricFx.floorY > 0) return cfLyricFx.floorY;
-        let floorY = cssH * 0.55;
         const cfRectNow = cfEl.getBoundingClientRect();
+        const isRibbon = cfEl.classList.contains('cf-land-ribbon');
+        const stageEl = $('cf-stage-wrap');
+        const stageRect = stageEl ? stageEl.getBoundingClientRect() : null;
         const metaBarEl = $('cf-meta-bar');
-        if (metaBarEl) {
-          const mr = metaBarEl.getBoundingClientRect();
-          if (mr.height > 8) floorY = Math.max(120, Math.min(cssH - 40, mr.top - cfRectNow.top - 8));
-        } else {
-          const focusedCardEl = cfEl.querySelector('.cf-card.is-focused .cf-sleeve');
-          if (focusedCardEl) {
-            const cr = focusedCardEl.getBoundingClientRect();
-            if (cr.height > 40) floorY = Math.max(120, Math.min(cssH - 40, cr.bottom - cfRectNow.top + 6));
+        const metaRect = metaBarEl ? metaBarEl.getBoundingClientRect() : null;
+        const focusedCardEl = cfEl.querySelector('.cf-card.is-focused .cf-sleeve');
+        const cardRect = focusedCardEl ? focusedCardEl.getBoundingClientRect() : null;
+        const sig = `${Math.round(cfRectNow.height)}|${stageRect ? Math.round(stageRect.top - cfRectNow.top) : 0}|${stageRect ? Math.round(stageRect.height) : 0}|${cardRect && cardRect.height > 40 ? Math.round(cardRect.bottom - cfRectNow.top) : 0}|${metaRect ? Math.round(metaRect.top - cfRectNow.top) : 0}|${isRibbon ? 1 : 0}`;
+        if (!cfLyricFx.floorDirty && cfLyricFx.floorY > 0 && cfLyricFx.floorSig === sig) {
+          return cfLyricFx.floorY;
+        }
+        let floorY = cssH * 0.50;
+        if (!isRibbon) {
+          // Calibrate directly to the centered album cover's bottom mirror-horizon seam (where cover meets feathered reflection)
+          if (cardRect && cardRect.height > 40) {
+            floorY = Math.max(120, Math.min(cssH - 48, cardRect.bottom - cfRectNow.top));
+          } else if (stageRect && stageRect.height > 60) {
+            const cardPx = parseFloat(getComputedStyle(cfEl).getPropertyValue('--cf-card-size')) || Math.min(248, Math.max(184, cfRectNow.width * 0.52));
+            floorY = Math.max(120, Math.min(cssH - 48, (stageRect.top - cfRectNow.top) + stageRect.height * 0.42 + cardPx * 0.5));
+          } else if (metaRect && metaRect.height > 8) {
+            floorY = Math.max(120, Math.min(cssH - 40, metaRect.top - cfRectNow.top - 8));
           }
+        } else if (metaRect && metaRect.height > 8) {
+          floorY = Math.max(120, Math.min(cssH - 40, metaRect.top - cfRectNow.top - 4));
         }
         cfLyricFx.floorY = floorY;
+        cfLyricFx.floorSig = sig;
         cfLyricFx.floorDirty = false;
         return floorY;
       }
@@ -28282,7 +28468,12 @@
           openSortSheet(ctx);
         });
         on('btn-cf-dock-playlists', (e) => { e.stopPropagation(); openCanvasPopupSheet('playlists'); });
-        on('btn-cf-dock-diy', (e) => { e.stopPropagation(); openCanvasPopupSheet('diy'); });
+        on('btn-cf-dock-diy', (e) => {
+          e.stopPropagation();
+          closeCoverFlowRadialFans();
+          closeAllBottomSheets();
+          switchView('diy');
+        });
 
         // Top-Left Quarter-Circle Radial Fan (Unified Portrait + Landscape: Locate / '+' Add / DIY / Daily Fortune)
         on('btn-cf-fan-tl-trigger', (e) => {
@@ -28371,7 +28562,8 @@
         on('btn-cf-fan-diy', (e) => {
           e.stopPropagation();
           closeCoverFlowRadialFans();
-          openCanvasPopupSheet('diy');
+          closeAllBottomSheets();
+          switchView('diy');
         });
         on('btn-cf-fan-tab', (e) => {
           e.stopPropagation();
@@ -45651,11 +45843,13 @@
         on('btn-open-lyrics-settings', () => switchView('settings-lyrics'));
         on('btn-settings-open-playback', () => switchView('settings-playback'));
         on('btn-settings-open-library', () => switchView('settings-library'));
+        on('btn-settings-open-about', () => switchView('settings-about'));
         [
           ['appearance', 'settings-appearance-scroll', 'view-settings-appearance'],
           ['lyrics', 'settings-lyrics-scroll', 'view-settings-lyrics'],
           ['playback', 'settings-playback-scroll', 'view-settings-playback'],
-          ['library', 'settings-library-scroll', 'view-settings-library']
+          ['library', 'settings-library-scroll', 'view-settings-library'],
+          ['about', 'settings-about-scroll', 'view-settings-about']
         ].forEach(([slug, scrollId, viewId]) => {
           on(`btn-settings-${slug}-back`, () => switchView('diy', true));
           on(`btn-settings-${slug}-back-compact`, () => switchView('diy', true));

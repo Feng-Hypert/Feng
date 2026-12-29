@@ -372,7 +372,8 @@ struct FengUsbEngine {
         if (!running.load(std::memory_order_acquire) || fatalError.load(std::memory_order_acquire)) {
             return -1;
         }
-        if (flushing.load(std::memory_order_acquire)) {
+        if (flushing.load(std::memory_order_acquire) ||
+            flushReqSeq.load(std::memory_order_acquire) != flushAckSeq.load(std::memory_order_acquire)) {
             return 0;
         }
         const int srcSampleBytes = (srcEncoding == kEncPcm16) ? 2
@@ -1020,7 +1021,9 @@ struct FengUsbEngine {
                 if (std::chrono::steady_clock::now() >= deadline) break;
                 usleep(1000);
             }
-        } else {
+        }
+        if (flushAckSeq.load(std::memory_order_acquire) != targetSeq &&
+            (!running.load(std::memory_order_acquire) || fatalError.load(std::memory_order_acquire))) {
             ring.clear();
             flushAckSeq.store(targetSeq, std::memory_order_release);
         }

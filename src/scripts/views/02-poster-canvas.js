@@ -1080,60 +1080,9 @@
             switchView('stats');
           });
         } else if (mode === 'diy') {
-          const isCf = state.libViewMode === 'coverflow';
-          headerEl.innerHTML = `
-            <div>
-              <h3 class="text-base font-bold text-white">快捷设置</h3>
-              <p class="text-[11px] text-white/50">${isCf ? 'FENG MUSIC iPod 音乐流快捷控制' : 'FENG MUSIC 画布模式快捷控制'}</p>
-            </div>
-            <div class="flex items-center gap-2">
-              <button id="btn-cpop-full-diy" class="px-3 py-1.5 rounded-full bg-white/10 text-xs text-sky-200">全部设置</button>
-              ${closeBtnHtml}
-            </div>`;
-          bodyEl.innerHTML = `
-            <button id="btn-cpop-eq" class="w-full py-3 px-4 rounded-2xl bg-white/[0.08] hover:bg-white/[0.14] flex items-center justify-between text-left transition">
-              <div>
-                <div class="text-sm font-medium text-white">FENG EQ STUDIO</div>
-                <div class="text-[11px] text-white/50">专业 5 段蜂窝点阵均衡器与官方调音曲线</div>
-              </div>
-              <span class="text-xs text-sky-300">打开 ›</span>
-            </button>
-            <button id="btn-cpop-import" class="w-full py-3 px-4 rounded-2xl bg-white/[0.08] hover:bg-white/[0.14] flex items-center justify-between text-left transition">
-              <div>
-                <div class="text-sm font-medium text-white">导入 / 关联本地音乐</div>
-                <div class="text-[11px] text-white/50">批量添加音频文件或关联本地文件夹</div>
-              </div>
-              <span class="text-xs text-sky-300">添加 ›</span>
-            </button>
-            <button id="btn-cpop-np-set" class="w-full py-3 px-4 rounded-2xl bg-white/[0.08] hover:bg-white/[0.14] flex items-center justify-between text-left transition">
-              <div>
-                <div class="text-sm font-medium text-white">播放设置</div>
-                <div class="text-[11px] text-white/50">定时关闭、倍速、歌词特效、画中画歌词</div>
-              </div>
-              <span class="text-xs text-sky-300">设置 ›</span>
-            </button>`;
-          on('btn-cpop-eq', () => {
-            closeAllBottomSheets(true);
-            const modal = $('eq-fullscreen-modal');
-            if (modal) {
-              modal.classList.remove('translate-y-full');
-              applyAudioFxUI();
-              startEqCurveLoop();
-              syncNativeDockState();
-            }
-          });
-          on('btn-cpop-import', () => {
-            closeAllBottomSheets();
-            openAddMusicSheet();
-          });
-          on('btn-cpop-np-set', () => {
-            closeAllBottomSheets();
-            openBottomSheet('sheet-np-settings');
-          });
-          on('btn-cpop-full-diy', () => {
-            closeAllBottomSheets();
-            switchView('diy');
-          });
+          closeAllBottomSheets();
+          switchView('diy');
+          return;
         } else if (mode === 'coverflow-hub') {
           headerEl.innerHTML = `
             <div>
@@ -1744,7 +1693,8 @@
         });
         on('btn-canvas-diy', (e) => {
           e.stopPropagation();
-          openCanvasPopupSheet('diy');
+          closeAllBottomSheets();
+          switchView('diy');
         });
         on('btn-canvas-search', (e) => {
           e.stopPropagation();

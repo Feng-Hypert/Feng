@@ -1,14 +1,14 @@
 // Scoped PWA service worker for FENG MUSIC Public.
-// Only caches the local FENG MUSIC shell assets (radio.html, manifest.json, icon-512.png).
+// Only caches the local FENG MUSIC shell assets (radio.html, app.css, manifest.json, icon-512.png).
 // Never intercepts audio streams, Range requests, WebDAV, third-party APIs, or sibling site pages.
 const SCOPE = self.registration.scope;
 const CACHE_PREFIX = 'feng-music-public:' + encodeURIComponent(SCOPE) + ':';
-const CACHE_NAME = CACHE_PREFIX + 'v2';
+const CACHE_NAME = CACHE_PREFIX + 'v3';
 const LEGACY_CACHES = new Set(['feng-music-v1']);
 
 const RADIO_URL = new URL('radio.html', SCOPE).href;
 const STATIC_URLS = new Set(
-  ['manifest.json', 'icon-512.png'].map((name) => new URL(name, SCOPE).href)
+  ['app.css', 'manifest.json', 'icon-512.png'].map((name) => new URL(name, SCOPE).href)
 );
 const PRECACHE_URLS = [RADIO_URL, ...STATIC_URLS];
 

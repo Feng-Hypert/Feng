@@ -105,7 +105,8 @@
           ['view-settings-appearance', 'settings-appearance-scroll'],
           ['view-settings-lyrics', 'settings-lyrics-scroll'],
           ['view-settings-playback', 'settings-playback-scroll'],
-          ['view-settings-library', 'settings-library-scroll']
+          ['view-settings-library', 'settings-library-scroll'],
+          ['view-settings-about', 'settings-about-scroll']
         ].forEach(([vid, sid]) => {
           const v = $(vid);
           if (v) {
@@ -236,6 +237,7 @@
         'settings-lyrics',
         'settings-playback',
         'settings-library',
+        'settings-about',
         'backup',
         'usb-exclusive',
         'usb-diagnostics'
@@ -474,7 +476,7 @@
           switchView('settings-playback', true);
           return true;
         }
-        if (cur === 'settings-appearance' || cur === 'settings-lyrics' || cur === 'settings-playback' || cur === 'settings-library') {
+        if (cur === 'settings-appearance' || cur === 'settings-lyrics' || cur === 'settings-playback' || cur === 'settings-library' || cur === 'settings-about') {
           switchView('diy', true);
           return true;
         }

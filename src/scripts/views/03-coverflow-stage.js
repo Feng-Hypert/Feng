@@ -1077,30 +1077,45 @@
         lastTs: 0,
         particles: [],
         floorY: 0,
+        floorSig: '',
         floorDirty: true,
         resizeBound: false
       };
 
       function invalidateCoverFlowLyricFloorY() {
         cfLyricFx.floorDirty = true;
+        cfLyricFx.floorSig = '';
       }
 
       function getCoverFlowLyricFloorY(cfEl, cssH) {
-        if (!cfLyricFx.floorDirty && cfLyricFx.floorY > 0) return cfLyricFx.floorY;
-        let floorY = cssH * 0.55;
         const cfRectNow = cfEl.getBoundingClientRect();
+        const isRibbon = cfEl.classList.contains('cf-land-ribbon');
+        const stageEl = $('cf-stage-wrap');
+        const stageRect = stageEl ? stageEl.getBoundingClientRect() : null;
         const metaBarEl = $('cf-meta-bar');
-        if (metaBarEl) {
-          const mr = metaBarEl.getBoundingClientRect();
-          if (mr.height > 8) floorY = Math.max(120, Math.min(cssH - 40, mr.top - cfRectNow.top - 8));
-        } else {
-          const focusedCardEl = cfEl.querySelector('.cf-card.is-focused .cf-sleeve');
-          if (focusedCardEl) {
-            const cr = focusedCardEl.getBoundingClientRect();
-            if (cr.height > 40) floorY = Math.max(120, Math.min(cssH - 40, cr.bottom - cfRectNow.top + 6));
+        const metaRect = metaBarEl ? metaBarEl.getBoundingClientRect() : null;
+        const focusedCardEl = cfEl.querySelector('.cf-card.is-focused .cf-sleeve');
+        const cardRect = focusedCardEl ? focusedCardEl.getBoundingClientRect() : null;
+        const sig = `${Math.round(cfRectNow.height)}|${stageRect ? Math.round(stageRect.top - cfRectNow.top) : 0}|${stageRect ? Math.round(stageRect.height) : 0}|${cardRect && cardRect.height > 40 ? Math.round(cardRect.bottom - cfRectNow.top) : 0}|${metaRect ? Math.round(metaRect.top - cfRectNow.top) : 0}|${isRibbon ? 1 : 0}`;
+        if (!cfLyricFx.floorDirty && cfLyricFx.floorY > 0 && cfLyricFx.floorSig === sig) {
+          return cfLyricFx.floorY;
+        }
+        let floorY = cssH * 0.50;
+        if (!isRibbon) {
+          // Calibrate directly to the centered album cover's bottom mirror-horizon seam (where cover meets feathered reflection)
+          if (cardRect && cardRect.height > 40) {
+            floorY = Math.max(120, Math.min(cssH - 48, cardRect.bottom - cfRectNow.top));
+          } else if (stageRect && stageRect.height > 60) {
+            const cardPx = parseFloat(getComputedStyle(cfEl).getPropertyValue('--cf-card-size')) || Math.min(248, Math.max(184, cfRectNow.width * 0.52));
+            floorY = Math.max(120, Math.min(cssH - 48, (stageRect.top - cfRectNow.top) + stageRect.height * 0.42 + cardPx * 0.5));
+          } else if (metaRect && metaRect.height > 8) {
+            floorY = Math.max(120, Math.min(cssH - 40, metaRect.top - cfRectNow.top - 8));
           }
+        } else if (metaRect && metaRect.height > 8) {
+          floorY = Math.max(120, Math.min(cssH - 40, metaRect.top - cfRectNow.top - 4));
         }
         cfLyricFx.floorY = floorY;
+        cfLyricFx.floorSig = sig;
         cfLyricFx.floorDirty = false;
         return floorY;
       }

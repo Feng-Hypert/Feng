@@ -34,7 +34,8 @@
       #view-settings-appearance > div:not(.collapsible-expanded-area):not(.collapsible-compact-bar),
       #view-settings-lyrics > div:not(.collapsible-expanded-area):not(.collapsible-compact-bar),
       #view-settings-playback > div:not(.collapsible-expanded-area):not(.collapsible-compact-bar),
-      #view-settings-library > div:not(.collapsible-expanded-area):not(.collapsible-compact-bar) {
+      #view-settings-library > div:not(.collapsible-expanded-area):not(.collapsible-compact-bar),
+      #view-settings-about > div:not(.collapsible-expanded-area):not(.collapsible-compact-bar) {
         padding-left: max(16px, var(--safe-left)) !important;
         padding-right: max(16px, var(--safe-right)) !important;
       }
@@ -55,7 +56,8 @@
       html.notch-right #view-settings-appearance > div:not(.collapsible-expanded-area):not(.collapsible-compact-bar),
       html.notch-right #view-settings-lyrics > div:not(.collapsible-expanded-area):not(.collapsible-compact-bar),
       html.notch-right #view-settings-playback > div:not(.collapsible-expanded-area):not(.collapsible-compact-bar),
-      html.notch-right #view-settings-library > div:not(.collapsible-expanded-area):not(.collapsible-compact-bar) {
+      html.notch-right #view-settings-library > div:not(.collapsible-expanded-area):not(.collapsible-compact-bar),
+      html.notch-right #view-settings-about > div:not(.collapsible-expanded-area):not(.collapsible-compact-bar) {
         padding-left: 18px !important;
       }
       html.notch-left #view-playlist-detail > div:not(.collapsible-expanded-area):not(.collapsible-compact-bar):not(.editing-floating-bar),
@@ -174,6 +176,7 @@
       #view-settings-lyrics > div:not(.collapsible-expanded-area):not(.collapsible-compact-bar),
       #view-settings-playback > div:not(.collapsible-expanded-area):not(.collapsible-compact-bar),
       #view-settings-library > div:not(.collapsible-expanded-area):not(.collapsible-compact-bar),
+      #view-settings-about > div:not(.collapsible-expanded-area):not(.collapsible-compact-bar),
       #view-library .collapsible-expanded-area,
       #view-library .collapsible-compact-bar,
       #view-playlists .collapsible-expanded-area,
@@ -189,7 +192,9 @@
       #view-settings-playback .collapsible-expanded-area,
       #view-settings-playback .collapsible-compact-bar,
       #view-settings-library .collapsible-expanded-area,
-      #view-settings-library .collapsible-compact-bar {
+      #view-settings-library .collapsible-compact-bar,
+      #view-settings-about .collapsible-expanded-area,
+      #view-settings-about .collapsible-compact-bar {
         padding-right: calc(max(12px, var(--safe-right)) + 64px) !important;
       }
       html.notch-left #view-library > div:not(.collapsible-expanded-area):not(.collapsible-compact-bar):not(.editing-floating-bar):not(#library-canvas-stage):not(#lib-canvas):not(#lib-coverflow),
@@ -200,6 +205,7 @@
       html.notch-left #view-settings-lyrics > div:not(.collapsible-expanded-area):not(.collapsible-compact-bar),
       html.notch-left #view-settings-playback > div:not(.collapsible-expanded-area):not(.collapsible-compact-bar),
       html.notch-left #view-settings-library > div:not(.collapsible-expanded-area):not(.collapsible-compact-bar),
+      html.notch-left #view-settings-about > div:not(.collapsible-expanded-area):not(.collapsible-compact-bar),
       html.notch-left #view-library .collapsible-expanded-area,
       html.notch-left #view-library .collapsible-compact-bar,
       html.notch-left #view-playlists .collapsible-expanded-area,
@@ -215,7 +221,9 @@
       html.notch-left #view-settings-playback .collapsible-expanded-area,
       html.notch-left #view-settings-playback .collapsible-compact-bar,
       html.notch-left #view-settings-library .collapsible-expanded-area,
-      html.notch-left #view-settings-library .collapsible-compact-bar {
+      html.notch-left #view-settings-library .collapsible-compact-bar,
+      html.notch-left #view-settings-about .collapsible-expanded-area,
+      html.notch-left #view-settings-about .collapsible-compact-bar {
         padding-right: calc(max(14px, var(--safe-right) * 0.28) + 64px) !important;
       }
       html.multiselect-active #view-library > div:not(.collapsible-expanded-area):not(.collapsible-compact-bar):not(.editing-floating-bar):not(#library-canvas-stage):not(#lib-canvas):not(#lib-coverflow) {

@@ -2037,7 +2037,12 @@
           openSortSheet(ctx);
         });
         on('btn-cf-dock-playlists', (e) => { e.stopPropagation(); openCanvasPopupSheet('playlists'); });
-        on('btn-cf-dock-diy', (e) => { e.stopPropagation(); openCanvasPopupSheet('diy'); });
+        on('btn-cf-dock-diy', (e) => {
+          e.stopPropagation();
+          closeCoverFlowRadialFans();
+          closeAllBottomSheets();
+          switchView('diy');
+        });
 
         // Top-Left Quarter-Circle Radial Fan (Unified Portrait + Landscape: Locate / '+' Add / DIY / Daily Fortune)
         on('btn-cf-fan-tl-trigger', (e) => {
@@ -2126,7 +2131,8 @@
         on('btn-cf-fan-diy', (e) => {
           e.stopPropagation();
           closeCoverFlowRadialFans();
-          openCanvasPopupSheet('diy');
+          closeAllBottomSheets();
+          switchView('diy');
         });
         on('btn-cf-fan-tab', (e) => {
           e.stopPropagation();

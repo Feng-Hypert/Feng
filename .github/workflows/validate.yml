@@ -23,17 +23,49 @@ jobs:
         run: node scripts/build-radio.mjs --variant public --check
       - name: Verify native Java, Swift & C++ syntax balance and workflow integrity
         run: node scripts/sync-native.mjs --variant public --check
-      - name: Verify PWA manifest.json and sw.js
+      - name: Verify radio.html JS/CSS/ID integrity & offline PWA assets
         run: |
           node << 'EOF'
           const fs = require('fs'), vm = require('vm');
+          const radio = fs.readFileSync('radio.html', 'utf8');
+          if (radio.includes('\r\n')) throw new Error('radio.html contains CRLF');
+          if (!radio.includes('data-worker="./sw.js"')) throw new Error('radio.html missing manifest/sw link');
+          if (!radio.includes('href="./app.css"') || radio.includes('cdn.tailwindcss.com')) {
+            throw new Error('radio.html must use local ./app.css for offline PWA (no cdn.tailwindcss.com)');
+          }
+          if (!fs.existsSync('app.css') || fs.statSync('app.css').size < 10000) {
+            throw new Error('Missing or empty local offline stylesheet app.css');
+          }
+          // Parse main bundled script inside radio.html
+          const scripts = [...radio.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].map((m) => m[1]);
+          const mainScript = scripts.reduce((a, b) => (b.length > a.length ? b : a), '');
+          if (mainScript.length < 100000) throw new Error('Unexpectedly small bundled JS in radio.html');
+          new vm.Script(mainScript, { filename: 'radio.html#script' });
+          // Verify CSS brace balance inside <style>
+          const styleMatch = radio.match(/<style\b[^>]*>([\s\S]*?)<\/style>/i);
+          if (!styleMatch) throw new Error('Missing <style> block in radio.html');
+          const cssClean = styleMatch[1].replace(/\/\*[\s\S]*?\*\//g, '').replace(/'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"/g, '""');
+          const openBraces = (cssClean.match(/\{/g) || []).length;
+          const closeBraces = (cssClean.match(/\}/g) || []).length;
+          if (openBraces !== closeBraces) throw new Error(`Unbalanced CSS braces: {=${openBraces}, }=${closeBraces}`);
+          // Verify no duplicate static HTML IDs outside <script>
+          const markupOnly = radio.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '');
+          const ids = new Set();
+          for (const m of markupOnly.matchAll(/\bid="([^"]+)"/g)) {
+            if (ids.has(m[1])) throw new Error(`Duplicate HTML id: ${m[1]}`);
+            ids.add(m[1]);
+          }
+          // Verify sw.js precaches app.css & manifest.json allows landscape orientation
           const sw = fs.readFileSync('sw.js', 'utf8');
           if (sw.includes('\r\n')) throw new Error('sw.js contains CRLF');
           new vm.Script(sw, { filename: 'sw.js' });
+          if (!sw.includes("'app.css'")) throw new Error('sw.js must precache app.css for offline PWA');
           const mRaw = fs.readFileSync('manifest.json', 'utf8');
           if (mRaw.includes('\r\n')) throw new Error('manifest.json contains CRLF');
           const m = JSON.parse(mRaw);
           if (m.start_url !== './radio.html' || m.scope !== './') throw new Error('manifest.json paths invalid');
-          const radio = fs.readFileSync('radio.html', 'utf8');
-          if (!radio.includes('data-worker="./sw.js"')) throw new Error('radio.html missing manifest/sw link');
+          if (m.orientation === 'portrait') throw new Error('manifest.json must not lock portrait orientation');
+          const songsRaw = fs.readFileSync('songs.json', 'utf8');
+          if (!Array.isArray(JSON.parse(songsRaw))) throw new Error('songs.json must be a valid JSON array');
+          console.log(`Public validate PASSED: JS ${(mainScript.length/1024).toFixed(0)} KB valid, CSS ${openBraces} blocks, ${ids.size} unique IDs, offline app.css ${(fs.statSync('app.css').size/1024).toFixed(1)} KB`);
           EOF

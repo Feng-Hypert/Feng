@@ -4,7 +4,7 @@
       <div class="collapsible-compact-bar px-4 sm:px-6 items-center justify-between shrink-0" style="padding-top: calc(var(--safe-top) + 10px);">
       <div id="lib-fan-compact-slot" class="flex w-10 h-10 shrink-0"></div>
         <span id="lib-compact-title" class="text-base font-bold tracking-tight text-white">曲库</span>
-        <button id="btn-open-search-compact" class="fg-adaptive-orb w-10 h-10 rounded-full flex items-center justify-center shrink-0" title="搜索" aria-label="搜索">
+        <button id="btn-open-search-compact" class="lib-top-glass-orb w-10 h-10 rounded-full flex items-center justify-center shrink-0" title="搜索" aria-label="搜索">
           <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
             <circle cx="11" cy="11" r="7" />
             <path stroke-linecap="round" d="M20 20l-3.5-3.5" />
@@ -34,7 +34,7 @@
                 <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.6"/><rect x="14" y="3" width="7" height="7" rx="1.6"/><rect x="3" y="14" width="7" height="7" rx="1.6"/><path d="M14 15.5h7M14 19.5h4.5"/></svg>
               </button>
             </div>
-            <button id="btn-lib-tl-menu" type="button" class="lib-fan-trigger fg-adaptive-orb w-10 h-10 rounded-full flex items-center justify-center" title="展开曲库工具菜单" aria-label="展开曲库工具菜单" aria-expanded="false">
+            <button id="btn-lib-tl-menu" type="button" class="lib-fan-trigger lib-top-glass-orb w-10 h-10 rounded-full flex items-center justify-center" title="展开曲库工具菜单" aria-label="展开曲库工具菜单" aria-expanded="false">
               <svg class="lib-fan-icon-open w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <rect x="4" y="4" width="6.5" height="6.5" rx="1.8"/>
                 <rect x="13.5" y="4" width="6.5" height="6.5" rx="1.8"/>
@@ -57,7 +57,7 @@
           </span>
         </button>
 
-        <button id="btn-open-search" class="fg-adaptive-orb w-10 h-10 rounded-full flex items-center justify-center shrink-0" title="搜索歌曲、专辑或歌手" aria-label="搜索">
+        <button id="btn-open-search" class="lib-top-glass-orb w-10 h-10 rounded-full flex items-center justify-center shrink-0" title="搜索歌曲、专辑或歌手" aria-label="搜索">
           <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
             <circle cx="11" cy="11" r="7" />
             <path stroke-linecap="round" d="M20 20l-3.5-3.5" />
@@ -184,7 +184,7 @@
           <button id="btn-canvas-playlists" class="canvas-spine-icon-btn fg-adaptive-orb" title="歌单" aria-label="歌单">
             <svg class="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h10M4 18h7m9-4v6m0 0l-2-2m2 2l2-2"/></svg>
           </button>
-          <button id="btn-canvas-diy" class="canvas-spine-icon-btn fg-adaptive-orb" title="外观与设置" aria-label="外观与设置">
+          <button id="btn-canvas-diy" class="canvas-spine-icon-btn fg-adaptive-orb" title="设置" aria-label="设置">
             <svg class="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><circle cx="12" cy="12" r="3"/></svg>
           </button>
           <button id="btn-canvas-view-sort" class="canvas-spine-icon-btn fg-adaptive-orb fg-accent-text" title="视图模式与排序" aria-label="视图模式与排序">
@@ -1053,13 +1053,22 @@
           </div>
         </div>
 
-        <!-- Minimal About Footer -->
-        <div class="liquid-panel rounded-3xl px-4 py-3.5 flex items-center justify-between gap-3">
-          <div class="min-w-0">
-            <div class="text-xs font-semibold text-white/85">关于 FENG MUSIC</div>
-            <p id="diy-app-version" class="text-[11px] text-white/50 select-none mt-0.5">FENG MUSIC v__FENG_APP_VERSION__</p>
-          </div>
-          <span class="px-2.5 py-1 rounded-full bg-white/[0.08] border border-white/10 text-[10px] font-semibold text-white/65 shrink-0">Liquid Glass</span>
+        <!-- Group 4: About Entry -->
+        <div class="liquid-panel rounded-3xl p-2">
+          <button id="btn-settings-open-about" type="button" class="settings-hub-row w-full px-3 py-3 rounded-2xl hover:bg-white/[0.08] flex items-center justify-between gap-3 text-left">
+            <div class="flex items-center gap-3 min-w-0">
+              <span class="settings-hub-icon bg-sky-400/20 text-sky-200">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" stroke-linejoin="round" d="M12 16v-4m0-4h.01"/></svg>
+              </span>
+              <div class="min-w-0">
+                <div class="text-sm font-semibold text-white truncate">关于 FENG MUSIC</div>
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <span class="px-2 py-0.5 rounded-full bg-white/10 text-[10.5px] font-medium text-white/65">Liquid Glass</span>
+              <svg class="w-4 h-4 text-white/40 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+            </div>
+          </button>
         </div>
       </div>
     </section>
@@ -1474,6 +1483,59 @@
               <span id="diy-health-badge" class="px-2 py-0.5 rounded-full bg-emerald-400/20 text-[10px] font-bold text-emerald-200 shrink-0">体检 ›</span>
             </button>
           </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 9E: SETTINGS · ABOUT (关于 FENG MUSIC) ==================== -->
+    <section id="view-settings-about" class="app-view relative hidden flex-1 flex flex-col overflow-hidden">
+      <div class="collapsible-compact-bar px-4 sm:px-6 items-center justify-between shrink-0" style="padding-top: calc(var(--safe-top) + 10px);">
+        <button id="btn-settings-about-back-compact" type="button" class="liquid-pill w-9 h-9 rounded-full text-white flex items-center justify-center shrink-0" title="返回设置" aria-label="返回设置">
+          <svg class="w-4 h-4 text-white/90" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" /></svg>
+        </button>
+        <span class="text-base font-bold tracking-tight text-white">关于 FENG MUSIC</span>
+        <button id="btn-settings-about-scroll-top" type="button" class="liquid-pill w-9 h-9 rounded-full text-white flex items-center justify-center shrink-0" title="返回顶部" aria-label="返回顶部">
+          <svg class="w-4 h-4 text-white/90" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path stroke-linecap="round" stroke-linejoin="round" d="M12 19V5m0 0l-6 6m6-6l6 6" /></svg>
+        </button>
+      </div>
+      <div class="collapsible-expanded-area shrink-0">
+      <header class="px-4 sm:px-6 pb-3 flex items-center justify-between gap-2.5 shrink-0" style="padding-top: calc(var(--safe-top) + 12px);">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <button id="btn-settings-about-back" type="button" class="w-10 h-10 rounded-2xl liquid-pill flex items-center justify-center text-white shrink-0" aria-label="返回设置">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" /></svg>
+          </button>
+          <div class="min-w-0">
+            <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white truncate">关于 FENG MUSIC</h1>
+          </div>
+        </div>
+      </header>
+      </div>
+      <div id="settings-about-scroll" class="pl-scroll-pad flex-1 overflow-y-auto no-scrollbar px-4 sm:px-6 pb-48">
+        <div class="min-h-[56vh] flex flex-col items-center justify-center py-8 gap-6">
+          <!-- 1. FENG MUSIC LOGO -->
+          <div class="flex flex-col items-center gap-3.5">
+            <div class="about-logo-frame">
+              <img src="./icon-512.png" alt="FENG MUSIC LOGO" class="w-full h-full object-cover" decoding="async" draggable="false" />
+            </div>
+            <div class="text-2xl sm:text-[26px] font-extrabold tracking-wide text-white select-none" style="text-shadow: 0 4px 18px rgba(0, 0, 0, 0.36);">FENG MUSIC</div>
+          </div>
+
+          <!-- 2. Version -->
+          <p id="diy-app-version" class="inline-flex items-center px-4 py-1.5 rounded-full bg-white/[0.09] border border-white/15 text-xs font-semibold text-sky-200 tracking-wide tabular-nums select-none">FENG MUSIC v__FENG_APP_VERSION__</p>
+
+          <!-- 3. GitHub Public Repository Link -->
+          <a id="link-about-github" href="https://github.com/Feng-Hypert/Feng" target="_blank" rel="noopener noreferrer" class="about-repo-link liquid-panel rounded-3xl px-4 py-3.5 w-full max-w-md flex items-center justify-between gap-3.5 text-left">
+            <div class="flex items-center gap-3 min-w-0">
+              <span class="w-10 h-10 rounded-2xl bg-white/[0.10] border border-white/15 flex items-center justify-center text-white shrink-0">
+                <svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" clip-rule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z"/></svg>
+              </span>
+              <div class="min-w-0">
+                <div class="text-sm font-semibold text-white truncate">GitHub 公开仓库</div>
+                <div class="text-xs text-sky-200/85 truncate mt-0.5">https://github.com/Feng-Hypert/Feng</div>
+              </div>
+            </div>
+            <svg class="w-4 h-4 text-white/50 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6m4-3h6v6m-11 5L21 3"/></svg>
+          </a>
         </div>
       </div>
     </section>

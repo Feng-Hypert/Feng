@@ -6,7 +6,7 @@
   "start_url": "./radio.html",
   "scope": "./",
   "display": "standalone",
-  "orientation": "portrait",
+  "orientation": "any",
   "background_color": "#090b10",
   "theme_color": "#090b10",
   "icons": [
