@@ -148,8 +148,14 @@
         height: 18px !important;
         margin-bottom: 0 !important;
       }
-      #bottom-tab-dock .dock-nav-btn span {
+      #bottom-tab-dock .dock-nav-btn span,
+      #bottom-tab-dock .dock-refractive-fallback-item span {
         display: none !important;
+      }
+      #bottom-tab-dock .dock-refractive-fallback-item svg {
+        width: 18px !important;
+        height: 18px !important;
+        margin-bottom: 0 !important;
       }
       /* Landscape right-side dock active tab: clean neutral liquid glass + sky-blue icon (zero outer halo) */
       #bottom-tab-dock .dock-nav-btn.is-active-tab,

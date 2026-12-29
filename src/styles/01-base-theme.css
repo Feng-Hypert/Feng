@@ -387,7 +387,7 @@
     }
 
     /* §11 Android fast-scroll flicker fix: flat unified translucent cards (zero per-card backdrop-filter), NEVER on fixed Dock/Mini-Player */
-    body.is-native-android .liquid-panel,
+    body.is-native-android .liquid-panel:not(.stat-overview-card):not(.stat-period-summary-card):not(.stat-persona-card),
     body.is-native-android .song-card-glass,
     body.is-native-android .clear-liquid-card,
     body.is-native-android .kg-track-row,
@@ -896,6 +896,151 @@
       .glass-selector.is-settling .glass-selector-lens {
         transition: none;
       }
+      .dock-refractive-canvas,
+      .dock-refractive-fallback {
+        display: none !important;
+      }
+    }
+
+    /* Interactive Refractive Glass Lens (Android & iOS < 26 Dock Navigation) */
+    #bottom-tab-dock,
+    #bottom-tab-dock-pill.dock-refractive-rail {
+      overflow: visible !important;
+      clip-path: none !important;
+    }
+    #bottom-tab-dock .dock-nav-btn:focus {
+      outline: none !important;
+    }
+    #bottom-tab-dock .dock-nav-btn:focus-visible {
+      outline: none !important;
+      box-shadow: 0 0 0 1.5px rgba(125, 211, 252, 0.65);
+    }
+    #bottom-tab-dock #bottom-tab-dock-pill.dock-lens-active .dock-nav-btn:focus-visible {
+      box-shadow: none !important;
+    }
+    .dock-refractive-stage {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      overflow: visible;
+      z-index: 20;
+    }
+    .dock-refractive-canvas {
+      position: absolute;
+      pointer-events: none;
+      opacity: 0;
+      will-change: opacity;
+    }
+    /* Keep underlying DOM buttons unscaled while optical lens handles 1.14x magnification & refraction */
+    html #bottom-tab-dock #bottom-tab-dock-pill.dock-refractive-rail.dock-lens-active > .dock-nav-btn {
+      transform: none !important;
+      background: transparent !important;
+      box-shadow: none !important;
+      color: rgba(255, 255, 255, 0.80) !important;
+      text-shadow: none !important;
+      transition: color 0.12s ease !important;
+    }
+    html #bottom-tab-dock #bottom-tab-dock-pill.dock-refractive-rail[data-lens-mode="fallback"].dock-lens-active > .dock-nav-btn {
+      opacity: calc(1 - var(--lens-cover, 0)) !important;
+    }
+    html #bottom-tab-dock #bottom-tab-dock-pill.dock-refractive-rail.dock-lens-active > .dock-nav-btn svg {
+      color: rgba(255, 255, 255, 0.88) !important;
+      filter: none !important;
+    }
+    html #bottom-tab-dock #bottom-tab-dock-pill.dock-refractive-rail.dock-lens-active > .dock-nav-btn span {
+      color: rgba(255, 255, 255, 0.76) !important;
+    }
+    html #bottom-tab-dock #bottom-tab-dock-pill.dock-refractive-rail.dock-lens-active > .dock-nav-btn.glass-preview,
+    html #bottom-tab-dock #bottom-tab-dock-pill.dock-refractive-rail.dock-lens-active > .dock-nav-btn.glass-preview svg,
+    html #bottom-tab-dock #bottom-tab-dock-pill.dock-refractive-rail.dock-lens-active > .dock-nav-btn.glass-preview span {
+      color: #54b4f5 !important;
+      text-shadow: 0 0 8px rgba(84, 180, 245, 0.30) !important;
+    }
+    html #bottom-tab-dock #bottom-tab-dock-pill.dock-refractive-rail.dock-lens-light.dock-lens-active > .dock-nav-btn.glass-preview,
+    html #bottom-tab-dock #bottom-tab-dock-pill.dock-refractive-rail.dock-lens-light.dock-lens-active > .dock-nav-btn.glass-preview svg,
+    html #bottom-tab-dock #bottom-tab-dock-pill.dock-refractive-rail.dock-lens-light.dock-lens-active > .dock-nav-btn.glass-preview span {
+      color: #0077c9 !important;
+      text-shadow: none !important;
+    }
+    /* Non-shader smooth fallback: real clipped 1.14x optical magnifier + position-driven specular + frosted glass */
+    .dock-refractive-fallback {
+      position: absolute;
+      left: 0;
+      top: 0;
+      display: none;
+      opacity: 0;
+      border-radius: 9999px;
+      overflow: hidden;
+      pointer-events: none;
+      will-change: transform, width, height, opacity;
+      background:
+        radial-gradient(ellipse 84% 76% at 50% 24%, rgba(255, 255, 255, 0.30), rgba(255, 255, 255, 0.10) 64%, rgba(16, 26, 44, 0.24) 100%),
+        linear-gradient(180deg, rgba(64, 78, 98, 0.44) 0%, rgba(34, 44, 62, 0.48) 100%);
+      -webkit-backdrop-filter: blur(8px) saturate(195%) brightness(1.08);
+      backdrop-filter: blur(8px) saturate(195%) brightness(1.08);
+      box-shadow:
+        0 10px 26px rgba(0, 4, 12, 0.40),
+        0 2px 6px rgba(0, 6, 16, 0.24);
+    }
+    .dock-refractive-rail.dock-lens-light .dock-refractive-fallback {
+      background:
+        radial-gradient(ellipse 82% 72% at 50% 22%, rgba(255, 255, 255, 0.82), rgba(242, 248, 254, 0.62) 70%, rgba(196, 214, 232, 0.56) 100%);
+      box-shadow:
+        0 8px 22px rgba(18, 42, 68, 0.20),
+        0 2px 6px rgba(14, 36, 56, 0.14);
+    }
+    .dock-refractive-fallback-track {
+      position: absolute;
+      left: 0;
+      top: 0;
+      transform-origin: 0 0;
+      pointer-events: none;
+      will-change: transform;
+    }
+    .dock-refractive-fallback-item {
+      position: absolute;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: rgba(255, 255, 255, 0.88);
+    }
+    .dock-refractive-rail.dock-lens-light .dock-refractive-fallback-item {
+      color: rgba(28, 38, 52, 0.86);
+    }
+    .dock-refractive-fallback-item.is-active-preview {
+      color: #54b4f5;
+      filter: drop-shadow(0 0 6px rgba(84, 180, 245, 0.45));
+    }
+    .dock-refractive-rail.dock-lens-light .dock-refractive-fallback-item.is-active-preview {
+      color: #0077c9;
+      filter: none;
+    }
+    .dock-refractive-fallback-rim {
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      pointer-events: none;
+      border: 1px solid rgba(255, 255, 255, 0.52);
+      background:
+        linear-gradient(
+          var(--lens-light-angle, 162deg),
+          rgba(255, 255, 255, 0.46) 0%,
+          rgba(255, 255, 255, 0.08) 24%,
+          rgba(255, 255, 255, 0) 56%,
+          rgba(175, 222, 248, 0.22) 100%
+        );
+      box-shadow:
+        inset 0 1.5px 1.5px rgba(255, 255, 255, 0.78),
+        inset 0 -1.5px 2px rgba(255, 255, 255, 0.28),
+        inset 0 0 10px rgba(0, 8, 20, 0.30);
+    }
+    .dock-refractive-rail.dock-lens-light .dock-refractive-fallback-rim {
+      border-color: rgba(255, 255, 255, 0.90);
+      box-shadow:
+        inset 0 1.5px 1.5px rgba(255, 255, 255, 0.95),
+        inset 0 -1.5px 2px rgba(18, 42, 68, 0.18),
+        inset 0 0 10px rgba(14, 34, 58, 0.24);
     }
 
     /* Floating Liquid Glass Capsule Docks (clean neutral specular crystal, zero outer color halo) */
@@ -4258,6 +4403,10 @@
       padding: 2px 1px;
       transition: background-color 150ms ease-out;
     }
+    .stat-bar-col:focus:not(:focus-visible),
+    .stats-tab-btn:focus:not(:focus-visible) {
+      outline: none;
+    }
     .stat-bar-col:active .stat-chart-bar.is-grown {
       transform: scaleY(0.95) scaleX(1.08);
     }
@@ -4294,65 +4443,290 @@
       overflow: hidden;
     }
 
-    /* Alive Persona Card (Time-of-Day Dynamic Gradient + Floating Icon) */
-    .stat-persona-card {
+    /* Alive Persona Card, Period Summary & Overview Slot-Synced Translucent Glass Hierarchy
+       Intensity ladder: Persona Card (richest) > Period Summary Card (medium-soft) > Overview Bento (gentle veil) */
+    .stat-period-summary-card,
+    .stat-persona-card,
+    .stat-fav-artist-card,
+    .stat-overview-card {
       position: relative;
       overflow: hidden;
-      transition: border-color 240ms ease-out;
+      transition: border-color 240ms ease-out, box-shadow 240ms ease-out;
     }
+
+    /* 1A. Period Summary Card (近 7 天 / 近 30 天音乐足迹) — softer than Persona for clear visual hierarchy */
+    .stat-period-summary-card[data-slot="morning"] {
+      background:
+        radial-gradient(ellipse 74% 90% at 8% 12%, rgba(251, 191, 36, 0.17), transparent 62%),
+        radial-gradient(ellipse 72% 90% at 94% 88%, rgba(56, 189, 248, 0.19), transparent 64%),
+        linear-gradient(142deg, rgba(20, 42, 62, 0.44) 0%, rgba(16, 24, 40, 0.46) 54%, rgba(36, 30, 22, 0.36) 100%);
+      border-color: rgba(186, 230, 253, 0.24);
+      border-top-color: rgba(254, 240, 138, 0.40);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 251, 235, 0.18);
+    }
+    .stat-period-summary-card[data-slot="afternoon"] {
+      background:
+        radial-gradient(ellipse 76% 90% at 10% 14%, rgba(250, 204, 21, 0.17), transparent 62%),
+        radial-gradient(ellipse 72% 88% at 92% 86%, rgba(45, 212, 191, 0.16), transparent 64%),
+        linear-gradient(142deg, rgba(44, 34, 18, 0.42) 0%, rgba(16, 28, 38, 0.46) 55%, rgba(15, 42, 48, 0.38) 100%);
+      border-color: rgba(253, 230, 138, 0.24);
+      border-top-color: rgba(253, 224, 71, 0.38);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(254, 249, 195, 0.18);
+    }
+    .stat-period-summary-card[data-slot="evening"] {
+      background:
+        radial-gradient(ellipse 78% 92% at 8% 14%, rgba(251, 146, 60, 0.21), transparent 62%),
+        radial-gradient(ellipse 76% 92% at 94% 88%, rgba(139, 92, 246, 0.18), transparent 64%),
+        linear-gradient(142deg, rgba(58, 28, 22, 0.44) 0%, rgba(34, 18, 38, 0.46) 54%, rgba(28, 22, 54, 0.44) 100%);
+      border-color: rgba(253, 186, 116, 0.26);
+      border-top-color: rgba(254, 215, 170, 0.40);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.24), inset 0 1px 0 rgba(255, 237, 213, 0.18);
+    }
+    .stat-period-summary-card[data-slot="night"] {
+      background:
+        radial-gradient(ellipse 78% 92% at 10% 14%, rgba(99, 102, 241, 0.22), transparent 62%),
+        radial-gradient(ellipse 74% 90% at 92% 88%, rgba(139, 92, 246, 0.19), transparent 64%),
+        linear-gradient(142deg, rgba(19, 30, 68, 0.48) 0%, rgba(26, 22, 56, 0.48) 54%, rgba(12, 18, 36, 0.50) 100%);
+      border-color: rgba(165, 180, 252, 0.26);
+      border-top-color: rgba(199, 210, 254, 0.38);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.26), inset 0 1px 0 rgba(224, 231, 255, 0.16);
+    }
+
+    /* Inner KPI Glass Sub-Cards & Slot-Synced Report Pill Badge */
+    .stat-period-kpi {
+      background: rgba(10, 13, 22, 0.24);
+      border: 1px solid rgba(255, 255, 255, 0.11);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10);
+    }
+    .stat-period-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 10px;
+      border-radius: 9999px;
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      background: rgba(56, 189, 248, 0.18);
+      border: 1px solid rgba(125, 211, 252, 0.32);
+      color: #bae6fd;
+    }
+    .stat-period-summary-card[data-slot="morning"] .stat-period-badge {
+      background: rgba(251, 191, 36, 0.16);
+      border-color: rgba(253, 230, 138, 0.34);
+      color: #fef3c7;
+    }
+    .stat-period-summary-card[data-slot="afternoon"] .stat-period-badge {
+      background: rgba(245, 158, 11, 0.18);
+      border-color: rgba(253, 224, 71, 0.32);
+      color: #fef08a;
+    }
+    .stat-period-summary-card[data-slot="evening"] .stat-period-badge {
+      background: rgba(251, 146, 60, 0.18);
+      border-color: rgba(253, 186, 116, 0.34);
+      color: #ffedd5;
+    }
+    .stat-period-summary-card[data-slot="night"] .stat-period-badge {
+      background: rgba(129, 140, 248, 0.20);
+      border-color: rgba(165, 180, 252, 0.34);
+      color: #e0e7ff;
+    }
+    .stat-period-summary-card[data-slot="evening"] .stat-period-mins-val { color: #fdba74; }
+    .stat-period-summary-card[data-slot="evening"] .stat-period-days-val { color: #e9d5ff; }
+    .stat-period-summary-card[data-slot="morning"] .stat-period-mins-val { color: #fde68a; }
+    .stat-period-summary-card[data-slot="morning"] .stat-period-days-val { color: #7dd3fc; }
+    .stat-period-summary-card[data-slot="afternoon"] .stat-period-mins-val { color: #fde047; }
+    .stat-period-summary-card[data-slot="afternoon"] .stat-period-days-val { color: #5eead4; }
+    .stat-period-summary-card[data-slot="night"] .stat-period-mins-val { color: #93c5fd; }
+    .stat-period-summary-card[data-slot="night"] .stat-period-days-val { color: #c4b5fd; }
+
+    /* 1B. Overview Top Bento Cards — Fixed FENG MUSIC Icon Sky-Blue (#58C0FF / #42ACF8 / #9BE0FF) Translucent Glass */
+    .stat-overview-card {
+      background:
+        radial-gradient(ellipse 90% 96% at 14% 10%, rgba(164, 226, 255, 0.48), transparent 60%),
+        radial-gradient(ellipse 88% 96% at 88% 90%, rgba(56, 178, 255, 0.42), transparent 64%),
+        linear-gradient(148deg, rgba(88, 192, 255, 0.56) 0%, rgba(66, 172, 248, 0.46) 52%, rgba(52, 154, 238, 0.40) 100%);
+      border-color: rgba(168, 228, 255, 0.62);
+      border-top-color: rgba(232, 248, 255, 0.86);
+      box-shadow: 0 8px 24px rgba(24, 128, 212, 0.28), inset 0 1px 0 rgba(240, 250, 255, 0.54);
+      text-shadow: 0 1px 4px rgba(10, 62, 118, 0.42);
+    }
+    .stat-overview-card .text-white\/55,
+    .stat-overview-card .text-white\/50,
+    .stat-overview-card .text-white\/65 {
+      color: rgba(244, 251, 255, 0.92);
+    }
+    #stats-panel-overview .stat-aurora-num {
+      background: linear-gradient(112deg, #ffffff 0%, #f2faff 58%, #d6f1ff 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      filter: drop-shadow(0 1px 5px rgba(8, 56, 108, 0.36));
+    }
+    #stats-panel-overview #stat-unique-pct {
+      color: #f0f9ff;
+    }
+    #stats-panel-overview #stat-unique-bar {
+      background: linear-gradient(90deg, #9ce0ff 0%, #dcf4ff 56%, #ffffff 100%);
+      box-shadow: 0 0 10px rgba(210, 242, 255, 0.68);
+    }
+
+    /* 2. Persona Card (richest atmospheric tier) + Medieval Astronomical Gold Engraving Emblem */
     .stat-persona-card[data-slot="morning"] {
       background:
-        radial-gradient(circle at 12% 18%, rgba(253, 224, 71, 0.22), transparent 56%),
-        radial-gradient(circle at 90% 82%, rgba(56, 189, 248, 0.24), transparent 58%),
-        linear-gradient(135deg, rgba(14, 116, 144, 0.28) 0%, rgba(245, 158, 11, 0.14) 100%);
-      border-color: rgba(186, 230, 253, 0.30);
+        radial-gradient(circle at 12% 18%, rgba(253, 224, 71, 0.28), transparent 58%),
+        radial-gradient(circle at 90% 82%, rgba(56, 189, 248, 0.30), transparent 60%),
+        linear-gradient(135deg, rgba(202, 138, 4, 0.24) 0%, rgba(14, 116, 144, 0.32) 100%);
+      border-color: rgba(253, 230, 138, 0.34);
+      border-top-color: rgba(254, 249, 195, 0.48);
     }
     .stat-persona-card[data-slot="afternoon"] {
       background:
-        radial-gradient(circle at 14% 20%, rgba(250, 204, 21, 0.24), transparent 56%),
-        radial-gradient(circle at 88% 80%, rgba(45, 212, 191, 0.22), transparent 58%),
-        linear-gradient(135deg, rgba(217, 119, 6, 0.20) 0%, rgba(14, 165, 233, 0.20) 100%);
-      border-color: rgba(253, 230, 138, 0.28);
+        radial-gradient(circle at 14% 20%, rgba(250, 204, 21, 0.28), transparent 58%),
+        radial-gradient(circle at 88% 80%, rgba(45, 212, 191, 0.26), transparent 60%),
+        linear-gradient(135deg, rgba(217, 119, 6, 0.26) 0%, rgba(14, 165, 233, 0.24) 100%);
+      border-color: rgba(253, 230, 138, 0.34);
+      border-top-color: rgba(254, 240, 138, 0.48);
     }
     .stat-persona-card[data-slot="evening"] {
       background:
-        radial-gradient(circle at 14% 22%, rgba(251, 146, 60, 0.36), transparent 58%),
-        radial-gradient(circle at 86% 84%, rgba(244, 114, 182, 0.24), transparent 60%),
-        linear-gradient(135deg, rgba(234, 88, 12, 0.30) 0%, rgba(190, 24, 93, 0.20) 56%, rgba(67, 56, 202, 0.22) 100%);
-      border-color: rgba(253, 186, 116, 0.34);
+        radial-gradient(circle at 12% 20%, rgba(251, 146, 60, 0.40), transparent 58%),
+        radial-gradient(circle at 88% 84%, rgba(147, 51, 234, 0.30), transparent 62%),
+        linear-gradient(135deg, rgba(234, 88, 12, 0.34) 0%, rgba(157, 23, 77, 0.24) 52%, rgba(76, 29, 149, 0.30) 100%);
+      border-color: rgba(253, 186, 116, 0.38);
+      border-top-color: rgba(254, 215, 170, 0.50);
     }
     .stat-persona-card[data-slot="night"] {
       background:
-        radial-gradient(circle at 16% 22%, rgba(96, 165, 250, 0.30), transparent 58%),
-        radial-gradient(circle at 86% 82%, rgba(129, 140, 248, 0.28), transparent 60%),
-        linear-gradient(135deg, rgba(30, 58, 138, 0.42) 0%, rgba(49, 46, 129, 0.32) 55%, rgba(15, 23, 42, 0.44) 100%);
-      border-color: rgba(147, 197, 253, 0.32);
+        radial-gradient(circle at 14% 20%, rgba(99, 102, 241, 0.34), transparent 58%),
+        radial-gradient(circle at 86% 84%, rgba(139, 92, 246, 0.34), transparent 60%),
+        linear-gradient(135deg, rgba(30, 58, 138, 0.46) 0%, rgba(67, 56, 202, 0.36) 54%, rgba(30, 27, 75, 0.48) 100%);
+      border-color: rgba(165, 180, 252, 0.36);
+      border-top-color: rgba(221, 214, 254, 0.46);
     }
     .stat-persona-icon-box {
       position: relative;
       display: flex;
       align-items: center;
       justify-content: center;
+      border: 1px solid rgba(250, 218, 140, 0.34);
+      box-shadow: inset 0 1px 0 rgba(255, 248, 220, 0.28), inset 0 -1px 6px rgba(0, 0, 0, 0.35);
     }
     .stat-persona-icon-float {
-      display: inline-block;
-      animation: statPersonaFloat 3.6s ease-in-out infinite;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 38px;
+      height: 38px;
+      animation: statPersonaFloat 3.8s ease-in-out infinite;
+    }
+    .stat-astro-svg {
+      width: 38px;
+      height: 38px;
+      display: block;
+      filter: drop-shadow(0 0 6px rgba(246, 212, 126, 0.42)) drop-shadow(0 1px 2px rgba(0, 0, 0, 0.52));
     }
     .stat-persona-card[data-slot="evening"] .stat-persona-icon-box {
-      background: linear-gradient(135deg, rgba(251, 146, 60, 0.36), rgba(244, 114, 182, 0.28));
-      box-shadow: 0 0 18px rgba(251, 146, 60, 0.32);
+      background: radial-gradient(circle at 35% 30%, rgba(251, 146, 60, 0.30), rgba(59, 20, 52, 0.56));
+      box-shadow: 0 0 18px rgba(251, 146, 60, 0.26), inset 0 1px 0 rgba(254, 240, 199, 0.32);
     }
     .stat-persona-card[data-slot="night"] .stat-persona-icon-box {
-      background: linear-gradient(135deg, rgba(59, 130, 246, 0.36), rgba(99, 102, 241, 0.34));
-      box-shadow: 0 0 18px rgba(96, 165, 250, 0.32);
+      background: radial-gradient(circle at 35% 30%, rgba(99, 102, 241, 0.32), rgba(15, 23, 52, 0.62));
+      box-shadow: 0 0 18px rgba(129, 140, 248, 0.28), inset 0 1px 0 rgba(224, 231, 255, 0.28);
     }
     .stat-persona-card[data-slot="morning"] .stat-persona-icon-box {
-      background: linear-gradient(135deg, rgba(56, 189, 248, 0.32), rgba(253, 224, 71, 0.26));
-      box-shadow: 0 0 16px rgba(125, 211, 252, 0.28);
+      background: radial-gradient(circle at 35% 30%, rgba(253, 224, 71, 0.26), rgba(14, 58, 82, 0.52));
+      box-shadow: 0 0 16px rgba(251, 191, 36, 0.24), inset 0 1px 0 rgba(254, 249, 195, 0.34);
     }
     .stat-persona-card[data-slot="afternoon"] .stat-persona-icon-box {
-      background: linear-gradient(135deg, rgba(250, 204, 21, 0.30), rgba(45, 212, 191, 0.26));
-      box-shadow: 0 0 16px rgba(250, 204, 21, 0.26);
+      background: radial-gradient(circle at 35% 30%, rgba(250, 204, 21, 0.28), rgba(18, 56, 60, 0.52));
+      box-shadow: 0 0 16px rgba(250, 204, 21, 0.26), inset 0 1px 0 rgba(254, 249, 195, 0.34);
+    }
+
+    /* 3. Favorite Artist Cover Fade-In Hero Card (Crisp Right Art, Seamless Left Dissolve, Zero Blur) */
+    .stat-fav-artist-card {
+      min-height: 84px;
+    }
+    .stat-fav-artist-card.has-hero-cover {
+      border-top-color: rgba(255, 255, 255, 0.32);
+    }
+    .stat-fav-hero-layer {
+      position: absolute;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      width: 68%;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 0;
+      -webkit-mask-image: linear-gradient(
+        90deg,
+        rgba(0, 0, 0, 0) 0%,
+        rgba(0, 0, 0, 0.03) 12%,
+        rgba(0, 0, 0, 0.18) 28%,
+        rgba(0, 0, 0, 0.48) 48%,
+        rgba(0, 0, 0, 0.80) 70%,
+        rgba(0, 0, 0, 0.96) 92%,
+        rgba(0, 0, 0, 1) 100%
+      );
+      mask-image: linear-gradient(
+        90deg,
+        rgba(0, 0, 0, 0) 0%,
+        rgba(0, 0, 0, 0.03) 12%,
+        rgba(0, 0, 0, 0.18) 28%,
+        rgba(0, 0, 0, 0.48) 48%,
+        rgba(0, 0, 0, 0.80) 70%,
+        rgba(0, 0, 0, 0.96) 92%,
+        rgba(0, 0, 0, 1) 100%
+      );
+    }
+    .stat-fav-hero-img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center 42%;
+      transform: scale(1.06);
+      transform-origin: 68% 45%;
+      filter: contrast(1.04) saturate(1.10);
+      opacity: 0.92;
+      display: block;
+    }
+    .stat-fav-hero-scrim {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 1;
+      background: linear-gradient(
+        90deg,
+        rgba(10, 14, 24, 0.56) 0%,
+        rgba(10, 14, 24, 0.36) 42%,
+        rgba(10, 14, 24, 0.10) 68%,
+        rgba(10, 14, 24, 0) 94%
+      );
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
+    }
+    .stat-fav-artist-content {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+      width: 100%;
+    }
+    .stat-fav-artist-card.has-hero-cover .stat-fav-artist-meta {
+      max-width: 66%;
+      text-shadow: 0 1px 8px rgba(0, 0, 0, 0.58);
+    }
+    .stat-fav-artist-avatar {
+      outline: 1px solid rgba(255, 255, 255, 0.22);
+      outline-offset: -1px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.34);
+    }
+    @media (prefers-color-scheme: light) {
+      #view-stats .stat-period-summary-card,
+      #view-stats .stat-overview-card {
+        text-shadow: 0 1px 4px rgba(0, 0, 0, 0.28);
+      }
     }
 
     /* Midnight Companion Mode (23:00 - 04:00) */

@@ -378,7 +378,11 @@
       function bindEvents() {
         bindGlassSelector('.lib-tab-btn');
         bindGlassSelector('.stats-tab-btn');
-        bindGlassSelector('.dock-nav-btn');
+        if (typeof shouldUseRefractiveDockLens === 'function' && shouldUseRefractiveDockLens() && typeof InteractiveRefractiveGlassLens !== 'undefined') {
+          InteractiveRefractiveGlassLens.bindDock('.dock-nav-btn');
+        } else {
+          bindGlassSelector('.dock-nav-btn');
+        }
         bindSheetGrips();
         // One delegated listener also covers dynamically rendered buttons. Glass gestures
         // commit via an untrusted click and supply their own feedback at selection time.

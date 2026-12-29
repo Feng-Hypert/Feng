@@ -637,6 +637,19 @@
         return Boolean(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.fengDock);
       }
 
+      function usesNativeIos26TabBar() {
+        if (!hasNativeDockBridge()) return false;
+        const rootCls = document.documentElement.classList;
+        if (window.__fengNativeDockMode === 'web-lens' || rootCls.contains('is-legacy-ios-dock')) return false;
+        if (window.__fengNativeDockMode === 'ios26' || rootCls.contains('has-native-ios26-dock')) return true;
+        const m = String(navigator.userAgent || '').match(/OS (\d+)[._]/i);
+        return Boolean(m && Number(m[1]) >= 26);
+      }
+
+      function shouldUseRefractiveDockLens() {
+        return !usesNativeIos26TabBar();
+      }
+
       if (hasNativeDockBridge() || hasIosFolderBridge()) {
         document.documentElement.classList.add('is-native-ios');
       } else if (hasAndroidFolderBridge()) {
@@ -651,7 +664,8 @@
           document.documentElement.classList.add('is-native-android');
           if (document.body) document.body.classList.add('is-native-android');
         }
-        if (hasNativeDockBridge()) {
+        const isLandscapeSideDock = window.innerWidth > window.innerHeight && window.innerHeight <= 520;
+        if (usesNativeIos26TabBar() && !isLandscapeSideDock) {
           const webDock = $('bottom-tab-dock');
           if (webDock) webDock.classList.add('hidden');
         }

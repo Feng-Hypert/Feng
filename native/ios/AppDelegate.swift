@@ -1599,27 +1599,46 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
             for extraName in FengRemoteMediaBridge.optionalBridgeNames {
                 ucc.add(self, name: extraName)
             }
+            let useNativeDock = supportsNativeLiquidGlassDock
+            let bootScriptSource = useNativeDock
+                ? "document.documentElement.classList.add('is-native-ios','has-native-ios26-dock');window.__fengNativeDockMode='ios26';"
+                : "document.documentElement.classList.add('is-native-ios','is-legacy-ios-dock');window.__fengNativeDockMode='web-lens';"
             let bootScript = WKUserScript(
-                source: "document.documentElement.classList.add('is-native-ios');",
+                source: bootScriptSource,
                 injectionTime: .atDocumentStart,
                 forMainFrameOnly: true
             )
             ucc.addUserScript(bootScript)
         }
-        wv.evaluateJavaScript("document.documentElement.classList.add('is-native-ios'); var d = document.getElementById('bottom-tab-dock'); if(d) d.classList.add('hidden'); var b = document.getElementById('btn-pick-native-folder'); if(b) b.classList.remove('hidden');", completionHandler: nil)
-        setupNativeTabBar(in: bridgeVC.view)
-        if let tabBar = nativeTabBar {
-            bridgeVC.view.bringSubviewToFront(tabBar)
-        }
-        if let pill = collapsedPillView {
-            bridgeVC.view.bringSubviewToFront(pill)
+        if supportsNativeLiquidGlassDock {
+            wv.evaluateJavaScript("document.documentElement.classList.add('is-native-ios','has-native-ios26-dock'); document.documentElement.classList.remove('is-legacy-ios-dock'); window.__fengNativeDockMode='ios26'; var d = document.getElementById('bottom-tab-dock'); if(d) d.classList.add('hidden'); var b = document.getElementById('btn-pick-native-folder'); if(b) b.classList.remove('hidden');", completionHandler: nil)
+            setupNativeTabBar(in: bridgeVC.view)
+            if let tabBar = nativeTabBar {
+                bridgeVC.view.bringSubviewToFront(tabBar)
+            }
+            if let pill = collapsedPillView {
+                bridgeVC.view.bringSubviewToFront(pill)
+            }
+        } else {
+            wv.evaluateJavaScript("document.documentElement.classList.add('is-native-ios','is-legacy-ios-dock'); document.documentElement.classList.remove('has-native-ios26-dock'); window.__fengNativeDockMode='web-lens'; var b = document.getElementById('btn-pick-native-folder'); if(b) b.classList.remove('hidden'); if(window.__fengRefreshDockLensMode) window.__fengRefreshDockLensMode();", completionHandler: nil)
         }
         if let defaults = UserDefaults(suiteName: resolvedAppGroupID()) {
             defaults.removeObject(forKey: "widget_unansweredAt")
         }
-        syncDockInsetToWeb()
+        if supportsNativeLiquidGlassDock {
+            syncDockInsetToWeb()
+        }
         pushBoundFoldersSummary()
         flushPendingOpenNowPlaying()
+    }
+
+    private var supportsNativeLiquidGlassDock: Bool {
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *) {
+            return true
+        }
+        #endif
+        return false
     }
 
     private func syncDockInsetToWeb() {

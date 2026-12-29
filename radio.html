@@ -407,7 +407,7 @@
     }
 
     /* §11 Android fast-scroll flicker fix: flat unified translucent cards (zero per-card backdrop-filter), NEVER on fixed Dock/Mini-Player */
-    body.is-native-android .liquid-panel,
+    body.is-native-android .liquid-panel:not(.stat-overview-card):not(.stat-period-summary-card):not(.stat-persona-card),
     body.is-native-android .song-card-glass,
     body.is-native-android .clear-liquid-card,
     body.is-native-android .kg-track-row,
@@ -916,6 +916,151 @@
       .glass-selector.is-settling .glass-selector-lens {
         transition: none;
       }
+      .dock-refractive-canvas,
+      .dock-refractive-fallback {
+        display: none !important;
+      }
+    }
+
+    /* Interactive Refractive Glass Lens (Android & iOS < 26 Dock Navigation) */
+    #bottom-tab-dock,
+    #bottom-tab-dock-pill.dock-refractive-rail {
+      overflow: visible !important;
+      clip-path: none !important;
+    }
+    #bottom-tab-dock .dock-nav-btn:focus {
+      outline: none !important;
+    }
+    #bottom-tab-dock .dock-nav-btn:focus-visible {
+      outline: none !important;
+      box-shadow: 0 0 0 1.5px rgba(125, 211, 252, 0.65);
+    }
+    #bottom-tab-dock #bottom-tab-dock-pill.dock-lens-active .dock-nav-btn:focus-visible {
+      box-shadow: none !important;
+    }
+    .dock-refractive-stage {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      overflow: visible;
+      z-index: 20;
+    }
+    .dock-refractive-canvas {
+      position: absolute;
+      pointer-events: none;
+      opacity: 0;
+      will-change: opacity;
+    }
+    /* Keep underlying DOM buttons unscaled while optical lens handles 1.14x magnification & refraction */
+    html #bottom-tab-dock #bottom-tab-dock-pill.dock-refractive-rail.dock-lens-active > .dock-nav-btn {
+      transform: none !important;
+      background: transparent !important;
+      box-shadow: none !important;
+      color: rgba(255, 255, 255, 0.80) !important;
+      text-shadow: none !important;
+      transition: color 0.12s ease !important;
+    }
+    html #bottom-tab-dock #bottom-tab-dock-pill.dock-refractive-rail[data-lens-mode="fallback"].dock-lens-active > .dock-nav-btn {
+      opacity: calc(1 - var(--lens-cover, 0)) !important;
+    }
+    html #bottom-tab-dock #bottom-tab-dock-pill.dock-refractive-rail.dock-lens-active > .dock-nav-btn svg {
+      color: rgba(255, 255, 255, 0.88) !important;
+      filter: none !important;
+    }
+    html #bottom-tab-dock #bottom-tab-dock-pill.dock-refractive-rail.dock-lens-active > .dock-nav-btn span {
+      color: rgba(255, 255, 255, 0.76) !important;
+    }
+    html #bottom-tab-dock #bottom-tab-dock-pill.dock-refractive-rail.dock-lens-active > .dock-nav-btn.glass-preview,
+    html #bottom-tab-dock #bottom-tab-dock-pill.dock-refractive-rail.dock-lens-active > .dock-nav-btn.glass-preview svg,
+    html #bottom-tab-dock #bottom-tab-dock-pill.dock-refractive-rail.dock-lens-active > .dock-nav-btn.glass-preview span {
+      color: #54b4f5 !important;
+      text-shadow: 0 0 8px rgba(84, 180, 245, 0.30) !important;
+    }
+    html #bottom-tab-dock #bottom-tab-dock-pill.dock-refractive-rail.dock-lens-light.dock-lens-active > .dock-nav-btn.glass-preview,
+    html #bottom-tab-dock #bottom-tab-dock-pill.dock-refractive-rail.dock-lens-light.dock-lens-active > .dock-nav-btn.glass-preview svg,
+    html #bottom-tab-dock #bottom-tab-dock-pill.dock-refractive-rail.dock-lens-light.dock-lens-active > .dock-nav-btn.glass-preview span {
+      color: #0077c9 !important;
+      text-shadow: none !important;
+    }
+    /* Non-shader smooth fallback: real clipped 1.14x optical magnifier + position-driven specular + frosted glass */
+    .dock-refractive-fallback {
+      position: absolute;
+      left: 0;
+      top: 0;
+      display: none;
+      opacity: 0;
+      border-radius: 9999px;
+      overflow: hidden;
+      pointer-events: none;
+      will-change: transform, width, height, opacity;
+      background:
+        radial-gradient(ellipse 84% 76% at 50% 24%, rgba(255, 255, 255, 0.30), rgba(255, 255, 255, 0.10) 64%, rgba(16, 26, 44, 0.24) 100%),
+        linear-gradient(180deg, rgba(64, 78, 98, 0.44) 0%, rgba(34, 44, 62, 0.48) 100%);
+      -webkit-backdrop-filter: blur(8px) saturate(195%) brightness(1.08);
+      backdrop-filter: blur(8px) saturate(195%) brightness(1.08);
+      box-shadow:
+        0 10px 26px rgba(0, 4, 12, 0.40),
+        0 2px 6px rgba(0, 6, 16, 0.24);
+    }
+    .dock-refractive-rail.dock-lens-light .dock-refractive-fallback {
+      background:
+        radial-gradient(ellipse 82% 72% at 50% 22%, rgba(255, 255, 255, 0.82), rgba(242, 248, 254, 0.62) 70%, rgba(196, 214, 232, 0.56) 100%);
+      box-shadow:
+        0 8px 22px rgba(18, 42, 68, 0.20),
+        0 2px 6px rgba(14, 36, 56, 0.14);
+    }
+    .dock-refractive-fallback-track {
+      position: absolute;
+      left: 0;
+      top: 0;
+      transform-origin: 0 0;
+      pointer-events: none;
+      will-change: transform;
+    }
+    .dock-refractive-fallback-item {
+      position: absolute;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: rgba(255, 255, 255, 0.88);
+    }
+    .dock-refractive-rail.dock-lens-light .dock-refractive-fallback-item {
+      color: rgba(28, 38, 52, 0.86);
+    }
+    .dock-refractive-fallback-item.is-active-preview {
+      color: #54b4f5;
+      filter: drop-shadow(0 0 6px rgba(84, 180, 245, 0.45));
+    }
+    .dock-refractive-rail.dock-lens-light .dock-refractive-fallback-item.is-active-preview {
+      color: #0077c9;
+      filter: none;
+    }
+    .dock-refractive-fallback-rim {
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      pointer-events: none;
+      border: 1px solid rgba(255, 255, 255, 0.52);
+      background:
+        linear-gradient(
+          var(--lens-light-angle, 162deg),
+          rgba(255, 255, 255, 0.46) 0%,
+          rgba(255, 255, 255, 0.08) 24%,
+          rgba(255, 255, 255, 0) 56%,
+          rgba(175, 222, 248, 0.22) 100%
+        );
+      box-shadow:
+        inset 0 1.5px 1.5px rgba(255, 255, 255, 0.78),
+        inset 0 -1.5px 2px rgba(255, 255, 255, 0.28),
+        inset 0 0 10px rgba(0, 8, 20, 0.30);
+    }
+    .dock-refractive-rail.dock-lens-light .dock-refractive-fallback-rim {
+      border-color: rgba(255, 255, 255, 0.90);
+      box-shadow:
+        inset 0 1.5px 1.5px rgba(255, 255, 255, 0.95),
+        inset 0 -1.5px 2px rgba(18, 42, 68, 0.18),
+        inset 0 0 10px rgba(14, 34, 58, 0.24);
     }
 
     /* Floating Liquid Glass Capsule Docks (clean neutral specular crystal, zero outer color halo) */
@@ -4278,6 +4423,10 @@
       padding: 2px 1px;
       transition: background-color 150ms ease-out;
     }
+    .stat-bar-col:focus:not(:focus-visible),
+    .stats-tab-btn:focus:not(:focus-visible) {
+      outline: none;
+    }
     .stat-bar-col:active .stat-chart-bar.is-grown {
       transform: scaleY(0.95) scaleX(1.08);
     }
@@ -4314,65 +4463,290 @@
       overflow: hidden;
     }
 
-    /* Alive Persona Card (Time-of-Day Dynamic Gradient + Floating Icon) */
-    .stat-persona-card {
+    /* Alive Persona Card, Period Summary & Overview Slot-Synced Translucent Glass Hierarchy
+       Intensity ladder: Persona Card (richest) > Period Summary Card (medium-soft) > Overview Bento (gentle veil) */
+    .stat-period-summary-card,
+    .stat-persona-card,
+    .stat-fav-artist-card,
+    .stat-overview-card {
       position: relative;
       overflow: hidden;
-      transition: border-color 240ms ease-out;
+      transition: border-color 240ms ease-out, box-shadow 240ms ease-out;
     }
+
+    /* 1A. Period Summary Card (近 7 天 / 近 30 天音乐足迹) — softer than Persona for clear visual hierarchy */
+    .stat-period-summary-card[data-slot="morning"] {
+      background:
+        radial-gradient(ellipse 74% 90% at 8% 12%, rgba(251, 191, 36, 0.17), transparent 62%),
+        radial-gradient(ellipse 72% 90% at 94% 88%, rgba(56, 189, 248, 0.19), transparent 64%),
+        linear-gradient(142deg, rgba(20, 42, 62, 0.44) 0%, rgba(16, 24, 40, 0.46) 54%, rgba(36, 30, 22, 0.36) 100%);
+      border-color: rgba(186, 230, 253, 0.24);
+      border-top-color: rgba(254, 240, 138, 0.40);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 251, 235, 0.18);
+    }
+    .stat-period-summary-card[data-slot="afternoon"] {
+      background:
+        radial-gradient(ellipse 76% 90% at 10% 14%, rgba(250, 204, 21, 0.17), transparent 62%),
+        radial-gradient(ellipse 72% 88% at 92% 86%, rgba(45, 212, 191, 0.16), transparent 64%),
+        linear-gradient(142deg, rgba(44, 34, 18, 0.42) 0%, rgba(16, 28, 38, 0.46) 55%, rgba(15, 42, 48, 0.38) 100%);
+      border-color: rgba(253, 230, 138, 0.24);
+      border-top-color: rgba(253, 224, 71, 0.38);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(254, 249, 195, 0.18);
+    }
+    .stat-period-summary-card[data-slot="evening"] {
+      background:
+        radial-gradient(ellipse 78% 92% at 8% 14%, rgba(251, 146, 60, 0.21), transparent 62%),
+        radial-gradient(ellipse 76% 92% at 94% 88%, rgba(139, 92, 246, 0.18), transparent 64%),
+        linear-gradient(142deg, rgba(58, 28, 22, 0.44) 0%, rgba(34, 18, 38, 0.46) 54%, rgba(28, 22, 54, 0.44) 100%);
+      border-color: rgba(253, 186, 116, 0.26);
+      border-top-color: rgba(254, 215, 170, 0.40);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.24), inset 0 1px 0 rgba(255, 237, 213, 0.18);
+    }
+    .stat-period-summary-card[data-slot="night"] {
+      background:
+        radial-gradient(ellipse 78% 92% at 10% 14%, rgba(99, 102, 241, 0.22), transparent 62%),
+        radial-gradient(ellipse 74% 90% at 92% 88%, rgba(139, 92, 246, 0.19), transparent 64%),
+        linear-gradient(142deg, rgba(19, 30, 68, 0.48) 0%, rgba(26, 22, 56, 0.48) 54%, rgba(12, 18, 36, 0.50) 100%);
+      border-color: rgba(165, 180, 252, 0.26);
+      border-top-color: rgba(199, 210, 254, 0.38);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.26), inset 0 1px 0 rgba(224, 231, 255, 0.16);
+    }
+
+    /* Inner KPI Glass Sub-Cards & Slot-Synced Report Pill Badge */
+    .stat-period-kpi {
+      background: rgba(10, 13, 22, 0.24);
+      border: 1px solid rgba(255, 255, 255, 0.11);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10);
+    }
+    .stat-period-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 10px;
+      border-radius: 9999px;
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      background: rgba(56, 189, 248, 0.18);
+      border: 1px solid rgba(125, 211, 252, 0.32);
+      color: #bae6fd;
+    }
+    .stat-period-summary-card[data-slot="morning"] .stat-period-badge {
+      background: rgba(251, 191, 36, 0.16);
+      border-color: rgba(253, 230, 138, 0.34);
+      color: #fef3c7;
+    }
+    .stat-period-summary-card[data-slot="afternoon"] .stat-period-badge {
+      background: rgba(245, 158, 11, 0.18);
+      border-color: rgba(253, 224, 71, 0.32);
+      color: #fef08a;
+    }
+    .stat-period-summary-card[data-slot="evening"] .stat-period-badge {
+      background: rgba(251, 146, 60, 0.18);
+      border-color: rgba(253, 186, 116, 0.34);
+      color: #ffedd5;
+    }
+    .stat-period-summary-card[data-slot="night"] .stat-period-badge {
+      background: rgba(129, 140, 248, 0.20);
+      border-color: rgba(165, 180, 252, 0.34);
+      color: #e0e7ff;
+    }
+    .stat-period-summary-card[data-slot="evening"] .stat-period-mins-val { color: #fdba74; }
+    .stat-period-summary-card[data-slot="evening"] .stat-period-days-val { color: #e9d5ff; }
+    .stat-period-summary-card[data-slot="morning"] .stat-period-mins-val { color: #fde68a; }
+    .stat-period-summary-card[data-slot="morning"] .stat-period-days-val { color: #7dd3fc; }
+    .stat-period-summary-card[data-slot="afternoon"] .stat-period-mins-val { color: #fde047; }
+    .stat-period-summary-card[data-slot="afternoon"] .stat-period-days-val { color: #5eead4; }
+    .stat-period-summary-card[data-slot="night"] .stat-period-mins-val { color: #93c5fd; }
+    .stat-period-summary-card[data-slot="night"] .stat-period-days-val { color: #c4b5fd; }
+
+    /* 1B. Overview Top Bento Cards — Fixed FENG MUSIC Icon Sky-Blue (#58C0FF / #42ACF8 / #9BE0FF) Translucent Glass */
+    .stat-overview-card {
+      background:
+        radial-gradient(ellipse 90% 96% at 14% 10%, rgba(164, 226, 255, 0.48), transparent 60%),
+        radial-gradient(ellipse 88% 96% at 88% 90%, rgba(56, 178, 255, 0.42), transparent 64%),
+        linear-gradient(148deg, rgba(88, 192, 255, 0.56) 0%, rgba(66, 172, 248, 0.46) 52%, rgba(52, 154, 238, 0.40) 100%);
+      border-color: rgba(168, 228, 255, 0.62);
+      border-top-color: rgba(232, 248, 255, 0.86);
+      box-shadow: 0 8px 24px rgba(24, 128, 212, 0.28), inset 0 1px 0 rgba(240, 250, 255, 0.54);
+      text-shadow: 0 1px 4px rgba(10, 62, 118, 0.42);
+    }
+    .stat-overview-card .text-white\/55,
+    .stat-overview-card .text-white\/50,
+    .stat-overview-card .text-white\/65 {
+      color: rgba(244, 251, 255, 0.92);
+    }
+    #stats-panel-overview .stat-aurora-num {
+      background: linear-gradient(112deg, #ffffff 0%, #f2faff 58%, #d6f1ff 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      filter: drop-shadow(0 1px 5px rgba(8, 56, 108, 0.36));
+    }
+    #stats-panel-overview #stat-unique-pct {
+      color: #f0f9ff;
+    }
+    #stats-panel-overview #stat-unique-bar {
+      background: linear-gradient(90deg, #9ce0ff 0%, #dcf4ff 56%, #ffffff 100%);
+      box-shadow: 0 0 10px rgba(210, 242, 255, 0.68);
+    }
+
+    /* 2. Persona Card (richest atmospheric tier) + Medieval Astronomical Gold Engraving Emblem */
     .stat-persona-card[data-slot="morning"] {
       background:
-        radial-gradient(circle at 12% 18%, rgba(253, 224, 71, 0.22), transparent 56%),
-        radial-gradient(circle at 90% 82%, rgba(56, 189, 248, 0.24), transparent 58%),
-        linear-gradient(135deg, rgba(14, 116, 144, 0.28) 0%, rgba(245, 158, 11, 0.14) 100%);
-      border-color: rgba(186, 230, 253, 0.30);
+        radial-gradient(circle at 12% 18%, rgba(253, 224, 71, 0.28), transparent 58%),
+        radial-gradient(circle at 90% 82%, rgba(56, 189, 248, 0.30), transparent 60%),
+        linear-gradient(135deg, rgba(202, 138, 4, 0.24) 0%, rgba(14, 116, 144, 0.32) 100%);
+      border-color: rgba(253, 230, 138, 0.34);
+      border-top-color: rgba(254, 249, 195, 0.48);
     }
     .stat-persona-card[data-slot="afternoon"] {
       background:
-        radial-gradient(circle at 14% 20%, rgba(250, 204, 21, 0.24), transparent 56%),
-        radial-gradient(circle at 88% 80%, rgba(45, 212, 191, 0.22), transparent 58%),
-        linear-gradient(135deg, rgba(217, 119, 6, 0.20) 0%, rgba(14, 165, 233, 0.20) 100%);
-      border-color: rgba(253, 230, 138, 0.28);
+        radial-gradient(circle at 14% 20%, rgba(250, 204, 21, 0.28), transparent 58%),
+        radial-gradient(circle at 88% 80%, rgba(45, 212, 191, 0.26), transparent 60%),
+        linear-gradient(135deg, rgba(217, 119, 6, 0.26) 0%, rgba(14, 165, 233, 0.24) 100%);
+      border-color: rgba(253, 230, 138, 0.34);
+      border-top-color: rgba(254, 240, 138, 0.48);
     }
     .stat-persona-card[data-slot="evening"] {
       background:
-        radial-gradient(circle at 14% 22%, rgba(251, 146, 60, 0.36), transparent 58%),
-        radial-gradient(circle at 86% 84%, rgba(244, 114, 182, 0.24), transparent 60%),
-        linear-gradient(135deg, rgba(234, 88, 12, 0.30) 0%, rgba(190, 24, 93, 0.20) 56%, rgba(67, 56, 202, 0.22) 100%);
-      border-color: rgba(253, 186, 116, 0.34);
+        radial-gradient(circle at 12% 20%, rgba(251, 146, 60, 0.40), transparent 58%),
+        radial-gradient(circle at 88% 84%, rgba(147, 51, 234, 0.30), transparent 62%),
+        linear-gradient(135deg, rgba(234, 88, 12, 0.34) 0%, rgba(157, 23, 77, 0.24) 52%, rgba(76, 29, 149, 0.30) 100%);
+      border-color: rgba(253, 186, 116, 0.38);
+      border-top-color: rgba(254, 215, 170, 0.50);
     }
     .stat-persona-card[data-slot="night"] {
       background:
-        radial-gradient(circle at 16% 22%, rgba(96, 165, 250, 0.30), transparent 58%),
-        radial-gradient(circle at 86% 82%, rgba(129, 140, 248, 0.28), transparent 60%),
-        linear-gradient(135deg, rgba(30, 58, 138, 0.42) 0%, rgba(49, 46, 129, 0.32) 55%, rgba(15, 23, 42, 0.44) 100%);
-      border-color: rgba(147, 197, 253, 0.32);
+        radial-gradient(circle at 14% 20%, rgba(99, 102, 241, 0.34), transparent 58%),
+        radial-gradient(circle at 86% 84%, rgba(139, 92, 246, 0.34), transparent 60%),
+        linear-gradient(135deg, rgba(30, 58, 138, 0.46) 0%, rgba(67, 56, 202, 0.36) 54%, rgba(30, 27, 75, 0.48) 100%);
+      border-color: rgba(165, 180, 252, 0.36);
+      border-top-color: rgba(221, 214, 254, 0.46);
     }
     .stat-persona-icon-box {
       position: relative;
       display: flex;
       align-items: center;
       justify-content: center;
+      border: 1px solid rgba(250, 218, 140, 0.34);
+      box-shadow: inset 0 1px 0 rgba(255, 248, 220, 0.28), inset 0 -1px 6px rgba(0, 0, 0, 0.35);
     }
     .stat-persona-icon-float {
-      display: inline-block;
-      animation: statPersonaFloat 3.6s ease-in-out infinite;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 38px;
+      height: 38px;
+      animation: statPersonaFloat 3.8s ease-in-out infinite;
+    }
+    .stat-astro-svg {
+      width: 38px;
+      height: 38px;
+      display: block;
+      filter: drop-shadow(0 0 6px rgba(246, 212, 126, 0.42)) drop-shadow(0 1px 2px rgba(0, 0, 0, 0.52));
     }
     .stat-persona-card[data-slot="evening"] .stat-persona-icon-box {
-      background: linear-gradient(135deg, rgba(251, 146, 60, 0.36), rgba(244, 114, 182, 0.28));
-      box-shadow: 0 0 18px rgba(251, 146, 60, 0.32);
+      background: radial-gradient(circle at 35% 30%, rgba(251, 146, 60, 0.30), rgba(59, 20, 52, 0.56));
+      box-shadow: 0 0 18px rgba(251, 146, 60, 0.26), inset 0 1px 0 rgba(254, 240, 199, 0.32);
     }
     .stat-persona-card[data-slot="night"] .stat-persona-icon-box {
-      background: linear-gradient(135deg, rgba(59, 130, 246, 0.36), rgba(99, 102, 241, 0.34));
-      box-shadow: 0 0 18px rgba(96, 165, 250, 0.32);
+      background: radial-gradient(circle at 35% 30%, rgba(99, 102, 241, 0.32), rgba(15, 23, 52, 0.62));
+      box-shadow: 0 0 18px rgba(129, 140, 248, 0.28), inset 0 1px 0 rgba(224, 231, 255, 0.28);
     }
     .stat-persona-card[data-slot="morning"] .stat-persona-icon-box {
-      background: linear-gradient(135deg, rgba(56, 189, 248, 0.32), rgba(253, 224, 71, 0.26));
-      box-shadow: 0 0 16px rgba(125, 211, 252, 0.28);
+      background: radial-gradient(circle at 35% 30%, rgba(253, 224, 71, 0.26), rgba(14, 58, 82, 0.52));
+      box-shadow: 0 0 16px rgba(251, 191, 36, 0.24), inset 0 1px 0 rgba(254, 249, 195, 0.34);
     }
     .stat-persona-card[data-slot="afternoon"] .stat-persona-icon-box {
-      background: linear-gradient(135deg, rgba(250, 204, 21, 0.30), rgba(45, 212, 191, 0.26));
-      box-shadow: 0 0 16px rgba(250, 204, 21, 0.26);
+      background: radial-gradient(circle at 35% 30%, rgba(250, 204, 21, 0.28), rgba(18, 56, 60, 0.52));
+      box-shadow: 0 0 16px rgba(250, 204, 21, 0.26), inset 0 1px 0 rgba(254, 249, 195, 0.34);
+    }
+
+    /* 3. Favorite Artist Cover Fade-In Hero Card (Crisp Right Art, Seamless Left Dissolve, Zero Blur) */
+    .stat-fav-artist-card {
+      min-height: 84px;
+    }
+    .stat-fav-artist-card.has-hero-cover {
+      border-top-color: rgba(255, 255, 255, 0.32);
+    }
+    .stat-fav-hero-layer {
+      position: absolute;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      width: 68%;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 0;
+      -webkit-mask-image: linear-gradient(
+        90deg,
+        rgba(0, 0, 0, 0) 0%,
+        rgba(0, 0, 0, 0.03) 12%,
+        rgba(0, 0, 0, 0.18) 28%,
+        rgba(0, 0, 0, 0.48) 48%,
+        rgba(0, 0, 0, 0.80) 70%,
+        rgba(0, 0, 0, 0.96) 92%,
+        rgba(0, 0, 0, 1) 100%
+      );
+      mask-image: linear-gradient(
+        90deg,
+        rgba(0, 0, 0, 0) 0%,
+        rgba(0, 0, 0, 0.03) 12%,
+        rgba(0, 0, 0, 0.18) 28%,
+        rgba(0, 0, 0, 0.48) 48%,
+        rgba(0, 0, 0, 0.80) 70%,
+        rgba(0, 0, 0, 0.96) 92%,
+        rgba(0, 0, 0, 1) 100%
+      );
+    }
+    .stat-fav-hero-img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center 42%;
+      transform: scale(1.06);
+      transform-origin: 68% 45%;
+      filter: contrast(1.04) saturate(1.10);
+      opacity: 0.92;
+      display: block;
+    }
+    .stat-fav-hero-scrim {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 1;
+      background: linear-gradient(
+        90deg,
+        rgba(10, 14, 24, 0.56) 0%,
+        rgba(10, 14, 24, 0.36) 42%,
+        rgba(10, 14, 24, 0.10) 68%,
+        rgba(10, 14, 24, 0) 94%
+      );
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
+    }
+    .stat-fav-artist-content {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+      width: 100%;
+    }
+    .stat-fav-artist-card.has-hero-cover .stat-fav-artist-meta {
+      max-width: 66%;
+      text-shadow: 0 1px 8px rgba(0, 0, 0, 0.58);
+    }
+    .stat-fav-artist-avatar {
+      outline: 1px solid rgba(255, 255, 255, 0.22);
+      outline-offset: -1px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.34);
+    }
+    @media (prefers-color-scheme: light) {
+      #view-stats .stat-period-summary-card,
+      #view-stats .stat-overview-card {
+        text-shadow: 0 1px 4px rgba(0, 0, 0, 0.28);
+      }
     }
 
     /* Midnight Companion Mode (23:00 - 04:00) */
@@ -7637,8 +8011,14 @@
         height: 18px !important;
         margin-bottom: 0 !important;
       }
-      #bottom-tab-dock .dock-nav-btn span {
+      #bottom-tab-dock .dock-nav-btn span,
+      #bottom-tab-dock .dock-refractive-fallback-item span {
         display: none !important;
+      }
+      #bottom-tab-dock .dock-refractive-fallback-item svg {
+        width: 18px !important;
+        height: 18px !important;
+        margin-bottom: 0 !important;
       }
       /* Landscape right-side dock active tab: clean neutral liquid glass + sky-blue icon (zero outer halo) */
       #bottom-tab-dock .dock-nav-btn.is-active-tab,
@@ -9530,7 +9910,7 @@
           <div class="grid grid-cols-12 gap-2.5 items-stretch">
             <!-- B2 Hero Left: Cumulative Listening Time -->
             <div class="col-span-7 stat-card-enter-wrap flex" style="--stat-delay:0ms;">
-              <div data-stat-jelly="minutes" class="stat-jelly-card w-full liquid-panel rounded-3xl p-4 flex flex-col justify-between min-h-[146px]">
+              <div data-stat-jelly="minutes" class="stat-jelly-card stat-overview-card w-full liquid-panel rounded-3xl p-4 flex flex-col justify-between min-h-[146px]">
                 <div class="text-[11px] font-medium text-white/55">累计聆听时长</div>
                 <div class="my-1">
                   <div class="flex items-baseline gap-1.5 flex-wrap">
@@ -9544,7 +9924,7 @@
             <!-- B2 Right Stacked: Plays + Explored Tracks -->
             <div class="col-span-5 flex flex-col gap-2.5">
               <div class="stat-card-enter-wrap flex-1 flex" style="--stat-delay:75ms;">
-                <div data-stat-jelly="plays" class="stat-jelly-card w-full liquid-panel rounded-3xl p-3.5 flex-1 flex flex-col justify-between">
+                <div data-stat-jelly="plays" class="stat-jelly-card stat-overview-card w-full liquid-panel rounded-3xl p-3.5 flex-1 flex flex-col justify-between">
                   <div class="text-[11px] text-white/55">累计听歌次数</div>
                   <div class="flex items-baseline gap-1 mt-1">
                     <span id="stat-total-plays" class="stat-aurora-num font-extrabold tabular-nums leading-tight" style="font-size:22px;">0</span>
@@ -9553,14 +9933,14 @@
                 </div>
               </div>
               <div class="stat-card-enter-wrap flex-1 flex" style="--stat-delay:150ms;">
-                <div data-stat-jelly="unique" class="stat-jelly-card w-full liquid-panel rounded-3xl p-3.5 flex-1 flex flex-col justify-between">
+                <div data-stat-jelly="unique" class="stat-jelly-card stat-overview-card w-full liquid-panel rounded-3xl p-3.5 flex-1 flex flex-col justify-between">
                   <div class="flex items-center justify-between gap-1">
                     <span class="text-[11px] text-white/55">已听曲目</span>
-                    <span id="stat-unique-pct" class="text-[10px] text-white/45 tabular-nums">0%</span>
+                    <span id="stat-unique-pct" class="text-[10px] text-sky-200/75 tabular-nums">0%</span>
                   </div>
                   <div id="stat-unique-tracks" class="stat-aurora-num text-base font-extrabold tabular-nums leading-tight mt-0.5 truncate">0/0</div>
                   <div class="w-full h-1.5 rounded-full bg-white/10 overflow-hidden mt-1.5">
-                    <div id="stat-unique-bar" class="h-full rounded-full bg-gradient-to-r from-sky-300 via-indigo-300 to-pink-300" style="width:0%;"></div>
+                    <div id="stat-unique-bar" class="h-full rounded-full bg-gradient-to-r from-sky-400 via-sky-300 to-cyan-200" style="width:0%;"></div>
                   </div>
                 </div>
               </div>
@@ -14567,6 +14947,19 @@
         return Boolean(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.fengDock);
       }
 
+      function usesNativeIos26TabBar() {
+        if (!hasNativeDockBridge()) return false;
+        const rootCls = document.documentElement.classList;
+        if (window.__fengNativeDockMode === 'web-lens' || rootCls.contains('is-legacy-ios-dock')) return false;
+        if (window.__fengNativeDockMode === 'ios26' || rootCls.contains('has-native-ios26-dock')) return true;
+        const m = String(navigator.userAgent || '').match(/OS (\d+)[._]/i);
+        return Boolean(m && Number(m[1]) >= 26);
+      }
+
+      function shouldUseRefractiveDockLens() {
+        return !usesNativeIos26TabBar();
+      }
+
       if (hasNativeDockBridge() || hasIosFolderBridge()) {
         document.documentElement.classList.add('is-native-ios');
       } else if (hasAndroidFolderBridge()) {
@@ -14581,7 +14974,8 @@
           document.documentElement.classList.add('is-native-android');
           if (document.body) document.body.classList.add('is-native-android');
         }
-        if (hasNativeDockBridge()) {
+        const isLandscapeSideDock = window.innerWidth > window.innerHeight && window.innerHeight <= 520;
+        if (usesNativeIos26TabBar() && !isLandscapeSideDock) {
           const webDock = $('bottom-tab-dock');
           if (webDock) webDock.classList.add('hidden');
         }
@@ -17985,8 +18379,8 @@
         });
         const webDock = $('bottom-tab-dock');
         if (webDock) {
-          // In mobile landscape, show right-side icon-only liquid glass Dock globally (even on iOS); in portrait, defer to native iOS UITabBar
-          const hideWebDock = hidden || (hasNativeDockBridge() && !isLandscapeSideDock);
+          // On iOS 26+ portrait, defer to native UITabBar Liquid Glass Dock; on Android, iOS < 26, and mobile landscape, show web Dock.
+          const hideWebDock = hidden || (usesNativeIos26TabBar() && !isLandscapeSideDock);
           webDock.classList.toggle('hidden', hideWebDock);
         }
         const hideStatusBar = Boolean(canvasImmersive && !npOpen && !eqOpen);
@@ -18066,6 +18460,15 @@
           OnlineBridge.syncCollapsibleHeaders();
         }
       }
+
+      window.__fengRefreshDockLensMode = () => {
+        enforceNativeBridgeVisibility();
+        syncNativeDockState();
+        const pill = $('bottom-tab-dock-pill');
+        if (pill && pill.dataset.glassSelectorBound !== '1' && typeof shouldUseRefractiveDockLens === 'function' && shouldUseRefractiveDockLens() && typeof InteractiveRefractiveGlassLens !== 'undefined') {
+          InteractiveRefractiveGlassLens.bindDock('.dock-nav-btn');
+        }
+      };
 
       window.__fengSwitchTab = (tabName) => {
         triggerHaptic(6);
@@ -18250,6 +18653,9 @@
           btn.classList.toggle('text-white', active);
           btn.classList.toggle('text-white/65', !active);
         });
+        if (typeof window.__fengSyncDockLensSelection === 'function') {
+          window.__fengSyncDockLensSelection(effectiveDockNav);
+        }
 
         if (viewName === 'library') {
           setLibraryTab(state.libTab || 'songs');
@@ -30505,6 +30911,144 @@
 
       const STATS_TAB_ORDER = ['overview', 'weekly', 'monthly'];
 
+      function isCustomArtistArtworkUrl(url) {
+        const clean = String(url || '').trim();
+        if (!clean) return false;
+        const normalized = clean.replace(/^\.\//, '').replace(/^\//, '').toLowerCase();
+        const defNorm = String(DEFAULT_APP_COVER || './icon-512.png').replace(/^\.\//, '').replace(/^\//, '').toLowerCase();
+        return normalized !== defNorm && normalized !== 'icon-512.png';
+      }
+
+      // Original medieval Bohemian astronomical woodcut/engraving SVG icons (gold leaf linework, zero external assets)
+      function buildStatsAstronomicalSvg(slot = 'night') {
+        const s = (slot === 'morning' || slot === 'afternoon' || slot === 'evening') ? slot : 'night';
+        const gid = `stat-astro-gold-${s}`;
+        const glowId = `stat-astro-glow-${s}`;
+        const defs = `
+          <defs>
+            <linearGradient id="${gid}" x1="12%" y1="8%" x2="88%" y2="92%">
+              <stop offset="0%" stop-color="#fff7d6"/>
+              <stop offset="44%" stop-color="#f5cc6c"/>
+              <stop offset="82%" stop-color="#c9892a"/>
+              <stop offset="100%" stop-color="#fae19c"/>
+            </linearGradient>
+            <radialGradient id="${glowId}" cx="50%" cy="46%" r="48%">
+              <stop offset="0%" stop-color="#fef3c7" stop-opacity="0.34"/>
+              <stop offset="60%" stop-color="#f59e0b" stop-opacity="0.09"/>
+              <stop offset="100%" stop-color="#f59e0b" stop-opacity="0"/>
+            </radialGradient>
+          </defs>`;
+        const frameRing = `
+          <circle cx="32" cy="32" r="28" fill="url(#${glowId})"/>
+          <circle cx="32" cy="32" r="27" fill="none" stroke="url(#${gid})" stroke-width="0.95" stroke-opacity="0.52"/>
+          <path d="M32 3.5V6.8M32 57.2V60.5M3.5 32H6.8M57.2 32H60.5" stroke="url(#${gid})" stroke-width="1.05" stroke-linecap="round" opacity="0.62"/>
+          <circle cx="13.2" cy="13.2" r="0.9" fill="#fae19c" opacity="0.55"/>
+          <circle cx="50.8" cy="13.2" r="0.9" fill="#fae19c" opacity="0.55"/>
+          <circle cx="13.2" cy="50.8" r="0.9" fill="#fae19c" opacity="0.55"/>
+          <circle cx="50.8" cy="50.8" r="0.9" fill="#fae19c" opacity="0.55"/>`;
+
+        if (s === 'morning') {
+          return `<svg class="stat-astro-svg" viewBox="0 0 64 64" fill="none" aria-hidden="true" data-astro-icon="morning">${defs}${frameRing}
+            <!-- Dawn Astrolabe Arc & Classical Rising Sun -->
+            <path d="M12.5 41.5A19.5 19.5 0 0 1 51.5 41.5" stroke="url(#${gid})" stroke-width="0.85" stroke-dasharray="1.8 3" opacity="0.46"/>
+            <!-- Alternating straight & sinuous medieval dawn rays -->
+            <path d="M32 14.5L30.8 25.5L32 27.5L33.2 25.5Z" fill="url(#${gid})" opacity="0.94"/>
+            <path d="M16.2 21.8L23.7 28.4L25.4 28.8L24.9 27.1Z" fill="url(#${gid})" opacity="0.9"/>
+            <path d="M47.8 21.8L40.3 28.4L38.6 28.8L39.1 27.1Z" fill="url(#${gid})" opacity="0.9"/>
+            <path d="M11.8 35.6L20.5 36.8L21.5 37.8L20.1 38.4Z" fill="url(#${gid})" opacity="0.86"/>
+            <path d="M52.2 35.6L43.5 36.8L42.5 37.8L43.9 38.4Z" fill="url(#${gid})" opacity="0.86"/>
+            <path d="M25.6 26.8C23.4 23.2 25.2 20.6 22.8 17.6" stroke="url(#${gid})" stroke-width="1.35" stroke-linecap="round"/>
+            <path d="M38.4 26.8C40.6 23.2 38.8 20.6 41.2 17.6" stroke="url(#${gid})" stroke-width="1.35" stroke-linecap="round"/>
+            <path d="M21.2 32.8C17.8 31.2 17.2 28.8 13.8 28.2" stroke="url(#${gid})" stroke-width="1.25" stroke-linecap="round"/>
+            <path d="M42.8 32.8C46.2 31.2 46.8 28.8 50.2 28.2" stroke="url(#${gid})" stroke-width="1.25" stroke-linecap="round"/>
+            <!-- Rising engraved half-sun disc -->
+            <path d="M21.5 41.5A10.5 10.5 0 0 1 42.5 41.5Z" fill="rgba(250, 212, 114, 0.24)" stroke="url(#${gid})" stroke-width="1.5"/>
+            <path d="M25.2 41.5A6.8 6.8 0 0 1 38.8 41.5" stroke="url(#${gid})" stroke-width="0.95" opacity="0.85"/>
+            <circle cx="32" cy="39.5" r="1.5" fill="#fff7d6"/>
+            <!-- Engraved horizon & scalloped morning cloud scrolls -->
+            <path d="M9.5 41.5H54.5" stroke="url(#${gid})" stroke-width="1.4" stroke-linecap="round"/>
+            <path d="M13 45.2Q17.5 42.2 22 45.2Q27 42.6 32 45.2Q37 42.6 42 45.2Q46.5 42.2 51 45.2" stroke="url(#${gid})" stroke-width="1.15" stroke-linecap="round" opacity="0.88"/>
+            <path d="M19.5 49.5H44.5M25.5 53H38.5" stroke="url(#${gid})" stroke-width="0.95" stroke-linecap="round" opacity="0.58"/>
+            <!-- Twin morning heraldic stars -->
+            <path d="M17 15.2L17.9 17.6L20.3 18.5L17.9 19.4L17 21.8L16.1 19.4L13.7 18.5L16.1 17.6Z" fill="#fff7d6"/>
+            <path d="M47 15.2L47.9 17.6L50.3 18.5L47.9 19.4L47 21.8L46.1 19.4L43.7 18.5L46.1 17.6Z" fill="#fff7d6"/>
+          </svg>`;
+        }
+
+        if (s === 'afternoon') {
+          return `<svg class="stat-astro-svg" viewBox="0 0 64 64" fill="none" aria-hidden="true" data-astro-icon="afternoon">${defs}${frameRing}
+            <!-- Medieval Sol in Splendour: 8 carved spear rays + 8 sinuous flame rays -->
+            <g fill="url(#${gid})">
+              <path d="M32 7.5L30.4 18.8L32 20.4L33.6 18.8Z"/>
+              <path d="M32 56.5L30.4 45.2L32 43.6L33.6 45.2Z"/>
+              <path d="M7.5 32L18.8 30.4L20.4 32L18.8 33.6Z"/>
+              <path d="M56.5 32L45.2 30.4L43.6 32L45.2 33.6Z"/>
+              <path d="M14.7 14.7L21.5 23.7L23.7 23.7L23.7 21.5Z"/>
+              <path d="M49.3 14.7L40.3 21.5L40.3 23.7L42.5 23.7Z"/>
+              <path d="M14.7 49.3L23.7 42.5L23.7 40.3L21.5 40.3Z"/>
+              <path d="M49.3 49.3L42.5 40.3L40.3 40.3L40.3 42.5Z"/>
+            </g>
+            <g stroke="url(#${gid})" stroke-width="1.35" stroke-linecap="round" opacity="0.92">
+              <path d="M27.2 20.4C25.2 16.8 27.6 14.2 25.4 10.8"/>
+              <path d="M36.8 20.4C38.8 16.8 36.4 14.2 38.6 10.8"/>
+              <path d="M43.6 27.2C47.2 25.2 49.8 27.6 53.2 25.4"/>
+              <path d="M43.6 36.8C47.2 38.8 49.8 36.4 53.2 38.6"/>
+              <path d="M36.8 43.6C38.8 47.2 36.4 49.8 38.6 53.2"/>
+              <path d="M27.2 43.6C25.2 47.2 27.6 49.8 25.4 53.2"/>
+              <path d="M20.4 36.8C16.8 38.8 14.2 36.4 10.8 38.6"/>
+              <path d="M20.4 27.2C16.8 25.2 14.2 27.6 10.8 25.4"/>
+            </g>
+            <!-- Engraved double sun medallion & central solar rosette -->
+            <circle cx="32" cy="32" r="11.2" fill="rgba(248, 206, 102, 0.24)" stroke="url(#${gid})" stroke-width="1.55"/>
+            <circle cx="32" cy="32" r="7.8" fill="none" stroke="url(#${gid})" stroke-width="0.95" stroke-dasharray="2.1 1.6" opacity="0.88"/>
+            <path d="M32 26.2L33.2 30.4L37.4 32L33.2 33.6L32 37.8L30.8 33.6L26.6 32L30.8 30.4Z" fill="#fff7d6" opacity="0.95"/>
+            <circle cx="32" cy="32" r="1.7" fill="#c9892a"/>
+          </svg>`;
+        }
+
+        if (s === 'evening') {
+          return `<svg class="stat-astro-svg" viewBox="0 0 64 64" fill="none" aria-hidden="true" data-astro-icon="evening">${defs}${frameRing}
+            <!-- Twilight Astrolabe: Engraved Waxing Crescent + Setting Dusk Sun & Breeze Waves -->
+            <circle cx="32" cy="32" r="22.5" stroke="url(#${gid})" stroke-width="0.8" stroke-dasharray="1.6 3.4" opacity="0.38"/>
+            <!-- Sculpted medieval crescent in upper-left dusk sky -->
+            <path d="M26.8 13.8A11.4 11.4 0 1 0 35.8 31.8A8.9 8.9 0 1 1 26.8 13.8Z" fill="url(#${gid})" stroke="#fff7d6" stroke-width="0.65" stroke-linejoin="round"/>
+            <path d="M24.2 16.8A8.6 8.6 0 0 0 30.8 30.4" stroke="#8a4b12" stroke-width="0.85" stroke-linecap="round" opacity="0.58"/>
+            <!-- Classical 8-point Vespers (Evening) Star -->
+            <path d="M44.5 14.5L45.6 18.6L49.7 19.7L45.6 20.8L44.5 24.9L43.4 20.8L39.3 19.7L43.4 18.6Z" fill="#fff7d6"/>
+            <path d="M41.8 17L47.2 22.4M47.2 17L41.8 22.4" stroke="url(#${gid})" stroke-width="0.85" stroke-linecap="round" opacity="0.8"/>
+            <circle cx="51" cy="27.5" r="1.2" fill="#fae19c" opacity="0.85"/>
+            <circle cx="36.2" cy="14.2" r="1.0" fill="#fff7d6" opacity="0.78"/>
+            <!-- Setting twilight half-sun & delicate rays -->
+            <path d="M36 30.6V34.2M29.4 33.4L31.6 35.8M42.6 33.4L40.4 35.8M25.6 38.4L28.6 39.6M46.4 38.4L43.4 39.6" stroke="url(#${gid})" stroke-width="1.15" stroke-linecap="round" opacity="0.86"/>
+            <path d="M28.6 43A7.4 7.4 0 0 1 43.4 43Z" fill="rgba(251, 178, 92, 0.30)" stroke="url(#${gid})" stroke-width="1.4"/>
+            <path d="M31.6 43A4.4 4.4 0 0 1 40.4 43" stroke="#fff7d6" stroke-width="0.85" opacity="0.75"/>
+            <!-- Engraved sunset horizon & evening breeze wave lines -->
+            <path d="M11 43H53" stroke="url(#${gid})" stroke-width="1.35" stroke-linecap="round"/>
+            <path d="M15 47.2Q23.5 44.6 32 47.2T49 47.2" stroke="url(#${gid})" stroke-width="1.15" stroke-linecap="round" opacity="0.84"/>
+            <path d="M21 51.4Q28.5 49.4 36 51.4T45.5 51.4" stroke="url(#${gid})" stroke-width="0.95" stroke-linecap="round" opacity="0.56"/>
+          </svg>`;
+        }
+
+        return `<svg class="stat-astro-svg" viewBox="0 0 64 64" fill="none" aria-hidden="true" data-astro-icon="night">${defs}${frameRing}
+          <!-- Midnight Celestial Astrolabe: Engraved Crescent Moon & Star Chart -->
+          <circle cx="32" cy="32" r="22.8" stroke="url(#${gid})" stroke-width="0.85" stroke-dasharray="2 3.2" opacity="0.40"/>
+          <!-- Sculpted medieval woodcut crescent moon -->
+          <path d="M35.2 14.2A17.6 17.6 0 1 0 46.8 44.2A13.6 13.6 0 1 1 35.2 14.2Z" fill="url(#${gid})" stroke="#fff7d6" stroke-width="0.7" stroke-linejoin="round"/>
+          <!-- Delicate engraved inner bevel & lunar hatching -->
+          <path d="M31.2 17.6A14.2 14.2 0 0 0 41.2 43.2" stroke="#7c4e18" stroke-width="0.95" stroke-linecap="round" opacity="0.55"/>
+          <path d="M24.2 25.5A10.8 10.8 0 0 0 27.6 38.6" stroke="#fff7d6" stroke-width="0.8" stroke-linecap="round" stroke-dasharray="1.6 2.2" opacity="0.68"/>
+          <!-- Primary 8-point medieval compass star inside lunar embrace -->
+          <path d="M41.8 20.6L43.2 25.6L48.2 27L43.2 28.4L41.8 33.4L40.4 28.4L35.4 27L40.4 25.6Z" fill="#fff7d6"/>
+          <path d="M38.5 23.7L45.1 30.3M45.1 23.7L38.5 30.3" stroke="url(#${gid})" stroke-width="0.95" stroke-linecap="round" opacity="0.86"/>
+          <!-- Secondary 4-point heraldic stars & starlight stipples -->
+          <path d="M49.5 15.2L50.3 17.5L52.6 18.3L50.3 19.1L49.5 21.4L48.7 19.1L46.4 18.3L48.7 17.5Z" fill="#fae19c"/>
+          <path d="M47.8 35.4L48.5 37.3L50.4 38L48.5 38.7L47.8 40.6L47.1 38.7L45.2 38L47.1 37.3Z" fill="#fae19c" opacity="0.9"/>
+          <circle cx="34.5" cy="36.2" r="1.2" fill="#fff7d6" opacity="0.82"/>
+          <circle cx="52.4" cy="30.8" r="1.0" fill="#fae19c" opacity="0.72"/>
+          <circle cx="24.5" cy="14.5" r="0.95" fill="#fff7d6" opacity="0.65"/>
+        </svg>`;
+      }
+
       function isReducedMotionPreferred() {
         return Boolean(typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
       }
@@ -30845,12 +31389,36 @@
 
         const topArtistEntry = [...artistCounts.entries()].sort((a, b) => b[1] - a[1])[0] || null;
         let topArtistTrack = null;
+        let topArtistHeroCover = '';
         if (topArtistEntry) {
-          for (const raw of state.tracks) {
-            const d = getTrackDisplay(raw);
-            if (d.artist === topArtistEntry[0]) {
+          const targetArtist = topArtistEntry[0];
+          // Prefer the most-played track by this artist within the active report period that carries real artwork
+          const artistPeriodEntries = [...trackCounts.entries()]
+            .map(([id, count]) => ({ raw: trackById.get(id), count }))
+            .filter((item) => item.raw)
+            .sort((a, b) => b.count - a.count);
+          for (const item of artistPeriodEntries) {
+            const d = getTrackDisplay(item.raw);
+            if (d.artist !== targetArtist) continue;
+            if (!topArtistTrack) topArtistTrack = d;
+            const safeUrl = sanitizeCoverUrl(d.cover, '');
+            if (isCustomArtistArtworkUrl(safeUrl)) {
               topArtistTrack = d;
+              topArtistHeroCover = safeUrl;
               break;
+            }
+          }
+          if (!topArtistHeroCover) {
+            for (const raw of (state.tracks || [])) {
+              const d = getTrackDisplay(raw);
+              if (d.artist !== targetArtist) continue;
+              if (!topArtistTrack) topArtistTrack = d;
+              const safeUrl = sanitizeCoverUrl(d.cover, '');
+              if (isCustomArtistArtworkUrl(safeUrl)) {
+                topArtistTrack = d;
+                topArtistHeroCover = safeUrl;
+                break;
+              }
             }
           }
         }
@@ -30858,13 +31426,18 @@
         const peakSlot = periodEvents.length
           ? (Object.entries(slotCounts).sort((a, b) => b[1] - a[1])[0]?.[0] || 'night')
           : 'night';
+        const hasPeriodTheme = periodEvents.length > 0;
+        const periodThemeAttr = hasPeriodTheme ? ` data-slot="${peakSlot}"` : ' data-slot="night"';
         const personaMap = {
-          morning: { icon: '🌤️', badge: '06:00–12:00', title: '清晨序曲派', desc: '偏爱在 06:00–12:00 用旋律唤醒一天' },
-          afternoon: { icon: '☀️', badge: '12:00–18:00', title: '午后漫游者', desc: '12:00–18:00 是你最常沉浸音乐的时段' },
-          evening: { icon: '🌙', badge: '18:00–22:00', title: '日落微风党', desc: '偏爱在 18:00–22:00 的暮色里循环最爱' },
-          night: { icon: '🌙', badge: '22:00–06:00', title: '深夜循环家', desc: '22:00 之后的夜色里，耳机是你最安静的陪伴' }
+          morning: { badge: '06:00–12:00', title: '清晨序曲派', desc: '偏爱在 06:00–12:00 用旋律唤醒一天' },
+          afternoon: { badge: '12:00–18:00', title: '午后漫游者', desc: '12:00–18:00 是你最常沉浸音乐的时段' },
+          evening: { badge: '18:00–22:00', title: '日落微风党', desc: '偏爱在 18:00–22:00 的暮色里循环最爱' },
+          night: { badge: '22:00–06:00', title: '深夜循环家', desc: '22:00 之后的夜色里，耳机是你最安静的陪伴' }
         };
         const persona = personaMap[peakSlot];
+        const personaIconSvg = buildStatsAstronomicalSvg(peakSlot);
+        const favAvatarUrl = sanitizeCoverUrl(topArtistHeroCover || topArtistTrack?.cover || '', DEFAULT_APP_COVER);
+        const hasFavHero = Boolean(topArtistEntry && topArtistHeroCover);
 
         // Bar chart buckets (7 daily bars for weekly, 10 3-day bars for monthly)
         const chartBars = isWeekly
@@ -30897,52 +31470,62 @@
         const cardAnimCls = shouldAnimate ? 'stat-stagger-card' : '';
 
         container.innerHTML = `
-          <div class="${cardAnimCls} liquid-panel rounded-3xl p-4 space-y-3 border border-sky-400/20" style="--stat-delay:0ms;">
+          <div${periodThemeAttr} class="${cardAnimCls} stat-period-summary-card liquid-panel rounded-3xl p-4 space-y-3" style="--stat-delay:0ms;">
             <div class="flex items-center justify-between">
               <div>
-                <span class="px-2.5 py-0.5 rounded-full bg-sky-500/20 border border-sky-400/30 text-[10px] font-semibold text-sky-200">${isWeekly ? '听歌周报' : '听歌月报'}</span>
+                <span class="stat-period-badge">${isWeekly ? '听歌周报' : '听歌月报'}</span>
                 <h2 class="text-base font-bold text-white mt-1.5">${isWeekly ? '近 7 天音乐足迹' : '近 30 天音乐足迹'}</h2>
               </div>
-              <span class="text-xs text-white/55 tabular-nums">${rangeLabel}</span>
+              <span class="text-xs text-white/60 tabular-nums">${rangeLabel}</span>
             </div>
 
             <div class="grid grid-cols-3 gap-2">
-              <div class="rounded-2xl bg-white/[0.06] border border-white/10 p-3">
-                <div class="text-[10px] text-white/50">听歌次数</div>
-                <div class="text-lg font-bold text-white tabular-nums mt-0.5"><span id="report-kpi-plays">${periodEvents.length.toLocaleString('en-US')}</span> <span class="text-[10px] font-normal text-white/55">次</span></div>
+              <div class="stat-period-kpi rounded-2xl p-3">
+                <div class="text-[10px] text-white/55">听歌次数</div>
+                <div class="text-lg font-bold text-white tabular-nums mt-0.5"><span id="report-kpi-plays">${periodEvents.length.toLocaleString('en-US')}</span> <span class="text-[10px] font-normal text-white/60">次</span></div>
               </div>
-              <div class="rounded-2xl bg-white/[0.06] border border-white/10 p-3">
-                <div class="text-[10px] text-white/50">聆听时长</div>
-                <div class="text-lg font-bold text-sky-300 tabular-nums mt-0.5"><span id="report-kpi-mins">${periodMinutes.toLocaleString('en-US')}</span> <span class="text-[10px] font-normal text-white/55">分钟</span></div>
+              <div class="stat-period-kpi rounded-2xl p-3">
+                <div class="text-[10px] text-white/55">聆听时长</div>
+                <div class="stat-period-mins-val text-lg font-bold text-sky-300 tabular-nums mt-0.5"><span id="report-kpi-mins">${periodMinutes.toLocaleString('en-US')}</span> <span class="text-[10px] font-normal text-white/60">分钟</span></div>
               </div>
-              <div class="rounded-2xl bg-white/[0.06] border border-white/10 p-3">
-                <div class="text-[10px] text-white/50">陪伴天数</div>
-                <div class="text-lg font-bold text-teal-300 tabular-nums mt-0.5"><span id="report-kpi-days">${activeDays}</span> <span class="text-[10px] font-normal text-white/55">/ ${days}天</span></div>
+              <div class="stat-period-kpi rounded-2xl p-3">
+                <div class="text-[10px] text-white/55">陪伴天数</div>
+                <div class="stat-period-days-val text-lg font-bold text-teal-300 tabular-nums mt-0.5"><span id="report-kpi-days">${activeDays}</span> <span class="text-[10px] font-normal text-white/60">/ ${days}天</span></div>
               </div>
             </div>
           </div>
 
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div data-slot="${peakSlot}" class="${cardAnimCls} stat-persona-card liquid-panel rounded-3xl p-4 flex items-center gap-3" style="--stat-delay:70ms;">
-              <div class="stat-persona-icon-box w-11 h-11 rounded-2xl border border-white/20 text-lg shrink-0">
-                <span class="stat-persona-icon-float" aria-hidden="true">${persona.icon}</span>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-stretch">
+            <div data-slot="${peakSlot}" class="${cardAnimCls} stat-persona-card liquid-panel rounded-3xl p-4 flex items-center gap-3.5" style="--stat-delay:70ms;">
+              <div class="stat-persona-icon-box w-12 h-12 rounded-2xl shrink-0">
+                <span class="stat-persona-icon-float" aria-hidden="true">${personaIconSvg}</span>
               </div>
               <div class="min-w-0 flex-1">
                 <div class="flex items-center justify-between gap-2">
-                  <span class="text-[10px] text-white/60">${isWeekly ? '本周' : '本月'}听歌画像</span>
-                  <span class="px-1.5 py-0.5 rounded-full bg-white/10 text-[9.5px] font-medium text-white/75 tabular-nums shrink-0">${persona.badge}</span>
+                  <span class="text-[10px] text-white/65">${isWeekly ? '本周' : '本月'}听歌画像</span>
+                  <span class="px-1.5 py-0.5 rounded-full bg-white/10 text-[9.5px] font-medium text-white/80 tabular-nums shrink-0">${persona.badge}</span>
                 </div>
                 <div class="text-sm font-bold text-white mt-0.5">${periodEvents.length ? persona.title : '等待开启聆听'}</div>
-                <div class="text-[11px] text-white/65 truncate mt-0.5">${periodEvents.length ? persona.desc : '播放几首歌后将自动生成你的时段画像'}</div>
+                <div class="text-[11px] text-white/70 truncate mt-0.5">${periodEvents.length ? persona.desc : '播放几首歌后将自动生成你的时段画像'}</div>
               </div>
             </div>
 
-            <div class="${cardAnimCls} liquid-panel rounded-3xl p-4 flex items-center gap-3" style="--stat-delay:120ms;">
-              <img src="${escapeHtml(/^(https?:|data:image\/|blob:|\.?\/)/i.test(String(topArtistTrack?.cover || '')) ? String(topArtistTrack.cover) : DEFAULT_APP_COVER)}" alt="" class="w-11 h-11 rounded-full object-cover border border-white/20 bg-white/10 shrink-0" />
-              <div class="min-w-0">
-                <div class="text-[10px] text-white/50">${isWeekly ? '本周' : '本月'}最爱歌手</div>
-                <div class="text-sm font-bold text-white truncate mt-0.5">${topArtistEntry ? escapeHtml(topArtistEntry[0]) : '暂无数据'}</div>
-                <div class="text-[11px] text-sky-300/90 tabular-nums mt-0.5">${topArtistEntry ? `共聆听 ${topArtistEntry[1]} 次` : '继续探索你的本地曲库'}</div>
+            <div class="${cardAnimCls} stat-fav-artist-card${hasFavHero ? ' has-hero-cover' : ''} liquid-panel rounded-3xl p-4 flex items-center" style="--stat-delay:120ms;">
+              ${
+                hasFavHero
+                  ? `<div class="stat-fav-hero-layer" aria-hidden="true">
+                      <img src="${escapeHtml(topArtistHeroCover)}" alt="" loading="lazy" decoding="async" class="stat-fav-hero-img" onerror="var card=this.closest('.stat-fav-artist-card');if(card){card.classList.remove('has-hero-cover');var s=card.querySelector('.stat-fav-hero-scrim');if(s)s.remove();}var l=this.parentElement;if(l)l.remove();" />
+                    </div>
+                    <div class="stat-fav-hero-scrim" aria-hidden="true"></div>`
+                  : ''
+              }
+              <div class="stat-fav-artist-content">
+                <img src="${escapeHtml(favAvatarUrl)}" alt="" class="stat-fav-artist-avatar w-12 h-12 rounded-full object-cover bg-white/10 shrink-0" onerror="this.onerror=null;this.src='./icon-512.png'" />
+                <div class="stat-fav-artist-meta min-w-0 flex-1">
+                  <div class="text-[10px] text-white/65">${isWeekly ? '本周' : '本月'}最爱歌手</div>
+                  <div class="text-sm font-bold text-white truncate mt-0.5">${topArtistEntry ? escapeHtml(topArtistEntry[0]) : '暂无数据'}</div>
+                  <div class="text-[11px] text-sky-200 tabular-nums mt-0.5">${topArtistEntry ? `共聆听 ${topArtistEntry[1]} 次` : '继续探索你的本地曲库'}</div>
+                </div>
               </div>
             </div>
           </div>
@@ -41351,6 +41934,1399 @@
       })();
 
       // =========================================================================
+      // INTERACTIVE REFRACTIVE GLASS LENS (Android & iOS < 26 Dock Navigation)
+      // Ported from FENG READ v0.4.0 optical meniscus shader + spring physics.
+      // =========================================================================
+      const InteractiveRefractiveGlassLens = (() => {
+        const SPRING_MASS = 1;
+        const SPRING_STIFFNESS = 440;
+        const SPRING_DAMPING = 31;
+        const PAD_CSS = 36;
+        const SHADOW_PAD_CSS = 18;
+        const MAGNIFY_GAIN = 0.14;
+
+        const VERT_SRC = [
+          'attribute vec2 aLocal;',
+          'uniform vec4 uQuadNdc;',
+          'varying vec2 vLocal;',
+          'void main() {',
+          '  vLocal = aLocal;',
+          '  float x = mix(uQuadNdc.x, uQuadNdc.z, aLocal.x);',
+          '  float y = mix(uQuadNdc.y, uQuadNdc.w, aLocal.y);',
+          '  gl_Position = vec4(x, y, 0.0, 1.0);',
+          '}'
+        ].join('\n');
+
+        // Faithful WebGL ES 1.00 port of FENG-READ shaders/dock.frag
+        const FRAG_SRC = [
+          'precision highp float;',
+          'varying vec2 vLocal;',
+          'uniform vec2 uQuadSize;',
+          'uniform vec2 uSize;',
+          'uniform vec2 uLensCenter;',
+          'uniform vec2 uSceneSize;',
+          'uniform float uLift;',
+          'uniform float uTilt;',
+          'uniform float uDark;',
+          'uniform float uVertical;',
+          'uniform sampler2D uScene;',
+          '',
+          'vec3 sampleScene(vec2 p) {',
+          '  vec2 scenePx = uLensCenter + p;',
+          '  vec2 uv = clamp(scenePx / uSceneSize, vec2(0.001), vec2(0.999));',
+          '  return texture2D(uScene, uv).rgb;',
+          '}',
+          '',
+          'void main() {',
+          '  vec2 p = (vLocal - vec2(0.5)) * uQuadSize;',
+          '  float radius = min(uSize.x, uSize.y) * 0.5;',
+          '  vec2 axis = max(uSize * 0.5 - vec2(radius), vec2(0.0));',
+          '  vec2 radial = p - clamp(p, -axis, axis);',
+          '  float radialLen = length(radial);',
+          '  vec2 normal = radial / max(0.01, radialLen);',
+          '  float depth = radius - radialLen;',
+          '',
+          '  float vis = smoothstep(0.0, 0.05, uLift);',
+          '  if (vis <= 0.001) {',
+          '    gl_FragColor = vec4(0.0);',
+          '    return;',
+          '  }',
+          '',
+          '  if (depth <= 0.0) {',
+          '    vec2 shShift = uVertical > 0.5',
+          '      ? vec2(mix(4.0, 6.0, uDark) * uLift, 2.0 * uLift)',
+          '      : vec2(0.0, mix(5.5, 7.0, uDark) * uLift);',
+          '    vec2 pSh = p - shShift;',
+          '    vec2 radSh = pSh - clamp(pSh, -axis, axis);',
+          '    float distSh = max(0.0, length(radSh) - max(1.0, radius - 1.0));',
+          '    float blurSigma = mix(5.8, 7.8, uDark);',
+          '    float softSh = exp(-(distSh * distSh) / (2.0 * blurSigma * blurSigma));',
+          '    float contact = exp(-(-depth * -depth) / 4.2);',
+          '    float shAlpha = vis * uLift * (softSh * mix(0.14, 0.34, uDark) + contact * mix(0.07, 0.16, uDark));',
+          '    vec3 shCol = mix(vec3(0.08, 0.18, 0.27), vec3(0.0, 0.02, 0.05), uDark);',
+          '    gl_FragColor = vec4(shCol * shAlpha, shAlpha);',
+          '    return;',
+          '  }',
+          '',
+          '  float rim = 1.0 - smoothstep(0.0, radius * 0.36, depth);',
+          '  // Convex centre (1.14x), curved meniscus refraction, rim-only RGB dispersion.',
+          '  vec2 ray = p / (1.0 + 0.14 * uLift) - normal * (rim * radius * 0.16 * uLift);',
+          '  vec2 shift = normal * (0.95 * rim * uLift);',
+          '  vec3 rgb = vec3(',
+          '    sampleScene(ray - shift).r,',
+          '    sampleScene(ray).g,',
+          '    sampleScene(ray + shift).b',
+          '  );',
+          '',
+          '  vec2 light = uVertical > 0.5',
+          '    ? normalize(vec2(-1.0, -0.64 + 1.1 * uTilt))',
+          '    : normalize(vec2(-0.64 + 1.1 * uTilt, -1.0));',
+          '  float spec = pow(abs(dot(normal, light)), 5.0);',
+          '  float edge = 1.0 - smoothstep(0.0, 2.25, depth);',
+          '  float caustic = exp(-0.31 * pow(abs(depth - 3.8), 2.0));',
+          '',
+          '  // Crystal-clear convex dome: slight optical clarity boost in center, dark meniscus strictly at rim',
+          '  float domeSheen = smoothstep(0.0, radius * 0.75, depth) * (0.5 - 0.5 * clamp(p.y / max(1.0, uSize.y * 0.5), -1.0, 1.0));',
+          '  rgb *= 1.0 - uLift * (0.16 * rim + 0.09 * caustic) * (1.0 - uDark * 0.42);',
+          '  rgb = mix(rgb, vec3(0.94, 0.98, 1.0), uLift * (0.09 * domeSheen + 0.055 * (1.0 - rim) * uDark));',
+          '  rgb = mix(rgb, vec3(1.0), uLift * (edge * (0.38 + 0.62 * spec) + caustic * spec * 0.24));',
+          '',
+          '  float edgeAA = smoothstep(0.0, 1.25, depth);',
+          '  float outA = edgeAA * vis;',
+          '  gl_FragColor = vec4(rgb * outA, outA);',
+          '}'
+        ].join('\n');
+
+        function createSpring(initial = 0) {
+          return { value: initial, velocity: 0 };
+        }
+
+        // Exact analytical damped harmonic oscillator for (mass=1, stiffness=440, damping=31)
+        function stepSpring(spring, target, dtSec, opts = null) {
+          const mass = (opts && opts.mass) || SPRING_MASS;
+          const k = (opts && opts.stiffness) || SPRING_STIFFNESS;
+          const c = (opts && opts.damping) || SPRING_DAMPING;
+          // Closed-form analytical step is unconditionally stable; allow up to 250ms to stay wall-clock accurate under rAF throttling
+          const dt = Math.max(0.001, Math.min(0.25, Number(dtSec) || 0.016));
+          const x0 = spring.value - target;
+          const v0 = spring.velocity;
+          if (Math.abs(x0) < 0.002 && Math.abs(v0) < 0.02) {
+            spring.value = target;
+            spring.velocity = 0;
+            return true;
+          }
+          const gamma = c / (2 * mass);
+          const omega0Sq = k / mass;
+          const disc = omega0Sq - gamma * gamma;
+          let x;
+          let v;
+          if (disc > 1e-6) {
+            const wd = Math.sqrt(disc);
+            const decay = Math.exp(-gamma * dt);
+            const cosT = Math.cos(wd * dt);
+            const sinT = Math.sin(wd * dt);
+            const A = x0;
+            const B = (v0 + gamma * x0) / wd;
+            x = decay * (A * cosT + B * sinT);
+            v = decay * ((B * wd - A * gamma) * cosT - (A * wd + B * gamma) * sinT);
+          } else if (disc < -1e-6) {
+            const s = Math.sqrt(-disc);
+            const r1 = -gamma + s;
+            const r2 = -gamma - s;
+            const c2 = (v0 - r1 * x0) / (r2 - r1);
+            const c1 = x0 - c2;
+            const e1 = Math.exp(r1 * dt);
+            const e2 = Math.exp(r2 * dt);
+            x = c1 * e1 + c2 * e2;
+            v = c1 * r1 * e1 + c2 * r2 * e2;
+          } else {
+            const decay = Math.exp(-gamma * dt);
+            const A = x0;
+            const B = v0 + gamma * x0;
+            x = decay * (A + B * dt);
+            v = decay * (B - gamma * (A + B * dt));
+          }
+          if (Math.abs(x) < 0.002 && Math.abs(v) < 0.02) {
+            spring.value = target;
+            spring.velocity = 0;
+            return true;
+          }
+          spring.value = target + x;
+          spring.velocity = v;
+          return false;
+        }
+
+        function computeLensGeometry(params) {
+          const {
+            railW,
+            railH,
+            railLeft = 0,
+            railTop = 0,
+            items,
+            pos,
+            lift,
+            vertical,
+            compact,
+            viewportW = 10000,
+            viewportH = 10000
+          } = params;
+          const count = items.length;
+          const amount = Math.max(0, Math.min(1.05, Number(lift) || 0));
+          const clampedPos = Math.max(-0.06, Math.min(count - 1 + 0.06, Number(pos) || 0));
+          const first = items[0];
+          const last = items[count - 1];
+          const step = count > 1
+            ? ((vertical ? (last.cy - first.cy) : (last.cx - first.cx)) / (count - 1))
+            : 0;
+          const spanPos = Math.max(0, Math.min(count - 1, clampedPos));
+          const lo = Math.min(count - 1, Math.floor(spanPos));
+          const hi = Math.min(count - 1, lo + 1);
+          const frac = hi === lo ? 0 : (spanPos - lo);
+          const baseW = items[lo].w + (items[hi].w - items[lo].w) * frac;
+          const baseH = items[lo].h + (items[hi].h - items[lo].h) * frac;
+
+          const expandX = vertical ? (compact ? 20 : 22) : 18;
+          const expandY = vertical ? 18 : (compact ? 19 : 26);
+          const w = baseW + amount * expandX;
+          const h = baseH + amount * expandY;
+
+          let cx = vertical ? (railW * 0.5 - amount * 1.8) : (first.cx + clampedPos * step);
+          let cy = vertical ? (first.cy + clampedPos * step) : (railH * 0.5 - amount * 1.8);
+
+          // Keep capsule safely inside physical screen bounds while freely overflowing Dock bounds
+          const margin = 2;
+          if (Number.isFinite(viewportW) && viewportW > w + margin * 2) {
+            const minCx = margin - railLeft + w * 0.5;
+            const maxCx = viewportW - margin - railLeft - w * 0.5;
+            cx = Math.max(minCx, Math.min(maxCx, cx));
+          }
+          if (Number.isFinite(viewportH) && viewportH > h + margin * 2) {
+            const minCy = margin - railTop + h * 0.5;
+            const maxCy = viewportH - margin - railTop - h * 0.5;
+            cy = Math.max(minCy, Math.min(maxCy, cy));
+          }
+
+          const mid = (count - 1) * 0.5;
+          const tilt = mid > 0 ? Math.max(-1.08, Math.min(1.08, (clampedPos - mid) / mid)) : 0;
+
+          return {
+            w,
+            h,
+            cx,
+            cy,
+            left: cx - w * 0.5,
+            top: cy - h * 0.5,
+            amount,
+            pos: clampedPos,
+            tilt,
+            scale: 1 + MAGNIFY_GAIN * amount,
+            selected: Math.max(0, Math.min(count - 1, Math.round(clampedPos)))
+          };
+        }
+
+        function prefersReducedMotion() {
+          try {
+            return Boolean(typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+          } catch {
+            return false;
+          }
+        }
+
+        function prefersLightScheme() {
+          try {
+            return Boolean(typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-color-scheme: light)').matches);
+          } catch {
+            return false;
+          }
+        }
+
+        function resolveTargetDpr() {
+          const raw = (typeof window !== 'undefined' && window.devicePixelRatio) || 1;
+          const cores = (typeof navigator !== 'undefined' && navigator.hardwareConcurrency) || 4;
+          const mem = (typeof navigator !== 'undefined' && navigator.deviceMemory) || 4;
+          const cap = (cores <= 4 || mem <= 3) ? 1.65 : 2.25;
+          return Math.max(1, Math.min(raw, cap));
+        }
+
+        function roundRectPath(ctx, x, y, w, h, r) {
+          const radius = Math.max(0, Math.min(r, w * 0.5, h * 0.5));
+          ctx.beginPath();
+          ctx.moveTo(x + radius, y);
+          ctx.lineTo(x + w - radius, y);
+          ctx.arcTo(x + w, y, x + w, y + radius, radius);
+          ctx.lineTo(x + w, y + h - radius);
+          ctx.arcTo(x + w, y + h, x + w - radius, y + h, radius);
+          ctx.lineTo(x + radius, y + h);
+          ctx.arcTo(x, y + h, x, y + h - radius, radius);
+          ctx.lineTo(x, y + radius);
+          ctx.arcTo(x, y, x + radius, y, radius);
+          ctx.closePath();
+        }
+
+        function parseSvgShapes(svgEl) {
+          if (!svgEl) return { viewBox: [0, 0, 24, 24], shapes: [] };
+          const vb = String(svgEl.getAttribute('viewBox') || '0 0 24 24').trim().split(/[\s,]+/).map(Number);
+          const viewBox = vb.length === 4 && vb.every(Number.isFinite) ? vb : [0, 0, 24, 24];
+          const shapes = [];
+          svgEl.querySelectorAll('path, circle, rect, line').forEach((node) => {
+            const tag = node.tagName.toLowerCase();
+            if (tag === 'path') {
+              const d = node.getAttribute('d');
+              if (d) shapes.push({ tag: 'path', d, path2d: typeof Path2D === 'function' ? new Path2D(d) : null });
+            } else if (tag === 'circle') {
+              shapes.push({
+                tag: 'circle',
+                cx: Number(node.getAttribute('cx')) || 0,
+                cy: Number(node.getAttribute('cy')) || 0,
+                r: Number(node.getAttribute('r')) || 0
+              });
+            } else if (tag === 'rect') {
+              shapes.push({
+                tag: 'rect',
+                x: Number(node.getAttribute('x')) || 0,
+                y: Number(node.getAttribute('y')) || 0,
+                w: Number(node.getAttribute('width')) || 0,
+                h: Number(node.getAttribute('height')) || 0,
+                rx: Number(node.getAttribute('rx')) || 0
+              });
+            } else if (tag === 'line') {
+              shapes.push({
+                tag: 'line',
+                x1: Number(node.getAttribute('x1')) || 0,
+                y1: Number(node.getAttribute('y1')) || 0,
+                x2: Number(node.getAttribute('x2')) || 0,
+                y2: Number(node.getAttribute('y2')) || 0
+              });
+            }
+          });
+          return {
+            viewBox,
+            strokeWidth: Number(svgEl.getAttribute('stroke-width')) || 2,
+            shapes
+          };
+        }
+
+        function paintLocalBackground(ctx, originX, originY, patchW, patchH) {
+          const vw = Math.max(1, window.innerWidth || 390);
+          const vh = Math.max(1, window.innerHeight || 844);
+          const rootStyle = getComputedStyle(document.documentElement);
+          const shellEl = document.querySelector('.full-bleed-bg');
+          const shellBg = shellEl ? getComputedStyle(shellEl).backgroundColor : '';
+          const bodyBg = document.body ? getComputedStyle(document.body).backgroundColor : '';
+          const htmlBg = rootStyle.backgroundColor || '';
+          const isOpaqueColor = (c) => Boolean(c && c !== 'rgba(0, 0, 0, 0)' && c !== 'transparent');
+          const lightScheme = prefersLightScheme();
+          const bgLayer = document.getElementById('home-custom-bg-layer');
+          const bgImg = document.getElementById('home-custom-bg-img');
+          const bgLayerVisible = Boolean(
+            bgLayer &&
+            !bgLayer.classList.contains('hidden') &&
+            getComputedStyle(bgLayer).display !== 'none' &&
+            getComputedStyle(bgLayer).visibility !== 'hidden'
+          );
+          const hasCustomWallpaper = Boolean(bgLayerVisible && bgImg && bgImg.complete && bgImg.naturalWidth > 0 && bgImg.naturalHeight > 0);
+          const baseBg = (lightScheme && !hasCustomWallpaper)
+            ? '#e6f0fa'
+            : (isOpaqueColor(shellBg) ? shellBg : (isOpaqueColor(bodyBg) ? bodyBg : (isOpaqueColor(htmlBg) ? htmlBg : '#090b10')));
+          ctx.fillStyle = baseBg;
+          ctx.fillRect(0, 0, patchW, patchH);
+
+          // 1) Custom wallpaper local slice (zero full-screen readback)
+          let drewCustomImg = false;
+          if (hasCustomWallpaper) {
+            try {
+              const shellRect = bgLayer.getBoundingClientRect();
+              const boxW = Math.max(1, shellRect.width || vw + 80);
+              const boxH = Math.max(1, shellRect.height || vh + 120);
+              const boxLeft = Number.isFinite(shellRect.left) ? shellRect.left : -40;
+              const boxTop = Number.isFinite(shellRect.top) ? shellRect.top : -40;
+              const imgW = bgImg.naturalWidth;
+              const imgH = bgImg.naturalHeight;
+              // Match object-fit: cover + scale(1.25)
+              const coverScale = Math.max(boxW / imgW, boxH / imgH) * 1.25;
+              const drawnW = imgW * coverScale;
+              const drawnH = imgH * coverScale;
+              const drawnLeft = boxLeft + (boxW - drawnW) * 0.5;
+              const drawnTop = boxTop + (boxH - drawnH) * 0.5;
+              const sx = (originX - drawnLeft) / coverScale;
+              const sy = (originY - drawnTop) / coverScale;
+              const sw = patchW / coverScale;
+              const sh = patchH / coverScale;
+              ctx.drawImage(bgImg, sx, sy, sw, sh, 0, 0, patchW, patchH);
+              drewCustomImg = true;
+              const dimEl = document.getElementById('home-custom-bg-dim');
+              if (dimEl) {
+                const dimBg = getComputedStyle(dimEl).backgroundColor;
+                if (dimBg && dimBg !== 'rgba(0, 0, 0, 0)' && dimBg !== 'transparent') {
+                  ctx.fillStyle = dimBg;
+                  ctx.fillRect(0, 0, patchW, patchH);
+                }
+              }
+            } catch {
+              drewCustomImg = false;
+            }
+          }
+
+          // 2) Ambient aurora orbs local slice when no custom wallpaper is active
+          if (!drewCustomImg && !lightScheme) {
+            const a1 = rootStyle.getPropertyValue('--aurora-1').trim() || '#38bdf8';
+            const a2 = rootStyle.getPropertyValue('--aurora-2').trim() || '#818cf8';
+            const a3 = rootStyle.getPropertyValue('--aurora-3').trim() || '#2dd4bf';
+            const orbs = [
+              { cx: -128 + Math.min(vw * 1.1, 680) * 0.5, cy: -128 + Math.min(vw * 1.1, 680) * 0.5, r: Math.min(vw * 1.1, 680) * 0.5, color: a1, alpha: 0.40 },
+              { cx: vw + 128 - Math.min(vw * 1.05, 640) * 0.5, cy: vh * 0.25 + Math.min(vw * 1.05, 640) * 0.5, r: Math.min(vw * 1.05, 640) * 0.5, color: a2, alpha: 0.35 },
+              { cx: vw / 6 + Math.min(vw * 1.15, 700) * 0.5, cy: vh + 128 - Math.min(vw * 1.15, 700) * 0.5, r: Math.min(vw * 1.15, 700) * 0.5, color: a3, alpha: 0.30 }
+            ];
+            for (let i = 0; i < orbs.length; i++) {
+              const o = orbs[i];
+              const lx = o.cx - originX;
+              const ly = o.cy - originY;
+              ctx.save();
+              ctx.globalAlpha = o.alpha;
+              const g = ctx.createRadialGradient(lx, ly, 0, lx, ly, Math.max(10, o.r * 0.72));
+              g.addColorStop(0, o.color);
+              g.addColorStop(1, 'rgba(0,0,0,0)');
+              ctx.fillStyle = g;
+              ctx.fillRect(0, 0, patchW, patchH);
+              ctx.restore();
+            }
+          }
+
+          // Subtle depth vignette (skip dark vignette on pure light scheme without custom wallpaper)
+          if (!lightScheme || drewCustomImg) {
+            const vig = ctx.createLinearGradient(0, -originY, 0, vh - originY);
+            vig.addColorStop(0, 'rgba(0,0,0,0.12)');
+            vig.addColorStop(0.65, 'rgba(0,0,0,0)');
+            vig.addColorStop(1, 'rgba(0,0,0,0.16)');
+            ctx.fillStyle = vig;
+            ctx.fillRect(0, 0, patchW, patchH);
+          }
+        }
+
+        function measurePatchDarkness(bgCanvas) {
+          try {
+            const probe = document.createElement('canvas');
+            probe.width = 8;
+            probe.height = 4;
+            const pctx = probe.getContext('2d');
+            if (!pctx) return !prefersLightScheme();
+            pctx.drawImage(bgCanvas, 0, 0, 8, 4);
+            const data = pctx.getImageData(0, 0, 8, 4).data;
+            let sum = 0;
+            const count = data.length / 4;
+            for (let i = 0; i < data.length; i += 4) {
+              sum += (0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2]) / 255;
+            }
+            const luma = sum / Math.max(1, count);
+            if (prefersLightScheme() && luma > 0.48) return false;
+            return luma < 0.60;
+          } catch {
+            return !prefersLightScheme();
+          }
+        }
+
+        function paintFrostedDockBase(dockCtx, bgCanvas, pad, railW, railH, isDark, isAndroid) {
+          const totalW = railW + pad * 2;
+          const totalH = railH + pad * 2;
+          dockCtx.clearRect(0, 0, totalW, totalH);
+          dockCtx.drawImage(bgCanvas, 0, 0, totalW, totalH);
+
+          // Fast cross-platform frosted blur inside the Dock stadium only (works on Safari/WKWebView & Android)
+          dockCtx.save();
+          roundRectPath(dockCtx, pad, pad, railW, railH, Math.min(railW, railH) * 0.5);
+          dockCtx.clip();
+
+          const downW = Math.max(12, Math.round(railW / 6));
+          const downH = Math.max(12, Math.round(railH / 6));
+          const scratch = document.createElement('canvas');
+          scratch.width = downW;
+          scratch.height = downH;
+          const sctx = scratch.getContext('2d');
+          if (sctx) {
+            sctx.imageSmoothingEnabled = true;
+            sctx.imageSmoothingQuality = 'high';
+            const sx = (pad / totalW) * bgCanvas.width;
+            const sy = (pad / totalH) * bgCanvas.height;
+            const sw = (railW / totalW) * bgCanvas.width;
+            const sh = (railH / totalH) * bgCanvas.height;
+            sctx.drawImage(bgCanvas, sx, sy, sw, sh, 0, 0, downW, downH);
+            dockCtx.imageSmoothingEnabled = true;
+            dockCtx.imageSmoothingQuality = 'high';
+            dockCtx.drawImage(scratch, 0, 0, downW, downH, pad, pad, railW, railH);
+          }
+
+          // Dock translucent liquid glass tint calibrated to match live backdrop-filter brightness
+          const g = dockCtx.createLinearGradient(pad, pad, pad, pad + railH);
+          if (isAndroid && isDark) {
+            g.addColorStop(0, 'rgba(54, 66, 86, 0.56)');
+            g.addColorStop(0.5, 'rgba(34, 42, 58, 0.52)');
+            g.addColorStop(1, 'rgba(42, 52, 70, 0.56)');
+          } else if (isDark) {
+            g.addColorStop(0, 'rgba(255, 255, 255, 0.30)');
+            g.addColorStop(0.5, 'rgba(255, 255, 255, 0.16)');
+            g.addColorStop(1, 'rgba(255, 255, 255, 0.23)');
+          } else {
+            g.addColorStop(0, 'rgba(255, 255, 255, 0.78)');
+            g.addColorStop(0.5, 'rgba(246, 250, 255, 0.62)');
+            g.addColorStop(1, 'rgba(236, 245, 254, 0.68)');
+          }
+          dockCtx.fillStyle = g;
+          dockCtx.fillRect(pad, pad, railW, railH);
+
+          // Top inner crystal rim sheen
+          const sheen = dockCtx.createLinearGradient(pad, pad, pad, pad + railH);
+          sheen.addColorStop(0, isDark ? 'rgba(255, 255, 255, 0.24)' : 'rgba(255, 255, 255, 0.55)');
+          sheen.addColorStop(0.24, 'rgba(255, 255, 255, 0)');
+          sheen.addColorStop(0.84, 'rgba(255, 255, 255, 0)');
+          sheen.addColorStop(1, isDark ? 'rgba(130, 206, 255, 0.14)' : 'rgba(138, 200, 245, 0.14)');
+          dockCtx.fillStyle = sheen;
+          dockCtx.fillRect(pad, pad, railW, railH);
+          dockCtx.restore();
+
+          // Crisp 1.1px Dock capsule edge (visibly refracted when lens crosses Dock boundary)
+          dockCtx.save();
+          roundRectPath(dockCtx, pad + 0.55, pad + 0.55, railW - 1.1, railH - 1.1, Math.min(railW, railH) * 0.5);
+          dockCtx.strokeStyle = isDark ? 'rgba(255, 255, 255, 0.42)' : 'rgba(255, 255, 255, 0.90)';
+          dockCtx.lineWidth = 1.1;
+          dockCtx.stroke();
+          dockCtx.restore();
+        }
+
+        function paintDockItems(sceneCtx, dockBaseCanvas, pad, railW, railH, items, previewIdx, isDark) {
+          const totalW = railW + pad * 2;
+          const totalH = railH + pad * 2;
+          sceneCtx.clearRect(0, 0, totalW, totalH);
+          sceneCtx.drawImage(dockBaseCanvas, 0, 0, totalW, totalH);
+
+          const activeColor = isDark ? '#54b4f5' : '#0077c9';
+          const idleIconColor = isDark ? 'rgba(255, 255, 255, 0.92)' : 'rgba(28, 38, 52, 0.88)';
+          const idleLabelColor = isDark ? 'rgba(255, 255, 255, 0.78)' : 'rgba(40, 51, 64, 0.84)';
+
+          for (let i = 0; i < items.length; i++) {
+            const item = items[i];
+            const isSelected = i === previewIdx;
+            const iconColor = isSelected ? activeColor : idleIconColor;
+            const labelColor = isSelected ? activeColor : idleLabelColor;
+
+            // Draw exact vector icon
+            if (item.svgRect && item.iconSpec && item.iconSpec.shapes.length) {
+              const r = item.svgRect;
+              const [vx, vy, vw, vh] = item.iconSpec.viewBox;
+              const sx = r.w / Math.max(1, vw);
+              const sy = r.h / Math.max(1, vh);
+              sceneCtx.save();
+              sceneCtx.translate(pad + r.left - vx * sx, pad + r.top - vy * sy);
+              sceneCtx.scale(sx, sy);
+              sceneCtx.strokeStyle = iconColor;
+              sceneCtx.lineWidth = item.iconSpec.strokeWidth || 2;
+              sceneCtx.lineCap = 'round';
+              sceneCtx.lineJoin = 'round';
+              if (isSelected) {
+                sceneCtx.shadowColor = isDark ? 'rgba(84, 180, 245, 0.48)' : 'rgba(0, 119, 201, 0.24)';
+                sceneCtx.shadowBlur = 5;
+              }
+              for (let s = 0; s < item.iconSpec.shapes.length; s++) {
+                const sh = item.iconSpec.shapes[s];
+                if (sh.tag === 'path' && sh.path2d) {
+                  sceneCtx.stroke(sh.path2d);
+                } else if (sh.tag === 'circle') {
+                  sceneCtx.beginPath();
+                  sceneCtx.arc(sh.cx, sh.cy, sh.r, 0, Math.PI * 2);
+                  sceneCtx.stroke();
+                } else if (sh.tag === 'rect') {
+                  roundRectPath(sceneCtx, sh.x, sh.y, sh.w, sh.h, sh.rx || 0);
+                  sceneCtx.stroke();
+                } else if (sh.tag === 'line') {
+                  sceneCtx.beginPath();
+                  sceneCtx.moveTo(sh.x1, sh.y1);
+                  sceneCtx.lineTo(sh.x2, sh.y2);
+                  sceneCtx.stroke();
+                }
+              }
+              sceneCtx.restore();
+            }
+
+            // Draw exact label text (portrait only; automatically omitted when hidden in landscape)
+            if (item.label && item.labelRect && item.labelRect.w > 0 && item.labelRect.h > 0) {
+              const lr = item.labelRect;
+              sceneCtx.save();
+              sceneCtx.fillStyle = labelColor;
+              sceneCtx.font = `${isSelected ? '700' : '500'} ${lr.fontSize} ${lr.fontFamily}`;
+              sceneCtx.textAlign = 'center';
+              sceneCtx.textBaseline = 'middle';
+              if (isSelected && isDark) {
+                sceneCtx.shadowColor = 'rgba(84, 180, 245, 0.34)';
+                sceneCtx.shadowBlur = 6;
+              }
+              sceneCtx.fillText(item.label, pad + lr.cx, pad + lr.cy + 0.5);
+              sceneCtx.restore();
+            }
+          }
+        }
+
+        function createWebGLRenderer(canvas) {
+          const opts = {
+            alpha: true,
+            antialias: false,
+            depth: false,
+            stencil: false,
+            premultipliedAlpha: true,
+            preserveDrawingBuffer: true,
+            powerPreference: 'high-performance'
+          };
+          const gl = canvas.getContext('webgl', opts) || canvas.getContext('experimental-webgl', opts);
+          if (!gl) return null;
+
+          const compile = (type, src) => {
+            const sh = gl.createShader(type);
+            if (!sh) return null;
+            gl.shaderSource(sh, src);
+            gl.compileShader(sh);
+            if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+              gl.deleteShader(sh);
+              return null;
+            }
+            return sh;
+          };
+
+          const vs = compile(gl.VERTEX_SHADER, VERT_SRC);
+          const fs = compile(gl.FRAGMENT_SHADER, FRAG_SRC);
+          if (!vs || !fs) {
+            if (vs) gl.deleteShader(vs);
+            if (fs) gl.deleteShader(fs);
+            return null;
+          }
+
+          const prog = gl.createProgram();
+          gl.attachShader(prog, vs);
+          gl.attachShader(prog, fs);
+          gl.linkProgram(prog);
+          gl.deleteShader(vs);
+          gl.deleteShader(fs);
+          if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+            gl.deleteProgram(prog);
+            return null;
+          }
+
+          const buf = gl.createBuffer();
+          gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+          gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([
+            0, 0,
+            1, 0,
+            0, 1,
+            1, 1
+          ]), gl.STATIC_DRAW);
+
+          const tex = gl.createTexture();
+          gl.bindTexture(gl.TEXTURE_2D, tex);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+
+          const aLocal = gl.getAttribLocation(prog, 'aLocal');
+          const loc = {
+            uQuadNdc: gl.getUniformLocation(prog, 'uQuadNdc'),
+            uQuadSize: gl.getUniformLocation(prog, 'uQuadSize'),
+            uSize: gl.getUniformLocation(prog, 'uSize'),
+            uLensCenter: gl.getUniformLocation(prog, 'uLensCenter'),
+            uSceneSize: gl.getUniformLocation(prog, 'uSceneSize'),
+            uLift: gl.getUniformLocation(prog, 'uLift'),
+            uTilt: gl.getUniformLocation(prog, 'uTilt'),
+            uDark: gl.getUniformLocation(prog, 'uDark'),
+            uVertical: gl.getUniformLocation(prog, 'uVertical'),
+            uScene: gl.getUniformLocation(prog, 'uScene')
+          };
+
+          let lost = false;
+          canvas.addEventListener('webglcontextlost', (ev) => {
+            ev.preventDefault();
+            lost = true;
+          }, false);
+
+          return {
+            isLost: () => lost || gl.isContextLost(),
+            uploadScene(sceneCanvas) {
+              if (lost || gl.isContextLost()) return false;
+              gl.bindTexture(gl.TEXTURE_2D, tex);
+              gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+              gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+              gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, sceneCanvas);
+              return true;
+            },
+            clear() {
+              if (lost || gl.isContextLost()) return;
+              gl.viewport(0, 0, canvas.width, canvas.height);
+              gl.clearColor(0, 0, 0, 0);
+              gl.clear(gl.COLOR_BUFFER_BIT);
+            },
+            draw(geom, canvasCssW, canvasCssH, pad, isDark, vertical) {
+              if (lost || gl.isContextLost()) return false;
+              gl.viewport(0, 0, canvas.width, canvas.height);
+              gl.clearColor(0, 0, 0, 0);
+              gl.clear(gl.COLOR_BUFFER_BIT);
+              if (geom.amount <= 0.004) return true;
+
+              const qCx = pad + geom.cx;
+              const qCy = pad + geom.cy;
+              const qW = geom.w + SHADOW_PAD_CSS * 2;
+              const qH = geom.h + SHADOW_PAD_CSS * 2;
+              const qLeft = qCx - qW * 0.5;
+              const qTop = qCy - qH * 0.5;
+
+              const ndcL = (qLeft / canvasCssW) * 2 - 1;
+              const ndcR = ((qLeft + qW) / canvasCssW) * 2 - 1;
+              const ndcT = 1 - (qTop / canvasCssH) * 2;
+              const ndcB = 1 - ((qTop + qH) / canvasCssH) * 2;
+
+              gl.useProgram(prog);
+              gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+              gl.enableVertexAttribArray(aLocal);
+              gl.vertexAttribPointer(aLocal, 2, gl.FLOAT, false, 0, 0);
+
+              gl.activeTexture(gl.TEXTURE0);
+              gl.bindTexture(gl.TEXTURE_2D, tex);
+              gl.uniform1i(loc.uScene, 0);
+
+              gl.uniform4f(loc.uQuadNdc, ndcL, ndcT, ndcR, ndcB);
+              gl.uniform2f(loc.uQuadSize, qW, qH);
+              gl.uniform2f(loc.uSize, geom.w, geom.h);
+              gl.uniform2f(loc.uLensCenter, qCx, qCy);
+              gl.uniform2f(loc.uSceneSize, canvasCssW, canvasCssH);
+              gl.uniform1f(loc.uLift, geom.amount);
+              gl.uniform1f(loc.uTilt, geom.tilt);
+              gl.uniform1f(loc.uDark, isDark ? 1.0 : 0.0);
+              gl.uniform1f(loc.uVertical, vertical ? 1.0 : 0.0);
+
+              gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+              return true;
+            },
+            destroy() {
+              try {
+                gl.deleteTexture(tex);
+                gl.deleteBuffer(buf);
+                gl.deleteProgram(prog);
+              } catch {}
+            }
+          };
+        }
+
+        function bindDock(selector = '.dock-nav-btn') {
+          const buttons = [...document.querySelectorAll(selector)];
+          const rail = buttons[0]?.parentElement;
+          if (!rail || !window.PointerEvent || rail.dataset.glassSelectorBound === '1') return null;
+          rail.dataset.glassSelectorBound = '1';
+          rail.classList.add('glass-selector', 'dock-refractive-rail');
+
+          // Mount dedicated non-clipping overlay stage inside rail
+          const stage = document.createElement('div');
+          stage.className = 'dock-refractive-stage';
+          stage.setAttribute('aria-hidden', 'true');
+
+          const glCanvas = document.createElement('canvas');
+          glCanvas.className = 'dock-refractive-canvas';
+          stage.appendChild(glCanvas);
+
+          // Non-shader fallback magnifier viewport (cloned icons magnified 1.14x + dynamic specular + translucent glass)
+          const fbLens = document.createElement('div');
+          fbLens.className = 'dock-refractive-fallback';
+          const fbTrack = document.createElement('div');
+          fbTrack.className = 'dock-refractive-fallback-track';
+          const fbItems = buttons.map((btn) => {
+            const clone = document.createElement('div');
+            clone.className = 'dock-refractive-fallback-item';
+            const svg = btn.querySelector('svg');
+            if (svg) clone.appendChild(svg.cloneNode(true));
+            const sp = btn.querySelector('span');
+            if (sp) {
+              const labelClone = document.createElement('span');
+              labelClone.textContent = sp.textContent;
+              labelClone.className = sp.className;
+              clone.appendChild(labelClone);
+            }
+            fbTrack.appendChild(clone);
+            return clone;
+          });
+          const fbRim = document.createElement('div');
+          fbRim.className = 'dock-refractive-fallback-rim';
+          fbLens.appendChild(fbTrack);
+          fbLens.appendChild(fbRim);
+          stage.appendChild(fbLens);
+          rail.appendChild(stage);
+
+          const iconSpecs = buttons.map((btn) => parseSvgShapes(btn.querySelector('svg')));
+
+          let glRenderer = null;
+          let useFallback = Boolean(window.__fengForceDockLensFallback);
+          if (!useFallback) {
+            try {
+              glRenderer = createWebGLRenderer(glCanvas);
+            } catch {
+              glRenderer = null;
+            }
+            if (!glRenderer) useFallback = true;
+          }
+
+          // Reusable tiny offscreen canvases for local texture patch (never screen-sized)
+          const bgCanvas = document.createElement('canvas');
+          const dockBaseCanvas = document.createElement('canvas');
+          const sceneCanvas = document.createElement('canvas');
+
+          const getActiveIndex = () => {
+            const idx = buttons.findIndex((b) => b.classList.contains('is-active-tab'));
+            return idx >= 0 ? idx : 0;
+          };
+
+          const posSpring = createSpring(getActiveIndex());
+          const liftSpring = createSpring(0);
+          let posTarget = posSpring.value;
+          let liftTarget = 0;
+
+          let pointerId = null;
+          let initialIdx = getActiveIndex();
+          let previewIdx = initialIdx;
+          let lastUploadedPreviewIdx = -1;
+          let suppressClickUntil = 0;
+          let rafId = 0;
+          let pumpTimer = 0;
+          let lastTs = 0;
+          let slowFrameStreak = 0;
+          let moved = false;
+          let ticked = false;
+          let fromCollapsedPill = false;
+          let originClient = 0;
+          let grabOffset = 0;
+          let layout = null;
+          let isDarkTheme = !prefersLightScheme();
+          let textureReady = false;
+
+          const measureLayout = () => {
+            if (buttons.some((b) => !b.offsetWidth || !b.offsetHeight)) return null;
+            const rRect = rail.getBoundingClientRect();
+            if (rRect.width < 20 || rRect.height < 20) return null;
+            const firstRect = buttons[0].getBoundingClientRect();
+            const secondRect = buttons.length > 1 ? buttons[1].getBoundingClientRect() : firstRect;
+            const vertical = buttons.length > 1 && secondRect.top > firstRect.top + firstRect.height * 0.5;
+            const items = buttons.map((btn, i) => {
+              const br = btn.getBoundingClientRect();
+              const svg = btn.querySelector('svg');
+              const sr = svg ? svg.getBoundingClientRect() : null;
+              const sp = btn.querySelector('span');
+              const lr = sp ? sp.getBoundingClientRect() : null;
+              const spCs = sp ? getComputedStyle(sp) : null;
+              return {
+                left: br.left - rRect.left,
+                top: br.top - rRect.top,
+                w: br.width,
+                h: br.height,
+                cx: br.left - rRect.left + br.width * 0.5,
+                cy: br.top - rRect.top + br.height * 0.5,
+                clientCenter: vertical ? (br.top + br.height * 0.5) : (br.left + br.width * 0.5),
+                svgRect: sr && sr.width > 0 ? {
+                  left: sr.left - rRect.left,
+                  top: sr.top - rRect.top,
+                  w: sr.width,
+                  h: sr.height
+                } : null,
+                label: sp ? sp.textContent.trim() : '',
+                labelRect: lr && lr.width > 0 && lr.height > 0 ? {
+                  cx: lr.left - rRect.left + lr.width * 0.5,
+                  cy: lr.top - rRect.top + lr.height * 0.5,
+                  w: lr.width,
+                  h: lr.height,
+                  fontSize: (spCs && spCs.fontSize) || '10px',
+                  fontFamily: (spCs && spCs.fontFamily) || 'sans-serif'
+                } : null,
+                iconSpec: iconSpecs[i]
+              };
+            });
+            const compact = window.innerHeight < 520 || window.innerWidth < 350;
+            return {
+              railLeft: rRect.left,
+              railTop: rRect.top,
+              railW: rRect.width,
+              railH: rRect.height,
+              vertical,
+              compact,
+              items
+            };
+          };
+
+          const positionFromClient = (clientCoord) => {
+            if (!layout) return initialIdx;
+            const { items } = layout;
+            const count = items.length;
+            if (count <= 1) return 0;
+            const firstC = items[0].clientCenter;
+            const lastC = items[count - 1].clientCenter;
+            const span = Math.max(1, lastC - firstC);
+            const raw = ((clientCoord - firstC) / span) * (count - 1);
+            if (raw < 0) return -0.06 * (1 - Math.exp(raw * 3.5));
+            if (raw > count - 1) return (count - 1) + 0.06 * (1 - Math.exp(-(raw - (count - 1)) * 3.5));
+            return raw;
+          };
+
+          const prepareLocalTextures = () => {
+            if (!layout) return;
+            const dpr = resolveTargetDpr();
+            const cssW = Math.ceil(layout.railW + PAD_CSS * 2);
+            const cssH = Math.ceil(layout.railH + PAD_CSS * 2);
+            const pixW = Math.max(2, Math.round(cssW * dpr));
+            const pixH = Math.max(2, Math.round(cssH * dpr));
+
+            // Resize small offscreen canvases only when geometry changes
+            if (bgCanvas.width !== pixW || bgCanvas.height !== pixH) {
+              bgCanvas.width = pixW;
+              bgCanvas.height = pixH;
+              dockBaseCanvas.width = pixW;
+              dockBaseCanvas.height = pixH;
+              sceneCanvas.width = pixW;
+              sceneCanvas.height = pixH;
+            }
+
+            const bgCtx = bgCanvas.getContext('2d');
+            const dockCtx = dockBaseCanvas.getContext('2d');
+            if (!bgCtx || !dockCtx) {
+              useFallback = true;
+              return;
+            }
+            bgCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            paintLocalBackground(bgCtx, layout.railLeft - PAD_CSS, layout.railTop - PAD_CSS, cssW, cssH);
+            isDarkTheme = measurePatchDarkness(bgCanvas);
+            rail.classList.toggle('dock-lens-light', !isDarkTheme);
+
+            const isAndroid = Boolean(document.body && document.body.classList.contains('is-native-android'));
+            dockCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            paintFrostedDockBase(dockCtx, bgCanvas, PAD_CSS, layout.railW, layout.railH, isDarkTheme, isAndroid);
+
+            if (!useFallback && glRenderer && !glRenderer.isLost()) {
+              if (glCanvas.width !== pixW || glCanvas.height !== pixH) {
+                glCanvas.width = pixW;
+                glCanvas.height = pixH;
+              }
+              glCanvas.style.left = `${-PAD_CSS}px`;
+              glCanvas.style.top = `${-PAD_CSS}px`;
+              glCanvas.style.width = `${cssW}px`;
+              glCanvas.style.height = `${cssH}px`;
+            }
+
+            // Position cloned fallback items to match live button rects exactly
+            fbTrack.style.width = `${layout.railW}px`;
+            fbTrack.style.height = `${layout.railH}px`;
+            for (let i = 0; i < layout.items.length; i++) {
+              const it = layout.items[i];
+              const el = fbItems[i];
+              el.style.left = `${it.left}px`;
+              el.style.top = `${it.top}px`;
+              el.style.width = `${it.w}px`;
+              el.style.height = `${it.h}px`;
+            }
+
+            lastUploadedPreviewIdx = -1;
+            textureReady = true;
+          };
+
+          const syncSceneForPreview = (idx) => {
+            if (!layout || !textureReady || idx === lastUploadedPreviewIdx) return;
+            lastUploadedPreviewIdx = idx;
+            for (let i = 0; i < fbItems.length; i++) {
+              fbItems[i].classList.toggle('is-active-preview', i === idx);
+            }
+            if (useFallback || !glRenderer || glRenderer.isLost()) return;
+            const dpr = sceneCanvas.width / Math.max(1, Math.ceil(layout.railW + PAD_CSS * 2));
+            const sctx = sceneCanvas.getContext('2d');
+            if (!sctx) return;
+            sctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            paintDockItems(sctx, dockBaseCanvas, PAD_CSS, layout.railW, layout.railH, layout.items, idx, isDarkTheme);
+            if (!glRenderer.uploadScene(sceneCanvas)) {
+              useFallback = true;
+            }
+          };
+
+          const applyPreviewClasses = (idx) => {
+            for (let i = 0; i < buttons.length; i++) {
+              buttons[i].classList.toggle('glass-preview', i === idx);
+            }
+          };
+
+          const stopTimers = () => {
+            if (rafId) {
+              cancelAnimationFrame(rafId);
+              rafId = 0;
+            }
+            if (pumpTimer) {
+              clearTimeout(pumpTimer);
+              pumpTimer = 0;
+            }
+          };
+
+          const clearVisualState = () => {
+            stopTimers();
+            rail.classList.remove('is-tracking', 'is-settling', 'dock-lens-active');
+            rail.removeAttribute('data-lens-mode');
+            rail.style.removeProperty('--dock-lens-lift');
+            buttons.forEach((b) => {
+              b.classList.remove('glass-preview');
+              b.style.removeProperty('--lens-cover');
+            });
+            if (glRenderer && !glRenderer.isLost()) glRenderer.clear();
+            glCanvas.style.opacity = '0';
+            fbLens.style.opacity = '0';
+            fbLens.style.display = 'none';
+            textureReady = false;
+            lastUploadedPreviewIdx = -1;
+          };
+
+          const renderFrame = (geom) => {
+            const activeFallback = Boolean(useFallback || window.__fengForceDockLensFallback || !glRenderer || glRenderer.isLost());
+            const reduced = prefersReducedMotion();
+            rail.dataset.lensMode = reduced ? 'reduced' : (activeFallback ? 'fallback' : 'webgl');
+            rail.style.setProperty('--dock-lens-lift', geom.amount.toFixed(3));
+
+            if (reduced || geom.amount <= 0.004) {
+              if (glRenderer && !glRenderer.isLost()) glRenderer.clear();
+              glCanvas.style.opacity = '0';
+              fbLens.style.opacity = '0';
+              fbLens.style.display = 'none';
+              return;
+            }
+
+            if (geom.selected !== previewIdx) {
+              previewIdx = geom.selected;
+              applyPreviewClasses(previewIdx);
+              if (pointerId != null && moved && typeof triggerHaptic === 'function') {
+                triggerHaptic(4);
+                ticked = true;
+              }
+            }
+            syncSceneForPreview(previewIdx);
+
+            if (!activeFallback) {
+              fbLens.style.opacity = '0';
+              fbLens.style.display = 'none';
+              buttons.forEach((b) => b.style.removeProperty('--lens-cover'));
+              glCanvas.style.opacity = '1';
+              const cssW = Math.ceil(layout.railW + PAD_CSS * 2);
+              const cssH = Math.ceil(layout.railH + PAD_CSS * 2);
+              const drawStart = performance.now();
+              const ok = glRenderer.draw(geom, cssW, cssH, PAD_CSS, isDarkTheme, layout.vertical);
+              const drawMs = performance.now() - drawStart;
+              if (!ok) {
+                useFallback = true;
+              } else {
+                if (pointerId != null && drawMs > 30) {
+                  slowFrameStreak += 1;
+                  if (slowFrameStreak >= 8) useFallback = true;
+                } else if (drawMs < 18) {
+                  slowFrameStreak = 0;
+                }
+                return;
+              }
+            }
+
+            // Smooth non-shader Fallback: live 1.14x optical magnifier + position-driven specular + frosted glass
+            glCanvas.style.opacity = '0';
+            fbLens.style.display = 'block';
+            fbLens.style.opacity = String(Math.min(1, geom.amount * 16));
+            fbLens.style.width = `${geom.w.toFixed(2)}px`;
+            fbLens.style.height = `${geom.h.toFixed(2)}px`;
+            fbLens.style.transform = `translate3d(${geom.left.toFixed(2)}px, ${geom.top.toFixed(2)}px, 0)`;
+            fbLens.style.setProperty('--lens-lift', geom.amount.toFixed(3));
+            fbLens.style.setProperty('--lens-tilt', geom.tilt.toFixed(3));
+            const lightAngle = layout.vertical
+              ? (250 + geom.tilt * 36)
+              : (162 + geom.tilt * 38);
+            fbLens.style.setProperty('--lens-light-angle', `${lightAngle.toFixed(1)}deg`);
+            // Magnify underlying track 1.14x anchored exactly at lens center
+            const scale = geom.scale;
+            const tx = geom.w * 0.5 - geom.cx * scale;
+            const ty = geom.h * 0.5 - geom.cy * scale;
+            fbTrack.style.transform = `translate3d(${tx.toFixed(2)}px, ${ty.toFixed(2)}px, 0) scale(${scale.toFixed(4)})`;
+            // Fade underlying unmagnified DOM button smoothly inside fallback lens to prevent double-vision ghosting
+            const lensHalf = (layout.vertical ? geom.h : geom.w) * 0.5;
+            const lensCenterAxis = layout.vertical ? geom.cy : geom.cx;
+            for (let i = 0; i < layout.items.length; i++) {
+              const itemC = layout.vertical ? layout.items[i].cy : layout.items[i].cx;
+              const dist = Math.abs(itemC - lensCenterAxis);
+              const cover = Math.max(0, Math.min(1, 1 - (dist - lensHalf * 0.48) / Math.max(12, lensHalf * 0.45))) * Math.min(1, geom.amount * 3);
+              buttons[i].style.setProperty('--lens-cover', cover.toFixed(3));
+            }
+          };
+
+          const tick = () => {
+            rafId = 0;
+            if (pumpTimer) {
+              clearTimeout(pumpTimer);
+              pumpTimer = 0;
+            }
+            if (!layout) {
+              clearVisualState();
+              return;
+            }
+            const now = performance.now();
+            const dtMs = lastTs ? Math.max(1, now - lastTs) : 16.6;
+            lastTs = now;
+            const dtSec = Math.max(0.001, Math.min(0.25, dtMs / 1000));
+
+            const reduced = prefersReducedMotion();
+            let liftSettled = true;
+            let posSettled = true;
+            if (reduced) {
+              liftSpring.value = 0;
+              liftSpring.velocity = 0;
+              if (pointerId == null) {
+                posSpring.value = posTarget;
+                posSpring.velocity = 0;
+              }
+            } else {
+              liftSettled = stepSpring(liftSpring, liftTarget, dtSec);
+              if (pointerId == null) {
+                posSettled = stepSpring(posSpring, posTarget, dtSec);
+              } else {
+                posSettled = false;
+              }
+            }
+
+            const geom = computeLensGeometry({
+              railW: layout.railW,
+              railH: layout.railH,
+              railLeft: layout.railLeft,
+              railTop: layout.railTop,
+              items: layout.items,
+              pos: posSpring.value,
+              lift: reduced ? 0 : liftSpring.value,
+              vertical: layout.vertical,
+              compact: layout.compact,
+              viewportW: window.innerWidth,
+              viewportH: window.innerHeight
+            });
+
+            renderFrame(geom);
+
+            if (pointerId != null || !liftSettled || !posSettled) {
+              rafId = requestAnimationFrame(tick);
+              // Keep spring wall-clock responsive even if host browser throttles idle rAF
+              if (!liftSettled || !posSettled) {
+                pumpTimer = setTimeout(() => {
+                  pumpTimer = 0;
+                  if (rafId) {
+                    cancelAnimationFrame(rafId);
+                    rafId = 0;
+                    tick();
+                  }
+                }, 48);
+              }
+            } else {
+              lastTs = 0;
+              clearVisualState();
+            }
+          };
+
+          const ensureLoop = () => {
+            if (!rafId) {
+              lastTs = performance.now();
+              rafId = requestAnimationFrame(tick);
+              if (!pumpTimer) {
+                pumpTimer = setTimeout(() => {
+                  pumpTimer = 0;
+                  if (rafId) {
+                    cancelAnimationFrame(rafId);
+                    rafId = 0;
+                    tick();
+                  }
+                }, 48);
+              }
+            }
+          };
+
+          const detachWindowListeners = () => {
+            window.removeEventListener('pointermove', onPointerMove, true);
+            window.removeEventListener('pointerup', onPointerEnd, true);
+            window.removeEventListener('pointercancel', onPointerEnd, true);
+          };
+
+          const finishGesture = (ev, forceCancel = false) => {
+            if (pointerId == null) return;
+            if (ev && ev.pointerId != null && ev.pointerId !== pointerId) return;
+            const activePid = pointerId;
+            pointerId = null;
+            detachWindowListeners();
+            try {
+              if (typeof rail.hasPointerCapture === 'function' && rail.hasPointerCapture(activePid)) {
+                rail.releasePointerCapture(activePid);
+              }
+            } catch {}
+
+            const commit = Boolean(!forceCancel && ev && ev.type === 'pointerup');
+            if (commit && layout) {
+              const coord = layout.vertical ? ev.clientY : ev.clientX;
+              if (Number.isFinite(coord)) {
+                const travel = Math.abs(coord - originClient);
+                if (travel >= (fromCollapsedPill ? 14 : 4)) moved = true;
+                if (!fromCollapsedPill || moved) {
+                  const decay = Math.max(0, 1 - travel / 24);
+                  posSpring.value = positionFromClient(coord - grabOffset * decay);
+                }
+              }
+            }
+
+            const count = buttons.length;
+            const selectedIdx = commit
+              ? Math.max(0, Math.min(count - 1, Math.round(posSpring.value)))
+              : initialIdx;
+
+            posTarget = selectedIdx;
+            liftTarget = 0;
+            rail.classList.remove('is-tracking');
+            rail.classList.add('is-settling');
+            previewIdx = selectedIdx;
+            applyPreviewClasses(selectedIdx);
+
+            const targetBtn = buttons[selectedIdx] || buttons[0];
+            if (commit && targetBtn) {
+              suppressClickUntil = performance.now() + 380;
+              if (!ticked && typeof triggerHaptic === 'function') triggerHaptic(6);
+              if (moved && rail.id === 'bottom-tab-dock-pill' && typeof state !== 'undefined' && state.dockCollapsed) {
+                state.dockCollapsed = false;
+                if (typeof syncNativeDockState === 'function') syncNativeDockState();
+              }
+              if (!fromCollapsedPill || moved) {
+                targetBtn.click();
+              }
+            } else {
+              suppressClickUntil = performance.now() + 240;
+            }
+
+            if (prefersReducedMotion()) {
+              posSpring.value = posTarget;
+              posSpring.velocity = 0;
+              liftSpring.value = 0;
+              liftSpring.velocity = 0;
+              clearVisualState();
+            } else {
+              ensureLoop();
+            }
+          };
+
+          const onPointerMove = (ev) => {
+            if (pointerId == null || ev.pointerId !== pointerId || !layout) return;
+            const list = typeof ev.getCoalescedEvents === 'function' ? ev.getCoalescedEvents() : null;
+            const latest = list && list.length ? list[list.length - 1] : ev;
+            const coord = layout.vertical ? latest.clientY : latest.clientX;
+            if (!Number.isFinite(coord)) return;
+            const travel = Math.abs(coord - originClient);
+            if (travel >= (fromCollapsedPill ? 14 : 4)) moved = true;
+            if (fromCollapsedPill && !moved) return;
+            const decay = Math.max(0, 1 - travel / 24);
+            posSpring.value = positionFromClient(coord - grabOffset * decay);
+            posSpring.velocity = 0;
+            ensureLoop();
+          };
+
+          const onPointerEnd = (ev) => finishGesture(ev, false);
+
+          rail.addEventListener('pointerdown', (ev) => {
+            if (!ev.isPrimary || (ev.button != null && ev.button !== 0)) return;
+            if (pointerId != null) finishGesture(null, true);
+
+            // Handle portrait collapsed single-orb Dock cleanly
+            fromCollapsedPill = Boolean(
+              rail.id === 'bottom-tab-dock-pill' &&
+              typeof state !== 'undefined' &&
+              state.dockCollapsed &&
+              buttons.some((b) => !b.offsetWidth)
+            );
+            if (fromCollapsedPill) {
+              state.dockCollapsed = false;
+              if (typeof syncNativeDockState === 'function') syncNativeDockState();
+            }
+
+            layout = measureLayout();
+            if (!layout) return;
+
+            initialIdx = getActiveIndex();
+            originClient = layout.vertical ? ev.clientY : ev.clientX;
+            const hitBtn = ev.target && typeof ev.target.closest === 'function' ? ev.target.closest('button') : null;
+            const hitIdx = hitBtn ? buttons.indexOf(hitBtn) : -1;
+            let startPos;
+            if (fromCollapsedPill) {
+              startPos = initialIdx;
+              grabOffset = 0;
+            } else if (hitIdx >= 0) {
+              startPos = hitIdx;
+              grabOffset = originClient - layout.items[hitIdx].clientCenter;
+            } else {
+              startPos = positionFromClient(originClient);
+              grabOffset = 0;
+            }
+
+            pointerId = ev.pointerId;
+            moved = false;
+            ticked = false;
+            slowFrameStreak = 0;
+            useFallback = Boolean(window.__fengForceDockLensFallback || !glRenderer || glRenderer.isLost());
+
+            try { rail.setPointerCapture(ev.pointerId); } catch {}
+            prepareLocalTextures();
+
+            posSpring.value = startPos;
+            posSpring.velocity = 0;
+            posTarget = startPos;
+            previewIdx = Math.max(0, Math.min(buttons.length - 1, Math.round(startPos)));
+            applyPreviewClasses(previewIdx);
+            syncSceneForPreview(previewIdx);
+
+            const reduced = prefersReducedMotion();
+            liftTarget = reduced ? 0 : 1;
+            if (reduced) {
+              liftSpring.value = 0;
+              liftSpring.velocity = 0;
+            } else if (liftSpring.value < 0.08) {
+              // Immediate initial spring step so press-and-hold renders on frame 0 with zero delay
+              stepSpring(liftSpring, 1, 0.016);
+            }
+
+            rail.classList.remove('is-settling');
+            rail.classList.add('is-tracking', 'dock-lens-active');
+
+            // Render initial frame synchronously so press-and-hold never waits on idle rAF
+            renderFrame(computeLensGeometry({
+              railW: layout.railW,
+              railH: layout.railH,
+              railLeft: layout.railLeft,
+              railTop: layout.railTop,
+              items: layout.items,
+              pos: posSpring.value,
+              lift: reduced ? 0 : liftSpring.value,
+              vertical: layout.vertical,
+              compact: layout.compact,
+              viewportW: window.innerWidth,
+              viewportH: window.innerHeight
+            }));
+
+            window.addEventListener('pointermove', onPointerMove, true);
+            window.addEventListener('pointerup', onPointerEnd, true);
+            window.addEventListener('pointercancel', onPointerEnd, true);
+            ensureLoop();
+          });
+
+          // Guard against parent scroll/pull-to-refresh stealing drags on mobile WebViews
+          rail.addEventListener('touchstart', (ev) => {
+            if (buttons.some((b) => !b.offsetWidth || !b.offsetHeight)) return;
+            ev.stopPropagation();
+          }, { passive: true });
+          rail.addEventListener('touchmove', (ev) => {
+            if (pointerId == null) return;
+            ev.preventDefault();
+            ev.stopPropagation();
+          }, { passive: false });
+
+          rail.addEventListener('click', (ev) => {
+            if (!ev.isTrusted || ev.detail === 0) return;
+            if (performance.now() < suppressClickUntil) {
+              ev.preventDefault();
+              ev.stopImmediatePropagation();
+            }
+          }, true);
+
+          const cancelActive = () => finishGesture(null, true);
+          window.addEventListener('blur', cancelActive);
+          window.addEventListener('resize', () => {
+            cancelActive();
+            layout = null;
+          }, { passive: true });
+          document.addEventListener('visibilitychange', () => {
+            if (document.hidden) cancelActive();
+          });
+
+          window.__fengSyncDockLensSelection = (navKey) => {
+            if (pointerId != null) return;
+            const idx = buttons.findIndex((b) => b.dataset.nav === navKey);
+            if (idx >= 0) {
+              posSpring.value = idx;
+              posSpring.velocity = 0;
+              posTarget = idx;
+              initialIdx = idx;
+              previewIdx = idx;
+            }
+          };
+
+          window.__fengDockLensDebug = {
+            getMode: () => (prefersReducedMotion() ? 'reduced' : (useFallback || window.__fengForceDockLensFallback || !glRenderer || glRenderer.isLost() ? 'fallback' : 'webgl')),
+            getState: () => ({
+              pos: posSpring.value,
+              lift: liftSpring.value,
+              previewIdx,
+              isDarkTheme,
+              active: pointerId != null,
+              layout
+            })
+          };
+
+          return {
+            cancel: cancelActive,
+            destroy: () => {
+              cancelActive();
+              if (glRenderer) glRenderer.destroy();
+              stage.remove();
+            }
+          };
+        }
+
+        return {
+          SPRING_MASS,
+          SPRING_STIFFNESS,
+          SPRING_DAMPING,
+          MAGNIFY_GAIN,
+          VERT_SRC,
+          FRAG_SRC,
+          createSpring,
+          stepSpring,
+          computeLensGeometry,
+          bindDock
+        };
+      })();
+      // =========================================================================
       // BIND ALL UI EVENTS
       // =========================================================================
       // Preview under the finger with 1:1 liquid-glass tracking, then activate once on release.
@@ -41730,7 +43706,11 @@
       function bindEvents() {
         bindGlassSelector('.lib-tab-btn');
         bindGlassSelector('.stats-tab-btn');
-        bindGlassSelector('.dock-nav-btn');
+        if (typeof shouldUseRefractiveDockLens === 'function' && shouldUseRefractiveDockLens() && typeof InteractiveRefractiveGlassLens !== 'undefined') {
+          InteractiveRefractiveGlassLens.bindDock('.dock-nav-btn');
+        } else {
+          bindGlassSelector('.dock-nav-btn');
+        }
         bindSheetGrips();
         // One delegated listener also covers dynamically rendered buttons. Glass gestures
         // commit via an untrusted click and supply their own feedback at selection time.

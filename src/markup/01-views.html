@@ -871,7 +871,7 @@
           <div class="grid grid-cols-12 gap-2.5 items-stretch">
             <!-- B2 Hero Left: Cumulative Listening Time -->
             <div class="col-span-7 stat-card-enter-wrap flex" style="--stat-delay:0ms;">
-              <div data-stat-jelly="minutes" class="stat-jelly-card w-full liquid-panel rounded-3xl p-4 flex flex-col justify-between min-h-[146px]">
+              <div data-stat-jelly="minutes" class="stat-jelly-card stat-overview-card w-full liquid-panel rounded-3xl p-4 flex flex-col justify-between min-h-[146px]">
                 <div class="text-[11px] font-medium text-white/55">累计聆听时长</div>
                 <div class="my-1">
                   <div class="flex items-baseline gap-1.5 flex-wrap">
@@ -885,7 +885,7 @@
             <!-- B2 Right Stacked: Plays + Explored Tracks -->
             <div class="col-span-5 flex flex-col gap-2.5">
               <div class="stat-card-enter-wrap flex-1 flex" style="--stat-delay:75ms;">
-                <div data-stat-jelly="plays" class="stat-jelly-card w-full liquid-panel rounded-3xl p-3.5 flex-1 flex flex-col justify-between">
+                <div data-stat-jelly="plays" class="stat-jelly-card stat-overview-card w-full liquid-panel rounded-3xl p-3.5 flex-1 flex flex-col justify-between">
                   <div class="text-[11px] text-white/55">累计听歌次数</div>
                   <div class="flex items-baseline gap-1 mt-1">
                     <span id="stat-total-plays" class="stat-aurora-num font-extrabold tabular-nums leading-tight" style="font-size:22px;">0</span>
@@ -894,14 +894,14 @@
                 </div>
               </div>
               <div class="stat-card-enter-wrap flex-1 flex" style="--stat-delay:150ms;">
-                <div data-stat-jelly="unique" class="stat-jelly-card w-full liquid-panel rounded-3xl p-3.5 flex-1 flex flex-col justify-between">
+                <div data-stat-jelly="unique" class="stat-jelly-card stat-overview-card w-full liquid-panel rounded-3xl p-3.5 flex-1 flex flex-col justify-between">
                   <div class="flex items-center justify-between gap-1">
                     <span class="text-[11px] text-white/55">已听曲目</span>
-                    <span id="stat-unique-pct" class="text-[10px] text-white/45 tabular-nums">0%</span>
+                    <span id="stat-unique-pct" class="text-[10px] text-sky-200/75 tabular-nums">0%</span>
                   </div>
                   <div id="stat-unique-tracks" class="stat-aurora-num text-base font-extrabold tabular-nums leading-tight mt-0.5 truncate">0/0</div>
                   <div class="w-full h-1.5 rounded-full bg-white/10 overflow-hidden mt-1.5">
-                    <div id="stat-unique-bar" class="h-full rounded-full bg-gradient-to-r from-sky-300 via-indigo-300 to-pink-300" style="width:0%;"></div>
+                    <div id="stat-unique-bar" class="h-full rounded-full bg-gradient-to-r from-sky-400 via-sky-300 to-cyan-200" style="width:0%;"></div>
                   </div>
                 </div>
               </div>

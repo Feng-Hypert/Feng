@@ -46,8 +46,8 @@
         });
         const webDock = $('bottom-tab-dock');
         if (webDock) {
-          // In mobile landscape, show right-side icon-only liquid glass Dock globally (even on iOS); in portrait, defer to native iOS UITabBar
-          const hideWebDock = hidden || (hasNativeDockBridge() && !isLandscapeSideDock);
+          // On iOS 26+ portrait, defer to native UITabBar Liquid Glass Dock; on Android, iOS < 26, and mobile landscape, show web Dock.
+          const hideWebDock = hidden || (usesNativeIos26TabBar() && !isLandscapeSideDock);
           webDock.classList.toggle('hidden', hideWebDock);
         }
         const hideStatusBar = Boolean(canvasImmersive && !npOpen && !eqOpen);
@@ -127,6 +127,15 @@
           OnlineBridge.syncCollapsibleHeaders();
         }
       }
+
+      window.__fengRefreshDockLensMode = () => {
+        enforceNativeBridgeVisibility();
+        syncNativeDockState();
+        const pill = $('bottom-tab-dock-pill');
+        if (pill && pill.dataset.glassSelectorBound !== '1' && typeof shouldUseRefractiveDockLens === 'function' && shouldUseRefractiveDockLens() && typeof InteractiveRefractiveGlassLens !== 'undefined') {
+          InteractiveRefractiveGlassLens.bindDock('.dock-nav-btn');
+        }
+      };
 
       window.__fengSwitchTab = (tabName) => {
         triggerHaptic(6);
@@ -311,6 +320,9 @@
           btn.classList.toggle('text-white', active);
           btn.classList.toggle('text-white/65', !active);
         });
+        if (typeof window.__fengSyncDockLensSelection === 'function') {
+          window.__fengSyncDockLensSelection(effectiveDockNav);
+        }
 
         if (viewName === 'library') {
           setLibraryTab(state.libTab || 'songs');

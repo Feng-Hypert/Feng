@@ -611,6 +611,144 @@
 
       const STATS_TAB_ORDER = ['overview', 'weekly', 'monthly'];
 
+      function isCustomArtistArtworkUrl(url) {
+        const clean = String(url || '').trim();
+        if (!clean) return false;
+        const normalized = clean.replace(/^\.\//, '').replace(/^\//, '').toLowerCase();
+        const defNorm = String(DEFAULT_APP_COVER || './icon-512.png').replace(/^\.\//, '').replace(/^\//, '').toLowerCase();
+        return normalized !== defNorm && normalized !== 'icon-512.png';
+      }
+
+      // Original medieval Bohemian astronomical woodcut/engraving SVG icons (gold leaf linework, zero external assets)
+      function buildStatsAstronomicalSvg(slot = 'night') {
+        const s = (slot === 'morning' || slot === 'afternoon' || slot === 'evening') ? slot : 'night';
+        const gid = `stat-astro-gold-${s}`;
+        const glowId = `stat-astro-glow-${s}`;
+        const defs = `
+          <defs>
+            <linearGradient id="${gid}" x1="12%" y1="8%" x2="88%" y2="92%">
+              <stop offset="0%" stop-color="#fff7d6"/>
+              <stop offset="44%" stop-color="#f5cc6c"/>
+              <stop offset="82%" stop-color="#c9892a"/>
+              <stop offset="100%" stop-color="#fae19c"/>
+            </linearGradient>
+            <radialGradient id="${glowId}" cx="50%" cy="46%" r="48%">
+              <stop offset="0%" stop-color="#fef3c7" stop-opacity="0.34"/>
+              <stop offset="60%" stop-color="#f59e0b" stop-opacity="0.09"/>
+              <stop offset="100%" stop-color="#f59e0b" stop-opacity="0"/>
+            </radialGradient>
+          </defs>`;
+        const frameRing = `
+          <circle cx="32" cy="32" r="28" fill="url(#${glowId})"/>
+          <circle cx="32" cy="32" r="27" fill="none" stroke="url(#${gid})" stroke-width="0.95" stroke-opacity="0.52"/>
+          <path d="M32 3.5V6.8M32 57.2V60.5M3.5 32H6.8M57.2 32H60.5" stroke="url(#${gid})" stroke-width="1.05" stroke-linecap="round" opacity="0.62"/>
+          <circle cx="13.2" cy="13.2" r="0.9" fill="#fae19c" opacity="0.55"/>
+          <circle cx="50.8" cy="13.2" r="0.9" fill="#fae19c" opacity="0.55"/>
+          <circle cx="13.2" cy="50.8" r="0.9" fill="#fae19c" opacity="0.55"/>
+          <circle cx="50.8" cy="50.8" r="0.9" fill="#fae19c" opacity="0.55"/>`;
+
+        if (s === 'morning') {
+          return `<svg class="stat-astro-svg" viewBox="0 0 64 64" fill="none" aria-hidden="true" data-astro-icon="morning">${defs}${frameRing}
+            <!-- Dawn Astrolabe Arc & Classical Rising Sun -->
+            <path d="M12.5 41.5A19.5 19.5 0 0 1 51.5 41.5" stroke="url(#${gid})" stroke-width="0.85" stroke-dasharray="1.8 3" opacity="0.46"/>
+            <!-- Alternating straight & sinuous medieval dawn rays -->
+            <path d="M32 14.5L30.8 25.5L32 27.5L33.2 25.5Z" fill="url(#${gid})" opacity="0.94"/>
+            <path d="M16.2 21.8L23.7 28.4L25.4 28.8L24.9 27.1Z" fill="url(#${gid})" opacity="0.9"/>
+            <path d="M47.8 21.8L40.3 28.4L38.6 28.8L39.1 27.1Z" fill="url(#${gid})" opacity="0.9"/>
+            <path d="M11.8 35.6L20.5 36.8L21.5 37.8L20.1 38.4Z" fill="url(#${gid})" opacity="0.86"/>
+            <path d="M52.2 35.6L43.5 36.8L42.5 37.8L43.9 38.4Z" fill="url(#${gid})" opacity="0.86"/>
+            <path d="M25.6 26.8C23.4 23.2 25.2 20.6 22.8 17.6" stroke="url(#${gid})" stroke-width="1.35" stroke-linecap="round"/>
+            <path d="M38.4 26.8C40.6 23.2 38.8 20.6 41.2 17.6" stroke="url(#${gid})" stroke-width="1.35" stroke-linecap="round"/>
+            <path d="M21.2 32.8C17.8 31.2 17.2 28.8 13.8 28.2" stroke="url(#${gid})" stroke-width="1.25" stroke-linecap="round"/>
+            <path d="M42.8 32.8C46.2 31.2 46.8 28.8 50.2 28.2" stroke="url(#${gid})" stroke-width="1.25" stroke-linecap="round"/>
+            <!-- Rising engraved half-sun disc -->
+            <path d="M21.5 41.5A10.5 10.5 0 0 1 42.5 41.5Z" fill="rgba(250, 212, 114, 0.24)" stroke="url(#${gid})" stroke-width="1.5"/>
+            <path d="M25.2 41.5A6.8 6.8 0 0 1 38.8 41.5" stroke="url(#${gid})" stroke-width="0.95" opacity="0.85"/>
+            <circle cx="32" cy="39.5" r="1.5" fill="#fff7d6"/>
+            <!-- Engraved horizon & scalloped morning cloud scrolls -->
+            <path d="M9.5 41.5H54.5" stroke="url(#${gid})" stroke-width="1.4" stroke-linecap="round"/>
+            <path d="M13 45.2Q17.5 42.2 22 45.2Q27 42.6 32 45.2Q37 42.6 42 45.2Q46.5 42.2 51 45.2" stroke="url(#${gid})" stroke-width="1.15" stroke-linecap="round" opacity="0.88"/>
+            <path d="M19.5 49.5H44.5M25.5 53H38.5" stroke="url(#${gid})" stroke-width="0.95" stroke-linecap="round" opacity="0.58"/>
+            <!-- Twin morning heraldic stars -->
+            <path d="M17 15.2L17.9 17.6L20.3 18.5L17.9 19.4L17 21.8L16.1 19.4L13.7 18.5L16.1 17.6Z" fill="#fff7d6"/>
+            <path d="M47 15.2L47.9 17.6L50.3 18.5L47.9 19.4L47 21.8L46.1 19.4L43.7 18.5L46.1 17.6Z" fill="#fff7d6"/>
+          </svg>`;
+        }
+
+        if (s === 'afternoon') {
+          return `<svg class="stat-astro-svg" viewBox="0 0 64 64" fill="none" aria-hidden="true" data-astro-icon="afternoon">${defs}${frameRing}
+            <!-- Medieval Sol in Splendour: 8 carved spear rays + 8 sinuous flame rays -->
+            <g fill="url(#${gid})">
+              <path d="M32 7.5L30.4 18.8L32 20.4L33.6 18.8Z"/>
+              <path d="M32 56.5L30.4 45.2L32 43.6L33.6 45.2Z"/>
+              <path d="M7.5 32L18.8 30.4L20.4 32L18.8 33.6Z"/>
+              <path d="M56.5 32L45.2 30.4L43.6 32L45.2 33.6Z"/>
+              <path d="M14.7 14.7L21.5 23.7L23.7 23.7L23.7 21.5Z"/>
+              <path d="M49.3 14.7L40.3 21.5L40.3 23.7L42.5 23.7Z"/>
+              <path d="M14.7 49.3L23.7 42.5L23.7 40.3L21.5 40.3Z"/>
+              <path d="M49.3 49.3L42.5 40.3L40.3 40.3L40.3 42.5Z"/>
+            </g>
+            <g stroke="url(#${gid})" stroke-width="1.35" stroke-linecap="round" opacity="0.92">
+              <path d="M27.2 20.4C25.2 16.8 27.6 14.2 25.4 10.8"/>
+              <path d="M36.8 20.4C38.8 16.8 36.4 14.2 38.6 10.8"/>
+              <path d="M43.6 27.2C47.2 25.2 49.8 27.6 53.2 25.4"/>
+              <path d="M43.6 36.8C47.2 38.8 49.8 36.4 53.2 38.6"/>
+              <path d="M36.8 43.6C38.8 47.2 36.4 49.8 38.6 53.2"/>
+              <path d="M27.2 43.6C25.2 47.2 27.6 49.8 25.4 53.2"/>
+              <path d="M20.4 36.8C16.8 38.8 14.2 36.4 10.8 38.6"/>
+              <path d="M20.4 27.2C16.8 25.2 14.2 27.6 10.8 25.4"/>
+            </g>
+            <!-- Engraved double sun medallion & central solar rosette -->
+            <circle cx="32" cy="32" r="11.2" fill="rgba(248, 206, 102, 0.24)" stroke="url(#${gid})" stroke-width="1.55"/>
+            <circle cx="32" cy="32" r="7.8" fill="none" stroke="url(#${gid})" stroke-width="0.95" stroke-dasharray="2.1 1.6" opacity="0.88"/>
+            <path d="M32 26.2L33.2 30.4L37.4 32L33.2 33.6L32 37.8L30.8 33.6L26.6 32L30.8 30.4Z" fill="#fff7d6" opacity="0.95"/>
+            <circle cx="32" cy="32" r="1.7" fill="#c9892a"/>
+          </svg>`;
+        }
+
+        if (s === 'evening') {
+          return `<svg class="stat-astro-svg" viewBox="0 0 64 64" fill="none" aria-hidden="true" data-astro-icon="evening">${defs}${frameRing}
+            <!-- Twilight Astrolabe: Engraved Waxing Crescent + Setting Dusk Sun & Breeze Waves -->
+            <circle cx="32" cy="32" r="22.5" stroke="url(#${gid})" stroke-width="0.8" stroke-dasharray="1.6 3.4" opacity="0.38"/>
+            <!-- Sculpted medieval crescent in upper-left dusk sky -->
+            <path d="M26.8 13.8A11.4 11.4 0 1 0 35.8 31.8A8.9 8.9 0 1 1 26.8 13.8Z" fill="url(#${gid})" stroke="#fff7d6" stroke-width="0.65" stroke-linejoin="round"/>
+            <path d="M24.2 16.8A8.6 8.6 0 0 0 30.8 30.4" stroke="#8a4b12" stroke-width="0.85" stroke-linecap="round" opacity="0.58"/>
+            <!-- Classical 8-point Vespers (Evening) Star -->
+            <path d="M44.5 14.5L45.6 18.6L49.7 19.7L45.6 20.8L44.5 24.9L43.4 20.8L39.3 19.7L43.4 18.6Z" fill="#fff7d6"/>
+            <path d="M41.8 17L47.2 22.4M47.2 17L41.8 22.4" stroke="url(#${gid})" stroke-width="0.85" stroke-linecap="round" opacity="0.8"/>
+            <circle cx="51" cy="27.5" r="1.2" fill="#fae19c" opacity="0.85"/>
+            <circle cx="36.2" cy="14.2" r="1.0" fill="#fff7d6" opacity="0.78"/>
+            <!-- Setting twilight half-sun & delicate rays -->
+            <path d="M36 30.6V34.2M29.4 33.4L31.6 35.8M42.6 33.4L40.4 35.8M25.6 38.4L28.6 39.6M46.4 38.4L43.4 39.6" stroke="url(#${gid})" stroke-width="1.15" stroke-linecap="round" opacity="0.86"/>
+            <path d="M28.6 43A7.4 7.4 0 0 1 43.4 43Z" fill="rgba(251, 178, 92, 0.30)" stroke="url(#${gid})" stroke-width="1.4"/>
+            <path d="M31.6 43A4.4 4.4 0 0 1 40.4 43" stroke="#fff7d6" stroke-width="0.85" opacity="0.75"/>
+            <!-- Engraved sunset horizon & evening breeze wave lines -->
+            <path d="M11 43H53" stroke="url(#${gid})" stroke-width="1.35" stroke-linecap="round"/>
+            <path d="M15 47.2Q23.5 44.6 32 47.2T49 47.2" stroke="url(#${gid})" stroke-width="1.15" stroke-linecap="round" opacity="0.84"/>
+            <path d="M21 51.4Q28.5 49.4 36 51.4T45.5 51.4" stroke="url(#${gid})" stroke-width="0.95" stroke-linecap="round" opacity="0.56"/>
+          </svg>`;
+        }
+
+        return `<svg class="stat-astro-svg" viewBox="0 0 64 64" fill="none" aria-hidden="true" data-astro-icon="night">${defs}${frameRing}
+          <!-- Midnight Celestial Astrolabe: Engraved Crescent Moon & Star Chart -->
+          <circle cx="32" cy="32" r="22.8" stroke="url(#${gid})" stroke-width="0.85" stroke-dasharray="2 3.2" opacity="0.40"/>
+          <!-- Sculpted medieval woodcut crescent moon -->
+          <path d="M35.2 14.2A17.6 17.6 0 1 0 46.8 44.2A13.6 13.6 0 1 1 35.2 14.2Z" fill="url(#${gid})" stroke="#fff7d6" stroke-width="0.7" stroke-linejoin="round"/>
+          <!-- Delicate engraved inner bevel & lunar hatching -->
+          <path d="M31.2 17.6A14.2 14.2 0 0 0 41.2 43.2" stroke="#7c4e18" stroke-width="0.95" stroke-linecap="round" opacity="0.55"/>
+          <path d="M24.2 25.5A10.8 10.8 0 0 0 27.6 38.6" stroke="#fff7d6" stroke-width="0.8" stroke-linecap="round" stroke-dasharray="1.6 2.2" opacity="0.68"/>
+          <!-- Primary 8-point medieval compass star inside lunar embrace -->
+          <path d="M41.8 20.6L43.2 25.6L48.2 27L43.2 28.4L41.8 33.4L40.4 28.4L35.4 27L40.4 25.6Z" fill="#fff7d6"/>
+          <path d="M38.5 23.7L45.1 30.3M45.1 23.7L38.5 30.3" stroke="url(#${gid})" stroke-width="0.95" stroke-linecap="round" opacity="0.86"/>
+          <!-- Secondary 4-point heraldic stars & starlight stipples -->
+          <path d="M49.5 15.2L50.3 17.5L52.6 18.3L50.3 19.1L49.5 21.4L48.7 19.1L46.4 18.3L48.7 17.5Z" fill="#fae19c"/>
+          <path d="M47.8 35.4L48.5 37.3L50.4 38L48.5 38.7L47.8 40.6L47.1 38.7L45.2 38L47.1 37.3Z" fill="#fae19c" opacity="0.9"/>
+          <circle cx="34.5" cy="36.2" r="1.2" fill="#fff7d6" opacity="0.82"/>
+          <circle cx="52.4" cy="30.8" r="1.0" fill="#fae19c" opacity="0.72"/>
+          <circle cx="24.5" cy="14.5" r="0.95" fill="#fff7d6" opacity="0.65"/>
+        </svg>`;
+      }
+
       function isReducedMotionPreferred() {
         return Boolean(typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
       }
@@ -951,12 +1089,36 @@
 
         const topArtistEntry = [...artistCounts.entries()].sort((a, b) => b[1] - a[1])[0] || null;
         let topArtistTrack = null;
+        let topArtistHeroCover = '';
         if (topArtistEntry) {
-          for (const raw of state.tracks) {
-            const d = getTrackDisplay(raw);
-            if (d.artist === topArtistEntry[0]) {
+          const targetArtist = topArtistEntry[0];
+          // Prefer the most-played track by this artist within the active report period that carries real artwork
+          const artistPeriodEntries = [...trackCounts.entries()]
+            .map(([id, count]) => ({ raw: trackById.get(id), count }))
+            .filter((item) => item.raw)
+            .sort((a, b) => b.count - a.count);
+          for (const item of artistPeriodEntries) {
+            const d = getTrackDisplay(item.raw);
+            if (d.artist !== targetArtist) continue;
+            if (!topArtistTrack) topArtistTrack = d;
+            const safeUrl = sanitizeCoverUrl(d.cover, '');
+            if (isCustomArtistArtworkUrl(safeUrl)) {
               topArtistTrack = d;
+              topArtistHeroCover = safeUrl;
               break;
+            }
+          }
+          if (!topArtistHeroCover) {
+            for (const raw of (state.tracks || [])) {
+              const d = getTrackDisplay(raw);
+              if (d.artist !== targetArtist) continue;
+              if (!topArtistTrack) topArtistTrack = d;
+              const safeUrl = sanitizeCoverUrl(d.cover, '');
+              if (isCustomArtistArtworkUrl(safeUrl)) {
+                topArtistTrack = d;
+                topArtistHeroCover = safeUrl;
+                break;
+              }
             }
           }
         }
@@ -964,13 +1126,18 @@
         const peakSlot = periodEvents.length
           ? (Object.entries(slotCounts).sort((a, b) => b[1] - a[1])[0]?.[0] || 'night')
           : 'night';
+        const hasPeriodTheme = periodEvents.length > 0;
+        const periodThemeAttr = hasPeriodTheme ? ` data-slot="${peakSlot}"` : ' data-slot="night"';
         const personaMap = {
-          morning: { icon: '🌤️', badge: '06:00–12:00', title: '清晨序曲派', desc: '偏爱在 06:00–12:00 用旋律唤醒一天' },
-          afternoon: { icon: '☀️', badge: '12:00–18:00', title: '午后漫游者', desc: '12:00–18:00 是你最常沉浸音乐的时段' },
-          evening: { icon: '🌙', badge: '18:00–22:00', title: '日落微风党', desc: '偏爱在 18:00–22:00 的暮色里循环最爱' },
-          night: { icon: '🌙', badge: '22:00–06:00', title: '深夜循环家', desc: '22:00 之后的夜色里，耳机是你最安静的陪伴' }
+          morning: { badge: '06:00–12:00', title: '清晨序曲派', desc: '偏爱在 06:00–12:00 用旋律唤醒一天' },
+          afternoon: { badge: '12:00–18:00', title: '午后漫游者', desc: '12:00–18:00 是你最常沉浸音乐的时段' },
+          evening: { badge: '18:00–22:00', title: '日落微风党', desc: '偏爱在 18:00–22:00 的暮色里循环最爱' },
+          night: { badge: '22:00–06:00', title: '深夜循环家', desc: '22:00 之后的夜色里，耳机是你最安静的陪伴' }
         };
         const persona = personaMap[peakSlot];
+        const personaIconSvg = buildStatsAstronomicalSvg(peakSlot);
+        const favAvatarUrl = sanitizeCoverUrl(topArtistHeroCover || topArtistTrack?.cover || '', DEFAULT_APP_COVER);
+        const hasFavHero = Boolean(topArtistEntry && topArtistHeroCover);
 
         // Bar chart buckets (7 daily bars for weekly, 10 3-day bars for monthly)
         const chartBars = isWeekly
@@ -1003,52 +1170,62 @@
         const cardAnimCls = shouldAnimate ? 'stat-stagger-card' : '';
 
         container.innerHTML = `
-          <div class="${cardAnimCls} liquid-panel rounded-3xl p-4 space-y-3 border border-sky-400/20" style="--stat-delay:0ms;">
+          <div${periodThemeAttr} class="${cardAnimCls} stat-period-summary-card liquid-panel rounded-3xl p-4 space-y-3" style="--stat-delay:0ms;">
             <div class="flex items-center justify-between">
               <div>
-                <span class="px-2.5 py-0.5 rounded-full bg-sky-500/20 border border-sky-400/30 text-[10px] font-semibold text-sky-200">${isWeekly ? '听歌周报' : '听歌月报'}</span>
+                <span class="stat-period-badge">${isWeekly ? '听歌周报' : '听歌月报'}</span>
                 <h2 class="text-base font-bold text-white mt-1.5">${isWeekly ? '近 7 天音乐足迹' : '近 30 天音乐足迹'}</h2>
               </div>
-              <span class="text-xs text-white/55 tabular-nums">${rangeLabel}</span>
+              <span class="text-xs text-white/60 tabular-nums">${rangeLabel}</span>
             </div>
 
             <div class="grid grid-cols-3 gap-2">
-              <div class="rounded-2xl bg-white/[0.06] border border-white/10 p-3">
-                <div class="text-[10px] text-white/50">听歌次数</div>
-                <div class="text-lg font-bold text-white tabular-nums mt-0.5"><span id="report-kpi-plays">${periodEvents.length.toLocaleString('en-US')}</span> <span class="text-[10px] font-normal text-white/55">次</span></div>
+              <div class="stat-period-kpi rounded-2xl p-3">
+                <div class="text-[10px] text-white/55">听歌次数</div>
+                <div class="text-lg font-bold text-white tabular-nums mt-0.5"><span id="report-kpi-plays">${periodEvents.length.toLocaleString('en-US')}</span> <span class="text-[10px] font-normal text-white/60">次</span></div>
               </div>
-              <div class="rounded-2xl bg-white/[0.06] border border-white/10 p-3">
-                <div class="text-[10px] text-white/50">聆听时长</div>
-                <div class="text-lg font-bold text-sky-300 tabular-nums mt-0.5"><span id="report-kpi-mins">${periodMinutes.toLocaleString('en-US')}</span> <span class="text-[10px] font-normal text-white/55">分钟</span></div>
+              <div class="stat-period-kpi rounded-2xl p-3">
+                <div class="text-[10px] text-white/55">聆听时长</div>
+                <div class="stat-period-mins-val text-lg font-bold text-sky-300 tabular-nums mt-0.5"><span id="report-kpi-mins">${periodMinutes.toLocaleString('en-US')}</span> <span class="text-[10px] font-normal text-white/60">分钟</span></div>
               </div>
-              <div class="rounded-2xl bg-white/[0.06] border border-white/10 p-3">
-                <div class="text-[10px] text-white/50">陪伴天数</div>
-                <div class="text-lg font-bold text-teal-300 tabular-nums mt-0.5"><span id="report-kpi-days">${activeDays}</span> <span class="text-[10px] font-normal text-white/55">/ ${days}天</span></div>
+              <div class="stat-period-kpi rounded-2xl p-3">
+                <div class="text-[10px] text-white/55">陪伴天数</div>
+                <div class="stat-period-days-val text-lg font-bold text-teal-300 tabular-nums mt-0.5"><span id="report-kpi-days">${activeDays}</span> <span class="text-[10px] font-normal text-white/60">/ ${days}天</span></div>
               </div>
             </div>
           </div>
 
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div data-slot="${peakSlot}" class="${cardAnimCls} stat-persona-card liquid-panel rounded-3xl p-4 flex items-center gap-3" style="--stat-delay:70ms;">
-              <div class="stat-persona-icon-box w-11 h-11 rounded-2xl border border-white/20 text-lg shrink-0">
-                <span class="stat-persona-icon-float" aria-hidden="true">${persona.icon}</span>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-stretch">
+            <div data-slot="${peakSlot}" class="${cardAnimCls} stat-persona-card liquid-panel rounded-3xl p-4 flex items-center gap-3.5" style="--stat-delay:70ms;">
+              <div class="stat-persona-icon-box w-12 h-12 rounded-2xl shrink-0">
+                <span class="stat-persona-icon-float" aria-hidden="true">${personaIconSvg}</span>
               </div>
               <div class="min-w-0 flex-1">
                 <div class="flex items-center justify-between gap-2">
-                  <span class="text-[10px] text-white/60">${isWeekly ? '本周' : '本月'}听歌画像</span>
-                  <span class="px-1.5 py-0.5 rounded-full bg-white/10 text-[9.5px] font-medium text-white/75 tabular-nums shrink-0">${persona.badge}</span>
+                  <span class="text-[10px] text-white/65">${isWeekly ? '本周' : '本月'}听歌画像</span>
+                  <span class="px-1.5 py-0.5 rounded-full bg-white/10 text-[9.5px] font-medium text-white/80 tabular-nums shrink-0">${persona.badge}</span>
                 </div>
                 <div class="text-sm font-bold text-white mt-0.5">${periodEvents.length ? persona.title : '等待开启聆听'}</div>
-                <div class="text-[11px] text-white/65 truncate mt-0.5">${periodEvents.length ? persona.desc : '播放几首歌后将自动生成你的时段画像'}</div>
+                <div class="text-[11px] text-white/70 truncate mt-0.5">${periodEvents.length ? persona.desc : '播放几首歌后将自动生成你的时段画像'}</div>
               </div>
             </div>
 
-            <div class="${cardAnimCls} liquid-panel rounded-3xl p-4 flex items-center gap-3" style="--stat-delay:120ms;">
-              <img src="${escapeHtml(/^(https?:|data:image\/|blob:|\.?\/)/i.test(String(topArtistTrack?.cover || '')) ? String(topArtistTrack.cover) : DEFAULT_APP_COVER)}" alt="" class="w-11 h-11 rounded-full object-cover border border-white/20 bg-white/10 shrink-0" />
-              <div class="min-w-0">
-                <div class="text-[10px] text-white/50">${isWeekly ? '本周' : '本月'}最爱歌手</div>
-                <div class="text-sm font-bold text-white truncate mt-0.5">${topArtistEntry ? escapeHtml(topArtistEntry[0]) : '暂无数据'}</div>
-                <div class="text-[11px] text-sky-300/90 tabular-nums mt-0.5">${topArtistEntry ? `共聆听 ${topArtistEntry[1]} 次` : '继续探索你的本地曲库'}</div>
+            <div class="${cardAnimCls} stat-fav-artist-card${hasFavHero ? ' has-hero-cover' : ''} liquid-panel rounded-3xl p-4 flex items-center" style="--stat-delay:120ms;">
+              ${
+                hasFavHero
+                  ? `<div class="stat-fav-hero-layer" aria-hidden="true">
+                      <img src="${escapeHtml(topArtistHeroCover)}" alt="" loading="lazy" decoding="async" class="stat-fav-hero-img" onerror="var card=this.closest('.stat-fav-artist-card');if(card){card.classList.remove('has-hero-cover');var s=card.querySelector('.stat-fav-hero-scrim');if(s)s.remove();}var l=this.parentElement;if(l)l.remove();" />
+                    </div>
+                    <div class="stat-fav-hero-scrim" aria-hidden="true"></div>`
+                  : ''
+              }
+              <div class="stat-fav-artist-content">
+                <img src="${escapeHtml(favAvatarUrl)}" alt="" class="stat-fav-artist-avatar w-12 h-12 rounded-full object-cover bg-white/10 shrink-0" onerror="this.onerror=null;this.src='./icon-512.png'" />
+                <div class="stat-fav-artist-meta min-w-0 flex-1">
+                  <div class="text-[10px] text-white/65">${isWeekly ? '本周' : '本月'}最爱歌手</div>
+                  <div class="text-sm font-bold text-white truncate mt-0.5">${topArtistEntry ? escapeHtml(topArtistEntry[0]) : '暂无数据'}</div>
+                  <div class="text-[11px] text-sky-200 tabular-nums mt-0.5">${topArtistEntry ? `共聆听 ${topArtistEntry[1]} 次` : '继续探索你的本地曲库'}</div>
+                </div>
               </div>
             </div>
           </div>
