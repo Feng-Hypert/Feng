@@ -899,40 +899,135 @@
           on(scrollEl, 'touchcancel', finishTabSwipe, { passive: true });
         }
 
-        // Top 3 Bento Cards Jelly Press & Spring Rebound
+        // Unified Jelly Press + ~1s Replayable Motif Animation (Tap OR Long-Press >= 340ms)
         const ovPanel = $('stats-panel-overview');
         if (ovPanel && !ovPanel._jellyBound) {
           ovPanel._jellyBound = true;
-          ovPanel.querySelectorAll('.stat-jelly-card').forEach((card) => {
-            const releaseJelly = () => {
-              if (!card.classList.contains('is-jelly-pressing')) return;
-              card.classList.remove('is-jelly-pressing');
-              card.style.removeProperty('--jx');
-              card.style.removeProperty('--jy');
-              if (isReducedMotionPreferred()) return;
-              card.classList.remove('is-jelly-pop');
-              void card.offsetWidth;
-              card.classList.add('is-jelly-pop');
-            };
-            on(card, 'pointerdown', (e) => {
-              if (e.button && e.button !== 0) return;
-              const rect = card.getBoundingClientRect();
-              const nx = rect.width ? ((e.clientX - rect.left) / rect.width - 0.5) * 2 : 0;
-              const ny = rect.height ? ((e.clientY - rect.top) / rect.height - 0.5) * 2 : 0;
-              card.style.setProperty('--jx', `${(nx * 2.5).toFixed(1)}px`);
-              card.style.setProperty('--jy', `${(ny * 2.5).toFixed(1)}px`);
-              card.classList.remove('is-jelly-pop');
-              card.classList.add('is-jelly-pressing');
-              if (typeof triggerHaptic === 'function') triggerHaptic('light');
-            });
-            on(card, 'pointerup', releaseJelly);
-            on(card, 'pointercancel', releaseJelly);
-            on(card, 'pointerleave', releaseJelly);
-            on(card, 'animationend', (e) => {
-              if (e.animationName === 'statJellyPop') card.classList.remove('is-jelly-pop');
-            });
-          });
+          ovPanel.querySelectorAll('.stat-jelly-card').forEach((card) => bindStatMotifCardInteraction(card));
         }
+      }
+
+      const STAT_MOTIF_CLEANUP_MS = 1320;
+      const _statMotifTimers = new WeakMap();
+
+      function playStatCardMotif(card, opts = {}) {
+        if (!card || !card.classList) return false;
+        if (isReducedMotionPreferred()) return false;
+        const prevTimer = _statMotifTimers.get(card);
+        if (prevTimer) clearTimeout(prevTimer);
+        card.classList.remove('is-motif-playing');
+        void card.offsetWidth;
+        card.classList.add('is-motif-playing');
+        const durationMs = Number(opts.cleanupMs) || STAT_MOTIF_CLEANUP_MS;
+        const tid = setTimeout(() => {
+          _statMotifTimers.delete(card);
+          card.classList.remove('is-motif-playing');
+        }, durationMs);
+        _statMotifTimers.set(card, tid);
+        return true;
+      }
+
+      function bindStatMotifCardInteraction(card) {
+        if (!card || card._statMotifBound) return;
+        card._statMotifBound = true;
+        let pressStartX = 0;
+        let pressStartY = 0;
+        let movedTooFar = false;
+        let longPressTimer = 0;
+        let longPressFired = false;
+
+        const clearLongPress = () => {
+          if (longPressTimer) {
+            clearTimeout(longPressTimer);
+            longPressTimer = 0;
+          }
+        };
+
+        const finishPressVisual = (triggerPop) => {
+          if (!card.classList.contains('is-jelly-pressing')) return;
+          card.classList.remove('is-jelly-pressing');
+          card.style.removeProperty('--jx');
+          card.style.removeProperty('--jy');
+          if (!triggerPop || isReducedMotionPreferred()) return;
+          card.classList.remove('is-jelly-pop');
+          void card.offsetWidth;
+          card.classList.add('is-jelly-pop');
+        };
+
+        on(card, 'pointerdown', (e) => {
+          if (e.button && e.button !== 0) return;
+          pressStartX = e.clientX || 0;
+          pressStartY = e.clientY || 0;
+          movedTooFar = false;
+          longPressFired = false;
+          clearLongPress();
+
+          const rect = card.getBoundingClientRect();
+          const nx = rect.width ? ((pressStartX - rect.left) / rect.width - 0.5) * 2 : 0;
+          const ny = rect.height ? ((pressStartY - rect.top) / rect.height - 0.5) * 2 : 0;
+          card.style.setProperty('--jx', `${(nx * 2.5).toFixed(1)}px`);
+          card.style.setProperty('--jy', `${(ny * 2.5).toFixed(1)}px`);
+          card.classList.remove('is-jelly-pop');
+          card.classList.add('is-jelly-pressing');
+          if (typeof triggerHaptic === 'function') triggerHaptic('light');
+
+          // Long-press (>= 340ms without drag) replays the ~1s signature card animation immediately
+          longPressTimer = setTimeout(() => {
+            longPressTimer = 0;
+            if (movedTooFar || !card.classList.contains('is-jelly-pressing')) return;
+            longPressFired = true;
+            if (typeof triggerHaptic === 'function') triggerHaptic('medium');
+            finishPressVisual(true);
+            playStatCardMotif(card);
+          }, 340);
+        });
+
+        on(card, 'pointermove', (e) => {
+          if (!card.classList.contains('is-jelly-pressing')) return;
+          const dx = (e.clientX || 0) - pressStartX;
+          const dy = (e.clientY || 0) - pressStartY;
+          if (dx * dx + dy * dy > 196) {
+            movedTooFar = true;
+            clearLongPress();
+            finishPressVisual(false);
+          }
+        });
+
+        on(card, 'pointerup', () => {
+          clearLongPress();
+          const wasPressing = card.classList.contains('is-jelly-pressing');
+          finishPressVisual(true);
+          if (wasPressing && !movedTooFar && !longPressFired) {
+            playStatCardMotif(card);
+          }
+          longPressFired = false;
+        });
+
+        on(card, 'pointercancel', () => {
+          clearLongPress();
+          movedTooFar = true;
+          longPressFired = false;
+          finishPressVisual(false);
+        });
+
+        on(card, 'pointerleave', () => {
+          if (card.classList.contains('is-jelly-pressing')) {
+            clearLongPress();
+            finishPressVisual(false);
+          }
+        });
+
+        on(card, 'keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            if (typeof triggerHaptic === 'function') triggerHaptic('light');
+            playStatCardMotif(card);
+          }
+        });
+
+        on(card, 'animationend', (e) => {
+          if (e.animationName === 'statJellyPop') card.classList.remove('is-jelly-pop');
+        });
       }
 
       function replayStatsPanelSlide(panelEl, dir) {
@@ -975,246 +1070,6 @@
           replayStatsPanelSlide(rep, dir);
           renderPeriodReport(state.statsTab, { animate: true });
         }
-      }
-
-      // Deterministic Catmull-Rom to Cubic Bezier SVG path builder (zero randomness)
-      function buildSmoothSplinePath(pts) {
-        if (!Array.isArray(pts) || pts.length === 0) return '';
-        if (pts.length === 1) return `M ${pts[0].x.toFixed(1)} ${pts[0].y.toFixed(1)}`;
-        let d = `M ${pts[0].x.toFixed(1)} ${pts[0].y.toFixed(1)}`;
-        for (let i = 0; i < pts.length - 1; i++) {
-          const p0 = pts[Math.max(0, i - 1)];
-          const p1 = pts[i];
-          const p2 = pts[i + 1];
-          const p3 = pts[Math.min(pts.length - 1, i + 2)];
-          const cp1x = p1.x + (p2.x - p0.x) / 6;
-          const cp1y = p1.y + (p2.y - p0.y) / 6;
-          const cp2x = p2.x - (p3.x - p1.x) / 6;
-          const cp2y = p2.y - (p3.y - p1.y) / 6;
-          d += ` C ${cp1x.toFixed(1)} ${cp1y.toFixed(1)}, ${cp2x.toFixed(1)} ${cp2y.toFixed(1)}, ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`;
-        }
-        return d;
-      }
-
-      function classifyStarBucketState(bucket) {
-        if (!bucket || bucket.missing === true) return 'missing';
-        const mins = Number(bucket.minutes || 0);
-        const plays = Number(bucket.plays || 0);
-        return (mins > 0 || plays > 0) ? 'active' : 'zero';
-      }
-
-      // Weekly 7-Day Star Trail (七日星轨): strictly 7 chronological real days mapped to luminance & radius
-      function buildWeeklyStarTrailSvg(dayBuckets, shouldAnimate = true) {
-        const list = Array.isArray(dayBuckets) ? dayBuckets.slice(0, 7) : [];
-        const maxMins = Math.max(0, ...list.map((b) => (classifyStarBucketState(b) === 'active' ? Number(b.minutes || 0) : 0)));
-        const count = Math.max(1, list.length);
-        const xStart = 24;
-        const xEnd = 316;
-        const pts = list.map((b, i) => {
-          const t = count > 1 ? i / (count - 1) : 0.5;
-          const st = classifyStarBucketState(b);
-          const ratio = (st === 'active' && maxMins > 0) ? Math.min(1, Math.max(0.08, Number(b.minutes || 0) / maxMins)) : 0;
-          const baseArcY = 58 - Math.sin(t * Math.PI) * 14;
-          const y = st === 'active'
-            ? Math.max(16, Math.min(64, baseArcY - Math.sqrt(ratio) * 23))
-            : Math.min(66, baseArcY + 4);
-          return {
-            idx: i,
-            x: xStart + t * (xEnd - xStart),
-            y,
-            state: st,
-            ratio,
-            isPeak: st === 'active' && maxMins > 0 && Number(b.minutes || 0) === maxMins,
-            bucket: b
-          };
-        });
-        const splineD = buildSmoothSplinePath(pts);
-        const animCls = shouldAnimate && !isReducedMotionPreferred() ? ' is-constellation-anim' : '';
-        const nodesMarkup = pts.map((p) => {
-          const delay = 140 + p.idx * 68;
-          const ariaTxt = p.state === 'missing'
-            ? `${p.bucket.detailTitle || p.bucket.label} 数据缺失`
-            : p.state === 'zero'
-              ? `${p.bucket.detailTitle || p.bucket.label} 无听歌记录`
-              : `${p.bucket.detailTitle || p.bucket.label} ${p.bucket.minutes} 分钟 ${p.bucket.plays} 次`;
-          let starVisual = '';
-          if (p.state === 'missing') {
-            starVisual = `<circle class="stat-star-core" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="2.8" fill="none" stroke="rgba(199, 225, 240, 0.36)" stroke-width="1" stroke-dasharray="1.8 1.8"/>`;
-          } else if (p.state === 'zero') {
-            starVisual = `<circle class="stat-star-core" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="3.2" fill="rgba(14, 24, 38, 0.56)" stroke="rgba(199, 225, 240, 0.46)" stroke-width="1.05"/>`;
-          } else {
-            const w = Math.sqrt(p.ratio);
-            const rCore = (2.8 + w * 2.6).toFixed(2);
-            const rHalo = (Number(rCore) * 2.75).toFixed(1);
-            const haloOp = (0.20 + w * 0.24).toFixed(2);
-            const flare = p.isPeak
-              ? `<path class="stat-star-flare" d="M${p.x.toFixed(1)} ${(p.y - 12.5).toFixed(1)} L${(p.x + 1.3).toFixed(1)} ${(p.y - 1.3).toFixed(1)} L${(p.x + 12.5).toFixed(1)} ${p.y.toFixed(1)} L${(p.x + 1.3).toFixed(1)} ${(p.y + 1.3).toFixed(1)} L${p.x.toFixed(1)} ${(p.y + 12.5).toFixed(1)} L${(p.x - 1.3).toFixed(1)} ${(p.y + 1.3).toFixed(1)} L${(p.x - 12.5).toFixed(1)} ${p.y.toFixed(1)} L${(p.x - 1.3).toFixed(1)} ${(p.y - 1.3).toFixed(1)} Z" fill="url(#statStarFlareGrad)"/>`
-              : '';
-            starVisual = `
-              <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${rHalo}" fill="url(#statStarHaloGrad)" opacity="${haloOp}"/>
-              ${flare}
-              <circle class="stat-star-core" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${rCore}" fill="url(#statStarCoreGrad)"/>`;
-          }
-          return `
-            <g class="stat-star-node" role="button" tabindex="0" data-star-idx="${p.idx}" data-star-state="${p.state}" data-star-key="${escapeHtml(p.bucket.key || '')}" aria-pressed="false" aria-label="${escapeHtml(ariaTxt)}" style="--star-delay:${delay}ms;">
-              <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="15" fill="transparent"/>
-              <circle class="stat-star-sel-ring" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="9.5" fill="none" stroke="rgba(226, 245, 255, 0.78)" stroke-width="1"/>
-              ${starVisual}
-              <text class="stat-star-lbl" x="${p.x.toFixed(1)}" y="87">${escapeHtml(p.bucket.label || '')}</text>
-            </g>`;
-        }).join('');
-
-        return `
-          <svg id="stat-constellation-svg" class="stat-constellation-svg stat-star-trail-svg${animCls}" viewBox="0 0 340 96" fill="none" aria-label="七日星轨">
-            <defs>
-              <linearGradient id="statStarTrailGrad" x1="0" y1="0" x2="1" y2="0">
-                <stop offset="0%" stop-color="#8dbbd1" stop-opacity="0.34"/>
-                <stop offset="32%" stop-color="#c7e1f0" stop-opacity="0.82"/>
-                <stop offset="68%" stop-color="#e8f6ff" stop-opacity="0.92"/>
-                <stop offset="100%" stop-color="#a4cee8" stop-opacity="0.58"/>
-              </linearGradient>
-              <radialGradient id="statStarHaloGrad" cx="50%" cy="50%" r="50%">
-                <stop offset="0%" stop-color="#e4f5ff" stop-opacity="0.95"/>
-                <stop offset="48%" stop-color="#a4cee8" stop-opacity="0.36"/>
-                <stop offset="100%" stop-color="#8dbbd1" stop-opacity="0"/>
-              </radialGradient>
-              <radialGradient id="statStarCoreGrad" cx="38%" cy="35%" r="65%">
-                <stop offset="0%" stop-color="#ffffff"/>
-                <stop offset="62%" stop-color="#d2ecfb"/>
-                <stop offset="100%" stop-color="#8dbbd1"/>
-              </radialGradient>
-              <radialGradient id="statStarFlareGrad" cx="50%" cy="50%" r="50%">
-                <stop offset="0%" stop-color="#ffffff" stop-opacity="0.96"/>
-                <stop offset="55%" stop-color="#c7e1f0" stop-opacity="0.55"/>
-                <stop offset="100%" stop-color="#a4cee8" stop-opacity="0"/>
-              </radialGradient>
-            </defs>
-            <!-- Faint celestial reference arc (no heavy chart grid) -->
-            <path d="M 12 68 Q 170 40 328 68" stroke="rgba(199, 225, 240, 0.14)" stroke-width="0.75" stroke-dasharray="2.2 4.4"/>
-            <!-- Soft starlight trail glow + crisp connecting spline -->
-            ${splineD ? `<path class="stat-star-trail-path" d="${splineD}" stroke="#a4cee8" stroke-opacity="0.22" stroke-width="3.2" stroke-linecap="round" style="--arc-delay:60ms;"/>` : ''}
-            ${splineD ? `<path class="stat-star-trail-path" d="${splineD}" stroke="url(#statStarTrailGrad)" stroke-width="1.15" stroke-linecap="round" style="--arc-delay:60ms;"/>` : ''}
-            ${nodesMarkup}
-          </svg>`;
-      }
-
-      // Monthly 30-Day Star Map (月度星图): deterministic reproducible 5-arc chronological constellation (1 node per valid date)
-      function buildMonthlyStarMapSvg(dayBuckets, shouldAnimate = true) {
-        const list = Array.isArray(dayBuckets) ? dayBuckets : [];
-        const maxMins = Math.max(0, ...list.map((b) => (classifyStarBucketState(b) === 'active' ? Number(b.minutes || 0) : 0)));
-        const colsPerArc = 6;
-        const pts = list.map((b, i) => {
-          const row = Math.floor(i / colsPerArc);
-          const col = i % colsPerArc;
-          const st = classifyStarBucketState(b);
-          const ratio = (st === 'active' && maxMins > 0) ? Math.min(1, Math.max(0.08, Number(b.minutes || 0) / maxMins)) : 0;
-          const rowStagger = (row % 2 === 1) ? 7 : 0;
-          const x = 50 + col * 51 + rowStagger;
-          const arcBow = Math.sin((col / (colsPerArc - 1)) * Math.PI) * 5.2;
-          const durLift = st === 'active' ? Math.sqrt(ratio) * 3.8 : -1.0;
-          const y = 18 + row * 23 - arcBow - durLift;
-          return {
-            idx: i,
-            row,
-            col,
-            x,
-            y,
-            state: st,
-            ratio,
-            isPeak: st === 'active' && maxMins > 0 && Number(b.minutes || 0) === maxMins,
-            bucket: b
-          };
-        });
-
-        const totalRows = Math.ceil(pts.length / colsPerArc);
-        const arcPaths = [];
-        const anchorLabels = [];
-        for (let r = 0; r < totalRows; r++) {
-          const rowPts = pts.filter((p) => p.row === r);
-          if (!rowPts.length) continue;
-          const d = buildSmoothSplinePath(rowPts);
-          if (d) {
-            arcPaths.push(`<path class="stat-star-map-arc" d="${d}" stroke="url(#statMapArcGrad)" stroke-width="0.95" stroke-linecap="round" style="--arc-delay:${50 + r * 70}ms;"/>`);
-          }
-          const first = rowPts[0];
-          const shortMd = first.bucket.shortMd || first.bucket.label || '';
-          anchorLabels.push(`<text class="stat-star-anchor-lbl" x="8" y="${(first.y + 3).toFixed(1)}">${escapeHtml(shortMd)}</text>`);
-          // Faint constellation bridge to next week arc
-          if (r < totalRows - 1) {
-            const nextFirst = pts.find((p) => p.row === r + 1);
-            const last = rowPts[rowPts.length - 1];
-            if (last && nextFirst) {
-              arcPaths.push(`<line x1="${last.x.toFixed(1)}" y1="${last.y.toFixed(1)}" x2="${nextFirst.x.toFixed(1)}" y2="${nextFirst.y.toFixed(1)}" stroke="rgba(199, 225, 240, 0.10)" stroke-width="0.7" stroke-dasharray="2 4"/>`);
-            }
-          }
-        }
-        const lastPt = pts[pts.length - 1];
-        if (lastPt && lastPt.bucket.shortMd) {
-          anchorLabels.push(`<text class="stat-star-anchor-lbl" x="${Math.min(334, lastPt.x + 12).toFixed(1)}" y="${(lastPt.y + 12).toFixed(1)}" text-anchor="end">${escapeHtml(lastPt.bucket.shortMd)}</text>`);
-        }
-
-        const animCls = shouldAnimate && !isReducedMotionPreferred() ? ' is-constellation-anim' : '';
-        const nodesMarkup = pts.map((p) => {
-          const delay = 90 + p.idx * 18;
-          const ariaTxt = p.state === 'missing'
-            ? `${p.bucket.detailTitle || p.bucket.label} 数据缺失`
-            : p.state === 'zero'
-              ? `${p.bucket.detailTitle || p.bucket.label} 无听歌记录`
-              : `${p.bucket.detailTitle || p.bucket.label} ${p.bucket.minutes} 分钟 ${p.bucket.plays} 次`;
-          let starVisual = '';
-          if (p.state === 'missing') {
-            starVisual = `<circle class="stat-star-core" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="2.2" fill="none" stroke="rgba(199, 225, 240, 0.34)" stroke-width="0.9" stroke-dasharray="1.5 1.5"/>`;
-          } else if (p.state === 'zero') {
-            starVisual = `<circle class="stat-star-core" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="2.6" fill="rgba(14, 24, 38, 0.56)" stroke="rgba(199, 225, 240, 0.44)" stroke-width="0.95"/>`;
-          } else {
-            const w = Math.sqrt(p.ratio);
-            const rCore = (2.1 + w * 2.3).toFixed(2);
-            const rHalo = (Number(rCore) * 2.6).toFixed(1);
-            const haloOp = (0.18 + w * 0.24).toFixed(2);
-            const flare = p.isPeak
-              ? `<path class="stat-star-flare" d="M${p.x.toFixed(1)} ${(p.y - 10).toFixed(1)} L${(p.x + 1.1).toFixed(1)} ${(p.y - 1.1).toFixed(1)} L${(p.x + 10).toFixed(1)} ${p.y.toFixed(1)} L${(p.x + 1.1).toFixed(1)} ${(p.y + 1.1).toFixed(1)} L${p.x.toFixed(1)} ${(p.y + 10).toFixed(1)} L${(p.x - 1.1).toFixed(1)} ${(p.y + 1.1).toFixed(1)} L${(p.x - 10).toFixed(1)} ${p.y.toFixed(1)} L${(p.x - 1.1).toFixed(1)} ${(p.y - 1.1).toFixed(1)} Z" fill="url(#statMapFlareGrad)"/>`
-              : '';
-            starVisual = `
-              <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${rHalo}" fill="url(#statMapHaloGrad)" opacity="${haloOp}"/>
-              ${flare}
-              <circle class="stat-star-core" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${rCore}" fill="url(#statMapCoreGrad)"/>`;
-          }
-          return `
-            <g class="stat-star-node" role="button" tabindex="0" data-star-idx="${p.idx}" data-star-state="${p.state}" data-star-key="${escapeHtml(p.bucket.key || '')}" aria-pressed="false" aria-label="${escapeHtml(ariaTxt)}" style="--star-delay:${delay}ms;">
-              <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="11" fill="transparent"/>
-              <circle class="stat-star-sel-ring" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="7.5" fill="none" stroke="rgba(226, 245, 255, 0.80)" stroke-width="0.95"/>
-              ${starVisual}
-            </g>`;
-        }).join('');
-
-        return `
-          <svg id="stat-constellation-svg" class="stat-constellation-svg stat-star-map-svg${animCls}" viewBox="0 0 340 128" fill="none" aria-label="月度星图">
-            <defs>
-              <linearGradient id="statMapArcGrad" x1="0" y1="0" x2="1" y2="0">
-                <stop offset="0%" stop-color="#8dbbd1" stop-opacity="0.26"/>
-                <stop offset="48%" stop-color="#c7e1f0" stop-opacity="0.62"/>
-                <stop offset="100%" stop-color="#a4cee8" stop-opacity="0.34"/>
-              </linearGradient>
-              <radialGradient id="statMapHaloGrad" cx="50%" cy="50%" r="50%">
-                <stop offset="0%" stop-color="#e4f5ff" stop-opacity="0.95"/>
-                <stop offset="50%" stop-color="#a4cee8" stop-opacity="0.34"/>
-                <stop offset="100%" stop-color="#8dbbd1" stop-opacity="0"/>
-              </radialGradient>
-              <radialGradient id="statMapCoreGrad" cx="38%" cy="35%" r="65%">
-                <stop offset="0%" stop-color="#ffffff"/>
-                <stop offset="62%" stop-color="#d2ecfb"/>
-                <stop offset="100%" stop-color="#8dbbd1"/>
-              </radialGradient>
-              <radialGradient id="statMapFlareGrad" cx="50%" cy="50%" r="50%">
-                <stop offset="0%" stop-color="#ffffff" stop-opacity="0.95"/>
-                <stop offset="55%" stop-color="#c7e1f0" stop-opacity="0.52"/>
-                <stop offset="100%" stop-color="#a4cee8" stop-opacity="0"/>
-              </radialGradient>
-            </defs>
-            ${arcPaths.join('')}
-            ${anchorLabels.join('')}
-            ${nodesMarkup}
-          </svg>`;
       }
 
       function renderPeriodReport(period = 'weekly', opts = {}) {
@@ -1414,50 +1269,39 @@
             });
         const maxBar = Math.max(1, ...chartBars.map((b) => b.val));
         const cardAnimCls = shouldAnimate ? 'stat-stagger-card' : '';
-        const constellationSvg = isWeekly
-          ? buildWeeklyStarTrailSvg(dayBuckets, shouldAnimate)
-          : buildMonthlyStarMapSvg(dayBuckets, shouldAnimate);
+        const celestialUri = (typeof STAT_MOTIF_ASSETS === 'object' && STAT_MOTIF_ASSETS)
+          ? (isWeekly ? STAT_MOTIF_ASSETS.medievalMoon : STAT_MOTIF_ASSETS.medievalSun)
+          : '';
 
         container.innerHTML = `
-          <div data-period="${isWeekly ? 'weekly' : 'monthly'}" class="${cardAnimCls} stat-period-summary-card liquid-panel rounded-3xl p-4" style="--stat-delay:0ms;">
-            <div class="stat-period-layout">
-              <div class="stat-period-left">
-                <div class="flex items-start justify-between gap-2">
-                  <div class="min-w-0">
-                    <span class="stat-period-badge">${isWeekly ? '听歌周报' : '听歌月报'}</span>
-                    <h2 class="text-base font-bold text-white mt-1.5">${isWeekly ? '近 7 天音乐足迹' : '近 30 天音乐足迹'}</h2>
-                  </div>
-                  <span class="text-[11px] text-sky-100/60 tabular-nums shrink-0 pt-0.5">${rangeLabel}</span>
-                </div>
-
-                <div class="stat-period-kpis">
-                  <div class="stat-period-kpi">
-                    <div class="text-[10px] text-sky-100/60">听歌次数</div>
-                    <div class="text-lg font-bold text-white tabular-nums mt-0.5 whitespace-nowrap"><span id="report-kpi-plays">${periodEvents.length.toLocaleString('en-US')}</span> <span class="text-[10px] font-normal text-sky-100/60">次</span></div>
-                  </div>
-                  <div class="stat-period-kpi">
-                    <div class="text-[10px] text-sky-100/60">聆听时长</div>
-                    <div class="stat-period-mins-val text-lg font-bold tabular-nums mt-0.5 whitespace-nowrap"><span id="report-kpi-mins">${periodMinutes.toLocaleString('en-US')}</span> <span class="text-[10px] font-normal text-sky-100/60">分钟</span></div>
-                  </div>
-                  <div class="stat-period-kpi">
-                    <div class="text-[10px] text-sky-100/60">陪伴天数</div>
-                    <div class="stat-period-days-val text-lg font-bold tabular-nums mt-0.5 whitespace-nowrap"><span id="report-kpi-days">${activeDays}</span> <span class="text-[10px] font-normal text-sky-100/60">/ ${days}天</span></div>
-                  </div>
-                </div>
-              </div>
-
-              <div class="stat-constellation-stage">
-                <div class="stat-constellation-caption">
-                  <span class="text-[10px] font-medium text-sky-100/70 tracking-wide">${isWeekly ? '七日星轨' : '月度星图'}</span>
-                  <span class="text-[10px] text-sky-100/45">轻点星点查看当日</span>
-                </div>
-                ${constellationSvg}
+          <div data-period="${isWeekly ? 'weekly' : 'monthly'}" data-stat-jelly="${isWeekly ? 'weekly' : 'monthly'}" data-stat-motif="${isWeekly ? 'moon' : 'sun'}" tabindex="0" class="${cardAnimCls} stat-jelly-card stat-period-summary-card liquid-panel rounded-3xl p-4" style="--stat-delay:0ms;">
+            <div class="stat-motif-layer stat-motif-celestial" aria-hidden="true">
+              <div class="stat-celestial-aura"></div>
+              <div class="stat-celestial-rig">
+                ${celestialUri ? `<img class="stat-celestial-img" src="${celestialUri}" alt="" decoding="async" draggable="false" />` : ''}
               </div>
             </div>
+            <div class="stat-overview-scrim" aria-hidden="true"></div>
+            <div class="stat-period-body">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="stat-period-badge">${isWeekly ? '听歌周报' : '听歌月报'}</span>
+                <span class="stat-period-range text-[11px] text-sky-100/70 tabular-nums">${rangeLabel}</span>
+              </div>
+              <h2 class="stat-period-title text-base font-bold text-white mt-1.5">${isWeekly ? '近 7 天音乐足迹' : '近 30 天音乐足迹'}</h2>
 
-            <div id="stat-constellation-detail" class="stat-constellation-detail" aria-hidden="true">
-              <div class="stat-constellation-detail-inner">
-                <div id="stat-constellation-detail-body" class="stat-constellation-detail-card space-y-2"></div>
+              <div class="stat-period-kpis">
+                <div class="stat-period-kpi">
+                  <div class="stat-period-kpi-lbl text-[10px] text-sky-100/70">听歌次数</div>
+                  <div class="stat-period-plays-val text-lg font-bold text-white tabular-nums mt-0.5 whitespace-nowrap"><span id="report-kpi-plays">${periodEvents.length.toLocaleString('en-US')}</span> <span class="stat-period-kpi-u text-[10px] font-normal text-sky-100/65">次</span></div>
+                </div>
+                <div class="stat-period-kpi">
+                  <div class="stat-period-kpi-lbl text-[10px] text-sky-100/70">聆听时长</div>
+                  <div class="stat-period-mins-val text-lg font-bold tabular-nums mt-0.5 whitespace-nowrap"><span id="report-kpi-mins">${periodMinutes.toLocaleString('en-US')}</span> <span class="stat-period-kpi-u text-[10px] font-normal text-sky-100/65">分钟</span></div>
+                </div>
+                <div class="stat-period-kpi">
+                  <div class="stat-period-kpi-lbl text-[10px] text-sky-100/70">陪伴天数</div>
+                  <div class="stat-period-days-val text-lg font-bold tabular-nums mt-0.5 whitespace-nowrap"><span id="report-kpi-days">${activeDays}</span> <span class="stat-period-kpi-u text-[10px] font-normal text-sky-100/65">/ ${days}天</span></div>
+                </div>
               </div>
             </div>
           </div>
@@ -1550,6 +1394,14 @@
             }
           </div>`;
 
+        const periodSummaryCard = container.querySelector('.stat-period-summary-card');
+        if (periodSummaryCard) {
+          bindStatMotifCardInteraction(periodSummaryCard);
+          if (shouldAnimate) {
+            requestAnimationFrame(() => playStatCardMotif(periodSummaryCard));
+          }
+        }
+
         if (shouldAnimate) {
           animateNumericRoll($('report-kpi-plays'), periodEvents.length, { duration: 600, shouldAnimate: true });
           animateNumericRoll($('report-kpi-mins'), periodMinutes, { duration: 660, shouldAnimate: true });
@@ -1560,75 +1412,6 @@
             });
           });
         }
-
-        // Interactive constellation star selection & compact inline detail drawer
-        let selectedStarIdx = -1;
-        const starNodes = [...container.querySelectorAll('.stat-star-node')];
-        const starDetailEl = $('stat-constellation-detail');
-        const starDetailBodyEl = $('stat-constellation-detail-body');
-        const renderStarDetail = (idx) => {
-          const isSame = idx === selectedStarIdx;
-          selectedStarIdx = isSame ? -1 : idx;
-          if (typeof triggerHaptic === 'function') triggerHaptic('selection');
-          starNodes.forEach((node, i) => {
-            const isSel = i === selectedStarIdx;
-            node.classList.toggle('is-star-selected', isSel);
-            node.classList.toggle('is-star-dimmed', selectedStarIdx >= 0 && !isSel);
-            node.setAttribute('aria-pressed', isSel ? 'true' : 'false');
-          });
-          if (!starDetailEl || !starDetailBodyEl) return;
-          if (selectedStarIdx < 0) {
-            starDetailEl.classList.remove('is-open');
-            starDetailEl.setAttribute('aria-hidden', 'true');
-            return;
-          }
-          const b = dayBuckets[selectedStarIdx];
-          if (!b) return;
-          const st = classifyStarBucketState(b);
-          const summaryText = st === 'missing'
-            ? '当日统计数据缺失'
-            : st === 'zero'
-              ? '当日无听歌记录'
-              : `聆听 ${b.minutes} 分钟 · 共 ${b.plays} 次`;
-          const fav = b.topTrack;
-          starDetailBodyEl.innerHTML = `
-            <div class="flex items-center justify-between gap-2">
-              <div class="min-w-0">
-                <div class="text-xs font-bold text-white truncate">${escapeHtml(b.detailTitle || b.label)}</div>
-                <div class="text-[11px] text-sky-100/80 tabular-nums mt-0.5">${escapeHtml(summaryText)}</div>
-              </div>
-              <button type="button" id="btn-stat-star-close" class="px-2.5 py-1 rounded-full bg-white/10 hover:bg-white/20 text-[10.5px] text-white/75 shrink-0">收起</button>
-            </div>
-            ${
-              fav
-                ? `<div data-star-fav-track="${escapeHtml(fav.id)}" class="stat-star-fav-row rounded-xl bg-white/[0.06] hover:bg-white/[0.12] px-2.5 py-1.5 flex items-center justify-between gap-2.5 cursor-pointer transition">
-                    <div class="flex items-center gap-2 min-w-0 flex-1">
-                      <img src="${escapeHtml(sanitizeCoverUrl(fav.cover))}" alt="" class="w-8 h-8 rounded-lg object-cover bg-white/10 shrink-0" />
-                      <div class="min-w-0 flex-1">
-                        <div class="text-xs font-semibold text-white truncate">${escapeHtml(fav.title)}</div>
-                        <div class="text-[10.5px] text-sky-100/60 truncate">${escapeHtml(fav.artist)}</div>
-                      </div>
-                    </div>
-                    <span class="text-[10.5px] font-semibold text-sky-200 tabular-nums shrink-0">${fav.count} 次 ›</span>
-                  </div>`
-                : ''
-            }`;
-          const closeStarBtn = $('btn-stat-star-close');
-          if (closeStarBtn) on(closeStarBtn, 'click', () => renderStarDetail(selectedStarIdx));
-          const favStarRow = starDetailBodyEl.querySelector('.stat-star-fav-row');
-          if (favStarRow) on(favStarRow, 'click', () => loadTrack(favStarRow.dataset.starFavTrack, true));
-          starDetailEl.classList.add('is-open');
-          starDetailEl.setAttribute('aria-hidden', 'false');
-        };
-        starNodes.forEach((node) => {
-          on(node, 'click', () => renderStarDetail(Number(node.dataset.starIdx)));
-          on(node, 'keydown', (e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-              e.preventDefault();
-              renderStarDetail(Number(node.dataset.starIdx));
-            }
-          });
-        });
 
         // Interactive bar selection & detail drawer
         let selectedBarIdx = -1;
@@ -1849,22 +1632,28 @@
             }
           }
         }
-        // Subtle falling sand accent active only when 0 < uniquePct < 100 & reduced motion is off
-        const hgStream = $('stat-hg-stream');
         const uniqueCard = document.querySelector('#stats-panel-overview .stat-overview-unique');
         const ratio = Math.max(0, Math.min(1, uniquePct / 100));
         if (uniqueCard) {
           uniqueCard.dataset.uniqueRatio = ratio.toFixed(2);
         }
-        if (hgStream) {
-          hgStream.classList.toggle('is-flowing', ratio > 0 && ratio < 1 && !isReducedMotionPreferred());
-        }
-        // Gentle single-entry damped compass needle settle on overview enter
-        const playsCard = document.querySelector('#stats-panel-overview .stat-overview-plays');
-        if (playsCard && shouldAnimate && !isReducedMotionPreferred()) {
-          playsCard.classList.remove('is-motif-settled');
-          void playsCard.offsetWidth;
-          playsCard.classList.add('is-motif-settled');
+        // Trigger ~1s staggered entrance motif animations across all 3 overview cards (repayable on tap / long-press)
+        if (shouldAnimate && !isReducedMotionPreferred()) {
+          const ovCards = [
+            document.querySelector('#stats-panel-overview .stat-overview-minutes'),
+            document.querySelector('#stats-panel-overview .stat-overview-plays'),
+            uniqueCard
+          ];
+          ovCards.forEach((card, idx) => {
+            if (!card) return;
+            if (idx === 0) {
+              requestAnimationFrame(() => playStatCardMotif(card));
+            } else {
+              setTimeout(() => {
+                if (state.statsTab === 'overview' || !state.statsTab) playStatCardMotif(card);
+              }, idx * 90);
+            }
+          });
         }
         // Pause overview motif animations automatically when scrolled out of the stats viewport
         if (typeof IntersectionObserver !== 'undefined' && !window._statOverviewVisObs) {
