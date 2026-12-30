@@ -44372,7 +44372,15 @@ SOFTWARE.
               * mix(1.,smoothstep(.65,2.,d),min(1.,17.5*lift/4.));
             if (coverage <= 0.) { gl_FragColor=vec4(0.); return; }
             float t = max(0.,1.-d/11.2);
-            vec2 src = p - n * (17.5*lift*(1.0198039-sqrt(1.04-t*t))/.8198039);
+            // Don't sample a second copy of a glyph where the steep outer
+            // meniscus turns back on itself. Continue the inner ray along its
+            // tangent before that fold. The live backdrop keeps its full bend.
+            float safeSlope = .80;
+            float k = 17.5*lift/.8198039;
+            float limit = 1.0198039 / length(vec2(1., k / (11.2 * safeSlope)));
+            float u = min(t, limit);
+            float bend = k * (1.0198039 - sqrt(1.04 - u*u));
+            vec2 src = p - n * (bend + 11.2 * safeSlope * (t-u));
             // A single premultiplied RGBA sample keeps glyphs and their coverage together.
             gl_FragColor = sampleAt(src, aa) * coverage;
           }`;
@@ -44571,7 +44579,7 @@ SOFTWARE.
               bgDx[i] = (spineX + (ax - spineX) * bound - px);
               bgDy[i] = (spineY + (ay - spineY) * bound - py);
               bgMax = Math.max(bgMax, Math.abs(bgDx[i]), Math.abs(bgDy[i]));
-              softZone[i] = Math.pow(clamp(1 - d / bezel, 0, 1), 1.45);
+              softZone[i] = 1 - Math.min(1, (Math.max(0, d) / bezel) ** 2);
 
               if (curlScale > 0.01 && d >= 0 && d < CURL_REACH + 2) {
                 const [dx, dy] = curlRay(px, py, hw, hh, zoom, 6, curlScale);
@@ -44685,7 +44693,7 @@ SOFTWARE.
               in: 'magnified', in2: 'bevel-map', scale: bgScale.toFixed(3),
               xChannelSelector: 'R', yChannelSelector: 'G', result: 'bent'
             }),
-            svgEl('feGaussianBlur', { in: 'bent', stdDeviation: '1.15', edgeMode: 'duplicate', result: 'bent-soft' }),
+            svgEl('feGaussianBlur', { in: 'bent', stdDeviation: '1.55', edgeMode: 'duplicate', result: 'bent-soft' }),
             svgEl('feImage', { href: softUrl, ...area, preserveAspectRatio: 'none', result: 'rim-zone' }),
             svgEl('feComposite', { in: 'bent-soft', in2: 'rim-zone', operator: 'in', result: 'rim-soft' }),
             svgEl('feComposite', { in: 'bent', in2: 'rim-zone', operator: 'out', result: 'core' }),
