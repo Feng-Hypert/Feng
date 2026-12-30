@@ -480,9 +480,6 @@
     body.is-native-android #now-playing-modal #np-mini-lyric-box {
       background: linear-gradient(165deg, rgba(255, 255, 255, 0.11) 0%, rgba(12, 16, 26, 0.62) 55%, rgba(16, 20, 32, 0.56) 100%) !important;
     }
-    body.is-native-android #now-playing-modal #btn-np-quick-playlist {
-      background: linear-gradient(160deg, rgba(255, 255, 255, 0.18) 0%, rgba(16, 20, 30, 0.56) 100%) !important;
-    }
     body.is-native-android #now-playing-modal .np-top-adaptive-btn {
       transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1) !important;
     }
@@ -4488,7 +4485,18 @@
         inset 0 1px 0 rgba(255, 255, 255, 0.50);
     }
     .about-repo-link {
+      cursor: pointer;
+      outline: none;
+      -webkit-touch-callout: none;
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
       transition: background-color 150ms ease-out, border-color 180ms ease-out, transform 160ms ease-out;
+    }
+    .about-repo-link:focus,
+    .about-repo-link:focus-visible {
+      outline: none;
+      box-shadow: 0 0 0 1.5px rgba(125, 211, 252, 0.45);
     }
     .about-repo-link:hover {
       border-color: rgba(125, 211, 252, 0.36);
@@ -8599,6 +8607,15 @@
         width: 17px !important;
         height: 17px !important;
       }
+      .np-tr-fan .np-fan-item {
+        width: 30px !important;
+        height: 30px !important;
+        margin: -15px 0 0 -15px !important;
+      }
+      #btn-np-tr-sleep { --fan-y: 42px !important; }
+      #btn-np-tr-rate { --fan-y: 80px !important; }
+      #btn-np-tr-visual { --fan-y: 118px !important; }
+      #btn-np-tr-eq { --fan-y: 156px !important; }
       #np-panel-cover {
         flex-direction: row !important;
         align-items: center !important;
@@ -9136,6 +9153,11 @@
     }
     .np-radial-fan.is-open .np-fan-item:active {
       transform: translate3d(var(--fan-x, 0px), var(--fan-y, 0px), 0) scale(0.88);
+    }
+    .np-tr-fan .np-fan-item {
+      width: 34px;
+      height: 34px;
+      margin: -17px 0 0 -17px;
     }
     .np-fan-item-primary {
       color: var(--np-top-ink, #ffffff);
@@ -10311,129 +10333,100 @@
         <span class="w-9 h-9 shrink-0"></span>
       </div>
       <div class="collapsible-expanded-area shrink-0">
-      <header class="px-4 sm:px-6 pb-3 flex items-center justify-between gap-3 shrink-0" style="padding-top: calc(var(--safe-top) + 12px);">
-        <div class="flex items-center gap-3">
-          <div>
-            <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-white">设置</h1>
-            <p class="text-xs text-white/55 select-none">模块分类管理 · 点按进入详细配置</p>
-          </div>
-        </div>
+      <header class="px-4 sm:px-6 pb-4 flex items-center justify-between gap-3 shrink-0" style="padding-top: calc(var(--safe-top) + 14px);">
+        <h1 class="text-[32px] sm:text-[36px] leading-none font-extrabold tracking-tight text-white select-none">设置</h1>
       </header>
       </div>
 
-      <div id="diy-scroll-container" class="pl-scroll-pad flex-1 overflow-y-auto no-scrollbar px-4 sm:px-6 pb-48 space-y-4">
-        <!-- Group 1: Visual & Lyrics -->
-        <div class="space-y-1.5">
-          <div class="px-2 text-[11px] font-semibold tracking-wide text-white/45">视觉与歌词</div>
-          <div class="liquid-panel rounded-3xl p-2 space-y-1">
-            <button id="btn-settings-open-appearance" type="button" class="settings-hub-row w-full px-3 py-3 rounded-2xl hover:bg-white/[0.08] flex items-center justify-between gap-3 text-left">
-              <div class="flex items-center gap-3 min-w-0">
-                <span class="settings-hub-icon bg-sky-400/20 text-sky-200">
-                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364-6.364l-.707.707M6.343 17.657l-.707.707m12.728 0l-.707-.707M6.343 6.343l-.707-.707M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
-                </span>
-                <div class="min-w-0">
-                  <div class="text-sm font-semibold text-white truncate">外观与显示</div>
-                  <div class="text-[11px] text-white/50 truncate">屏幕方向、动态染色、主页与播放页背景</div>
-                </div>
-              </div>
-              <div class="flex items-center gap-1.5 shrink-0">
-                <span id="diy-appearance-summary" class="px-2 py-0.5 rounded-full bg-white/10 text-[10.5px] font-medium text-sky-200 max-w-[104px] truncate">液态玻璃</span>
-                <svg class="w-4 h-4 text-white/40 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
-              </div>
-            </button>
-
-            <div class="mx-3.5 border-t border-white/[0.08]"></div>
-
-            <button id="btn-open-lyrics-settings" type="button" class="settings-hub-row w-full px-3 py-3 rounded-2xl hover:bg-white/[0.08] flex items-center justify-between gap-3 text-left">
-              <div class="flex items-center gap-3 min-w-0">
-                <span class="settings-hub-icon bg-indigo-400/20 text-indigo-200">
-                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h12M4 18h8"/></svg>
-                </span>
-                <div class="min-w-0">
-                  <div class="text-sm font-semibold text-white truncate">歌词体验</div>
-                  <div class="text-[11px] text-white/50 truncate">字号大小、横屏巨幕与桌面悬浮歌词</div>
-                </div>
-              </div>
-              <div class="flex items-center gap-1.5 shrink-0">
-                <span id="diy-lyrics-summary" class="px-2 py-0.5 rounded-full bg-white/10 text-[10.5px] font-medium text-sky-200 max-w-[110px] truncate">21px · 巨幕</span>
-                <svg class="w-4 h-4 text-white/40 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
-              </div>
-            </button>
-          </div>
+      <div id="diy-scroll-container" class="pl-scroll-pad flex-1 overflow-y-auto no-scrollbar px-4 sm:px-6 pb-48 space-y-3">
+        <!-- Standalone Entry 1: Appearance & Display -->
+        <div class="liquid-panel rounded-3xl p-2">
+          <button id="btn-settings-open-appearance" type="button" class="settings-hub-row w-full px-3 py-3 rounded-2xl hover:bg-white/[0.08] flex items-center justify-between gap-3 text-left">
+            <div class="flex items-center gap-3 min-w-0">
+              <span class="settings-hub-icon bg-sky-400/20 text-sky-200">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364-6.364l-.707.707M6.343 17.657l-.707.707m12.728 0l-.707-.707M6.343 6.343l-.707-.707M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+              </span>
+              <div class="text-sm font-semibold text-white truncate">外观与显示</div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <span id="diy-appearance-summary" class="px-2 py-0.5 rounded-full bg-white/10 text-[10.5px] font-medium text-sky-200 max-w-[104px] truncate">液态玻璃</span>
+              <svg class="w-4 h-4 text-white/40 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+            </div>
+          </button>
         </div>
 
-        <!-- Group 2: Audio & Playback -->
-        <div class="space-y-1.5">
-          <div class="px-2 text-[11px] font-semibold tracking-wide text-white/45">音频与播放</div>
-          <div class="liquid-panel rounded-3xl p-2 space-y-1">
-            <button id="btn-settings-open-playback" type="button" class="settings-hub-row w-full px-3 py-3 rounded-2xl hover:bg-white/[0.08] flex items-center justify-between gap-3 text-left">
-              <div class="flex items-center gap-3 min-w-0">
-                <span class="settings-hub-icon bg-emerald-400/20 text-emerald-200">
-                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2z"/></svg>
-                </span>
-                <div class="min-w-0">
-                  <div class="text-sm font-semibold text-white truncate">播放与声学</div>
-                  <div class="text-[11px] text-white/50 truncate">音效 EQ、无缝/淡入淡出、响度、动态封面、震动与输出</div>
-                </div>
-              </div>
-              <div class="flex items-center gap-1.5 shrink-0">
-                <span id="diy-playback-summary" class="px-2 py-0.5 rounded-full bg-white/10 text-[10.5px] font-medium text-emerald-200 max-w-[110px] truncate">无缝 · 响度</span>
-                <svg class="w-4 h-4 text-white/40 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
-              </div>
-            </button>
-          </div>
+        <!-- Standalone Entry 2: Lyrics Experience -->
+        <div class="liquid-panel rounded-3xl p-2">
+          <button id="btn-open-lyrics-settings" type="button" class="settings-hub-row w-full px-3 py-3 rounded-2xl hover:bg-white/[0.08] flex items-center justify-between gap-3 text-left">
+            <div class="flex items-center gap-3 min-w-0">
+              <span class="settings-hub-icon bg-indigo-400/20 text-indigo-200">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h12M4 18h8"/></svg>
+              </span>
+              <div class="text-sm font-semibold text-white truncate">歌词体验</div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <span id="diy-lyrics-summary" class="px-2 py-0.5 rounded-full bg-white/10 text-[10.5px] font-medium text-sky-200 max-w-[110px] truncate">21px · 巨幕</span>
+              <svg class="w-4 h-4 text-white/40 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+            </div>
+          </button>
         </div>
 
-        <!-- Group 3: Library & Data -->
-        <div class="space-y-1.5">
-          <div class="px-2 text-[11px] font-semibold tracking-wide text-white/45">曲库与数据</div>
-          <div class="liquid-panel rounded-3xl p-2 space-y-1">
-            <button id="btn-settings-open-library" type="button" class="settings-hub-row w-full px-3 py-3 rounded-2xl hover:bg-white/[0.08] flex items-center justify-between gap-3 text-left">
-              <div class="flex items-center gap-3 min-w-0">
-                <span class="settings-hub-icon bg-amber-400/20 text-amber-200">
-                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
-                </span>
-                <div class="min-w-0">
-                  <div class="text-sm font-semibold text-white truncate">曲库与音源</div>
-                  <div class="text-[11px] text-white/50 truncate">本地音乐导入、曲库体检与来源管理</div>
-                </div>
-              </div>
-              <div class="flex items-center gap-1.5 shrink-0">
-                <span id="diy-library-summary" class="px-2 py-0.5 rounded-full bg-white/10 text-[10.5px] font-medium text-sky-200 max-w-[104px] truncate">本地曲库</span>
-                <svg class="w-4 h-4 text-white/40 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
-              </div>
-            </button>
-
-            <div class="mx-3.5 border-t border-white/[0.08]"></div>
-
-            <button id="btn-diy-backup" type="button" class="settings-hub-row w-full px-3 py-3 rounded-2xl hover:bg-white/[0.08] flex items-center justify-between gap-3 text-left">
-              <div class="flex items-center gap-3 min-w-0">
-                <span class="settings-hub-icon bg-teal-400/20 text-teal-200">
-                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M9 19l3 3m0 0l3-3m-3 3V10"/></svg>
-                </span>
-                <div class="min-w-0">
-                  <div class="text-sm font-semibold text-white truncate">数据与备份</div>
-                  <div class="text-[11px] text-white/50 truncate">本地 JSON 快照、AES 加密与 WebDAV 云同步</div>
-                </div>
-              </div>
-              <div class="flex items-center gap-1.5 shrink-0">
-                <span id="diy-backup-summary" class="px-2 py-0.5 rounded-full bg-white/10 text-[10.5px] font-medium text-white/75 max-w-[104px] truncate">备份空间</span>
-                <svg class="w-4 h-4 text-white/40 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
-              </div>
-            </button>
-          </div>
+        <!-- Standalone Entry 3: Playback & Acoustics -->
+        <div class="liquid-panel rounded-3xl p-2">
+          <button id="btn-settings-open-playback" type="button" class="settings-hub-row w-full px-3 py-3 rounded-2xl hover:bg-white/[0.08] flex items-center justify-between gap-3 text-left">
+            <div class="flex items-center gap-3 min-w-0">
+              <span class="settings-hub-icon bg-emerald-400/20 text-emerald-200">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2z"/></svg>
+              </span>
+              <div class="text-sm font-semibold text-white truncate">播放与声学</div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <span id="diy-playback-summary" class="px-2 py-0.5 rounded-full bg-white/10 text-[10.5px] font-medium text-emerald-200 max-w-[110px] truncate">无缝 · 响度</span>
+              <svg class="w-4 h-4 text-white/40 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+            </div>
+          </button>
         </div>
 
-        <!-- Group 4: About Entry -->
+        <!-- Standalone Entry 4: Library & Sources -->
+        <div class="liquid-panel rounded-3xl p-2">
+          <button id="btn-settings-open-library" type="button" class="settings-hub-row w-full px-3 py-3 rounded-2xl hover:bg-white/[0.08] flex items-center justify-between gap-3 text-left">
+            <div class="flex items-center gap-3 min-w-0">
+              <span class="settings-hub-icon bg-amber-400/20 text-amber-200">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
+              </span>
+              <div class="text-sm font-semibold text-white truncate">曲库与音源</div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <span id="diy-library-summary" class="px-2 py-0.5 rounded-full bg-white/10 text-[10.5px] font-medium text-sky-200 max-w-[104px] truncate">本地曲库</span>
+              <svg class="w-4 h-4 text-white/40 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+            </div>
+          </button>
+        </div>
+
+        <!-- Standalone Entry 5: Data & Backup -->
+        <div class="liquid-panel rounded-3xl p-2">
+          <button id="btn-diy-backup" type="button" class="settings-hub-row w-full px-3 py-3 rounded-2xl hover:bg-white/[0.08] flex items-center justify-between gap-3 text-left">
+            <div class="flex items-center gap-3 min-w-0">
+              <span class="settings-hub-icon bg-teal-400/20 text-teal-200">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M9 19l3 3m0 0l3-3m-3 3V10"/></svg>
+              </span>
+              <div class="text-sm font-semibold text-white truncate">数据与备份</div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <span id="diy-backup-summary" class="px-2 py-0.5 rounded-full bg-white/10 text-[10.5px] font-medium text-white/75 max-w-[104px] truncate">备份空间</span>
+              <svg class="w-4 h-4 text-white/40 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+            </div>
+          </button>
+        </div>
+
+        <!-- Standalone Entry 6: About FENG MUSIC -->
         <div class="liquid-panel rounded-3xl p-2">
           <button id="btn-settings-open-about" type="button" class="settings-hub-row w-full px-3 py-3 rounded-2xl hover:bg-white/[0.08] flex items-center justify-between gap-3 text-left">
             <div class="flex items-center gap-3 min-w-0">
               <span class="settings-hub-icon bg-sky-400/20 text-sky-200">
                 <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" stroke-linejoin="round" d="M12 16v-4m0-4h.01"/></svg>
               </span>
-              <div class="min-w-0">
-                <div class="text-sm font-semibold text-white truncate">关于 FENG MUSIC</div>
-              </div>
+              <div class="text-sm font-semibold text-white truncate">关于 FENG MUSIC</div>
             </div>
             <div class="flex items-center gap-1.5 shrink-0">
               <span class="px-2 py-0.5 rounded-full bg-white/10 text-[10.5px] font-medium text-white/65">Liquid Glass</span>
@@ -10656,7 +10649,37 @@
               <span class="w-4 h-4 rounded-full bg-white shadow"></span>
             </button>
           </div>
-          <p class="text-[11px] text-white/45 px-1">提示：交错滚动、立体歌词、呈现特效与时间轴校正可在播放页右上角实时预览调整。</p>
+        </div>
+
+        <!-- Lyric Timeline Offset & LRC Editor (Moved from NP drawer into Lyrics Settings) -->
+        <div class="liquid-panel rounded-3xl p-4 space-y-3">
+          <div class="flex items-center justify-between text-xs text-white/75">
+            <span class="text-sm font-semibold text-white">歌词时间轴校正</span>
+            <div class="flex items-center gap-2">
+              <span id="lyric-offset-badge" class="text-sky-300 font-semibold tabular-nums">0.0s</span>
+              <button id="btn-lyric-offset-reset" type="button" class="px-2.5 py-0.5 rounded-full bg-white/10 hover:bg-white/20 text-[10.5px] text-white/80 transition">重置</button>
+            </div>
+          </div>
+          <div class="fluid-slider-box">
+            <div class="fluid-slider-rail">
+              <div class="fluid-slider-notch"></div>
+              <div id="lyric-offset-fill" class="fluid-slider-fill" style="left: 50%; width: 0%;"></div>
+              <div id="lyric-offset-thumb" class="fluid-slider-thumb" style="left: 50%;"></div>
+            </div>
+            <input id="lyric-offset-slider" type="range" min="-10" max="10" step="0.1" value="0" class="fluid-slider-input" aria-label="歌词时间轴校正" />
+          </div>
+          <div class="flex justify-between text-[10px] text-white/40 tabular-nums">
+            <span>延后 -10s</span>
+            <span>0.0s</span>
+            <span>提前 +10s</span>
+          </div>
+          <div class="pt-2 border-t border-white/10">
+            <button id="btn-settings-edit-lrc" type="button" class="liquid-pill w-full py-3 px-3.5 rounded-2xl text-xs font-semibold text-white flex items-center justify-between gap-2">
+              <span>编辑当前歌曲 LRC 歌词</span>
+              <svg class="w-4 h-4 text-white/50 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+            </button>
+          </div>
+          <p class="text-[11px] text-white/45 px-0.5">提示：交错滚动、立体歌词、呈现特效与播放动态特效可在播放页右上角悬浮键中实时切换。</p>
         </div>
       </div>
     </section>
@@ -10853,6 +10876,10 @@
               </div>
               <span id="diy-health-badge" class="px-2 py-0.5 rounded-full bg-emerald-400/20 text-[10px] font-bold text-emerald-200 shrink-0">体检 ›</span>
             </button>
+            <button id="btn-settings-edit-meta" type="button" class="col-span-2 liquid-pill py-3 px-3.5 rounded-2xl text-xs font-semibold text-white flex items-center justify-between gap-2">
+              <span>编辑当前歌曲信息 / 封面</span>
+              <svg class="w-4 h-4 text-white/50 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+            </button>
           </div>
         </div>
       </div>
@@ -10882,9 +10909,9 @@
       </header>
       </div>
       <div id="settings-about-scroll" class="pl-scroll-pad flex-1 overflow-y-auto no-scrollbar px-4 sm:px-6 pb-48">
-        <div class="min-h-[56vh] flex flex-col items-center justify-center py-8 gap-6">
+        <div class="flex flex-col items-center justify-start pt-5 sm:pt-8 pb-8 gap-5">
           <!-- 1. FENG MUSIC LOGO -->
-          <div class="flex flex-col items-center gap-3.5">
+          <div class="flex flex-col items-center gap-3">
             <div class="about-logo-frame">
               <img src="./icon-512.png" alt="FENG MUSIC LOGO" class="w-full h-full object-cover" decoding="async" draggable="false" />
             </div>
@@ -10894,8 +10921,8 @@
           <!-- 2. Version -->
           <p id="diy-app-version" class="inline-flex items-center px-4 py-1.5 rounded-full bg-white/[0.09] border border-white/15 text-xs font-semibold text-sky-200 tracking-wide tabular-nums select-none">FENG MUSIC v1.0.0</p>
 
-          <!-- 3. GitHub Public Repository Link -->
-          <a id="link-about-github" href="https://github.com/Feng-Hypert/Feng" target="_blank" rel="noopener noreferrer" class="about-repo-link liquid-panel rounded-3xl px-4 py-3.5 w-full max-w-md flex items-center justify-between gap-3.5 text-left">
+          <!-- 3. GitHub Public Repository Link (button avoids iOS WKWebView long-press link preview black box) -->
+          <button id="link-about-github" type="button" data-href="https://github.com/Feng-Hypert/Feng" class="about-repo-link liquid-panel rounded-3xl px-4 py-3.5 mt-3 w-full max-w-md flex items-center justify-between gap-3.5 text-left" aria-label="打开 GitHub 公开仓库">
             <div class="flex items-center gap-3 min-w-0">
               <span class="w-10 h-10 rounded-2xl bg-white/[0.10] border border-white/15 flex items-center justify-center text-white shrink-0">
                 <svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" clip-rule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z"/></svg>
@@ -10906,7 +10933,7 @@
               </div>
             </div>
             <svg class="w-4 h-4 text-white/50 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6m4-3h6v6m-11 5L21 3"/></svg>
-          </a>
+          </button>
         </div>
       </div>
     </section>
@@ -11779,13 +11806,47 @@
           <svg class="np-fan-icon-close w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></svg>
         </button>
       </div>
-      <button id="btn-np-settings" class="np-top-adaptive-btn w-10 h-10 rounded-full liquid-pill flex items-center justify-center relative" aria-label="设置">
-        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
-          <circle cx="12" cy="12" r="3" />
-        </svg>
-        <span id="np-sleep-badge" class="hidden absolute -top-1 -right-1 px-1.5 py-0.5 rounded-full text-[9px] font-bold tabular-nums"></span>
-      </button>
+      <div id="np-tr-fan" class="np-radial-fan np-tr-fan" aria-label="播放页快捷工具悬浮菜单">
+        <div class="np-fan-arc">
+          <button id="btn-np-tr-sleep" type="button" class="np-fan-item" style="--fan-x:0px;--fan-y:48px;--fan-delay:0ms;--fan-close-delay:90ms;" title="定时关闭" aria-label="定时关闭">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="13" r="7.5"/>
+              <path d="M12 9.5V13l2.4 1.6"/>
+              <path d="M9.5 3h5"/>
+              <path d="M18.2 6.8l1.3-1.3"/>
+            </svg>
+          </button>
+          <button id="btn-np-tr-rate" type="button" class="np-fan-item" style="--fan-x:0px;--fan-y:92px;--fan-delay:36ms;--fan-close-delay:60ms;" title="播放倍速" aria-label="播放倍速">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4.6 17a8.5 8.5 0 1 1 14.8 0"/>
+              <path d="M12 13.5l3.6-4.2"/>
+              <circle cx="12" cy="14" r="1.4" fill="currentColor" stroke="none"/>
+            </svg>
+          </button>
+          <button id="btn-np-tr-visual" type="button" class="np-fan-item" style="--fan-x:0px;--fan-y:136px;--fan-delay:72ms;--fan-close-delay:30ms;" title="歌词与封面形态" aria-label="歌词与封面形态">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 3l1.9 4.7L18.6 9.6l-4.7 1.9L12 16.2l-1.9-4.7-4.7-1.9 4.7-1.9L12 3z"/>
+              <path d="M18.5 15.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8.8-2z"/>
+            </svg>
+          </button>
+          <button id="btn-np-tr-eq" type="button" class="np-fan-item" style="--fan-x:0px;--fan-y:180px;--fan-delay:108ms;--fan-close-delay:0ms;" title="音效 EQ 面板" aria-label="音效 EQ 面板">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M6 4v16M12 4v16M18 4v16"/>
+              <circle cx="6" cy="9" r="2" fill="currentColor"/>
+              <circle cx="12" cy="15" r="2" fill="currentColor"/>
+              <circle cx="18" cy="10" r="2" fill="currentColor"/>
+            </svg>
+          </button>
+        </div>
+        <button id="btn-np-settings" type="button" class="np-fan-trigger np-top-adaptive-btn w-10 h-10 rounded-full liquid-pill flex items-center justify-center relative" aria-label="展开播放工具菜单" aria-expanded="false" title="定时 / 倍速 / 歌词与封面 / EQ">
+          <svg class="np-fan-icon-open w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+            <circle cx="12" cy="12" r="3" />
+          </svg>
+          <svg class="np-fan-icon-close w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></svg>
+          <span id="np-sleep-badge" class="hidden absolute -top-1 -right-1 px-1.5 py-0.5 rounded-full text-[9px] font-bold tabular-nums"></span>
+        </button>
+      </div>
     </header>
 
     <!-- ==================== TAB 1: COVER VIEW (封面) ==================== -->
@@ -11907,7 +11968,7 @@
             <h2 id="np-title" class="text-xl sm:text-2xl font-bold text-white truncate">未在播放</h2>
             <p id="np-artist" class="text-sm text-white/65 truncate mt-0.5">FENG MUSIC</p>
           </div>
-          <button id="btn-np-quick-playlist" class="w-10 h-10 rounded-full liquid-pill flex items-center justify-center text-white/90 shrink-0" title="加入歌单">
+          <button id="btn-np-quick-playlist" class="np-top-adaptive-btn w-10 h-10 rounded-full liquid-pill flex items-center justify-center shrink-0" title="加入歌单" aria-label="添加到歌单">
             <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
           </button>
         </div>
@@ -12063,23 +12124,19 @@
        ========================================================================= -->
   <div id="modal-backdrop" class="fixed inset-0 z-50 bg-black/[0.38] backdrop-blur-[2px] opacity-0 pointer-events-none transition-opacity duration-250"></div>
 
-  <!-- 1. Now Playing Top-Right Settings Drawer -->
-  <div id="sheet-np-settings" class="fixed left-3 right-3 bottom-3 z-50 liquid-sheet rounded-[34px] translate-y-[115%] transition-transform duration-300 max-w-xl mx-auto p-5 pb-3.5 flex flex-col max-h-[85vh]">
+  <!-- 1A. Now Playing Sleep Timer Compact Sheet (Top-Right Floating Menu #1) -->
+  <div id="sheet-np-sleep" class="fixed left-3 right-3 bottom-3 z-50 liquid-sheet rounded-[34px] translate-y-[115%] transition-transform duration-300 max-w-xl mx-auto p-5 pb-5 flex flex-col">
     <button type="button" class="sheet-grip mx-auto mb-3 shrink-0" aria-label="拖动面板，双击复位" title="拖动面板，双击复位"></button>
     <div class="flex items-center justify-between pb-3 border-b border-white/10 shrink-0">
-      <h3 class="text-base font-bold text-white">播放设置与工具</h3>
+      <div class="flex items-center gap-2.5 min-w-0">
+        <h3 class="text-base font-bold text-white">定时关闭</h3>
+        <span id="sleep-timer-status" class="px-2.5 py-0.5 rounded-full bg-white/10 text-xs text-sky-300 font-medium tabular-nums">未开启</span>
+      </div>
       <button type="button" class="btn-close-sheets fg-adaptive-orb sheet-close" aria-label="关闭"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
     </div>
-    <div class="flex-1 min-h-0 overflow-y-auto no-scrollbar pt-3.5 space-y-4">
-
-    <!-- 1. Stepless Sleep Timer (关闭 - 0~120min - 播完本首) -->
-    <div class="space-y-2">
-      <div class="flex items-center justify-between text-xs text-white/70">
-        <span>定时关闭</span>
-        <span id="sleep-timer-status" class="text-sky-300 font-medium tabular-nums">未开启</span>
-      </div>
+    <div class="pt-4 space-y-2.5">
       <div class="flex items-center gap-2.5">
-        <button data-sleep="0" class="sleep-opt-btn px-2.5 py-1.5 rounded-xl text-[11px] font-medium bg-white/20 text-white shrink-0 transition">关闭</button>
+        <button data-sleep="0" class="sleep-opt-btn px-3 py-2 rounded-xl text-xs font-medium bg-white/20 text-white shrink-0 transition">关闭</button>
         <div class="fluid-slider-box flex-1">
           <div class="fluid-slider-rail">
             <div id="sleep-slider-fill" class="fluid-slider-fill"></div>
@@ -12087,24 +12144,28 @@
           </div>
           <input id="sleep-timer-slider" type="range" min="0" max="120" step="1" value="0" class="fluid-slider-input" aria-label="定时关闭分钟数" />
         </div>
-        <button data-sleep="track" class="sleep-opt-btn px-2.5 py-1.5 rounded-xl text-[11px] font-medium bg-white/[0.08] text-white/75 shrink-0 transition">播完本首</button>
+        <button data-sleep="track" class="sleep-opt-btn px-3 py-2 rounded-xl text-xs font-medium bg-white/[0.08] text-white/75 shrink-0 transition">播完本首</button>
       </div>
-      <div class="flex justify-between text-[10px] text-white/40 tabular-nums px-11">
+      <div class="flex justify-between text-[10px] text-white/40 tabular-nums px-12">
         <span>0 min</span>
         <span>60 min</span>
         <span>120 min</span>
       </div>
     </div>
+  </div>
 
-    <!-- 2. Stepless Playback Speed (0.0x - 2.0x, default 1.0x) -->
-    <div class="space-y-2">
-      <div class="flex items-center justify-between text-xs text-white/70">
-        <span>播放倍速</span>
-        <div class="flex items-center gap-2">
-          <span id="playback-rate-status" class="text-sky-300 font-medium tabular-nums">1.00x</span>
-          <button id="btn-rate-reset" class="px-2 py-0.5 rounded-full bg-white/10 hover:bg-white/20 text-[10px] text-white/75 transition">1.0x</button>
-        </div>
+  <!-- 1B. Now Playing Playback Speed Compact Sheet (Top-Right Floating Menu #2) -->
+  <div id="sheet-np-rate" class="fixed left-3 right-3 bottom-3 z-50 liquid-sheet rounded-[34px] translate-y-[115%] transition-transform duration-300 max-w-xl mx-auto p-5 pb-5 flex flex-col">
+    <button type="button" class="sheet-grip mx-auto mb-3 shrink-0" aria-label="拖动面板，双击复位" title="拖动面板，双击复位"></button>
+    <div class="flex items-center justify-between pb-3 border-b border-white/10 shrink-0">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <h3 class="text-base font-bold text-white">播放倍速</h3>
+        <span id="playback-rate-status" class="px-2.5 py-0.5 rounded-full bg-white/10 text-xs text-sky-300 font-medium tabular-nums">1.00x</span>
+        <button id="btn-rate-reset" type="button" class="px-2.5 py-0.5 rounded-full bg-white/10 hover:bg-white/20 text-[11px] text-white/80 transition">重置 1.0x</button>
       </div>
+      <button type="button" class="btn-close-sheets fg-adaptive-orb sheet-close" aria-label="关闭"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
+    </div>
+    <div class="pt-4 space-y-2.5">
       <div class="fluid-slider-box">
         <div class="fluid-slider-rail">
           <div class="fluid-slider-notch"></div>
@@ -12119,76 +12180,63 @@
         <span>2.0x</span>
       </div>
     </div>
+  </div>
 
-    <!-- 3. Stepless Lyric Timeline Offset (-10.0s ~ +10.0s) -->
-    <div class="space-y-2">
+  <!-- 1C. Now Playing Visual & Cover Modes Drawer (Top-Right Floating Menu #3: 4 Visual Modules Only) -->
+  <div id="sheet-np-settings" class="fixed left-3 right-3 bottom-3 z-50 liquid-sheet rounded-[34px] translate-y-[115%] transition-transform duration-300 max-w-xl mx-auto p-5 pb-4 flex flex-col max-h-[82vh]">
+    <button type="button" class="sheet-grip mx-auto mb-3 shrink-0" aria-label="拖动面板，双击复位" title="拖动面板，双击复位"></button>
+    <div class="flex items-center justify-between pb-3 border-b border-white/10 shrink-0">
+      <h3 class="text-base font-bold text-white">歌词与封面形态</h3>
+      <button type="button" class="btn-close-sheets fg-adaptive-orb sheet-close" aria-label="关闭"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
+    </div>
+    <div class="flex-1 min-h-0 overflow-y-auto no-scrollbar pt-3.5 space-y-4">
+
+    <!-- Module 1: Staggered Scroll & 3D Lyrics -->
+    <div class="grid grid-cols-2 gap-2">
+      <div class="flex items-center justify-between gap-2 px-3 py-2.5 rounded-2xl bg-white/[0.08] border border-white/10">
+        <span class="text-xs text-white/85">交错滚动</span>
+        <button id="btn-np-lyric-stagger" class="w-10 h-5 rounded-full bg-white/15 p-0.5 transition-colors flex items-center justify-start shrink-0" aria-label="开关歌词交错滚动">
+          <span class="w-4 h-4 rounded-full bg-white shadow"></span>
+        </button>
+      </div>
+      <div class="flex items-center justify-between gap-2 px-3 py-2.5 rounded-2xl bg-white/[0.08] border border-white/10">
+        <span class="text-xs text-white/85">立体歌词</span>
+        <button id="btn-np-lyric-3d" class="w-10 h-5 rounded-full bg-white/15 p-0.5 transition-colors flex items-center justify-start shrink-0" aria-label="开关立体歌词效果">
+          <span class="w-4 h-4 rounded-full bg-white shadow"></span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Module 2: Lyric Presentation Effects -->
+    <div class="space-y-1.5">
       <div class="flex items-center justify-between text-xs text-white/70">
-        <span>歌词时间轴校正</span>
-        <div class="flex items-center gap-2">
-          <span id="lyric-offset-badge" class="text-sky-300 font-medium tabular-nums">0.0s</span>
-          <button id="btn-lyric-offset-reset" class="px-2 py-0.5 rounded-full bg-white/10 hover:bg-white/20 text-[10px] text-white/75 transition">重置</button>
-        </div>
+        <span>歌词呈现特效</span>
+        <span id="np-lyric-style-status" class="text-[11px] text-sky-300 font-medium">流光渐变</span>
       </div>
-      <div class="fluid-slider-box">
-        <div class="fluid-slider-rail">
-          <div class="fluid-slider-notch"></div>
-          <div id="lyric-offset-fill" class="fluid-slider-fill" style="left: 50%; width: 0%;"></div>
-          <div id="lyric-offset-thumb" class="fluid-slider-thumb" style="left: 50%;"></div>
-        </div>
-        <input id="lyric-offset-slider" type="range" min="-10" max="10" step="0.1" value="0" class="fluid-slider-input" aria-label="歌词时间轴校正" />
-      </div>
-      <div class="flex justify-between text-[10px] text-white/40 tabular-nums">
-        <span>延后 -10s</span>
-        <span>0.0s</span>
-        <span>提前 +10s</span>
+      <div class="grid grid-cols-4 gap-1.5">
+        <button type="button" data-lyric-style="focus" class="lyric-style-opt-btn py-2 px-1 rounded-xl text-[11px] font-medium bg-white/[0.08] text-white/75 truncate">景深聚焦</button>
+        <button type="button" data-lyric-style="karaoke" class="lyric-style-opt-btn py-2 px-1 rounded-xl text-[11px] font-medium bg-white/20 text-white truncate">流光渐变</button>
+        <button type="button" data-lyric-style="neon" class="lyric-style-opt-btn py-2 px-1 rounded-xl text-[11px] font-medium bg-white/[0.08] text-white/75 truncate">霓虹脉冲</button>
+        <button type="button" data-lyric-style="bounce" class="lyric-style-opt-btn py-2 px-1 rounded-xl text-[11px] font-medium bg-white/[0.08] text-white/75 truncate">逐字弹跳</button>
       </div>
     </div>
 
-    <!-- 3.5 Lyric Visual Style & Playback Dynamic Effects -->
-    <div class="space-y-3">
-      <div class="grid grid-cols-2 gap-2">
-        <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-2xl bg-white/[0.08] border border-white/10">
-          <span class="text-xs text-white/85">交错滚动</span>
-          <button id="btn-np-lyric-stagger" class="w-10 h-5 rounded-full bg-white/15 p-0.5 transition-colors flex items-center justify-start shrink-0" aria-label="开关歌词交错滚动">
-            <span class="w-4 h-4 rounded-full bg-white shadow"></span>
-          </button>
-        </div>
-        <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-2xl bg-white/[0.08] border border-white/10">
-          <span class="text-xs text-white/85">立体歌词</span>
-          <button id="btn-np-lyric-3d" class="w-10 h-5 rounded-full bg-white/15 p-0.5 transition-colors flex items-center justify-start shrink-0" aria-label="开关立体歌词效果">
-            <span class="w-4 h-4 rounded-full bg-white shadow"></span>
-          </button>
-        </div>
+    <!-- Module 3: Playback Dynamic Particle Effects -->
+    <div class="space-y-1.5">
+      <div class="flex justify-between text-xs text-white/70">
+        <span>播放动态特效</span>
+        <span id="player-effect-status" class="text-sky-300 font-medium">关闭</span>
       </div>
-      <div class="space-y-1.5">
-        <div class="flex items-center justify-between text-xs text-white/70">
-          <span>歌词呈现特效</span>
-          <span id="np-lyric-style-status" class="text-[11px] text-sky-300 font-medium">流光渐变</span>
-        </div>
-        <div class="grid grid-cols-4 gap-1.5">
-          <button type="button" data-lyric-style="focus" class="lyric-style-opt-btn py-2 px-1 rounded-xl text-[11px] font-medium bg-white/[0.08] text-white/75 truncate">景深聚焦</button>
-          <button type="button" data-lyric-style="karaoke" class="lyric-style-opt-btn py-2 px-1 rounded-xl text-[11px] font-medium bg-white/20 text-white truncate">流光渐变</button>
-          <button type="button" data-lyric-style="neon" class="lyric-style-opt-btn py-2 px-1 rounded-xl text-[11px] font-medium bg-white/[0.08] text-white/75 truncate">霓虹脉冲</button>
-          <button type="button" data-lyric-style="bounce" class="lyric-style-opt-btn py-2 px-1 rounded-xl text-[11px] font-medium bg-white/[0.08] text-white/75 truncate">逐字弹跳</button>
-        </div>
-      </div>
-      <!-- Playback Dynamic Particle Effects (Directly below Lyric Style Effects) -->
-      <div class="space-y-1.5">
-        <div class="flex justify-between text-xs text-white/70">
-          <span>播放动态特效</span>
-          <span id="player-effect-status" class="text-sky-300 font-medium">关闭</span>
-        </div>
-        <div class="grid grid-cols-5 gap-1.5">
-          <button data-effect="off" class="effect-opt-btn py-2 rounded-xl text-[11px] font-medium bg-white/20 text-white">关闭</button>
-          <button data-effect="sparks" class="effect-opt-btn py-2 rounded-xl text-[11px] font-medium bg-white/[0.08] text-white/75">星星之火</button>
-          <button data-effect="snow" class="effect-opt-btn py-2 rounded-xl text-[11px] font-medium bg-white/[0.08] text-white/75">冬日飘雪</button>
-          <button data-effect="fireflies" class="effect-opt-btn py-2 rounded-xl text-[11px] font-medium bg-white/[0.08] text-white/75">流光萤火</button>
-          <button data-effect="petals" class="effect-opt-btn py-2 rounded-xl text-[11px] font-medium bg-white/[0.08] text-white/75">夜樱花瓣</button>
-        </div>
+      <div class="grid grid-cols-5 gap-1.5">
+        <button data-effect="off" class="effect-opt-btn py-2 rounded-xl text-[11px] font-medium bg-white/20 text-white">关闭</button>
+        <button data-effect="sparks" class="effect-opt-btn py-2 rounded-xl text-[11px] font-medium bg-white/[0.08] text-white/75">星星之火</button>
+        <button data-effect="snow" class="effect-opt-btn py-2 rounded-xl text-[11px] font-medium bg-white/[0.08] text-white/75">冬日飘雪</button>
+        <button data-effect="fireflies" class="effect-opt-btn py-2 rounded-xl text-[11px] font-medium bg-white/[0.08] text-white/75">流光萤火</button>
+        <button data-effect="petals" class="effect-opt-btn py-2 rounded-xl text-[11px] font-medium bg-white/[0.08] text-white/75">夜樱花瓣</button>
       </div>
     </div>
 
-    <!-- 4. Cover Visual Style (Moved from DIY Settings) -->
+    <!-- Module 4: Cover Visual Style -->
     <div class="space-y-2">
       <div class="flex justify-between text-xs text-white/70">
         <span>播放页封面形态</span>
@@ -12210,27 +12258,6 @@
         </div>
       </div>
       <input id="input-motion-cover-file" type="file" accept="video/*,image/gif,image/webp" class="hidden" />
-    </div>
-
-    <!-- 5. Quick Audio FX Studio Entry (Detailed playback/transition toggles live in Settings -> 播放与声学) -->
-    <div class="pt-2 border-t border-white/10">
-      <button id="btn-open-eq-view" class="w-full py-2.5 px-3.5 rounded-2xl bg-white/[0.08] hover:bg-white/[0.14] border border-white/[0.12] flex items-center justify-between gap-2 transition active:scale-[0.99]">
-        <span class="text-xs font-medium text-white/90">音效设置（EQ & 空间混响）</span>
-        <div class="flex items-center gap-1.5 min-w-0">
-          <span id="np-eq-entry-badge" class="text-[11px] text-sky-300 font-medium truncate">已关闭</span>
-          <svg class="w-4 h-4 text-white/45 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
-        </div>
-      </button>
-    </div>
-
-    <!-- 6. Compact Edit Tools -->
-    <div class="grid grid-cols-2 gap-2.5 pt-2 border-t border-white/10">
-      <button id="btn-settings-edit-meta" class="liquid-pill py-3 px-3 rounded-2xl text-xs font-medium text-white flex items-center justify-center gap-2">
-        <span>编辑歌曲 / 封面</span>
-      </button>
-      <button id="btn-settings-edit-lrc" class="liquid-pill py-3 px-3 rounded-2xl text-xs font-medium text-white flex items-center justify-center gap-2">
-        <span>编辑 LRC 歌词</span>
-      </button>
     </div>
     </div>
   </div>
@@ -35465,6 +35492,8 @@
               : '已关闭';
         const entryBadge = $('np-eq-entry-badge');
         if (entryBadge) entryBadge.textContent = eqBadgeText;
+        const trEqBtn = $('btn-np-tr-eq');
+        if (trEqBtn) trEqBtn.classList.toggle('is-trans-active', Boolean(fx.eqEnabled || revKey !== 'off'));
         const settingsEqBadge = $('settings-eq-entry-badge');
         if (settingsEqBadge) settingsEqBadge.textContent = eqBadgeText;
         const playbackSummary = $('diy-playback-summary');
@@ -36539,7 +36568,7 @@
 
       function closeAllBottomSheets(skipDockSync = false) {
         modalBackdrop.classList.add('opacity-0', 'pointer-events-none');
-        ['sheet-np-settings', 'sheet-track-actions', 'sheet-queue', 'sheet-pick-playlist', 'sheet-playlist-layout', 'sheet-add-music-ios', 'sheet-add-music-android', 'sheet-sort-menu', 'sheet-canvas-subview', 'sheet-cf-diy', 'sheet-cf-index', 'sheet-library-health', 'sheet-lyric-note'].forEach((id) => {
+        ['sheet-np-sleep', 'sheet-np-rate', 'sheet-np-settings', 'sheet-track-actions', 'sheet-queue', 'sheet-pick-playlist', 'sheet-playlist-layout', 'sheet-add-music-ios', 'sheet-add-music-android', 'sheet-sort-menu', 'sheet-canvas-subview', 'sheet-cf-diy', 'sheet-cf-index', 'sheet-library-health', 'sheet-lyric-note'].forEach((id) => {
           const el = $(id);
           if (el) {
             if (el.classList.contains('sheet-moving')) el.dispatchEvent(new Event('sheet-reset'));
@@ -36690,8 +36719,16 @@
         if (trig) trig.setAttribute('aria-expanded', 'false');
       }
 
+      function closeNpTopRightFan() {
+        const fan = $('np-tr-fan');
+        const trig = $('btn-np-settings');
+        if (fan) fan.classList.remove('is-open');
+        if (trig) trig.setAttribute('aria-expanded', 'false');
+      }
+
       function closeNowPlaying() {
         closeNpTopLeftFan();
+        closeNpTopRightFan();
         cancelPlayerPaint();
         if (lyricScrollAnimRaf) cancelAnimationFrame(lyricScrollAnimRaf);
         lyricScrollAnimRaf = 0;
@@ -39350,6 +39387,8 @@
         if (thumb) thumb.style.left = `${pct}%`;
         const status = $('playback-rate-status');
         if (status) status.textContent = clamped <= 0.001 ? '0.00x (暂停)' : `${clamped.toFixed(2)}x`;
+        const trRateBtn = $('btn-np-tr-rate');
+        if (trRateBtn) trRateBtn.classList.toggle('is-trans-active', Math.abs(clamped - 1) > 0.01);
       }
 
       function syncLyricOffsetSliderUI(offsetSec) {
@@ -39397,10 +39436,12 @@
         });
 
         const badge = $('np-sleep-badge');
+        const trSleepBtn = $('btn-np-tr-sleep');
         if (val === '0' || val === 0) {
           syncSleepSliderVisual(0);
           $('sleep-timer-status').textContent = '未开启';
           badge.classList.add('hidden');
+          if (trSleepBtn) trSleepBtn.classList.remove('is-trans-active');
           if (typeof syncNativeNextUp === 'function') syncNativeNextUp();
           if (!silent) showToast('定时关闭已取消');
           return;
@@ -39412,10 +39453,12 @@
           $('sleep-timer-status').textContent = '播完当前歌曲后停止';
           badge.textContent = '1首';
           badge.classList.remove('hidden');
+          if (trSleepBtn) trSleepBtn.classList.add('is-trans-active');
           if (typeof syncNativeNextUp === 'function') syncNativeNextUp();
           if (!silent) showToast('将在播完当前歌曲后暂停');
           return;
         }
+        if (trSleepBtn) trSleepBtn.classList.add('is-trans-active');
 
         syncSleepSliderVisual(mins);
         if (!originalDeadline && hasAndroidPlaybackService()) syncNativeNextUp();
@@ -44769,9 +44812,10 @@
           renderQueue({ scrollToCurrent: true, force: true });
         });
 
-        // Now Playing Modal Controls & Top-Left Liquid Glass 4-Action Fan Menu
+        // Now Playing Modal Controls & Top-Left / Top-Right Liquid Glass 4-Action Floating Menus
         on('btn-np-tl-menu', (e) => {
           e.stopPropagation();
+          closeNpTopRightFan();
           const fan = $('np-tl-fan');
           const trig = $('btn-np-tl-menu');
           if (!fan) return;
@@ -44779,28 +44823,62 @@
           fan.classList.toggle('is-open', nextOpen);
           if (trig) trig.setAttribute('aria-expanded', nextOpen ? 'true' : 'false');
         });
+        on('btn-np-settings', (e) => {
+          e.stopPropagation();
+          closeNpTopLeftFan();
+          const fan = $('np-tr-fan');
+          const trig = $('btn-np-settings');
+          if (!fan) return;
+          const nextOpen = !fan.classList.contains('is-open');
+          fan.classList.toggle('is-open', nextOpen);
+          if (trig) trig.setAttribute('aria-expanded', nextOpen ? 'true' : 'false');
+        });
+        on('btn-np-tr-sleep', (e) => {
+          e.stopPropagation();
+          closeNpTopRightFan();
+          openBottomSheet('sheet-np-sleep');
+        });
+        on('btn-np-tr-rate', (e) => {
+          e.stopPropagation();
+          closeNpTopRightFan();
+          openBottomSheet('sheet-np-rate');
+        });
+        on('btn-np-tr-visual', (e) => {
+          e.stopPropagation();
+          closeNpTopRightFan();
+          openBottomSheet('sheet-np-settings');
+        });
+        on('btn-np-tr-eq', (e) => {
+          e.stopPropagation();
+          closeNpTopRightFan();
+          openEqStudioModal();
+        });
         if (nowPlayingModal) {
           nowPlayingModal.addEventListener('click', (e) => {
-            const fan = $('np-tl-fan');
-            if (fan && fan.classList.contains('is-open') && !fan.contains(e.target)) {
+            const fanL = $('np-tl-fan');
+            if (fanL && fanL.classList.contains('is-open') && !fanL.contains(e.target)) {
               closeNpTopLeftFan();
+            }
+            const fanR = $('np-tr-fan');
+            if (fanR && fanR.classList.contains('is-open') && !fanR.contains(e.target)) {
+              closeNpTopRightFan();
             }
           });
         }
         on('btn-np-collapse', (e) => {
           e.stopPropagation();
           closeNpTopLeftFan();
+          closeNpTopRightFan();
           closeNowPlaying();
         });
         on('np-mini-lyric-box', () => {
           closeNpTopLeftFan();
+          closeNpTopRightFan();
           setNowPlayingTab('lyrics', 'from-right');
         });
-        on('btn-np-settings', () => {
-          closeNpTopLeftFan();
-          openBottomSheet('sheet-np-settings');
-        });
         on('btn-np-quick-playlist', () => {
+          closeNpTopLeftFan();
+          closeNpTopRightFan();
           if (!state.currentTrackId) return showToast('当前未在播放歌曲');
           openPickPlaylistSheet(state.currentTrackId);
         });
@@ -45490,6 +45568,22 @@
             startEqCurveLoop();
           }
         };
+        on('link-about-github', () => {
+          const btn = $('link-about-github');
+          const url = btn?.dataset?.href || 'https://github.com/Feng-Hypert/Feng';
+          const win = window.open(url, '_blank', 'noopener,noreferrer');
+          if (!win) {
+            const a = document.createElement('a');
+            a.href = url;
+            a.target = '_blank';
+            a.rel = 'noopener noreferrer';
+            a.click();
+          }
+        });
+        const aboutRepoBtn = $('link-about-github');
+        if (aboutRepoBtn) {
+          aboutRepoBtn.addEventListener('contextmenu', (e) => e.preventDefault());
+        }
         on('btn-open-eq-view', openEqStudioModal);
         on('btn-settings-open-eq', openEqStudioModal);
 

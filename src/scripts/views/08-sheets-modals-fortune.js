@@ -81,7 +81,7 @@
 
       function closeAllBottomSheets(skipDockSync = false) {
         modalBackdrop.classList.add('opacity-0', 'pointer-events-none');
-        ['sheet-np-settings', 'sheet-track-actions', 'sheet-queue', 'sheet-pick-playlist', 'sheet-playlist-layout', 'sheet-add-music-ios', 'sheet-add-music-android', 'sheet-sort-menu', 'sheet-canvas-subview', 'sheet-cf-diy', 'sheet-cf-index', 'sheet-library-health', 'sheet-lyric-note'].forEach((id) => {
+        ['sheet-np-sleep', 'sheet-np-rate', 'sheet-np-settings', 'sheet-track-actions', 'sheet-queue', 'sheet-pick-playlist', 'sheet-playlist-layout', 'sheet-add-music-ios', 'sheet-add-music-android', 'sheet-sort-menu', 'sheet-canvas-subview', 'sheet-cf-diy', 'sheet-cf-index', 'sheet-library-health', 'sheet-lyric-note'].forEach((id) => {
           const el = $(id);
           if (el) {
             if (el.classList.contains('sheet-moving')) el.dispatchEvent(new Event('sheet-reset'));
@@ -232,8 +232,16 @@
         if (trig) trig.setAttribute('aria-expanded', 'false');
       }
 
+      function closeNpTopRightFan() {
+        const fan = $('np-tr-fan');
+        const trig = $('btn-np-settings');
+        if (fan) fan.classList.remove('is-open');
+        if (trig) trig.setAttribute('aria-expanded', 'false');
+      }
+
       function closeNowPlaying() {
         closeNpTopLeftFan();
+        closeNpTopRightFan();
         cancelPlayerPaint();
         if (lyricScrollAnimRaf) cancelAnimationFrame(lyricScrollAnimRaf);
         lyricScrollAnimRaf = 0;

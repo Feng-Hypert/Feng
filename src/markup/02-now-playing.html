@@ -73,13 +73,47 @@
           <svg class="np-fan-icon-close w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></svg>
         </button>
       </div>
-      <button id="btn-np-settings" class="np-top-adaptive-btn w-10 h-10 rounded-full liquid-pill flex items-center justify-center relative" aria-label="设置">
-        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
-          <circle cx="12" cy="12" r="3" />
-        </svg>
-        <span id="np-sleep-badge" class="hidden absolute -top-1 -right-1 px-1.5 py-0.5 rounded-full text-[9px] font-bold tabular-nums"></span>
-      </button>
+      <div id="np-tr-fan" class="np-radial-fan np-tr-fan" aria-label="播放页快捷工具悬浮菜单">
+        <div class="np-fan-arc">
+          <button id="btn-np-tr-sleep" type="button" class="np-fan-item" style="--fan-x:0px;--fan-y:48px;--fan-delay:0ms;--fan-close-delay:90ms;" title="定时关闭" aria-label="定时关闭">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="13" r="7.5"/>
+              <path d="M12 9.5V13l2.4 1.6"/>
+              <path d="M9.5 3h5"/>
+              <path d="M18.2 6.8l1.3-1.3"/>
+            </svg>
+          </button>
+          <button id="btn-np-tr-rate" type="button" class="np-fan-item" style="--fan-x:0px;--fan-y:92px;--fan-delay:36ms;--fan-close-delay:60ms;" title="播放倍速" aria-label="播放倍速">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4.6 17a8.5 8.5 0 1 1 14.8 0"/>
+              <path d="M12 13.5l3.6-4.2"/>
+              <circle cx="12" cy="14" r="1.4" fill="currentColor" stroke="none"/>
+            </svg>
+          </button>
+          <button id="btn-np-tr-visual" type="button" class="np-fan-item" style="--fan-x:0px;--fan-y:136px;--fan-delay:72ms;--fan-close-delay:30ms;" title="歌词与封面形态" aria-label="歌词与封面形态">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 3l1.9 4.7L18.6 9.6l-4.7 1.9L12 16.2l-1.9-4.7-4.7-1.9 4.7-1.9L12 3z"/>
+              <path d="M18.5 15.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8.8-2z"/>
+            </svg>
+          </button>
+          <button id="btn-np-tr-eq" type="button" class="np-fan-item" style="--fan-x:0px;--fan-y:180px;--fan-delay:108ms;--fan-close-delay:0ms;" title="音效 EQ 面板" aria-label="音效 EQ 面板">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M6 4v16M12 4v16M18 4v16"/>
+              <circle cx="6" cy="9" r="2" fill="currentColor"/>
+              <circle cx="12" cy="15" r="2" fill="currentColor"/>
+              <circle cx="18" cy="10" r="2" fill="currentColor"/>
+            </svg>
+          </button>
+        </div>
+        <button id="btn-np-settings" type="button" class="np-fan-trigger np-top-adaptive-btn w-10 h-10 rounded-full liquid-pill flex items-center justify-center relative" aria-label="展开播放工具菜单" aria-expanded="false" title="定时 / 倍速 / 歌词与封面 / EQ">
+          <svg class="np-fan-icon-open w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+            <circle cx="12" cy="12" r="3" />
+          </svg>
+          <svg class="np-fan-icon-close w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></svg>
+          <span id="np-sleep-badge" class="hidden absolute -top-1 -right-1 px-1.5 py-0.5 rounded-full text-[9px] font-bold tabular-nums"></span>
+        </button>
+      </div>
     </header>
 
     <!-- ==================== TAB 1: COVER VIEW (封面) ==================== -->
@@ -201,7 +235,7 @@
             <h2 id="np-title" class="text-xl sm:text-2xl font-bold text-white truncate">未在播放</h2>
             <p id="np-artist" class="text-sm text-white/65 truncate mt-0.5">FENG MUSIC</p>
           </div>
-          <button id="btn-np-quick-playlist" class="w-10 h-10 rounded-full liquid-pill flex items-center justify-center text-white/90 shrink-0" title="加入歌单">
+          <button id="btn-np-quick-playlist" class="np-top-adaptive-btn w-10 h-10 rounded-full liquid-pill flex items-center justify-center shrink-0" title="加入歌单" aria-label="添加到歌单">
             <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
           </button>
         </div>

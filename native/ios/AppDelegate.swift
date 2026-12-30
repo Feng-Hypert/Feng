@@ -1575,6 +1575,7 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
             wv.scrollView.maximumZoomScale = 1.0
             wv.scrollView.bouncesZoom = false
             wv.scrollView.pinchGestureRecognizer?.isEnabled = false
+            wv.allowsLinkPreview = false
             NotificationCenter.default.addObserver(
                 forName: UIResponder.keyboardWillHideNotification,
                 object: nil,

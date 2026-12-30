@@ -327,6 +327,8 @@
               : '已关闭';
         const entryBadge = $('np-eq-entry-badge');
         if (entryBadge) entryBadge.textContent = eqBadgeText;
+        const trEqBtn = $('btn-np-tr-eq');
+        if (trEqBtn) trEqBtn.classList.toggle('is-trans-active', Boolean(fx.eqEnabled || revKey !== 'off'));
         const settingsEqBadge = $('settings-eq-entry-badge');
         if (settingsEqBadge) settingsEqBadge.textContent = eqBadgeText;
         const playbackSummary = $('diy-playback-summary');

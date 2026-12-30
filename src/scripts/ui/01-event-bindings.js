@@ -1138,9 +1138,10 @@
           renderQueue({ scrollToCurrent: true, force: true });
         });
 
-        // Now Playing Modal Controls & Top-Left Liquid Glass 4-Action Fan Menu
+        // Now Playing Modal Controls & Top-Left / Top-Right Liquid Glass 4-Action Floating Menus
         on('btn-np-tl-menu', (e) => {
           e.stopPropagation();
+          closeNpTopRightFan();
           const fan = $('np-tl-fan');
           const trig = $('btn-np-tl-menu');
           if (!fan) return;
@@ -1148,28 +1149,62 @@
           fan.classList.toggle('is-open', nextOpen);
           if (trig) trig.setAttribute('aria-expanded', nextOpen ? 'true' : 'false');
         });
+        on('btn-np-settings', (e) => {
+          e.stopPropagation();
+          closeNpTopLeftFan();
+          const fan = $('np-tr-fan');
+          const trig = $('btn-np-settings');
+          if (!fan) return;
+          const nextOpen = !fan.classList.contains('is-open');
+          fan.classList.toggle('is-open', nextOpen);
+          if (trig) trig.setAttribute('aria-expanded', nextOpen ? 'true' : 'false');
+        });
+        on('btn-np-tr-sleep', (e) => {
+          e.stopPropagation();
+          closeNpTopRightFan();
+          openBottomSheet('sheet-np-sleep');
+        });
+        on('btn-np-tr-rate', (e) => {
+          e.stopPropagation();
+          closeNpTopRightFan();
+          openBottomSheet('sheet-np-rate');
+        });
+        on('btn-np-tr-visual', (e) => {
+          e.stopPropagation();
+          closeNpTopRightFan();
+          openBottomSheet('sheet-np-settings');
+        });
+        on('btn-np-tr-eq', (e) => {
+          e.stopPropagation();
+          closeNpTopRightFan();
+          openEqStudioModal();
+        });
         if (nowPlayingModal) {
           nowPlayingModal.addEventListener('click', (e) => {
-            const fan = $('np-tl-fan');
-            if (fan && fan.classList.contains('is-open') && !fan.contains(e.target)) {
+            const fanL = $('np-tl-fan');
+            if (fanL && fanL.classList.contains('is-open') && !fanL.contains(e.target)) {
               closeNpTopLeftFan();
+            }
+            const fanR = $('np-tr-fan');
+            if (fanR && fanR.classList.contains('is-open') && !fanR.contains(e.target)) {
+              closeNpTopRightFan();
             }
           });
         }
         on('btn-np-collapse', (e) => {
           e.stopPropagation();
           closeNpTopLeftFan();
+          closeNpTopRightFan();
           closeNowPlaying();
         });
         on('np-mini-lyric-box', () => {
           closeNpTopLeftFan();
+          closeNpTopRightFan();
           setNowPlayingTab('lyrics', 'from-right');
         });
-        on('btn-np-settings', () => {
-          closeNpTopLeftFan();
-          openBottomSheet('sheet-np-settings');
-        });
         on('btn-np-quick-playlist', () => {
+          closeNpTopLeftFan();
+          closeNpTopRightFan();
           if (!state.currentTrackId) return showToast('当前未在播放歌曲');
           openPickPlaylistSheet(state.currentTrackId);
         });
@@ -1859,6 +1894,22 @@
             startEqCurveLoop();
           }
         };
+        on('link-about-github', () => {
+          const btn = $('link-about-github');
+          const url = btn?.dataset?.href || 'https://github.com/Feng-Hypert/Feng';
+          const win = window.open(url, '_blank', 'noopener,noreferrer');
+          if (!win) {
+            const a = document.createElement('a');
+            a.href = url;
+            a.target = '_blank';
+            a.rel = 'noopener noreferrer';
+            a.click();
+          }
+        });
+        const aboutRepoBtn = $('link-about-github');
+        if (aboutRepoBtn) {
+          aboutRepoBtn.addEventListener('contextmenu', (e) => e.preventDefault());
+        }
         on('btn-open-eq-view', openEqStudioModal);
         on('btn-settings-open-eq', openEqStudioModal);
 

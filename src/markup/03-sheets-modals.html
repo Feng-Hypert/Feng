@@ -1,22 +1,18 @@
   <div id="modal-backdrop" class="fixed inset-0 z-50 bg-black/[0.38] backdrop-blur-[2px] opacity-0 pointer-events-none transition-opacity duration-250"></div>
 
-  <!-- 1. Now Playing Top-Right Settings Drawer -->
-  <div id="sheet-np-settings" class="fixed left-3 right-3 bottom-3 z-50 liquid-sheet rounded-[34px] translate-y-[115%] transition-transform duration-300 max-w-xl mx-auto p-5 pb-3.5 flex flex-col max-h-[85vh]">
+  <!-- 1A. Now Playing Sleep Timer Compact Sheet (Top-Right Floating Menu #1) -->
+  <div id="sheet-np-sleep" class="fixed left-3 right-3 bottom-3 z-50 liquid-sheet rounded-[34px] translate-y-[115%] transition-transform duration-300 max-w-xl mx-auto p-5 pb-5 flex flex-col">
     <button type="button" class="sheet-grip mx-auto mb-3 shrink-0" aria-label="拖动面板，双击复位" title="拖动面板，双击复位"></button>
     <div class="flex items-center justify-between pb-3 border-b border-white/10 shrink-0">
-      <h3 class="text-base font-bold text-white">播放设置与工具</h3>
+      <div class="flex items-center gap-2.5 min-w-0">
+        <h3 class="text-base font-bold text-white">定时关闭</h3>
+        <span id="sleep-timer-status" class="px-2.5 py-0.5 rounded-full bg-white/10 text-xs text-sky-300 font-medium tabular-nums">未开启</span>
+      </div>
       <button type="button" class="btn-close-sheets fg-adaptive-orb sheet-close" aria-label="关闭"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
     </div>
-    <div class="flex-1 min-h-0 overflow-y-auto no-scrollbar pt-3.5 space-y-4">
-
-    <!-- 1. Stepless Sleep Timer (关闭 - 0~120min - 播完本首) -->
-    <div class="space-y-2">
-      <div class="flex items-center justify-between text-xs text-white/70">
-        <span>定时关闭</span>
-        <span id="sleep-timer-status" class="text-sky-300 font-medium tabular-nums">未开启</span>
-      </div>
+    <div class="pt-4 space-y-2.5">
       <div class="flex items-center gap-2.5">
-        <button data-sleep="0" class="sleep-opt-btn px-2.5 py-1.5 rounded-xl text-[11px] font-medium bg-white/20 text-white shrink-0 transition">关闭</button>
+        <button data-sleep="0" class="sleep-opt-btn px-3 py-2 rounded-xl text-xs font-medium bg-white/20 text-white shrink-0 transition">关闭</button>
         <div class="fluid-slider-box flex-1">
           <div class="fluid-slider-rail">
             <div id="sleep-slider-fill" class="fluid-slider-fill"></div>
@@ -24,24 +20,28 @@
           </div>
           <input id="sleep-timer-slider" type="range" min="0" max="120" step="1" value="0" class="fluid-slider-input" aria-label="定时关闭分钟数" />
         </div>
-        <button data-sleep="track" class="sleep-opt-btn px-2.5 py-1.5 rounded-xl text-[11px] font-medium bg-white/[0.08] text-white/75 shrink-0 transition">播完本首</button>
+        <button data-sleep="track" class="sleep-opt-btn px-3 py-2 rounded-xl text-xs font-medium bg-white/[0.08] text-white/75 shrink-0 transition">播完本首</button>
       </div>
-      <div class="flex justify-between text-[10px] text-white/40 tabular-nums px-11">
+      <div class="flex justify-between text-[10px] text-white/40 tabular-nums px-12">
         <span>0 min</span>
         <span>60 min</span>
         <span>120 min</span>
       </div>
     </div>
+  </div>
 
-    <!-- 2. Stepless Playback Speed (0.0x - 2.0x, default 1.0x) -->
-    <div class="space-y-2">
-      <div class="flex items-center justify-between text-xs text-white/70">
-        <span>播放倍速</span>
-        <div class="flex items-center gap-2">
-          <span id="playback-rate-status" class="text-sky-300 font-medium tabular-nums">1.00x</span>
-          <button id="btn-rate-reset" class="px-2 py-0.5 rounded-full bg-white/10 hover:bg-white/20 text-[10px] text-white/75 transition">1.0x</button>
-        </div>
+  <!-- 1B. Now Playing Playback Speed Compact Sheet (Top-Right Floating Menu #2) -->
+  <div id="sheet-np-rate" class="fixed left-3 right-3 bottom-3 z-50 liquid-sheet rounded-[34px] translate-y-[115%] transition-transform duration-300 max-w-xl mx-auto p-5 pb-5 flex flex-col">
+    <button type="button" class="sheet-grip mx-auto mb-3 shrink-0" aria-label="拖动面板，双击复位" title="拖动面板，双击复位"></button>
+    <div class="flex items-center justify-between pb-3 border-b border-white/10 shrink-0">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <h3 class="text-base font-bold text-white">播放倍速</h3>
+        <span id="playback-rate-status" class="px-2.5 py-0.5 rounded-full bg-white/10 text-xs text-sky-300 font-medium tabular-nums">1.00x</span>
+        <button id="btn-rate-reset" type="button" class="px-2.5 py-0.5 rounded-full bg-white/10 hover:bg-white/20 text-[11px] text-white/80 transition">重置 1.0x</button>
       </div>
+      <button type="button" class="btn-close-sheets fg-adaptive-orb sheet-close" aria-label="关闭"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
+    </div>
+    <div class="pt-4 space-y-2.5">
       <div class="fluid-slider-box">
         <div class="fluid-slider-rail">
           <div class="fluid-slider-notch"></div>
@@ -56,76 +56,63 @@
         <span>2.0x</span>
       </div>
     </div>
+  </div>
 
-    <!-- 3. Stepless Lyric Timeline Offset (-10.0s ~ +10.0s) -->
-    <div class="space-y-2">
+  <!-- 1C. Now Playing Visual & Cover Modes Drawer (Top-Right Floating Menu #3: 4 Visual Modules Only) -->
+  <div id="sheet-np-settings" class="fixed left-3 right-3 bottom-3 z-50 liquid-sheet rounded-[34px] translate-y-[115%] transition-transform duration-300 max-w-xl mx-auto p-5 pb-4 flex flex-col max-h-[82vh]">
+    <button type="button" class="sheet-grip mx-auto mb-3 shrink-0" aria-label="拖动面板，双击复位" title="拖动面板，双击复位"></button>
+    <div class="flex items-center justify-between pb-3 border-b border-white/10 shrink-0">
+      <h3 class="text-base font-bold text-white">歌词与封面形态</h3>
+      <button type="button" class="btn-close-sheets fg-adaptive-orb sheet-close" aria-label="关闭"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
+    </div>
+    <div class="flex-1 min-h-0 overflow-y-auto no-scrollbar pt-3.5 space-y-4">
+
+    <!-- Module 1: Staggered Scroll & 3D Lyrics -->
+    <div class="grid grid-cols-2 gap-2">
+      <div class="flex items-center justify-between gap-2 px-3 py-2.5 rounded-2xl bg-white/[0.08] border border-white/10">
+        <span class="text-xs text-white/85">交错滚动</span>
+        <button id="btn-np-lyric-stagger" class="w-10 h-5 rounded-full bg-white/15 p-0.5 transition-colors flex items-center justify-start shrink-0" aria-label="开关歌词交错滚动">
+          <span class="w-4 h-4 rounded-full bg-white shadow"></span>
+        </button>
+      </div>
+      <div class="flex items-center justify-between gap-2 px-3 py-2.5 rounded-2xl bg-white/[0.08] border border-white/10">
+        <span class="text-xs text-white/85">立体歌词</span>
+        <button id="btn-np-lyric-3d" class="w-10 h-5 rounded-full bg-white/15 p-0.5 transition-colors flex items-center justify-start shrink-0" aria-label="开关立体歌词效果">
+          <span class="w-4 h-4 rounded-full bg-white shadow"></span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Module 2: Lyric Presentation Effects -->
+    <div class="space-y-1.5">
       <div class="flex items-center justify-between text-xs text-white/70">
-        <span>歌词时间轴校正</span>
-        <div class="flex items-center gap-2">
-          <span id="lyric-offset-badge" class="text-sky-300 font-medium tabular-nums">0.0s</span>
-          <button id="btn-lyric-offset-reset" class="px-2 py-0.5 rounded-full bg-white/10 hover:bg-white/20 text-[10px] text-white/75 transition">重置</button>
-        </div>
+        <span>歌词呈现特效</span>
+        <span id="np-lyric-style-status" class="text-[11px] text-sky-300 font-medium">流光渐变</span>
       </div>
-      <div class="fluid-slider-box">
-        <div class="fluid-slider-rail">
-          <div class="fluid-slider-notch"></div>
-          <div id="lyric-offset-fill" class="fluid-slider-fill" style="left: 50%; width: 0%;"></div>
-          <div id="lyric-offset-thumb" class="fluid-slider-thumb" style="left: 50%;"></div>
-        </div>
-        <input id="lyric-offset-slider" type="range" min="-10" max="10" step="0.1" value="0" class="fluid-slider-input" aria-label="歌词时间轴校正" />
-      </div>
-      <div class="flex justify-between text-[10px] text-white/40 tabular-nums">
-        <span>延后 -10s</span>
-        <span>0.0s</span>
-        <span>提前 +10s</span>
+      <div class="grid grid-cols-4 gap-1.5">
+        <button type="button" data-lyric-style="focus" class="lyric-style-opt-btn py-2 px-1 rounded-xl text-[11px] font-medium bg-white/[0.08] text-white/75 truncate">景深聚焦</button>
+        <button type="button" data-lyric-style="karaoke" class="lyric-style-opt-btn py-2 px-1 rounded-xl text-[11px] font-medium bg-white/20 text-white truncate">流光渐变</button>
+        <button type="button" data-lyric-style="neon" class="lyric-style-opt-btn py-2 px-1 rounded-xl text-[11px] font-medium bg-white/[0.08] text-white/75 truncate">霓虹脉冲</button>
+        <button type="button" data-lyric-style="bounce" class="lyric-style-opt-btn py-2 px-1 rounded-xl text-[11px] font-medium bg-white/[0.08] text-white/75 truncate">逐字弹跳</button>
       </div>
     </div>
 
-    <!-- 3.5 Lyric Visual Style & Playback Dynamic Effects -->
-    <div class="space-y-3">
-      <div class="grid grid-cols-2 gap-2">
-        <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-2xl bg-white/[0.08] border border-white/10">
-          <span class="text-xs text-white/85">交错滚动</span>
-          <button id="btn-np-lyric-stagger" class="w-10 h-5 rounded-full bg-white/15 p-0.5 transition-colors flex items-center justify-start shrink-0" aria-label="开关歌词交错滚动">
-            <span class="w-4 h-4 rounded-full bg-white shadow"></span>
-          </button>
-        </div>
-        <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-2xl bg-white/[0.08] border border-white/10">
-          <span class="text-xs text-white/85">立体歌词</span>
-          <button id="btn-np-lyric-3d" class="w-10 h-5 rounded-full bg-white/15 p-0.5 transition-colors flex items-center justify-start shrink-0" aria-label="开关立体歌词效果">
-            <span class="w-4 h-4 rounded-full bg-white shadow"></span>
-          </button>
-        </div>
+    <!-- Module 3: Playback Dynamic Particle Effects -->
+    <div class="space-y-1.5">
+      <div class="flex justify-between text-xs text-white/70">
+        <span>播放动态特效</span>
+        <span id="player-effect-status" class="text-sky-300 font-medium">关闭</span>
       </div>
-      <div class="space-y-1.5">
-        <div class="flex items-center justify-between text-xs text-white/70">
-          <span>歌词呈现特效</span>
-          <span id="np-lyric-style-status" class="text-[11px] text-sky-300 font-medium">流光渐变</span>
-        </div>
-        <div class="grid grid-cols-4 gap-1.5">
-          <button type="button" data-lyric-style="focus" class="lyric-style-opt-btn py-2 px-1 rounded-xl text-[11px] font-medium bg-white/[0.08] text-white/75 truncate">景深聚焦</button>
-          <button type="button" data-lyric-style="karaoke" class="lyric-style-opt-btn py-2 px-1 rounded-xl text-[11px] font-medium bg-white/20 text-white truncate">流光渐变</button>
-          <button type="button" data-lyric-style="neon" class="lyric-style-opt-btn py-2 px-1 rounded-xl text-[11px] font-medium bg-white/[0.08] text-white/75 truncate">霓虹脉冲</button>
-          <button type="button" data-lyric-style="bounce" class="lyric-style-opt-btn py-2 px-1 rounded-xl text-[11px] font-medium bg-white/[0.08] text-white/75 truncate">逐字弹跳</button>
-        </div>
-      </div>
-      <!-- Playback Dynamic Particle Effects (Directly below Lyric Style Effects) -->
-      <div class="space-y-1.5">
-        <div class="flex justify-between text-xs text-white/70">
-          <span>播放动态特效</span>
-          <span id="player-effect-status" class="text-sky-300 font-medium">关闭</span>
-        </div>
-        <div class="grid grid-cols-5 gap-1.5">
-          <button data-effect="off" class="effect-opt-btn py-2 rounded-xl text-[11px] font-medium bg-white/20 text-white">关闭</button>
-          <button data-effect="sparks" class="effect-opt-btn py-2 rounded-xl text-[11px] font-medium bg-white/[0.08] text-white/75">星星之火</button>
-          <button data-effect="snow" class="effect-opt-btn py-2 rounded-xl text-[11px] font-medium bg-white/[0.08] text-white/75">冬日飘雪</button>
-          <button data-effect="fireflies" class="effect-opt-btn py-2 rounded-xl text-[11px] font-medium bg-white/[0.08] text-white/75">流光萤火</button>
-          <button data-effect="petals" class="effect-opt-btn py-2 rounded-xl text-[11px] font-medium bg-white/[0.08] text-white/75">夜樱花瓣</button>
-        </div>
+      <div class="grid grid-cols-5 gap-1.5">
+        <button data-effect="off" class="effect-opt-btn py-2 rounded-xl text-[11px] font-medium bg-white/20 text-white">关闭</button>
+        <button data-effect="sparks" class="effect-opt-btn py-2 rounded-xl text-[11px] font-medium bg-white/[0.08] text-white/75">星星之火</button>
+        <button data-effect="snow" class="effect-opt-btn py-2 rounded-xl text-[11px] font-medium bg-white/[0.08] text-white/75">冬日飘雪</button>
+        <button data-effect="fireflies" class="effect-opt-btn py-2 rounded-xl text-[11px] font-medium bg-white/[0.08] text-white/75">流光萤火</button>
+        <button data-effect="petals" class="effect-opt-btn py-2 rounded-xl text-[11px] font-medium bg-white/[0.08] text-white/75">夜樱花瓣</button>
       </div>
     </div>
 
-    <!-- 4. Cover Visual Style (Moved from DIY Settings) -->
+    <!-- Module 4: Cover Visual Style -->
     <div class="space-y-2">
       <div class="flex justify-between text-xs text-white/70">
         <span>播放页封面形态</span>
@@ -147,27 +134,6 @@
         </div>
       </div>
       <input id="input-motion-cover-file" type="file" accept="video/*,image/gif,image/webp" class="hidden" />
-    </div>
-
-    <!-- 5. Quick Audio FX Studio Entry (Detailed playback/transition toggles live in Settings -> 播放与声学) -->
-    <div class="pt-2 border-t border-white/10">
-      <button id="btn-open-eq-view" class="w-full py-2.5 px-3.5 rounded-2xl bg-white/[0.08] hover:bg-white/[0.14] border border-white/[0.12] flex items-center justify-between gap-2 transition active:scale-[0.99]">
-        <span class="text-xs font-medium text-white/90">音效设置（EQ & 空间混响）</span>
-        <div class="flex items-center gap-1.5 min-w-0">
-          <span id="np-eq-entry-badge" class="text-[11px] text-sky-300 font-medium truncate">已关闭</span>
-          <svg class="w-4 h-4 text-white/45 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
-        </div>
-      </button>
-    </div>
-
-    <!-- 6. Compact Edit Tools -->
-    <div class="grid grid-cols-2 gap-2.5 pt-2 border-t border-white/10">
-      <button id="btn-settings-edit-meta" class="liquid-pill py-3 px-3 rounded-2xl text-xs font-medium text-white flex items-center justify-center gap-2">
-        <span>编辑歌曲 / 封面</span>
-      </button>
-      <button id="btn-settings-edit-lrc" class="liquid-pill py-3 px-3 rounded-2xl text-xs font-medium text-white flex items-center justify-center gap-2">
-        <span>编辑 LRC 歌词</span>
-      </button>
     </div>
     </div>
   </div>

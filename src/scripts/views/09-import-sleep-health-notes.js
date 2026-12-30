@@ -591,6 +591,8 @@
         if (thumb) thumb.style.left = `${pct}%`;
         const status = $('playback-rate-status');
         if (status) status.textContent = clamped <= 0.001 ? '0.00x (暂停)' : `${clamped.toFixed(2)}x`;
+        const trRateBtn = $('btn-np-tr-rate');
+        if (trRateBtn) trRateBtn.classList.toggle('is-trans-active', Math.abs(clamped - 1) > 0.01);
       }
 
       function syncLyricOffsetSliderUI(offsetSec) {
@@ -638,10 +640,12 @@
         });
 
         const badge = $('np-sleep-badge');
+        const trSleepBtn = $('btn-np-tr-sleep');
         if (val === '0' || val === 0) {
           syncSleepSliderVisual(0);
           $('sleep-timer-status').textContent = '未开启';
           badge.classList.add('hidden');
+          if (trSleepBtn) trSleepBtn.classList.remove('is-trans-active');
           if (typeof syncNativeNextUp === 'function') syncNativeNextUp();
           if (!silent) showToast('定时关闭已取消');
           return;
@@ -653,10 +657,12 @@
           $('sleep-timer-status').textContent = '播完当前歌曲后停止';
           badge.textContent = '1首';
           badge.classList.remove('hidden');
+          if (trSleepBtn) trSleepBtn.classList.add('is-trans-active');
           if (typeof syncNativeNextUp === 'function') syncNativeNextUp();
           if (!silent) showToast('将在播完当前歌曲后暂停');
           return;
         }
+        if (trSleepBtn) trSleepBtn.classList.add('is-trans-active');
 
         syncSleepSliderVisual(mins);
         if (!originalDeadline && hasAndroidPlaybackService()) syncNativeNextUp();
