@@ -44195,7 +44195,6 @@ SOFTWARE.
         // Restrained dual-layer active icon/label curl physics (adapted from unzoid/liquid-glass MIT & READ dock.frag):
         // Preserves a wide crystal-clear optical plateau (~78%) so straddling icons & Chinese labels stay crisp
         // with smooth edge curvature and zero over-twist or missing strokes.
-        const CURL_SPLIT = 9.5;
         const CURL_DEEP = 5.0;
         const CURL_REACH = 14;
 
@@ -44217,7 +44216,7 @@ SOFTWARE.
           return Math.min((Math.abs(x) * (zoom - 1) + CURL_DEEP - 1) * 0.36 * fade, Math.max(0, d + pull + room));
         }
 
-        function curlRay(px, py, hw, hh, ray, dispersion, zoom, room, curlScale = 1) {
+        function curlRay(px, py, hw, hh, zoom, room, curlScale = 1) {
           const r = Math.min(hw, hh);
           const field = (x, y) => {
             const vx = x - clamp(x, r - hw, hw - r);
@@ -44227,16 +44226,8 @@ SOFTWARE.
           };
           const [nx, ny, d] = field(px, py);
           if (d < 0) return [0, 0];
-          let ox = 0;
-          let oy = 0;
-          if (ray && d < CURL_SPLIT) {
-            const k = ray * dispersion * 0.85 * curlScale * (1 - d / CURL_SPLIT) * ((2 * r) / 57);
-            ox = (-0.2588 * nx + 0.9659 * ny) * k;
-            oy = (0.9659 * nx + 0.2588 * ny) * k;
-          }
-          const [mx, my, e] = field(px + ox, py + oy);
-          const pull = e > 0 ? curlPull(e, 2 * r, curlScale) : 0;
-          return [ox - mx * pull + mx * Math.abs(mx) * curlReach(e, px, pull, zoom, room) * curlScale, oy - my * pull];
+          const pull = d > 0 ? curlPull(d, 2 * r, curlScale) : 0;
+          return [-nx * pull + nx * Math.abs(nx) * curlReach(d, px, pull, zoom, room) * curlScale, -ny * pull];
         }
 
         // ---------- Per-Shape SVG Optical Filter Baker (Strict userSpaceOnUse Alignment) ----------
@@ -44272,7 +44263,6 @@ SOFTWARE.
           precision highp float;
           uniform sampler2D track;
           uniform vec2 halfSize, center, scale, railSize, pixels;
-          uniform vec3 backdrop;
           uniform float lift, zoom;
           uniform vec2 itemCenters[4];
           // Local coordinates undo the CSS jelly transform. Sample points reapply it.
@@ -44310,24 +44300,8 @@ SOFTWARE.
             if (coverage <= 0.) { gl_FragColor=vec4(0.); return; }
             float t = max(0.,1.-d/11.2);
             vec2 src = p - n * (17.5*lift*(1.0198039-sqrt(1.04-t*t))/.8198039);
-            float spread = 2.7*lift*max(0.,1.-d/14.);
-            if (spread < .001) { gl_FragColor = sampleAt(src,aa)*coverage; return; }
-            vec2 rel = (p/halfSize).yx;
-            vec2 delta = rel / max(length(rel),.0001) * (.85*spread);
-            vec3 rgb=vec3(0.), cov=vec3(0.);
-            for (int i=0; i<5; ++i) {
-              float k = float(i)*.5-1.;
-              vec3 weights=max(vec3(0.),1.-abs(vec3(k)-vec3(1.,0.,-1.))/1.2);
-              vec4 tap=sampleAt(src+delta*k,aa);
-              rgb+=tap.rgb*weights;
-              cov+=tap.a*weights;
-            }
-            vec3 norm=vec3(.57142857,.4,.57142857);
-            cov*=norm;
-            float light=smoothstep(.25,.65,dot(backdrop,vec3(.2126,.7152,.0722)));
-            float peak=max(cov.r,max(cov.g,cov.b));
-            float alpha=mix(dot(cov,vec3(1./3.)),peak,light);
-            gl_FragColor=vec4(min(rgb*norm+(peak-cov)*backdrop*light,vec3(alpha)),alpha)*coverage;
+            // A single premultiplied RGBA sample keeps glyphs and their coverage together.
+            gl_FragColor = sampleAt(src, aa) * coverage;
           }`;
 
         let warpGpu;
@@ -44364,7 +44338,7 @@ SOFTWARE.
           gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
           gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
           const loc = {};
-          for (const name of ['center','lift','halfSize','scale','zoom','railSize','backdrop','pixels','itemCenters[0]']) {
+          for (const name of ['center','lift','halfSize','scale','zoom','railSize','pixels','itemCenters[0]']) {
             loc[name] = gl.getUniformLocation(program, name);
           }
           let lastImage;
@@ -44373,7 +44347,7 @@ SOFTWARE.
             canvas.remove();
             warpGpu = undefined;
           });
-          return (clip, image, layout, x, y, w, h, sx, sy, lift, zoom, dark) => {
+          return (clip, image, layout, x, y, w, h, sx, sy, lift, zoom) => {
             if (gl.isContextLost()) return false;
             if (canvas.parentElement !== clip) {
               canvas.parentElement?.classList.remove('has-lens-warp');
@@ -44395,7 +44369,6 @@ SOFTWARE.
             gl.uniform2f(loc.scale, sx, sy);
             gl.uniform1f(loc.lift, lift);
             gl.uniform1f(loc.zoom, zoom);
-            gl.uniform3f(loc.backdrop, dark ? .14 : .96, dark ? .16 : .96, dark ? .19 : .97);
             gl.drawArrays(gl.TRIANGLES, 0, 3);
             return true;
           };
@@ -44442,13 +44415,12 @@ SOFTWARE.
           const h = Math.max(20, Math.round(height));
           const r = Math.min(w, h) * 0.5;
           const zoom = opts.zoom ?? MAGNIFY_ZOOM;
-          const dispersion = opts.dispersion ?? 0.92;
           const curlScale = opts.curlScale ?? 1.0;
           const bezel = opts.bezel ?? Math.round(Math.min(w, h) * 0.24);
           const thickness = opts.thickness ?? Math.round(Math.min(w, h) * 0.32);
           const ior = opts.ior ?? 1.50;
           const density = Math.min(Math.max(1, (typeof window !== 'undefined' && window.devicePixelRatio) || 1), 2);
-          const key = `${w}|${h}|${density.toFixed(2)}|${zoom.toFixed(3)}|${dispersion.toFixed(2)}|${curlScale.toFixed(2)}|${bezel}|${thickness}|${ior.toFixed(2)}`;
+          const key = `${w}|${h}|${density.toFixed(2)}|${zoom.toFixed(3)}|${curlScale.toFixed(2)}|${bezel}|${thickness}|${ior.toFixed(2)}`;
           if (bakeCache.has(key)) return bakeCache.get(key);
 
           const canvas = document.createElement('canvas');
@@ -44468,7 +44440,6 @@ SOFTWARE.
           const hw = w / 2;
           const hh = h / 2;
           const px1 = 1 / density;
-          const spread = 0.14 * dispersion;
           const rimShade = new Float32Array(cw * ch);
           const magnify = 1 - 1 / Math.max(0.5, zoom);
 
@@ -44479,12 +44450,8 @@ SOFTWARE.
           const softZone = new Float32Array(cw * ch);
           let bgMax = 0.0001;
 
-          const iconGdx = new Float32Array(cw * ch);
-          const iconGdy = new Float32Array(cw * ch);
-          const iconRdx = new Float32Array(cw * ch);
-          const iconRdy = new Float32Array(cw * ch);
-          const iconBdx = new Float32Array(cw * ch);
-          const iconBdy = new Float32Array(cw * ch);
+          const iconDx = new Float32Array(cw * ch);
+          const iconDy = new Float32Array(cw * ch);
           let iconMax = 0.0001;
 
           for (let y = 0; y < ch; y++) {
@@ -44528,24 +44495,16 @@ SOFTWARE.
               const spineX = clamp(ax, r - hw, hw - r);
               const spineY = clamp(ay, r - hh, hh - r);
               const bound = Math.min(1, (r - px1) / (Math.hypot(ax - spineX, ay - spineY) || 1));
-              bgDx[i] = (spineX + (ax - spineX) * bound - px) / (1 + spread);
-              bgDy[i] = (spineY + (ay - spineY) * bound - py) / (1 + spread);
+              bgDx[i] = (spineX + (ax - spineX) * bound - px);
+              bgDy[i] = (spineY + (ay - spineY) * bound - py);
               bgMax = Math.max(bgMax, Math.abs(bgDx[i]), Math.abs(bgDy[i]));
               softZone[i] = Math.pow(clamp(1 - d / bezel, 0, 1), 1.45);
 
               if (curlScale > 0.01 && d >= 0 && d < CURL_REACH + 2) {
-                const [gx, gy] = curlRay(px, py, hw, hh, 0, 0, zoom, 6, curlScale);
-                const [rx, ry] = curlRay(px, py, hw, hh, 1, dispersion, zoom, 6, curlScale);
-                const [bx, by] = curlRay(px, py, hw, hh, -1, dispersion, zoom, 6, curlScale);
-                iconGdx[i] = gx; iconGdy[i] = gy;
-                iconRdx[i] = rx; iconRdy[i] = ry;
-                iconBdx[i] = bx; iconBdy[i] = by;
-                iconMax = Math.max(
-                  iconMax,
-                  Math.abs(gx), Math.abs(gy),
-                  Math.abs(rx), Math.abs(ry),
-                  Math.abs(bx), Math.abs(by)
-                );
+                const [dx, dy] = curlRay(px, py, hw, hh, zoom, 6, curlScale);
+                iconDx[i] = dx;
+                iconDy[i] = dy;
+                iconMax = Math.max(iconMax, Math.abs(dx), Math.abs(dy));
               }
 
               // Monochrome directional Fresnel specular rim (zero static rainbow stroke)
@@ -44597,9 +44556,7 @@ SOFTWARE.
           const zoomMapUrl = canvas.toDataURL('image/png');
 
           const bgMapUrl = encodeField(bgDx, bgDy, bgMax);
-          const iconGUrl = encodeField(iconGdx, iconGdy, iconMax);
-          const iconRUrl = encodeField(iconRdx, iconRdy, iconMax);
-          const iconBUrl = encodeField(iconBdx, iconBdy, iconMax);
+          const iconUrl = encodeField(iconDx, iconDy, iconMax);
 
           const maskImg = ctx.createImageData(cw, ch);
           fillPixels(maskImg, 255, 255, 255, 0);
@@ -44649,28 +44606,13 @@ SOFTWARE.
             svgEl('feImage', { href: bgMapUrl, ...area, preserveAspectRatio: 'none', result: 'bevel-map' })
           );
           const bgScale = bgMax * 2;
-          const chSpecs = [
-            ['r', 1 + spread, '1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0'],
-            ['g', 1,          '0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0'],
-            ['b', 1 - spread, '0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0']
-          ];
-          for (const [name, factor, matrix] of chSpecs) {
-            bgFilter.append(
-              svgEl('feDisplacementMap', {
-                in: 'magnified',
-                in2: 'bevel-map',
-                scale: (bgScale * factor).toFixed(3),
-                xChannelSelector: 'R',
-                yChannelSelector: 'G',
-                result: `${name}-ray`
-              }),
-              svgEl('feColorMatrix', { in: `${name}-ray`, type: 'matrix', values: matrix, result: name })
-            );
-          }
+          // R/G encode the X/Y vector only. Displace the whole backdrop once.
           bgFilter.append(
-            svgEl('feComposite', { in: 'r', in2: 'g', operator: 'arithmetic', k2: 1, k3: 1, result: 'rg' }),
-            svgEl('feComposite', { in: 'rg', in2: 'b', operator: 'arithmetic', k2: 1, k3: 1, result: 'bent' }),
-            svgEl('feGaussianBlur', { in: 'bent', stdDeviation: '0.75', result: 'bent-soft' }),
+            svgEl('feDisplacementMap', {
+              in: 'magnified', in2: 'bevel-map', scale: bgScale.toFixed(3),
+              xChannelSelector: 'R', yChannelSelector: 'G', result: 'bent'
+            }),
+            svgEl('feGaussianBlur', { in: 'bent', stdDeviation: '1.15', edgeMode: 'duplicate', result: 'bent-soft' }),
             svgEl('feImage', { href: softUrl, ...area, preserveAspectRatio: 'none', result: 'rim-zone' }),
             svgEl('feComposite', { in: 'bent-soft', in2: 'rim-zone', operator: 'in', result: 'rim-soft' }),
             svgEl('feComposite', { in: 'bent', in2: 'rim-zone', operator: 'out', result: 'core' }),
@@ -44680,7 +44622,7 @@ SOFTWARE.
           );
           defs.appendChild(bgFilter);
 
-          // Filter 2: Lit active blue icon/label layer curl + delicate optical edge dispersion
+          // Filter 2: Lit active blue icon/label layer curl with a shared alpha edge
           const litId = `feng-lg-lit-${++filterCounter}`;
           const litFilter = svgEl('filter', {
             id: litId,
@@ -44691,25 +44633,9 @@ SOFTWARE.
           });
           const litScale = (iconMax * 2).toFixed(3);
           litFilter.append(
-            svgEl('feImage', { href: iconGUrl, ...area, preserveAspectRatio: 'none', result: 'field-g' }),
-            svgEl('feImage', { href: iconRUrl, ...area, preserveAspectRatio: 'none', result: 'field-r' }),
-            svgEl('feImage', { href: iconBUrl, ...area, preserveAspectRatio: 'none', result: 'field-b' }),
-            svgEl('feDisplacementMap', { in: 'SourceGraphic', in2: 'field-g', scale: litScale, xChannelSelector: 'R', yChannelSelector: 'G', result: 'g-ray' }),
-            svgEl('feDisplacementMap', { in: 'SourceGraphic', in2: 'field-r', scale: litScale, xChannelSelector: 'R', yChannelSelector: 'G', result: 'r-ray' }),
-            svgEl('feDisplacementMap', { in: 'SourceGraphic', in2: 'field-b', scale: litScale, xChannelSelector: 'R', yChannelSelector: 'G', result: 'b-ray' }),
-            svgEl('feComposite', { in: 'r-ray', in2: 'g-ray', operator: 'out', result: 'r-edge' }),
-            svgEl('feColorMatrix', { in: 'r-edge', type: 'matrix', values: '0.14 0 0 0 0.56  0 0.14 0 0 0.28  0 0 0.22 0 0.82  0 0 0 0.34 0', result: 'warm' }),
-            svgEl('feComposite', { in: 'b-ray', in2: 'g-ray', operator: 'out', result: 'b-edge' }),
-            svgEl('feColorMatrix', { in: 'b-edge', type: 'matrix', values: '0.10 0 0 0 0.10  0 0.22 0 0 0.84  0 0 0.22 0 0.88  0 0 0 0.36 0', result: 'cool' })
-          );
-          const litMerge = svgEl('feMerge', { result: 'curled' });
-          litMerge.append(
-            svgEl('feMergeNode', { in: 'warm' }),
-            svgEl('feMergeNode', { in: 'cool' }),
-            svgEl('feMergeNode', { in: 'g-ray' })
-          );
-          litFilter.append(
-            litMerge,
+            svgEl('feImage', { href: iconUrl, ...area, preserveAspectRatio: 'none', result: 'field' }),
+            svgEl('feDisplacementMap', { in: 'SourceGraphic', in2: 'field', scale: litScale,
+              xChannelSelector: 'R', yChannelSelector: 'G', result: 'curled' }),
             svgEl('feGaussianBlur', { in: 'curled', stdDeviation: '0.28', result: 'curled-soft' }),
             svgEl('feImage', { href: softUrl, ...area, preserveAspectRatio: 'none', result: 'lit-rim-zone' }),
             svgEl('feComposite', { in: 'curled-soft', in2: 'lit-rim-zone', operator: 'in', result: 'lit-rim-soft' }),
@@ -45148,7 +45074,6 @@ SOFTWARE.
 
             optics = prefersReducedMotion() ? null : bakeLensOptics(liftedW, liftedH, {
               zoom: zoomTarget,
-              dispersion: isCompact ? 0.78 : 0.92,
               curlScale,
               bezel: Math.max(6, Math.round(Math.min(liftedW, liftedH) * (isCompact ? 0.22 : 0.24))),
               thickness: Math.max(10, Math.round(Math.min(liftedW, liftedH) * (isCompact ? 0.28 : 0.32))),
@@ -45302,7 +45227,7 @@ SOFTWARE.
             if (litImage && warpGpu && !window.__fengForceDockLensFallback && (pointerId != null || !warpGpu.owner || warpGpu.owner === rail)) {
               try {
                 warped = warpGpu(lensLitClip, litImage, layout, cx, cy, boxW, boxH,
-                  scaleX, scaleY, Math.min(1, lift), zoom, isDarkTheme);
+                  scaleX, scaleY, Math.min(1, lift), zoom);
                 if (warped) warpGpu.owner = rail;
               } catch { warpGpu = null; }
             }
