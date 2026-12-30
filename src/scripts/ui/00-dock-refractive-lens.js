@@ -16,15 +16,38 @@
       //   src/components/GlassNav/GlassNav.tsx, src/components/internal/LiquidBar.tsx
       // - unzoid/liquid-glass curl optics (MIT License, Copyright (c) 2026 Glass HQ / unzoid / ktiays)
       // =========================================================================
+      /*! Lens optics, masks and jelly adapted from liquid_glass_widgets 1.35.0
+MIT License
+
+Copyright (c) 2024–2026 Sebastian Degenaar
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+      */
       const InteractiveRefractiveGlassLens = (() => {
         const SVG_NS = 'http://www.w3.org/2000/svg';
         const LIFT_WIDTH_RATIO = 1.22;  // Main Dock lifted width ≈ 1.22x resting capsule width
         const LIFT_HEIGHT_RATIO = 1.13; // Main Dock lifted height ≈ 1.13x Dock height (overhangs outer edges)
         const MAGNIFY_ZOOM = 1.10;      // Main Dock center optical magnification (1.10x)
         const MAGNIFY_GAIN = 0.10;
-        const COMPACT_WIDTH_RATIO = 1.18;
-        const COMPACT_HEIGHT_RATIO = 1.18;
-        const COMPACT_ZOOM = 1.08;
+        const COMPACT_WIDTH_RATIO = 1.16;
+        const COMPACT_HEIGHT_RATIO = 1.10;
+        const COMPACT_ZOOM = 1.06;
         const RELEASE_HANG_SEC = 0.095; // Consistent hold measured from pointer release (not pointerdown)
         const MIN_TAP_LIFT_SEC = 0.145; // Minimum lift duration so quick taps still feel tactile
 
@@ -42,7 +65,12 @@
           fade: springFrom(0.26, 0.96),
           follow: springFrom(0.14, 0.88),
           snap: springFrom(0.36, 0.74),
-          surge: springFrom(0.32, 0.58)
+          dragTrail: springFrom(.185, 1),
+          trail: springFrom(.66, .69),
+          stretch: springFrom(.41, .85),
+          relax: springFrom(.325, 1),
+          flatten: springFrom(.35, 1),
+          inflate: springFrom(.2, 1)
         };
 
         function createSpring(initial = 0, cfg = SPRINGS.rise) {
@@ -242,6 +270,176 @@
           new Uint32Array(image.data.buffer, image.data.byteOffset, image.data.length / 4).fill(word);
         }
 
+        // One GPU surface for all rails. Only the selected-color layer is rasterized.
+        // The live page remains in the compositor, displaced through the SVG backdrop map.
+        const warpFragment = `
+          precision highp float;
+          uniform sampler2D track;
+          uniform vec2 halfSize, center, scale, railSize, pixels;
+          uniform vec3 backdrop;
+          uniform float lift, zoom;
+          uniform vec2 itemCenters[4];
+          // Local coordinates undo the CSS jelly transform. Sample points reapply it.
+          float distanceToEdge(vec2 p, out vec2 n) {
+            float r = min(halfSize.x, halfSize.y);
+            vec2 q = abs(p) - halfSize + r;
+            vec2 corner = max(q, 0.);
+            vec2 rim = length(corner) > 0. ? normalize(corner)
+                       : (q.x > q.y ? vec2(1.,0.) : vec2(0.,1.));
+            rim *= sign(p);
+            vec2 oval = p / (halfSize * halfSize);
+            n = length(oval) > .000001 ? normalize(rim + normalize(oval)) : rim;
+            return length(corner) + min(max(q.x,q.y), 0.) - r;
+          }
+          vec4 sampleAt(vec2 p, float aa) {
+            vec2 unused;
+            float mask = clamp(.5 - distanceToEdge(p, unused) * aa, 0., 1.);
+            vec2 pos = center + p * scale;
+            // Magnify each tab about its own centre, never around the finger.
+            vec2 pivot = itemCenters[0];
+            for (int i=1; i<4; ++i) {
+              if (distance(pos,itemCenters[i]) < distance(pos,pivot)) pivot = itemCenters[i];
+            }
+            vec2 uv = (pivot + (pos - pivot) / zoom) / railSize;
+            return texture2D(track, clamp(uv,0.,1.)) * mask;
+          }
+          void main() {
+            vec2 p = (gl_FragCoord.xy / pixels * 2. - 1.) * halfSize * vec2(1.,-1.);
+            vec2 n;
+            float sd = distanceToEdge(p,n);
+            float aa = min(scale.x,scale.y) * pixels.x / (2.*halfSize.x);
+            float d = max(-sd,0.);
+            float coverage = clamp(.5 - sd*aa,0.,1.)
+              * mix(1.,smoothstep(.65,2.,d),min(1.,17.5*lift/4.));
+            if (coverage <= 0.) { gl_FragColor=vec4(0.); return; }
+            float t = max(0.,1.-d/11.2);
+            vec2 src = p - n * (17.5*lift*(1.0198039-sqrt(1.04-t*t))/.8198039);
+            float spread = 2.7*lift*max(0.,1.-d/14.);
+            if (spread < .001) { gl_FragColor = sampleAt(src,aa)*coverage; return; }
+            vec2 rel = (p/halfSize).yx;
+            vec2 delta = rel / max(length(rel),.0001) * (.85*spread);
+            vec3 rgb=vec3(0.), cov=vec3(0.);
+            for (int i=0; i<5; ++i) {
+              float k = float(i)*.5-1.;
+              vec3 weights=max(vec3(0.),1.-abs(vec3(k)-vec3(1.,0.,-1.))/1.2);
+              vec4 tap=sampleAt(src+delta*k,aa);
+              rgb+=tap.rgb*weights;
+              cov+=tap.a*weights;
+            }
+            vec3 norm=vec3(.57142857,.4,.57142857);
+            cov*=norm;
+            float light=smoothstep(.25,.65,dot(backdrop,vec3(.2126,.7152,.0722)));
+            float peak=max(cov.r,max(cov.g,cov.b));
+            float alpha=mix(dot(cov,vec3(1./3.)),peak,light);
+            gl_FragColor=vec4(min(rgb*norm+(peak-cov)*backdrop*light,vec3(alpha)),alpha)*coverage;
+          }`;
+
+        let warpGpu;
+        function createWarpSurface() {
+          const canvas = document.createElement('canvas');
+          canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none';
+          const gl = canvas.getContext('webgl', { alpha:true, premultipliedAlpha:true, depth:false, antialias:false });
+          if (!gl) return null;
+          const program = gl.createProgram();
+          for (const [type, src] of [
+            [gl.VERTEX_SHADER, 'attribute vec2 xy; void main(){gl_Position=vec4(xy,0.,1.);}'],
+            [gl.FRAGMENT_SHADER, warpFragment]
+          ]) {
+            const shader = gl.createShader(type);
+            gl.shaderSource(shader, src);
+            gl.compileShader(shader);
+            gl.attachShader(program, shader);
+            gl.deleteShader(shader);
+          }
+          gl.linkProgram(program);
+          if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+            gl.deleteProgram(program);
+            return null;
+          }
+          gl.useProgram(program);
+          const xy = gl.getAttribLocation(program, 'xy');
+          gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+          gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1,3,-1,-1,3]), gl.STATIC_DRAW);
+          gl.enableVertexAttribArray(xy);
+          gl.vertexAttribPointer(xy, 2, gl.FLOAT, false, 0, 0);
+          gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+          gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+          const loc = {};
+          for (const name of ['center','lift','halfSize','scale','zoom','railSize','backdrop','pixels','itemCenters[0]']) {
+            loc[name] = gl.getUniformLocation(program, name);
+          }
+          let lastImage;
+          canvas.addEventListener('webglcontextlost', () => {
+            canvas.parentElement?.classList.remove('has-lens-warp');
+            canvas.remove();
+            warpGpu = undefined;
+          });
+          return (clip, image, layout, x, y, w, h, sx, sy, lift, zoom, dark) => {
+            if (gl.isContextLost()) return false;
+            if (canvas.parentElement !== clip) {
+              canvas.parentElement?.classList.remove('has-lens-warp');
+              clip.appendChild(canvas);
+            }
+            if (lastImage !== image) {
+              const density = Math.min(3, window.devicePixelRatio || 1);
+              canvas.width = Math.ceil(w * density);
+              canvas.height = Math.ceil(h * density);
+              gl.viewport(0, 0, canvas.width, canvas.height);
+              gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
+              gl.uniform2f(loc.pixels, canvas.width, canvas.height);
+              gl.uniform2f(loc.railSize, layout.railW, layout.railH);
+              gl.uniform2f(loc.halfSize, w / 2, h / 2);
+              gl.uniform2fv(loc['itemCenters[0]'], layout.centers);
+              lastImage = image;
+            }
+            gl.uniform2f(loc.center, x, y);
+            gl.uniform2f(loc.scale, sx, sy);
+            gl.uniform1f(loc.lift, lift);
+            gl.uniform1f(loc.zoom, zoom);
+            gl.uniform3f(loc.backdrop, dark ? .14 : .96, dark ? .16 : .96, dark ? .19 : .97);
+            gl.drawArrays(gl.TRIANGLES, 0, 3);
+            return true;
+          };
+        }
+
+        // Compile a small same-origin texture only when tab geometry or theme changes.
+        function createLitTexture(layout, litItems, dark, compact, ready) {
+          const { railW:w, railH:h, items, vertical } = layout;
+          const color = dark ? '#38c4ff' : '#0a84ff';
+          const svg = svgEl('svg', { width: Math.ceil(w*3), height: Math.ceil(h*3),
+            viewBox: '0 0 ' + w + ' ' + h, color, fill:color });
+          litItems.forEach((item, i) => {
+            const { cx, cy } = items[i];
+            const icon = item.querySelector('svg')?.cloneNode(true);
+            const label = item.querySelector('.dock-label');
+            const font = label && getComputedStyle(label);
+            const showLabel = !vertical && label && font.display !== 'none';
+            const iconSize = compact ? 14 : vertical ? 19 : 22;
+            const shift = compact && icon && showLabel ? (label.offsetWidth + 6) / 2 : 0;
+            if (icon) {
+              icon.setAttribute('x', cx - shift - iconSize / 2);
+              icon.setAttribute('y', cy - iconSize / 2 - (!compact && showLabel ? 6.5 : 0));
+              icon.setAttribute('width', iconSize);
+              icon.setAttribute('height', iconSize);
+              svg.appendChild(icon);
+            }
+            if (showLabel) {
+              const text = svgEl('text', { x: cx + (shift ? (iconSize + 6) / 2 : 0),
+                y: cy + (!compact && icon ? 12 : 0) + parseFloat(font.fontSize) * .36,
+                'text-anchor':'middle', 'font-family':font.fontFamily, 'font-weight':font.fontWeight,
+                'font-size':font.fontSize });
+              text.textContent = label.textContent;
+              svg.appendChild(text);
+            }
+          });
+          const image = new Image();
+          image.onload = () => ready(image);
+          image.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(svg));
+        }
+
         function bakeLensOptics(width, height, opts = {}) {
           if (typeof document === 'undefined' || typeof document.createElement !== 'function') return null;
           const w = Math.max(24, Math.round(width));
@@ -275,7 +473,7 @@
           const hh = h / 2;
           const px1 = 1 / density;
           const spread = 0.14 * dispersion;
-          const shiftFn = bevelProfile(bezel, thickness, ior, spread);
+          const rimShade = new Float32Array(cw * ch);
           const magnify = 1 - 1 / Math.max(0.5, zoom);
 
           const bgDx = new Float32Array(cw * ch);
@@ -322,15 +520,22 @@
                 ny = Math.sign(py);
               }
 
-              if (d >= 0 && d < bezel) {
-                const s = shiftFn(d);
-                const vx = nx * s;
-                const vy = ny * s;
-                bgDx[i] = vx;
-                bgDy[i] = vy;
-                bgMax = Math.max(bgMax, Math.abs(vx), Math.abs(vy));
-                softZone[i] = Math.pow(clamp(1 - d / Math.max(1, bezel), 0, 1), 1.45);
-              }
+              // Native lens: half capsule / half elliptical normal. Project the
+              // outward ray back onto the capsule spine to exclude unlit glyphs.
+              const ex = px / (hw * hw), ey = py / (hh * hh);
+              const el = Math.hypot(ex, ey) || 1;
+              const vx = nx + ex / el, vy = ny + ey / el;
+              const vl = Math.hypot(vx, vy) || 1;
+              const t = clamp(1 - d / 36, 0, 1);
+              const pull = 9 * (1 - Math.sqrt(1 - t * t)) / vl;
+              const ax = px + vx * pull, ay = py + vy * pull;
+              const spineX = clamp(ax, r - hw, hw - r);
+              const spineY = clamp(ay, r - hh, hh - r);
+              const bound = Math.min(1, (r - px1) / (Math.hypot(ax - spineX, ay - spineY) || 1));
+              bgDx[i] = (spineX + (ax - spineX) * bound - px) / (1 + spread);
+              bgDy[i] = (spineY + (ay - spineY) * bound - py) / (1 + spread);
+              bgMax = Math.max(bgMax, Math.abs(bgDx[i]), Math.abs(bgDy[i]));
+              softZone[i] = Math.pow(clamp(1 - d / bezel, 0, 1), 1.45);
 
               if (curlScale > 0.01 && d >= 0 && d < CURL_REACH + 2) {
                 const [gx, gy] = curlRay(px, py, hw, hh, 0, 0, zoom, 6, curlScale);
@@ -349,12 +554,14 @@
 
               // Monochrome directional Fresnel specular rim (zero static rainbow stroke)
               const facing = -(nx + ny) * Math.SQRT1_2;
-              const light = 0.16 + 0.84 * Math.pow(Math.abs(facing), 2.3) * (facing > 0 ? 1 : 0.56);
-              const hair = Math.max(0.55, px1 * 0.72);
-              const line = Math.exp(-(((d - hair) / hair) ** 2));
-              const inner = Math.exp(-((d / (bezel * 0.38)) ** 2)) * 0.05;
-              const edgeAA = clamp(d / px1 + 1, 0, 1);
-              rimA[i] = clamp((line * 0.82 + inner) * light * edgeAA, 0, 1);
+              const lobe = Math.max((facing > 0 ? .84 : 1.02) * Math.abs(facing) ** 3,
+                ny * ny * Math.SQRT1_2 * .68);
+              const inset = Math.max(d - .75, 0);
+              const u = clamp((d - .25) / .85, 0, 1);
+              const hair = 1 - u * u * (3 - 2 * u);
+              const glow = .165 * Math.exp(-inset / 1.5) + .042 * Math.exp(-inset / 5.5);
+              rimA[i] = clamp(1.32 * lobe * (.68 * glow * (1 - hair) + .72 * hair) * insideA[i], 0, 1);
+              rimShade[i] = .314 * (.35 + .65 * Math.max(0, 1 - facing*facing) ** 1.75) * hair * insideA[i];
             }
           }
 
@@ -412,7 +619,12 @@
 
           const rimImg = ctx.createImageData(cw, ch);
           fillPixels(rimImg, 255, 255, 255, 0);
-          for (let i = 0; i < cw * ch; i++) rimImg.data[i * 4 + 3] = Math.round(rimA[i] * 255);
+          for (let i = 0; i < cw * ch; i++) {
+            const alpha = rimA[i] + (1 - rimA[i]) * rimShade[i];
+            const tone = alpha ? Math.round(255 * rimA[i] / alpha) : 0;
+            rimImg.data.fill(tone, 4*i, 4*i + 3);
+            rimImg.data[4*i + 3] = Math.round(alpha * 255);
+          }
           ctx.putImageData(rimImg, 0, 0);
           const rimUrl = canvas.toDataURL('image/png');
 
@@ -527,6 +739,32 @@
         }
 
         // Pure geometry solver for portrait horizontal, landscape vertical, and compact segmented pills
+        function liftedSize(axis, cross, compact, vertical) {
+          // The vertical music rail has smaller icon-only cells than the bottom Dock.
+          const ratio = compact ? COMPACT_WIDTH_RATIO : LIFT_WIDTH_RATIO;
+          const extra = clamp(axis * (ratio - 1) / 2, compact || vertical ? 4 : 7, compact ? 9 : 14);
+          const amount = cross * ((compact ? COMPACT_HEIGHT_RATIO : LIFT_HEIGHT_RATIO) - 1) / 2 + 4;
+          const over = compact ? clamp(amount, 4, 7) : clamp(amount, 7, 9);
+          return [Math.round(axis + extra * 2), Math.round(cross - 8 + over * 2)];
+        }
+
+        function deformLens(lag, stretch, flatten, velocity, dragging, direction, compact) {
+          let left = Math.min(0, stretch), right = Math.max(0, stretch);
+          let cross = 1 - .55 * Math.abs(stretch) - flatten;
+          if (dragging) {
+            const drag = .12 * Math.tanh(Math.abs(lag) / .12);
+            if (lag > 0) left -= drag;
+            else right += drag;
+            cross -= Math.max(1.65 * drag, (compact ? .06 : .08) * Math.tanh(velocity / 4));
+          } else {
+            const compression = clamp(-lag * direction, 0, .4);
+            left += compression * (1 + direction * .95) / 2;
+            right -= compression * (1 - direction * .95) / 2;
+            cross *= 1 + 1.15 * compression;
+          }
+          return { axis: 1 + right - left, cross, offset: (right + left) / 2 };
+        }
+
         function computeLensGeometry(opts) {
           const {
             railW,
@@ -555,16 +793,10 @@
           const clampedLift = clamp(lift, 0, 1.15);
           const clampedSurge = clamp(surge, -0.08, 0.10);
 
-          const wRatio = compact ? COMPACT_WIDTH_RATIO : LIFT_WIDTH_RATIO;
-          const hRatio = compact ? COMPACT_HEIGHT_RATIO : LIFT_HEIGHT_RATIO;
           const zoomGain = compact ? (COMPACT_ZOOM - 1) : MAGNIFY_GAIN;
-
-          const liftedW = vertical
-            ? Math.round(railW * hRatio)
-            : Math.round(restW * wRatio);
-          const liftedH = vertical
-            ? Math.round(restH * wRatio)
-            : Math.round(railH * hRatio);
+          const [along, across] = liftedSize(vertical ? restH : restW, vertical ? railW : railH, compact, vertical);
+          const liftedW = vertical ? across : along;
+          const liftedH = vertical ? along : across;
 
           const sxJelly = vertical ? 1 - clampedSurge * 0.62 : 1 + clampedSurge;
           const syJelly = vertical ? 1 + clampedSurge : 1 - clampedSurge * 0.62;
@@ -725,8 +957,6 @@
             return item;
           });
 
-          const wRatio = isCompact ? COMPACT_WIDTH_RATIO : LIFT_WIDTH_RATIO;
-          const hRatio = isCompact ? COMPACT_HEIGHT_RATIO : LIFT_HEIGHT_RATIO;
           const zoomTarget = isCompact ? COMPACT_ZOOM : MAGNIFY_ZOOM;
           const curlScale = isCompact ? 0.42 : 1.0;
 
@@ -745,7 +975,23 @@
           const axisSpring = createSpring(0, SPRINGS.snap);
           const liftSpring = createSpring(0, SPRINGS.rise);
           const restSpring = createSpring(1, SPRINGS.fade);
-          const surgeSpring = createSpring(0, SPRINGS.surge);
+          const stretch = createSpring(0, SPRINGS.stretch);
+          const flatten = createSpring(0, SPRINGS.flatten);
+          const trail = createSpring(0, SPRINGS.trail);
+          let direction = 1, travelAt = -Infinity;
+          let lastCoord = 0, lastMoveTime = 0, velocity = 0;
+          let expanded = false;
+          const beginTravel = target => {
+            const delta = target - axisSpring.value;
+            if (Math.abs(delta) < 1 || prefersReducedMotion()) return;
+            direction = Math.sign(delta);
+            travelAt = performance.now();
+            tuneSpring(stretch, SPRINGS.stretch);
+            tuneSpring(flatten, SPRINGS.flatten);
+            tuneSpring(trail, SPRINGS.trail);
+            stretch.target = direction * .19;
+            flatten.target = .04;
+          };
 
           let pointerId = null;
           let originClient = 0;
@@ -785,6 +1031,7 @@
             buttons.some((b) => !b.offsetWidth || !b.offsetHeight)
           );
 
+          let textureKey = '', litImage = null;
           const syncThemeMode = () => {
             const isLight = Boolean(
               typeof document !== 'undefined' &&
@@ -793,6 +1040,20 @@
             );
             isDarkTheme = !isLight;
             rail.classList.toggle('dock-lens-light', isLight);
+            if (!layout || prefersReducedMotion() || typeof Image === 'undefined' ||
+                typeof WebGLRenderingContext === 'undefined' || window.__fengForceDockLensFallback) return;
+            const key = [layout.railW, layout.railH, isLight, ...layout.centers].join('/');
+            if (key === textureKey) return;
+            textureKey = key;
+            litImage = null;
+            createLitTexture(layout, litItems, isDarkTheme, isCompact, image => {
+              if (key !== textureKey || destroyed) return;
+              litImage = image;
+              if (warpGpu === undefined && !prefersReducedMotion()) {
+                try { warpGpu = createWarpSurface(); } catch { warpGpu = null; }
+              }
+              if (pointerId != null || leaving) wake();
+            });
           };
 
           const applyEngineFilters = () => {
@@ -852,12 +1113,9 @@
             const restH = items[0].h;
             const maxItemW = Math.max(...items.map((it) => it.w));
             const maxItemH = Math.max(...items.map((it) => it.h));
-            const liftedW = vertical
-              ? Math.round(r.width * hRatio)
-              : Math.round(maxItemW * wRatio);
-            const liftedH = vertical
-              ? Math.round(maxItemH * wRatio)
-              : Math.round(r.height * hRatio);
+            const [along, across] = liftedSize(vertical ? maxItemH : maxItemW, vertical ? r.width : r.height, isCompact, vertical);
+            const liftedW = vertical ? across : along;
+            const liftedH = vertical ? along : across;
 
             layout = {
               railLeft: r.left,
@@ -876,6 +1134,11 @@
               items
             };
 
+            layout.centers = new Float32Array(8);
+            for (let i = 0; i < 4; i++) {
+              const it = items[Math.min(i, items.length - 1)];
+              layout.centers.set([it.cx, it.cy], 2*i);
+            }
             lensLitTrack.style.width = `${r.width}px`;
             lensLitTrack.style.height = `${r.height}px`;
             items.forEach((it, i) => {
@@ -887,7 +1150,7 @@
               el.style.height = `${it.h}px`;
             });
 
-            optics = bakeLensOptics(liftedW, liftedH, {
+            optics = prefersReducedMotion() ? null : bakeLensOptics(liftedW, liftedH, {
               zoom: zoomTarget,
               dispersion: isCompact ? 0.78 : 0.92,
               curlScale,
@@ -925,13 +1188,14 @@
             }
             const x = left - layout.baseOffX;
             const y = top - layout.baseOffY;
-            const rad = Math.min(w, h) * 0.5;
-            const x1 = (x + rad).toFixed(2);
-            const x2 = (x + w - rad).toFixed(2);
             const y1 = y.toFixed(2);
             const y2 = (y + h).toFixed(2);
-            const rr = rad.toFixed(2);
-            const hole = `M${x1} ${y1}H${x2}A${rr} ${rr} 0 0 1 ${x2} ${y2}H${x1}A${rr} ${rr} 0 0 1 ${x1} ${y1}Z`;
+            // Match the transformed capsule exactly, including a vertical spine.
+            const rx = (w * Math.min(1, layout.liftedH / layout.liftedW) / 2).toFixed(2);
+            const ry = (h * Math.min(1, layout.liftedW / layout.liftedH) / 2).toFixed(2);
+            const right = (x+w).toFixed(2), leftEdge = x.toFixed(2);
+            const arc = `A${rx} ${ry} 0 0 1`;
+            const hole = `M${x+Number(rx)} ${y1}H${x+w-rx}${arc} ${right} ${y+Number(ry)}V${y+h-ry}${arc} ${x+w-rx} ${y2}H${x+Number(rx)}${arc} ${leftEdge} ${y+h-ry}V${y+Number(ry)}${arc} ${x+Number(rx)} ${y1}Z`;
             const cp = `path(evenodd, "M-999 -999H9999V9999H-999Z${hole}")`;
             baseLayer.style.clipPath = cp;
             baseLayer.style.webkitClipPath = cp;
@@ -977,24 +1241,27 @@
             const reduced = prefersReducedMotion();
             const lift = reduced ? 0 : clamp(liftSpring.value, 0, 1.12);
             const rest = reduced ? 1 : clamp(restSpring.value, 0, 1);
-            const surge = reduced ? 0 : clamp(surgeSpring.value, -0.08, 0.10);
+            const cell = Math.max(1, (layout.maxAxis - layout.minAxis) / (buttons.length - 1));
+            const dragging = moved && pointerId != null;
+            const jelly = deformLens((axisSpring.value - trail.value) / cell, stretch.value,
+              flatten.value, smoothPace / cell, dragging, direction, isCompact);
+            const factor = Math.min(1, lift);
+            const along = 1 + (jelly.axis - 1) * factor;
+            const across = 1 + (jelly.cross - 1) * factor;
+            const center = axisSpring.value + jelly.offset * cell * factor;
 
             const boxW = optics ? optics.w : layout.liftedW;
             const boxH = optics ? optics.h : layout.liftedH;
             const baseItemSize = itemSizeAtAxis(axisSpring.value);
-            const sxJelly = layout.vertical ? 1 - surge * 0.62 : 1 + surge;
-            const syJelly = layout.vertical ? 1 + surge : 1 - surge * 0.62;
-
+            const sxJelly = layout.vertical ? across : along;
+            const syJelly = layout.vertical ? along : across;
             const curW = (baseItemSize.w + (boxW - baseItemSize.w) * lift) * sxJelly;
             const curH = (baseItemSize.h + (boxH - baseItemSize.h) * lift) * syJelly;
-            let cx = layout.vertical ? layout.railW * 0.5 : axisSpring.value;
-            let cy = layout.vertical ? axisSpring.value : layout.railH * 0.5;
+            let cx = layout.vertical ? layout.railW * 0.5 : center;
+            let cy = layout.vertical ? center : layout.railH * 0.5;
 
-            if (layout.vertical) {
-              const maxLeft = (window.innerWidth || 844) - 2 - layout.railLeft - curW;
-              const minLeft = 2 - layout.railLeft;
-              cx = clamp(cx - curW * 0.5, minLeft, maxLeft) + curW * 0.5;
-            }
+            cx = clamp(cx, curW/2 - layout.railLeft + 1, (window.innerWidth || 390) - layout.railLeft - curW/2 - 1);
+            cy = clamp(cy, curH/2 - layout.railTop + 1, (window.innerHeight || 844) - layout.railTop - curH/2 - 1);
             const curLeft = cx - curW * 0.5;
             const curTop = cy - curH * 0.5;
 
@@ -1011,6 +1278,7 @@
               lensBackdrop.style.opacity = '0';
               lensLitClip.style.opacity = '0';
               lensRim.style.opacity = '0';
+              lensLitClip.classList.remove('has-lens-warp');
               punchBaseCutout(0, 0, 0, 0, false);
               return;
             }
@@ -1034,10 +1302,20 @@
 
             // Counter-scale lit viewport so optical zoom operates in exact CSS coordinates without rebaking SVG maps
             const zoom = 1 + (zoomTarget - 1) * clamp(lift, 0, 1);
-            lensLitViewport.style.transform = `scale(${(1 / Math.max(0.01, scaleX)).toFixed(4)}, ${(1 / Math.max(0.01, scaleY)).toFixed(4)})`;
-            const tx = boxW * 0.5 - cx * zoom;
-            const ty = boxH * 0.5 - cy * zoom;
-            lensLitTrack.style.transform = `translate3d(${tx.toFixed(2)}px, ${ty.toFixed(2)}px, 0) scale(${zoom.toFixed(4)})`;
+            let warped = false;
+            if (litImage && warpGpu && !window.__fengForceDockLensFallback && (pointerId != null || !warpGpu.owner || warpGpu.owner === rail)) {
+              try {
+                warped = warpGpu(lensLitClip, litImage, layout, cx, cy, boxW, boxH,
+                  scaleX, scaleY, Math.min(1, lift), zoom, isDarkTheme);
+                if (warped) warpGpu.owner = rail;
+              } catch { warpGpu = null; }
+            }
+            lensLitClip.classList.toggle('has-lens-warp', warped);
+            if (!warped) {
+              lensLitViewport.style.transform = `scale(${1 / scaleX}, ${1 / scaleY})`;
+              lensLitTrack.style.transform = `translate3d(${boxW*.5 - cx}px, ${boxH*.5 - cy}px, 0)`;
+              for (const item of litItems) item.style.transform = `scale(${zoom})`;
+            }
 
             punchBaseCutout(curLeft, curTop, curW, curH, true);
           };
@@ -1073,17 +1351,27 @@
             const speed = Math.abs(dx) / Math.max(0.004, dt);
             const alpha = 1 - Math.exp(-dt * 12);
             smoothPace += (speed - smoothPace) * alpha;
-            surgeSpring.target = clamp(smoothPace / 1100, 0, isCompact ? 0.065 : 0.085) * (liftSpring.value > 0.15 ? 1 : 0);
-            const sSurge = stepSpring(surgeSpring, dt);
-
+            if (now - travelAt >= 120 && stretch.target) {
+              tuneSpring(stretch, SPRINGS.relax);
+              stretch.target = 0;
+            }
+            if (now - travelAt >= 280 && flatten.target) {
+              tuneSpring(flatten, SPRINGS.inflate);
+              flatten.target = 0;
+            }
+            const sStretch = stepSpring(stretch, dt);
+            const sFlat = stepSpring(flatten, dt);
+            const sTrail = stepSpring(trail, axisSpring.value, dt);
             render();
 
-            if (!(sAxis && sLift && sRest && sSurge) || pointerId != null || leaving) {
+            // No idle animation loop while a stationary finger rests on the bar.
+            if (!(sAxis && sLift && sRest && sStretch && sFlat && sTrail) || leaving ||
+                flatten.target || stretch.target || (moved && smoothPace > 1)) {
               rafId = requestAnimationFrame(tick);
             } else {
               lastTs = 0;
               prevAxis = null;
-              rail.classList.remove('is-tracking', 'is-settling');
+              if (pointerId == null) rail.classList.remove('is-tracking', 'is-settling');
             }
           };
 
@@ -1098,16 +1386,26 @@
           const clientToAxis = (clientCoord) => {
             if (!layout) return 0;
             const raw = clientCoord - (layout.vertical ? layout.railTop : layout.railLeft) - grabOffset;
-            const bandDim = (layout.vertical ? layout.restH : layout.restW) * 0.35;
-            if (raw < layout.minAxis) return layout.minAxis + rubberband(raw - layout.minAxis, bandDim, 0.55);
-            if (raw > layout.maxAxis) return layout.maxAxis + rubberband(raw - layout.maxAxis, bandDim, 0.55);
-            return raw;
+            const extent = layout.vertical ? layout.railH : layout.railW;
+            const over = raw - clamp(raw, 0, extent);
+            const sway = .048 * over / (1 + .015 * Math.abs(over));
+            return clamp(raw, layout.minAxis, layout.maxAxis) + sway;
           };
 
           const onPointerMove = (ev) => {
             if (ev.pointerId !== pointerId || !layout) return;
             const coord = layout.vertical ? ev.clientY : ev.clientX;
-            if (!moved && Math.abs(coord - originClient) > 5) moved = true;
+            if (!moved && Math.abs(coord - originClient) <= 5) return;
+            if (!moved) {
+              moved = true;
+              tuneSpring(trail, SPRINGS.dragTrail);
+              travelAt = -Infinity;
+              stretch.target = flatten.target = 0;
+            }
+            const elapsed = ev.timeStamp - lastMoveTime;
+            if (elapsed > 0) velocity = (coord - lastCoord) * 1000 / elapsed;
+            lastMoveTime = ev.timeStamp;
+            lastCoord = coord;
             if (!isCompact && moved && rail.id === 'bottom-tab-dock-pill' && typeof state !== 'undefined' && state.dockCollapsed) {
               state.dockCollapsed = false;
               if (typeof syncNativeDockState === 'function') syncNativeDockState();
@@ -1143,12 +1441,19 @@
                 axisSpring.target = clientToAxis(endCoord);
               }
             }
-            const targetIdx = isCancel ? initialIdx : nearestIndexFromAxis(axisSpring.target);
+            let targetIdx = isCancel || (expanded && !moved) ? initialIdx : nearestIndexFromAxis(axisSpring.target);
+            if (!isCancel && moved && ev && ev.timeStamp - lastMoveTime < 65) {
+              const extent = layout.vertical ? layout.railH : layout.railW;
+              if (Math.abs(velocity) > .5 * extent) {
+                targetIdx = clamp(targetIdx + Math.sign(velocity), 0, buttons.length - 1);
+              }
+            }
             previewIdx = targetIdx;
             activeIdx = targetIdx;
 
             if (layout && layout.items[targetIdx]) {
               const targetAxis = layout.vertical ? layout.items[targetIdx].cy : layout.items[targetIdx].cx;
+              if (moved && !isCancel) beginTravel(targetAxis);
               tuneSpring(axisSpring, SPRINGS.snap);
               axisSpring.target = targetAxis;
             }
@@ -1172,11 +1477,12 @@
               wake();
             }
 
+            suppressClickUntil = performance.now() + 400;
             if (!isCancel) {
-              suppressClickUntil = performance.now() + 400;
               if (!ticked && targetIdx !== initialIdx && typeof triggerHaptic === 'function') {
                 triggerHaptic(8);
               }
+              if ((expanded && !moved) || (isCompact && targetIdx === initialIdx)) return;
               const targetBtn = buttons[targetIdx];
               if (typeof config.onCommit === 'function') {
                 config.onCommit(targetBtn, targetIdx);
@@ -1190,9 +1496,10 @@
 
           const onPointerDown = (ev) => {
             if (destroyed || !ev.isPrimary || (ev.button != null && ev.button !== 0)) return;
-            if (pointerId != null) return;
+            if (pointerId != null) finishGesture(null, true);
 
             const fromCollapsedPill = isCollapsedOrb();
+            expanded = fromCollapsedPill;
             if (fromCollapsedPill && typeof state !== 'undefined') {
               state.dockCollapsed = false;
               if (typeof syncNativeDockState === 'function') syncNativeDockState();
@@ -1231,13 +1538,19 @@
             try { rail.setPointerCapture(ev.pointerId); } catch {}
             applyEngineFilters();
 
-            axisSpring.value = startAxis;
+            lastMoveTime = ev.timeStamp;
+            velocity = 0;
+            lastCoord = originClient;
+            smoothPace = 0;
+            prevAxis = trail.value = trail.target = axisSpring.value;
+            trail.velocity = 0;
+            beginTravel(startAxis);
+            tuneSpring(axisSpring, SPRINGS.snap);
             axisSpring.target = startAxis;
-            axisSpring.velocity = 0;
-            prevAxis = startAxis;
 
             const reduced = prefersReducedMotion();
             if (reduced) {
+              axisSpring.value = startAxis;
               liftSpring.value = liftSpring.target = 0;
               restSpring.value = restSpring.target = 1;
             } else {
@@ -1260,6 +1573,7 @@
           };
 
           const onTouchStart = (ev) => {
+            if (ev.touches && ev.touches.length > 1) finishGesture(null, true);
             if (isCollapsedOrb()) return;
             ev.stopPropagation();
           };
@@ -1276,6 +1590,10 @@
             }
           };
 
+          const onLostCapture = ev => {
+            if (ev.target === rail && ev.pointerId === pointerId) finishGesture(ev, true);
+          };
+          rail.addEventListener('lostpointercapture', onLostCapture);
           rail.addEventListener('pointerdown', onPointerDown);
           rail.addEventListener('touchstart', onTouchStart, { passive: true });
           rail.addEventListener('touchmove', onTouchMove, { passive: false });
@@ -1294,6 +1612,12 @@
           const onVisibilityChange = () => {
             if (typeof document !== 'undefined' && document.hidden) {
               cancelActive();
+              leaving = false;
+              liftSpring.value = liftSpring.target = 0;
+              restSpring.value = restSpring.target = 1;
+              axisSpring.value = axisSpring.target;
+              rail.classList.remove('is-tracking', 'is-settling');
+              render();
               if (rafId && typeof cancelAnimationFrame === 'function') {
                 cancelAnimationFrame(rafId);
                 rafId = 0;
@@ -1359,7 +1683,7 @@
               pos: layout ? posFromAxis(axisSpring.value) : activeIdx,
               lift: liftSpring.value,
               rest: restSpring.value,
-              surge: surgeSpring.value,
+              surge: stretch.value,
               previewIdx,
               activeIdx,
               isDarkTheme,
@@ -1370,6 +1694,9 @@
               if (destroyed) return;
               destroyed = true;
               cancelActive();
+              if (warpGpu?.owner === rail) warpGpu.owner = null;
+              lensLitClip.classList.remove('has-lens-warp');
+              rail.removeEventListener('lostpointercapture', onLostCapture);
               rail.removeEventListener('pointerdown', onPointerDown);
               rail.removeEventListener('touchstart', onTouchStart);
               rail.removeEventListener('touchmove', onTouchMove);

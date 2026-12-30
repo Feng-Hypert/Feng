@@ -1179,6 +1179,10 @@
       -webkit-mask-repeat: no-repeat;
       will-change: transform, opacity;
     }
+    .dock-lens-lit-clip:not(.has-lens-warp) > canvas,
+    .dock-lens-lit-clip.has-lens-warp > .dock-lens-lit-viewport {
+      visibility: hidden;
+    }
     #bottom-tab-dock-pill .dock-lens-lit-viewport {
       position: absolute;
       inset: 0;
