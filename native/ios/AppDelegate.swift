@@ -1759,6 +1759,38 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
         self.collapsedPillView = pill
     }
 
+    private func applyNativeTheme(mode: String, isLight: Bool, statusBarLight: Bool) {
+        DispatchQueue.main.async {
+            if let win = self.webView?.window {
+                if mode == "light" {
+                    win.overrideUserInterfaceStyle = .light
+                } else if mode == "dark" {
+                    win.overrideUserInterfaceStyle = .dark
+                } else {
+                    win.overrideUserInterfaceStyle = .unspecified
+                }
+            }
+            if let tabBar = self.nativeTabBar {
+                let appearance = UITabBarAppearance()
+                appearance.configureWithDefaultBackground()
+                appearance.backgroundEffect = UIBlurEffect(style: isLight ? .systemChromeMaterialLight : .systemChromeMaterialDark)
+                appearance.backgroundColor = isLight
+                    ? UIColor(white: 0.96, alpha: 0.54)
+                    : UIColor(white: 0.08, alpha: 0.42)
+                tabBar.standardAppearance = appearance
+                if #available(iOS 15.0, *) {
+                    tabBar.scrollEdgeAppearance = appearance
+                }
+                tabBar.unselectedItemTintColor = isLight
+                    ? UIColor(red: 0.12, green: 0.18, blue: 0.28, alpha: 0.72)
+                    : UIColor.white.withAlphaComponent(0.75)
+            }
+            if let fengVC = self.findBridgeViewController(in: self.webView?.window?.rootViewController) as? FengBridgeViewController {
+                fengVC.setFengStatusBarLightTheme(statusBarLight)
+            }
+        }
+    }
+
     @objc private func handleCollapsedPillTap() {
         setDockVisibility(hidden: false, collapsed: false)
         let safeTab = tabIds.contains(activeTabId) ? activeTabId : (tabIds.first ?? "library")
@@ -3819,6 +3851,14 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
         }
 
         if message.name == "fengDock", let body = message.body as? [String: Any] {
+            if let action = body["action"] as? String, action == "setTheme" {
+                let mode = (body["mode"] as? String) ?? "system"
+                let resolved = (body["resolved"] as? String) ?? "dark"
+                let isLight = resolved == "light"
+                let statusBarLight = (body["statusBarLight"] as? Bool) ?? isLight
+                self.applyNativeTheme(mode: mode, isLight: isLight, statusBarLight: statusBarLight)
+                return
+            }
             if let action = body["action"] as? String, action == "setOrientation",
                let mode = body["mode"] as? String {
                 DispatchQueue.main.async {
@@ -4058,9 +4098,17 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
 @objc(FengBridgeViewController)
 class FengBridgeViewController: CAPBridgeViewController {
     private var fengStatusBarHidden: Bool = false
+    private var fengStatusBarLightTheme: Bool = false
 
     override var prefersStatusBarHidden: Bool {
         return fengStatusBarHidden
+    }
+
+    override var preferredStatusBarStyle: UIStatusBarStyle {
+        if #available(iOS 13.0, *) {
+            return fengStatusBarLightTheme ? .darkContent : .lightContent
+        }
+        return fengStatusBarLightTheme ? .default : .lightContent
     }
 
     override var preferredStatusBarUpdateAnimation: UIStatusBarAnimation {
@@ -4104,6 +4152,15 @@ class FengBridgeViewController: CAPBridgeViewController {
         if fengStatusBarHidden != nextHidden {
             fengStatusBarHidden = nextHidden
             UIView.animate(withDuration: 0.22) {
+                self.setNeedsStatusBarAppearanceUpdate()
+            }
+        }
+    }
+
+    func setFengStatusBarLightTheme(_ isLight: Bool) {
+        if fengStatusBarLightTheme != isLight {
+            fengStatusBarLightTheme = isLight
+            UIView.animate(withDuration: 0.20) {
                 self.setNeedsStatusBarAppearanceUpdate()
             }
         }

@@ -696,9 +696,14 @@
             const item = document.createElement('div');
             item.className = isCompact ? 'dock-lens-lit-item dock-lens-lit-compact' : 'dock-lens-lit-item';
             if (isCompact) {
+              const compactSvg = btn.querySelector && btn.querySelector('svg');
+              if (compactSvg && typeof compactSvg.cloneNode === 'function') {
+                item.appendChild(compactSvg.cloneNode(true));
+              }
               const s = document.createElement('span');
               s.className = 'dock-label';
-              s.textContent = (btn.textContent || '').trim();
+              const lblEl = btn.querySelector && btn.querySelector('.dock-label');
+              s.textContent = ((lblEl && lblEl.textContent) || btn.textContent || '').trim();
               item.appendChild(s);
             } else {
               const iconWrap = document.createElement('span');
@@ -783,10 +788,8 @@
           const syncThemeMode = () => {
             const isLight = Boolean(
               typeof document !== 'undefined' &&
-              document.body &&
-              document.body.classList &&
-              typeof document.body.classList.contains === 'function' &&
-              document.body.classList.contains('light-theme')
+              ((document.documentElement && document.documentElement.classList && typeof document.documentElement.classList.contains === 'function' && document.documentElement.classList.contains('light-theme')) ||
+                (document.body && document.body.classList && typeof document.body.classList.contains === 'function' && document.body.classList.contains('light-theme')))
             );
             isDarkTheme = !isLight;
             rail.classList.toggle('dock-lens-light', isLight);
@@ -1343,7 +1346,12 @@
             mode,
             syncSelection,
             remeasure: () => {
+              syncThemeMode();
               if (!destroyed && measureLayout()) render();
+            },
+            syncTheme: () => {
+              syncThemeMode();
+              if (!destroyed && layout) render();
             },
             cancel: cancelActive,
             getMode: () => (rail.dataset.lensMode || (prefersReducedMotion() ? 'reduced' : (canRefractBackdrop() ? 'chromium-svg' : 'fallback'))),
@@ -1416,6 +1424,12 @@
           }
         }
 
+        function refreshTheme() {
+          activeInstances.forEach((inst) => {
+            if (inst && typeof inst.syncTheme === 'function') inst.syncTheme();
+          });
+        }
+
         return {
           LIFT_WIDTH_RATIO,
           LIFT_HEIGHT_RATIO,
@@ -1442,6 +1456,7 @@
           computeLensGeometry,
           bindRail,
           bindDock,
-          syncRail
+          syncRail,
+          refreshTheme
         };
       })();

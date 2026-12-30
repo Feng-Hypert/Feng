@@ -2194,7 +2194,198 @@
         }
       }
 
+      // =========================================================================
+      // GLOBAL APPEARANCE THEME ENGINE (Follow System / Light / Dark)
+      // Strictly independent from dynamic cover accent (glass/cover/ice) & custom wallpapers.
+      // =========================================================================
+      const APP_THEME_STORAGE_KEY = 'feng_theme_mode';
+      let _themeSystemMq = null;
+      let _themeSystemListenerBound = false;
+      let _themeSwitchTimer = 0;
+      let _themeIconAnimTimer = 0;
+      let _lastNativeThemeSig = '';
+
+      function normalizeAppThemeMode(raw) {
+        if (raw === 'light' || raw === 'dark' || raw === 'system') return raw;
+        return 'system';
+      }
+
+      function getAppThemeMode(diyObj) {
+        const d = diyObj || (typeof state !== 'undefined' && state && state.diy) || {};
+        if (d.themeMode === 'light' || d.themeMode === 'dark' || d.themeMode === 'system') return d.themeMode;
+        if (d.theme === 'light' || d.theme === 'dark' || d.theme === 'system') return d.theme;
+        if (typeof d.darkMode === 'boolean') return d.darkMode ? 'dark' : 'light';
+        try {
+          const cached = localStorage.getItem(APP_THEME_STORAGE_KEY) || localStorage.getItem('theme');
+          if (cached === 'light' || cached === 'dark' || cached === 'system') return cached;
+        } catch {}
+        return 'system';
+      }
+
+      function isSystemLightScheme() {
+        try {
+          return Boolean(typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches);
+        } catch {
+          return false;
+        }
+      }
+
+      function resolveEffectiveAppTheme(mode) {
+        const m = normalizeAppThemeMode(mode);
+        if (m === 'light') return 'light';
+        if (m === 'dark') return 'dark';
+        return isSystemLightScheme() ? 'light' : 'dark';
+      }
+
+      function onSystemColorSchemeChanged() {
+        if (getAppThemeMode() !== 'system') return;
+        applyAppThemeMode({ animateSwitch: true, animateIcon: false });
+      }
+
+      function syncSystemThemeSubscription(mode) {
+        if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+        if (!_themeSystemMq) {
+          try { _themeSystemMq = window.matchMedia('(prefers-color-scheme: light)'); } catch { _themeSystemMq = null; }
+        }
+        if (!_themeSystemMq) return;
+        const shouldListen = mode === 'system';
+        if (shouldListen && !_themeSystemListenerBound) {
+          if (typeof _themeSystemMq.addEventListener === 'function') {
+            _themeSystemMq.addEventListener('change', onSystemColorSchemeChanged);
+          } else if (typeof _themeSystemMq.addListener === 'function') {
+            _themeSystemMq.addListener(onSystemColorSchemeChanged);
+          }
+          _themeSystemListenerBound = true;
+        } else if (!shouldListen && _themeSystemListenerBound) {
+          if (typeof _themeSystemMq.removeEventListener === 'function') {
+            _themeSystemMq.removeEventListener('change', onSystemColorSchemeChanged);
+          } else if (typeof _themeSystemMq.removeListener === 'function') {
+            _themeSystemMq.removeListener(onSystemColorSchemeChanged);
+          }
+          _themeSystemListenerBound = false;
+        }
+      }
+
+      function syncNativeAppearanceTheme(force = false) {
+        const mode = getAppThemeMode();
+        const resolved = resolveEffectiveAppTheme(mode);
+        const isLight = resolved === 'light';
+        const rootEl = document.documentElement;
+        const npOpen = Boolean(document.body && document.body.classList.contains('is-np-open'));
+        const eqModal = $('eq-fullscreen-modal');
+        const eqOpen = Boolean(eqModal && !eqModal.classList.contains('translate-y-full'));
+        const canvasImmersive = Boolean(rootEl && rootEl.classList.contains('canvas-immersive'));
+        const statusBarLight = Boolean(isLight && !npOpen && !eqOpen && !canvasImmersive);
+        const sig = `${mode}|${resolved}|${statusBarLight ? '1' : '0'}`;
+        if (!force && sig === _lastNativeThemeSig) return;
+        _lastNativeThemeSig = sig;
+        try {
+          if (window.FengAndroidBridge && typeof window.FengAndroidBridge.setAppearanceTheme === 'function') {
+            window.FengAndroidBridge.setAppearanceTheme(statusBarLight ? 'light' : 'dark');
+          }
+        } catch {}
+        try {
+          if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.fengDock) {
+            window.webkit.messageHandlers.fengDock.postMessage({
+              action: 'setTheme',
+              mode,
+              resolved,
+              statusBarLight
+            });
+          }
+        } catch {}
+      }
+
+      function applyAppThemeMode(opts = {}) {
+        const mode = getAppThemeMode();
+        if (state && state.diy) state.diy.themeMode = mode;
+        const resolved = resolveEffectiveAppTheme(mode);
+        const isLight = resolved === 'light';
+        const rootEl = document.documentElement;
+        const bodyEl = document.body;
+        const prevResolved = rootEl ? rootEl.dataset.theme : '';
+        const themeChanged = Boolean(prevResolved && prevResolved !== resolved);
+        const reducedMotion = Boolean(
+          typeof window !== 'undefined' &&
+          window.matchMedia &&
+          window.matchMedia('(prefers-reduced-motion: reduce)').matches
+        );
+
+        try { localStorage.setItem(APP_THEME_STORAGE_KEY, mode); } catch {}
+        syncSystemThemeSubscription(mode);
+
+        // Suppress color transitions cleanly during a theme swap so surfaces flip without smearing
+        if (opts.animateSwitch && themeChanged && rootEl) {
+          rootEl.classList.add('theme-switching');
+          if (_themeSwitchTimer) clearTimeout(_themeSwitchTimer);
+        }
+
+        if (rootEl) {
+          rootEl.dataset.themeMode = mode;
+          rootEl.dataset.theme = resolved;
+          rootEl.classList.toggle('light-theme', isLight);
+          rootEl.style.colorScheme = resolved;
+        }
+        if (bodyEl) {
+          bodyEl.classList.toggle('light-theme', isLight);
+        }
+        const metaTheme = document.querySelector && document.querySelector('meta[name="theme-color"]');
+        if (metaTheme) {
+          metaTheme.setAttribute('content', isLight ? '#eef4fa' : '#090b10');
+        }
+
+        if (opts.animateSwitch && themeChanged && rootEl) {
+          void rootEl.offsetWidth;
+          const finishSwitch = () => {
+            _themeSwitchTimer = 0;
+            rootEl.classList.remove('theme-switching');
+          };
+          if (typeof requestAnimationFrame === 'function') {
+            requestAnimationFrame(() => requestAnimationFrame(finishSwitch));
+          } else {
+            _themeSwitchTimer = setTimeout(finishSwitch, 32);
+          }
+        }
+
+        const pill = $('diy-theme-mode-pill');
+        if (pill) {
+          pill.textContent = mode === 'light' ? '浅色' : mode === 'dark' ? '深色' : '跟随系统';
+        }
+        const rail = $('diy-theme-tabs');
+        const btns = document.querySelectorAll('.diy-theme-tab-btn');
+        btns.forEach((btn) => {
+          const active = btn.dataset.themeMode === mode;
+          btn.classList.toggle('is-active-tab', active);
+          btn.setAttribute('aria-checked', String(active));
+          if (opts.animateIcon && active && !reducedMotion) {
+            btn.classList.remove('is-theme-icon-anim');
+            void btn.offsetWidth;
+            btn.classList.add('is-theme-icon-anim');
+          } else if (!active) {
+            btn.classList.remove('is-theme-icon-anim');
+          }
+        });
+        if (opts.animateIcon && !reducedMotion) {
+          if (_themeIconAnimTimer) clearTimeout(_themeIconAnimTimer);
+          _themeIconAnimTimer = setTimeout(() => {
+            _themeIconAnimTimer = 0;
+            document.querySelectorAll('.diy-theme-tab-btn.is-theme-icon-anim').forEach((b) => b.classList.remove('is-theme-icon-anim'));
+          }, 560);
+        }
+
+        if (typeof InteractiveRefractiveGlassLens !== 'undefined') {
+          if (typeof InteractiveRefractiveGlassLens.refreshTheme === 'function') {
+            InteractiveRefractiveGlassLens.refreshTheme();
+          }
+          if (rail && typeof InteractiveRefractiveGlassLens.syncRail === 'function') {
+            InteractiveRefractiveGlassLens.syncRail(rail, mode);
+          }
+        }
+        syncNativeAppearanceTheme(Boolean(opts.forceNative));
+      }
+
       function applyDiySettings() {
+        applyAppThemeMode({ animateSwitch: false, animateIcon: false });
         syncHapticsButton();
         const d = state.diy;
         const orientMode = d.orientationMode || 'auto';
@@ -2232,6 +2423,7 @@
         // Home Wallpaper (supports dedicated landscape wallpaper with portrait fallback)
         const effectiveHomeBg = (isLandNow && d.homeBgLandscapeUrl) ? d.homeBgLandscapeUrl : d.homeBgUrl;
         const homeHasCustom = Boolean(effectiveHomeBg);
+        if (document.body) document.body.classList.toggle('has-custom-home-bg', homeHasCustom);
         $('home-aurora-layer').classList.toggle('hidden', homeHasCustom);
         $('home-custom-bg-layer').classList.toggle('hidden', !homeHasCustom);
         if (homeHasCustom) {
@@ -2417,8 +2609,10 @@
         if (appearanceSummaryEl) {
           const accentModeNow = typeof getGlobalAccentMode === 'function' ? getGlobalAccentMode(d) : 'glass';
           const accentLbl = accentModeNow === 'cover' ? '跟随封面' : accentModeNow === 'ice' ? '经典冰蓝' : '液态玻璃';
+          const themeModeNow = typeof getAppThemeMode === 'function' ? getAppThemeMode(d) : 'system';
+          const themeLbl = themeModeNow === 'light' ? '浅色' : themeModeNow === 'dark' ? '深色' : '自动';
           const orientLbl = d.orientationMode === 'portrait' ? '竖屏' : d.orientationMode === 'landscape' ? '横屏' : '';
-          appearanceSummaryEl.textContent = orientLbl ? `${orientLbl} · ${accentLbl}` : accentLbl;
+          appearanceSummaryEl.textContent = orientLbl ? `${themeLbl} · ${orientLbl}` : `${themeLbl} · ${accentLbl}`;
         }
         const libSummaryEl = $('diy-library-summary');
         if (libSummaryEl) {

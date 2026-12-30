@@ -8,6 +8,25 @@
   <meta name="apple-mobile-web-app-title" content="FENG MUSIC" />
   <meta name="theme-color" content="#090b10" />
   <title>FENG MUSIC</title>
+  <script>
+    (function () {
+      try {
+        var raw = localStorage.getItem('feng_theme_mode');
+        if (raw !== 'system' && raw !== 'light' && raw !== 'dark') {
+          var legacy = localStorage.getItem('theme');
+          raw = (legacy === 'light' || legacy === 'dark') ? legacy : 'system';
+        }
+        var isLight = raw === 'light' || (raw === 'system' && window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches);
+        var root = document.documentElement;
+        root.dataset.themeMode = raw;
+        root.dataset.theme = isLight ? 'light' : 'dark';
+        root.classList.toggle('light-theme', isLight);
+        root.style.colorScheme = isLight ? 'light' : 'dark';
+        var mc = document.querySelector('meta[name="theme-color"]');
+        if (mc) mc.setAttribute('content', isLight ? '#eef4fa' : '#090b10');
+      } catch (e) {}
+    })();
+  </script>
 
   <link rel="apple-touch-icon" href="./icon-512.png" />
   <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png" />
@@ -60,7 +79,7 @@
 
 <!-- @include markup/01-views.html --><!-- @include markup/02-now-playing.html --><!-- @include markup/03-sheets-modals.html -->  <script>
     (() => {
-<!-- @include scripts/core/01-bridge-network-state.js --><!-- @include scripts/core/02-persistence-db.js --><!-- @include scripts/core/03-utils-cover.js --><!-- @include scripts/media/01-metadata-scanner.js --><!-- @include scripts/media/02-lyrics-engine.js --><!-- @include scripts/playback/01-playback-engine.js --><!-- @include scripts/playback/02-dock-bridge.js --><!-- @include scripts/views/01-library-views.js --><!-- @include scripts/views/02-poster-canvas.js --><!-- @include scripts/views/03-coverflow-stage.js --><!-- @include scripts/views/04-coverflow-ribbon.js --><!-- @include scripts/views/05-metadata-enrichment.js --><!-- @include scripts/views/06-playlists-stats-search.js --><!-- @include scripts/views/07-appearance-motion-cover.js --><!-- @include scripts/playback/03-audiofx-visualizer.js --><!-- @include scripts/views/08-sheets-modals-fortune.js --><!-- @include scripts/views/09-import-sleep-health-notes.js --><!-- @include scripts/views/10-usb-exclusive.js --><!-- @include scripts/backup/01-backup-webdav.js --><!-- @include scripts/ui/00-dock-refractive-lens.js --><!-- @include scripts/ui/01-event-bindings.js --><!-- @include scripts/core/04-app-bootstrap.js --><!-- @include scripts/06-bootstrap-entry.js -->    })();
+<!-- @include scripts/core/01-bridge-network-state.js --><!-- @include scripts/core/02-persistence-db.js --><!-- @include scripts/core/03-utils-cover.js --><!-- @include scripts/media/01-metadata-scanner.js --><!-- @include scripts/media/02-lyrics-engine.js --><!-- @include scripts/playback/01-playback-engine.js --><!-- @include scripts/playback/02-dock-bridge.js --><!-- @include scripts/views/01-library-views.js --><!-- @include scripts/views/02-poster-canvas.js --><!-- @include scripts/views/03-coverflow-stage.js --><!-- @include scripts/views/04-coverflow-ribbon.js --><!-- @include scripts/views/05-metadata-enrichment.js --><!-- @include scripts/views/06b-stats-motif-assets.js --><!-- @include scripts/views/06-playlists-stats-search.js --><!-- @include scripts/views/07-appearance-motion-cover.js --><!-- @include scripts/playback/03-audiofx-visualizer.js --><!-- @include scripts/views/08-sheets-modals-fortune.js --><!-- @include scripts/views/09-import-sleep-health-notes.js --><!-- @include scripts/views/10-usb-exclusive.js --><!-- @include scripts/backup/01-backup-webdav.js --><!-- @include scripts/ui/00-dock-refractive-lens.js --><!-- @include scripts/ui/01-event-bindings.js --><!-- @include scripts/core/04-app-bootstrap.js --><!-- @include scripts/06-bootstrap-entry.js -->    })();
   </script>
 </body>
 </html>

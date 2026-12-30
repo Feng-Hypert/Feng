@@ -149,6 +149,20 @@
                 state.diy.accentMode = 'glass';
               }
               state.diy.dynamicAccent = state.diy.accentMode === 'cover';
+              if (savedState.diy.themeMode === 'system' || savedState.diy.themeMode === 'light' || savedState.diy.themeMode === 'dark') {
+                state.diy.themeMode = savedState.diy.themeMode;
+              } else if (savedState.diy.theme === 'light' || savedState.diy.theme === 'dark' || savedState.diy.theme === 'system') {
+                state.diy.themeMode = savedState.diy.theme;
+              } else if (typeof savedState.diy.darkMode === 'boolean') {
+                state.diy.themeMode = savedState.diy.darkMode ? 'dark' : 'light';
+              } else {
+                let migrated = 'system';
+                try {
+                  const cached = localStorage.getItem('feng_theme_mode') || localStorage.getItem('theme');
+                  if (cached === 'light' || cached === 'dark' || cached === 'system') migrated = cached;
+                } catch {}
+                state.diy.themeMode = migrated;
+              }
               if (savedState.diy.showWaves === false) state.diy.waveStyle = 'off';
               delete state.diy.showWaves;
             }

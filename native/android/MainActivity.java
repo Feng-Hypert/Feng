@@ -672,6 +672,22 @@ public class MainActivity extends BridgeActivity {
         }
 
         @JavascriptInterface
+        public void setAppearanceTheme(String theme) {
+            runOnUiThread(() -> {
+                if (!isTrustedWebViewOriginOnUiThread()) return;
+                try {
+                    boolean isLight = "light".equals(theme);
+                    WindowInsetsControllerCompat ic =
+                        WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
+                    if (ic != null) {
+                        ic.setAppearanceLightStatusBars(isLight);
+                        ic.setAppearanceLightNavigationBars(isLight);
+                    }
+                } catch (Exception ignored) {}
+            });
+        }
+
+        @JavascriptInterface
         public String getPlaybackSnapshot() {
             if (!isTrustedBridgeCaller()) return "{}";
             return FengMediaKeepAliveService.snapshot(getApplicationContext());

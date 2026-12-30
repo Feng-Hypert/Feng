@@ -922,6 +922,7 @@
           landscapeStageLyrics: true,
           accentMode: 'glass', // 'glass' (default preferred) | 'cover' | 'ice'
           dynamicAccent: false,
+          themeMode: 'system', // 'system' | 'light' | 'dark'
           buttonHaptics: true,
           orientationMode: 'auto', // 'auto' | 'portrait' | 'landscape'
           playerDim: 45,

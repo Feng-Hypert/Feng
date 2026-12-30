@@ -776,6 +776,15 @@
               nextDiy.accentMode = curMode;
             }
             nextDiy.dynamicAccent = nextDiy.accentMode === 'cover';
+            if (incomingDiy.themeMode === 'system' || incomingDiy.themeMode === 'light' || incomingDiy.themeMode === 'dark') {
+              nextDiy.themeMode = incomingDiy.themeMode;
+            } else if (incomingDiy.theme === 'light' || incomingDiy.theme === 'dark' || incomingDiy.theme === 'system') {
+              nextDiy.themeMode = incomingDiy.theme;
+            } else {
+              nextDiy.themeMode = (state.diy?.themeMode === 'light' || state.diy?.themeMode === 'dark' || state.diy?.themeMode === 'system')
+                ? state.diy.themeMode
+                : 'system';
+            }
           }
 
           // Stage optional online backup state BEFORE commit so Lab & Public write everything in ONE atomic dbPutBatch!

@@ -211,6 +211,9 @@
             accentMode: (model.diy.accentMode === 'glass' || model.diy.accentMode === 'cover' || model.diy.accentMode === 'ice')
               ? model.diy.accentMode
               : (typeof model.diy.dynamicAccent === 'boolean' ? (model.diy.dynamicAccent ? 'cover' : 'ice') : 'glass'),
+            themeMode: (model.diy.themeMode === 'light' || model.diy.themeMode === 'dark' || model.diy.themeMode === 'system')
+              ? model.diy.themeMode
+              : 'system',
             buttonHaptics: model.diy.buttonHaptics !== false,
             dynamicAccent: model.diy.accentMode === 'cover' || (!model.diy.accentMode && model.diy.dynamicAccent === true),
             orientationMode: model.diy.orientationMode || 'auto',

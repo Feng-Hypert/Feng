@@ -53,6 +53,9 @@
         if (typeof window.__fengSyncDockLensSelection === 'function') {
           window.__fengSyncDockLensSelection(activeDockTab);
         }
+        if (typeof syncNativeAppearanceTheme === 'function') {
+          syncNativeAppearanceTheme(false);
+        }
         const hideStatusBar = Boolean(canvasImmersive && !npOpen && !eqOpen);
         const dockIpcSig = `${state.activeView}|${hidden || isLandscapeSideDock}|${collapsed}|${hideStatusBar}`;
         if (dockIpcSig === syncNativeDockState._lastIpcSig) return;
@@ -346,6 +349,10 @@
         } else if (viewName === 'diy' || viewName === 'settings-appearance' || viewName === 'settings-lyrics' || viewName === 'settings-playback' || viewName === 'settings-library') {
           if (typeof applyDiySettings === 'function') applyDiySettings();
           if (typeof applyAudioFxUI === 'function') applyAudioFxUI();
+          if (viewName === 'settings-appearance' && typeof InteractiveRefractiveGlassLens !== 'undefined' && typeof InteractiveRefractiveGlassLens.syncRail === 'function') {
+            const curThemeMode = typeof getAppThemeMode === 'function' ? getAppThemeMode() : 'system';
+            requestAnimationFrame(() => InteractiveRefractiveGlassLens.syncRail($('diy-theme-tabs'), curThemeMode));
+          }
         } else if (viewName === 'usb-exclusive') {
           if (typeof UsbExclusiveUI !== 'undefined' && typeof UsbExclusiveUI.onViewOpened === 'function') UsbExclusiveUI.onViewOpened();
         } else if (viewName === 'usb-diagnostics') {

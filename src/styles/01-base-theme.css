@@ -1390,11 +1390,52 @@
       display: flex;
       align-items: center;
       justify-content: center;
+      gap: 6px;
       color: #29a8ff;
       font-size: 12px;
       font-weight: 600;
       line-height: 1;
       white-space: nowrap;
+    }
+    .dock-compact-rail .dock-lens-lit-compact > svg {
+      width: 14px;
+      height: 14px;
+      flex-shrink: 0;
+    }
+    /* Global Theme 3-Segment Liquid Glass Rail (Appearance & Display) */
+    .diy-theme-rail.dock-compact-rail {
+      display: flex;
+      width: 100%;
+    }
+    .diy-theme-rail.dock-compact-rail > .dock-base-layer {
+      width: 100%;
+    }
+    .diy-theme-tab-btn .diy-theme-icon {
+      transform-origin: center center;
+    }
+    .diy-theme-tab-btn.is-theme-icon-anim .diy-theme-icon-sun {
+      animation: themeSunSpin 460ms cubic-bezier(0.22, 1, 0.36, 1) 1;
+    }
+    .diy-theme-tab-btn.is-theme-icon-anim .diy-theme-icon-moon {
+      animation: themeMoonTilt 500ms cubic-bezier(0.22, 1, 0.36, 1) 1;
+    }
+    .diy-theme-tab-btn.is-theme-icon-anim .diy-theme-icon-system {
+      animation: themeSystemFlip 440ms cubic-bezier(0.22, 1, 0.36, 1) 1;
+    }
+    @keyframes themeSunSpin {
+      0% { transform: rotate(0deg) scale(0.92); }
+      55% { transform: rotate(62deg) scale(1.08); }
+      100% { transform: rotate(90deg) scale(1); }
+    }
+    @keyframes themeMoonTilt {
+      0% { transform: rotate(0deg) scale(0.94); }
+      35% { transform: rotate(-18deg) scale(1.06); }
+      70% { transform: rotate(9deg) scale(1.02); }
+      100% { transform: rotate(0deg) scale(1); }
+    }
+    @keyframes themeSystemFlip {
+      0% { transform: rotate(0deg) scale(0.92); }
+      100% { transform: rotate(180deg) scale(1); }
     }
 
     /* Floating Liquid Glass Capsule Docks (clean neutral specular crystal, zero outer color halo) */
@@ -5037,19 +5078,39 @@
       }
     }
 
-    /* 1B. Overview Top Bento Cards — Low-Saturation Pale Sky-Blue Atmospheric Glass
-       (#A4CEE8 / #C7E1F0 / #8DBBD1): wallpaper shines through cleanly, zero thick glowing borders,
-       dedicated motif layers (Blue Butterflies Light Field, Fading Compass, Translucent Hourglass). */
+    /* 1B. Overview Top Bento Cards — Low-Saturation Pale Sky-Blue Translucent Glass
+       (#C6E3F3 / #A9CFE5 / #80B5D5): retains distinct cool sky-blue identity over dark/green wallpapers,
+       keeps wallpaper texture legible, and dissolves original high-detail transparent illustrations
+       from the right edge into the glass (Blue Butterflies Light Field, Classical Compass, Crystal Hourglass). */
     .stat-overview-card {
+      position: relative;
+      overflow: hidden;
       background:
-        radial-gradient(ellipse 80% 76% at 92% 8%, rgba(199, 225, 240, 0.27), transparent 62%),
-        linear-gradient(148deg, rgba(164, 206, 232, 0.25) 0%, rgba(141, 187, 209, 0.16) 54%, rgba(22, 42, 62, 0.24) 100%);
-      -webkit-backdrop-filter: blur(12px) saturate(134%);
-      backdrop-filter: blur(12px) saturate(134%);
-      border: 0.75px solid rgba(199, 225, 240, 0.32);
-      border-top-color: rgba(226, 242, 252, 0.48);
-      box-shadow: 0 8px 22px rgba(6, 14, 24, 0.22), inset 0 1px 0 rgba(232, 246, 255, 0.24);
-      text-shadow: 0 1px 3px rgba(6, 16, 28, 0.34);
+        radial-gradient(ellipse 90% 84% at 94% 6%, rgba(198, 227, 243, 0.42) 0%, rgba(169, 207, 229, 0.18) 44%, transparent 74%),
+        linear-gradient(146deg, rgba(169, 207, 229, 0.34) 0%, rgba(128, 181, 213, 0.25) 48%, rgba(74, 130, 170, 0.28) 100%);
+      -webkit-backdrop-filter: blur(11px) saturate(146%);
+      backdrop-filter: blur(11px) saturate(146%);
+      border: 0.75px solid rgba(198, 227, 243, 0.40);
+      border-top-color: rgba(232, 246, 255, 0.60);
+      box-shadow:
+        0 8px 22px rgba(8, 20, 36, 0.22),
+        inset 0 1px 0 rgba(240, 249, 255, 0.34),
+        inset 0 -1px 0 rgba(128, 181, 213, 0.15);
+      text-shadow: none;
+    }
+    .stat-overview-scrim {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 1;
+      border-radius: inherit;
+      background: linear-gradient(
+        96deg,
+        rgba(12, 28, 46, 0.24) 0%,
+        rgba(14, 32, 52, 0.12) 44%,
+        rgba(14, 32, 52, 0.02) 72%,
+        transparent 100%
+      );
     }
     .stat-overview-content {
       position: relative;
@@ -5065,143 +5126,234 @@
       border-radius: inherit;
     }
     #stats-panel-overview .stat-aurora-num {
-      background: linear-gradient(112deg, #f6fbff 0%, #dfeffa 64%, #c0def2 100%);
+      background: linear-gradient(112deg, #f8fcff 0%, #e4f3fc 62%, #cae6f7 100%);
       -webkit-background-clip: text;
       background-clip: text;
       color: transparent;
-      filter: none;
+      filter: drop-shadow(0 1px 2px rgba(8, 22, 38, 0.24));
+    }
+    #stats-panel-overview .stat-ov-label {
+      color: rgba(234, 246, 255, 0.86);
+      text-shadow: 0 1px 3px rgba(8, 22, 38, 0.26);
+    }
+    #stats-panel-overview .stat-ov-unit {
+      color: rgba(226, 243, 254, 0.82);
+      text-shadow: 0 1px 3px rgba(8, 22, 38, 0.24);
+    }
+    #stats-panel-overview .stat-ov-sub {
+      color: rgba(216, 238, 252, 0.72);
+      text-shadow: 0 1px 2px rgba(8, 22, 38, 0.22);
     }
     #stats-panel-overview #stat-unique-pct {
-      color: rgba(224, 242, 254, 0.88);
+      color: rgba(230, 246, 255, 0.90);
+      text-shadow: 0 1px 2px rgba(8, 22, 38, 0.24);
     }
     #stats-panel-overview #stat-unique-bar {
-      background: linear-gradient(90deg, rgba(164, 206, 232, 0.82) 0%, rgba(214, 238, 252, 0.96) 100%);
-      box-shadow: 0 0 6px rgba(199, 225, 240, 0.38);
+      background: linear-gradient(90deg, rgba(169, 207, 229, 0.86) 0%, rgba(226, 244, 255, 0.98) 100%);
+      box-shadow: 0 0 6px rgba(198, 227, 243, 0.42);
     }
 
-    /* Card 3.1: Blue Butterflies Volumetric Light Field (TLOU Part II 8-14s lighting atmosphere, original blue butterflies) */
+    /* Card 3.1: Blue Butterflies Volumetric Light Field (TLOU Part II 8-14s lighting atmosphere, original high-detail transparent WebPs) */
     .stat-motif-butterflies {
-      -webkit-mask-image: radial-gradient(ellipse 84% 92% at 96% 12%, #000 0%, rgba(0, 0, 0, 0.84) 44%, rgba(0, 0, 0, 0.22) 72%, transparent 94%);
-      mask-image: radial-gradient(ellipse 84% 92% at 96% 12%, #000 0%, rgba(0, 0, 0, 0.84) 44%, rgba(0, 0, 0, 0.22) 72%, transparent 94%);
+      -webkit-mask-image: radial-gradient(ellipse 82% 94% at 96% 8%, #000 0%, rgba(0, 0, 0, 0.92) 44%, rgba(0, 0, 0, 0.34) 68%, transparent 92%);
+      mask-image: radial-gradient(ellipse 82% 94% at 96% 8%, #000 0%, rgba(0, 0, 0, 0.92) 44%, rgba(0, 0, 0, 0.34) 68%, transparent 92%);
     }
     .stat-light-beam {
       position: absolute;
-      top: -28%;
+      top: -26%;
       right: -18%;
-      width: 86%;
-      height: 122%;
+      width: 84%;
+      height: 118%;
       background:
-        radial-gradient(ellipse 66% 56% at 78% 18%, rgba(222, 244, 255, 0.44) 0%, rgba(164, 206, 232, 0.22) 44%, rgba(141, 187, 209, 0.05) 74%, transparent 100%);
-      transform: rotate(-18deg);
+        radial-gradient(ellipse 68% 58% at 80% 16%, rgba(226, 245, 255, 0.44) 0%, rgba(169, 207, 229, 0.22) 44%, rgba(128, 181, 213, 0.05) 74%, transparent 100%);
+      transform: rotate(-16deg);
       transform-origin: top right;
     }
     .stat-light-haze {
       position: absolute;
-      top: -10%;
-      right: -8%;
-      width: 72%;
-      height: 94%;
+      top: -8%;
+      right: -6%;
+      width: 68%;
+      height: 92%;
       background:
-        linear-gradient(224deg, rgba(214, 238, 252, 0.28) 0%, rgba(164, 206, 232, 0.10) 40%, transparent 76%);
+        linear-gradient(224deg, rgba(214, 238, 252, 0.26) 0%, rgba(169, 207, 229, 0.10) 42%, transparent 76%);
     }
-    .stat-butterfly {
+    .stat-bf-field-img {
       position: absolute;
-      display: block;
-      will-change: transform;
-      animation: statButterflyDrift var(--bf-dur, 8s) ease-in-out var(--bf-delay, 0s) infinite;
+      top: -4%;
+      right: -4%;
+      width: 76%;
+      height: 92%;
+      object-fit: cover;
+      object-position: top right;
+      opacity: 0.94;
+      pointer-events: none;
+      -webkit-mask-image: radial-gradient(ellipse 84% 86% at 92% 12%, #000 0%, rgba(0, 0, 0, 0.88) 42%, rgba(0, 0, 0, 0.22) 70%, transparent 94%);
+      mask-image: radial-gradient(ellipse 84% 86% at 92% 12%, #000 0%, rgba(0, 0, 0, 0.88) 42%, rgba(0, 0, 0, 0.22) 70%, transparent 94%);
     }
-    .stat-butterfly svg {
+    .stat-bf-hero-wrap {
+      position: absolute;
+      top: 14%;
+      right: 9%;
+      width: 54px;
+      height: 54px;
+      display: block;
+      animation: statButterflyHeroDrift 8.6s ease-in-out -1.2s infinite;
+      filter: drop-shadow(0 4px 10px rgba(84, 152, 198, 0.34));
+    }
+    .stat-bf-hero-img {
       width: 100%;
       height: 100%;
+      object-fit: contain;
       display: block;
-      overflow: visible;
+      transform-origin: 48% 54%;
+      animation: statButterflyHeroBreath 4.2s ease-in-out -0.6s infinite;
     }
-    .stat-butterfly .bf-wing-l {
-      transform-origin: 18px 14px;
-      animation: statButterflyFlapL var(--bf-flap, 3s) ease-in-out var(--bf-delay, 0s) infinite;
-    }
-    .stat-butterfly .bf-wing-r {
-      transform-origin: 18px 14px;
-      animation: statButterflyFlapR var(--bf-flap, 3s) ease-in-out var(--bf-delay, 0s) infinite;
-    }
-    .stat-bf-1 { width: 26px; height: 20px; top: 15%; right: 10%; opacity: 0.96; filter: drop-shadow(0 2px 7px rgba(132, 196, 234, 0.42)); }
-    .stat-bf-2 { width: 17px; height: 13.5px; top: 38%; right: 24%; opacity: 0.78; filter: blur(0.2px); }
-    .stat-bf-3 { width: 14px; height: 11px; top: 10%; right: 30%; opacity: 0.66; filter: blur(0.35px); }
-    .stat-bf-4 { width: 11px; height: 8.5px; top: 53%; right: 10%; opacity: 0.50; filter: blur(0.85px); }
-    .stat-bf-5 { width: 8.5px; height: 7px; top: 27%; right: 5%; opacity: 0.44; filter: blur(1.1px); }
-
-    @keyframes statButterflyDrift {
-      0%, 100% { transform: translate3d(0, 0, 0) rotate(-14deg); }
-      35% { transform: translate3d(-4px, -3.5px, 0) rotate(-8deg); }
-      70% { transform: translate3d(2.5px, 3px, 0) rotate(-18deg); }
-    }
-    @keyframes statButterflyFlapL {
-      0%, 100% { transform: scaleX(1); }
-      50% { transform: scaleX(0.46); }
-    }
-    @keyframes statButterflyFlapR {
-      0%, 100% { transform: scaleX(1); }
-      50% { transform: scaleX(0.46); }
-    }
-
-    /* Card 3.2: Fading Engraved Glass Compass (渐隐指南针) */
-    .stat-motif-compass {
-      -webkit-mask-image: linear-gradient(90deg, transparent 0%, transparent 26%, rgba(0, 0, 0, 0.22) 48%, rgba(0, 0, 0, 0.78) 76%, #000 100%);
-      mask-image: linear-gradient(90deg, transparent 0%, transparent 26%, rgba(0, 0, 0, 0.22) 48%, rgba(0, 0, 0, 0.78) 76%, #000 100%);
-    }
-    .stat-compass-svg {
+    .stat-bf-accent-wrap {
       position: absolute;
-      right: -28px;
+      top: 52%;
+      right: 5%;
+      width: 24px;
+      height: 24px;
+      display: block;
+      opacity: 0.56;
+      filter: blur(0.45px);
+      animation: statButterflyAccentDrift 10.8s ease-in-out -4.4s infinite;
+    }
+    .stat-bf-accent-img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+      transform: scaleX(-1) rotate(16deg);
+    }
+    @keyframes statButterflyHeroDrift {
+      0%, 100% { transform: translate3d(0, 0, 0) rotate(-4deg); }
+      38% { transform: translate3d(-4px, -3px, 0) rotate(2deg); }
+      72% { transform: translate3d(2px, 3px, 0) rotate(-7deg); }
+    }
+    @keyframes statButterflyHeroBreath {
+      0%, 100% { transform: scaleX(1) scaleY(1); }
+      50% { transform: scaleX(0.84) scaleY(1.03); }
+    }
+    @keyframes statButterflyAccentDrift {
+      0%, 100% { transform: translate3d(0, 0, 0) rotate(4deg); }
+      45% { transform: translate3d(-3px, 3.5px, 0) rotate(-5deg); }
+      80% { transform: translate3d(2px, -2px, 0) rotate(8deg); }
+    }
+
+    /* Card 3.2: Fading Classical Brushed-Silver & Ice-Glass Compass (渐隐古典指南针) */
+    .stat-motif-compass {
+      -webkit-mask-image: linear-gradient(90deg, transparent 0%, transparent 24%, rgba(0, 0, 0, 0.14) 44%, rgba(0, 0, 0, 0.62) 68%, rgba(0, 0, 0, 0.92) 86%, #000 100%);
+      mask-image: linear-gradient(90deg, transparent 0%, transparent 24%, rgba(0, 0, 0, 0.14) 44%, rgba(0, 0, 0, 0.62) 68%, rgba(0, 0, 0, 0.92) 86%, #000 100%);
+    }
+    .stat-compass-rig {
+      position: absolute;
+      right: -44px;
       top: 50%;
-      width: 106px;
-      height: 106px;
+      width: 136px;
+      height: 136px;
       transform: translateY(-50%);
-      opacity: 0.76;
+      opacity: 0.86;
+      -webkit-mask-image: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.22) 20%, rgba(0, 0, 0, 0.82) 52%, #000 76%);
+      mask-image: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.22) 20%, rgba(0, 0, 0, 0.82) 52%, #000 76%);
     }
-    .stat-compass-needle {
-      transform-origin: 60px 60px;
-      transform: rotate(18deg);
+    .stat-compass-dial-img,
+    .stat-compass-needle-img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
     }
-    .stat-overview-plays.is-motif-settled .stat-compass-needle {
-      animation: statCompassSettle 1.9s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    .stat-compass-needle-img {
+      transform-origin: 50% 50%;
+      transform: rotate(22deg);
+    }
+    .stat-overview-plays.is-motif-settled .stat-compass-needle-img {
+      animation: statCompassSettle 1.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
     }
     @keyframes statCompassSettle {
-      0% { transform: rotate(-16deg); }
-      38% { transform: rotate(24deg); }
-      68% { transform: rotate(14deg); }
-      86% { transform: rotate(19.5deg); }
-      100% { transform: rotate(18deg); }
+      0% { transform: rotate(-14deg); }
+      38% { transform: rotate(29deg); }
+      68% { transform: rotate(18deg); }
+      86% { transform: rotate(23.5deg); }
+      100% { transform: rotate(22deg); }
     }
 
-    /* Card 3.3: Translucent Glass Hourglass (透明沙漏, sand ratio bound to real uniquePct) */
+    /* Card 3.3: Fading Translucent Crystal Hourglass (渐隐透明沙漏 — oversized right-bleed glass background, zero hard cap/box edges) */
     .stat-motif-hourglass {
-      -webkit-mask-image: linear-gradient(90deg, transparent 0%, transparent 48%, rgba(0, 0, 0, 0.28) 66%, rgba(0, 0, 0, 0.88) 86%, #000 100%);
-      mask-image: linear-gradient(90deg, transparent 0%, transparent 48%, rgba(0, 0, 0, 0.28) 66%, rgba(0, 0, 0, 0.88) 86%, #000 100%);
+      -webkit-mask-image:
+        linear-gradient(90deg, transparent 0%, transparent 38%, rgba(0, 0, 0, 0.16) 54%, rgba(0, 0, 0, 0.64) 74%, rgba(0, 0, 0, 0.94) 90%, #000 100%),
+        linear-gradient(180deg, rgba(0, 0, 0, 0.22) 0%, #000 22%, #000 78%, rgba(0, 0, 0, 0.22) 100%);
+      -webkit-mask-composite: source-in;
+      mask-image:
+        linear-gradient(90deg, transparent 0%, transparent 38%, rgba(0, 0, 0, 0.16) 54%, rgba(0, 0, 0, 0.64) 74%, rgba(0, 0, 0, 0.94) 90%, #000 100%),
+        linear-gradient(180deg, rgba(0, 0, 0, 0.22) 0%, #000 22%, #000 78%, rgba(0, 0, 0, 0.22) 100%);
+      mask-composite: intersect;
     }
-    .stat-hourglass-svg {
+    .stat-hourglass-rig {
       position: absolute;
-      right: -2px;
+      right: -20px;
       top: 50%;
-      width: 44px;
-      height: 58px;
-      transform: translateY(-50%);
-      opacity: 0.74;
+      width: 96px;
+      height: 128px;
+      transform: translateY(-50%) rotate(3deg);
+      opacity: 0.84;
+      -webkit-mask-image:
+        linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.14) 18%, rgba(0, 0, 0, 0.72) 48%, #000 74%),
+        linear-gradient(180deg, transparent 0%, #000 18%, #000 82%, transparent 100%);
+      -webkit-mask-composite: source-in;
+      mask-image:
+        linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.14) 18%, rgba(0, 0, 0, 0.72) 48%, #000 74%),
+        linear-gradient(180deg, transparent 0%, #000 18%, #000 82%, transparent 100%);
+      mask-composite: intersect;
+    }
+    .stat-hourglass-img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
     }
     .stat-hg-stream {
+      position: absolute;
+      left: 50%;
+      top: 48%;
+      width: 6px;
+      height: 28px;
+      transform: translateX(-50%);
       opacity: 0;
       transition: opacity 280ms ease;
     }
     .stat-hg-stream.is-flowing {
       opacity: 1;
     }
-    .stat-hg-stream.is-flowing .stat-hg-grain {
-      animation: statHourglassGrain 3.4s cubic-bezier(0.32, 0, 0.68, 1) infinite;
+    .stat-hg-grain {
+      position: absolute;
+      left: 2px;
+      top: 0;
+      width: 2px;
+      height: 2px;
+      border-radius: 9999px;
+      background: rgba(232, 248, 255, 0.92);
+      box-shadow: 0 0 4px rgba(169, 207, 229, 0.72);
+      opacity: 0;
+    }
+    .stat-hg-stream.is-flowing .stat-hg-grain-1 {
+      animation: statHourglassGrain 3.1s linear 0s infinite;
+    }
+    .stat-hg-stream.is-flowing .stat-hg-grain-2 {
+      animation: statHourglassGrain 3.1s linear -1.05s infinite;
+    }
+    .stat-hg-stream.is-flowing .stat-hg-grain-3 {
+      animation: statHourglassGrain 3.1s linear -2.1s infinite;
     }
     @keyframes statHourglassGrain {
-      0% { transform: translateY(0); opacity: 0; }
-      14% { opacity: 0.88; }
-      86% { opacity: 0.72; }
-      100% { transform: translateY(23px); opacity: 0; }
+      0% { transform: translate3d(0, 0, 0); opacity: 0; }
+      16% { opacity: 0.88; }
+      84% { opacity: 0.72; }
+      100% { transform: translate3d(0, 26px, 0); opacity: 0; }
     }
 
     /* 2. Persona Card (richest atmospheric tier) + Medieval Astronomical Gold Engraving Emblem */
@@ -5388,14 +5540,24 @@
 
     body.is-np-open #view-stats.is-midnight-companion .liquid-panel::before,
     body.is-np-open .stat-persona-icon-float,
-    body.is-np-open .stat-butterfly,
-    body.is-np-open .stat-butterfly .bf-wing-l,
-    body.is-np-open .stat-butterfly .bf-wing-r,
+    body.is-np-open .stat-bf-hero-wrap,
+    body.is-np-open .stat-bf-hero-img,
+    body.is-np-open .stat-bf-accent-wrap,
     body.is-np-open .stat-hg-grain,
     body.is-np-open .stat-star-flare,
-    #view-stats.hidden .stat-butterfly,
-    #view-stats.hidden .stat-butterfly .bf-wing-l,
-    #view-stats.hidden .stat-butterfly .bf-wing-r,
+    body.is-doc-hidden .stat-bf-hero-wrap,
+    body.is-doc-hidden .stat-bf-hero-img,
+    body.is-doc-hidden .stat-bf-accent-wrap,
+    body.is-doc-hidden .stat-hg-grain,
+    body.is-doc-hidden .stat-persona-icon-float,
+    body.is-doc-hidden .stat-star-flare,
+    #stats-panel-overview.is-overview-offscreen .stat-bf-hero-wrap,
+    #stats-panel-overview.is-overview-offscreen .stat-bf-hero-img,
+    #stats-panel-overview.is-overview-offscreen .stat-bf-accent-wrap,
+    #stats-panel-overview.is-overview-offscreen .stat-hg-grain,
+    #view-stats.hidden .stat-bf-hero-wrap,
+    #view-stats.hidden .stat-bf-hero-img,
+    #view-stats.hidden .stat-bf-accent-wrap,
     #view-stats.hidden .stat-hg-grain,
     #view-stats.hidden .stat-star-flare {
       animation-play-state: paused !important;
@@ -5410,12 +5572,13 @@
       .stats-slide-in-left,
       .stat-jelly-card.is-jelly-pop,
       .stat-persona-icon-float,
-      .stat-butterfly,
-      .stat-butterfly .bf-wing-l,
-      .stat-butterfly .bf-wing-r,
-      .stat-compass-needle,
+      .stat-bf-hero-wrap,
+      .stat-bf-hero-img,
+      .stat-bf-accent-wrap,
+      .stat-compass-needle-img,
       .stat-hg-grain,
       .stat-star-flare,
+      .diy-theme-tab-btn.is-theme-icon-anim .diy-theme-icon,
       .stat-constellation-svg.is-constellation-anim .stat-star-trail-path,
       .stat-constellation-svg.is-constellation-anim .stat-star-map-arc,
       .stat-constellation-svg.is-constellation-anim .stat-star-node,
@@ -5438,5 +5601,428 @@
       .stat-chart-bar {
         transform: scaleY(1) !important;
       }
+    }
+
+    /* =========================================================================
+       GLOBAL APPEARANCE THEME (Follow System / Light / Dark)
+       Scoped cleanly to main views, sheets & generic glass materials so
+       dynamic cover accent (glass/cover/ice), custom wallpapers/dim/blur,
+       immersive Now Playing, CoverFlow, Persona Card & Fav Artist Hero stay intact.
+       ========================================================================= */
+    html.theme-switching,
+    html.theme-switching * {
+      transition: none !important;
+    }
+
+    html.light-theme {
+      background-color: #eef4fa;
+      color-scheme: light;
+    }
+    html.light-theme body {
+      color: #0f172a;
+    }
+    /* Default light canvas when no custom home wallpaper is active (custom wallpaper, dim & blur remain untouched!) */
+    html.light-theme .full-bleed-bg {
+      background: linear-gradient(160deg, #f3f7fc 0%, #e7f0f8 52%, #dde9f5 100%) !important;
+    }
+    html.light-theme #home-aurora-layer .aurora-orb-1 { opacity: 0.24; }
+    html.light-theme #home-aurora-layer .aurora-orb-2 { opacity: 0.20; }
+    html.light-theme #home-aurora-layer .aurora-orb-3 { opacity: 0.18; }
+    html.light-theme .full-bleed-bg > .bg-gradient-to-b {
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.28) 0%, transparent 45%, rgba(226, 238, 250, 0.34) 100%) !important;
+    }
+    html.light-theme body.has-custom-home-bg .full-bleed-bg > .bg-gradient-to-b {
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.10) 0%, transparent 50%, rgba(15, 23, 42, 0.14) 100%) !important;
+    }
+
+    /* Light-mode frosted liquid glass surfaces (generic panels, cards, pills, sheets, mini-player, top orbs) */
+    html.light-theme #main-workspace .liquid-panel:not(.stat-overview-card):not(.stat-period-summary-card):not(.stat-persona-card):not(.stat-fav-artist-card),
+    html.light-theme #main-workspace .song-card-glass,
+    html.light-theme #main-workspace .clear-liquid-card {
+      background: linear-gradient(
+        165deg,
+        rgba(255, 255, 255, 0.78) 0%,
+        rgba(241, 246, 252, 0.68) 54%,
+        rgba(255, 255, 255, 0.74) 100%
+      );
+      border: 1px solid rgba(15, 23, 42, 0.10);
+      border-top-color: rgba(255, 255, 255, 0.90);
+      border-bottom-color: rgba(15, 23, 42, 0.08);
+      box-shadow: 0 6px 18px rgba(15, 32, 56, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.84);
+    }
+    html.light-theme body.is-native-android #main-workspace .liquid-panel:not(.stat-overview-card):not(.stat-period-summary-card):not(.stat-persona-card):not(.stat-fav-artist-card),
+    html.light-theme body.is-native-android #main-workspace .song-card-glass,
+    html.light-theme body.is-native-android #main-workspace .clear-liquid-card,
+    html.light-theme body.is-native-android #main-workspace .kg-track-row,
+    html.light-theme body.is-native-android #main-workspace .cloud-sr-row {
+      background: rgba(246, 250, 255, 0.84) !important;
+      border-color: rgba(15, 23, 42, 0.11) !important;
+      box-shadow: 0 3px 12px rgba(15, 32, 56, 0.08) !important;
+    }
+    html.light-theme #main-workspace .liquid-pill,
+    html.light-theme .liquid-sheet .liquid-pill,
+    html.light-theme .frosted-login-card .liquid-pill {
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.82), rgba(235, 243, 252, 0.68));
+      border: 1px solid rgba(15, 23, 42, 0.12);
+      border-top-color: rgba(255, 255, 255, 0.94);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.90), 0 4px 14px rgba(15, 32, 56, 0.09);
+      color: #0f172a;
+    }
+    html.light-theme .lib-top-glass-orb,
+    html.light-theme .lib-fan-item {
+      color: #0f172a;
+      background: linear-gradient(155deg, rgba(255, 255, 255, 0.88) 0%, rgba(236, 244, 252, 0.76) 100%);
+      border-color: rgba(15, 23, 42, 0.12);
+      border-top-color: rgba(255, 255, 255, 0.96);
+      box-shadow: 0 6px 18px rgba(15, 32, 56, 0.12), inset 0 1px 1px rgba(255, 255, 255, 0.92);
+    }
+    html.light-theme.fg-accent-mode-glass .fg-accent-pill,
+    html.light-theme .fg-accent-pill.is-liquid-glass {
+      color: #0f2940;
+      background: linear-gradient(155deg, rgba(255, 255, 255, 0.86) 0%, rgba(226, 239, 250, 0.74) 100%);
+      border-color: rgba(15, 23, 42, 0.14);
+      box-shadow: 0 3px 10px rgba(15, 32, 56, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.90);
+    }
+    html.light-theme .fg-accent-pill.is-classic-ice {
+      color: #0369a1;
+      background: rgba(56, 189, 248, 0.16);
+      border-color: rgba(14, 165, 233, 0.36);
+    }
+    html.light-theme.fg-accent-mode-glass #main-workspace .fg-adaptive-orb {
+      color: #0f172a !important;
+      background: linear-gradient(155deg, rgba(255, 255, 255, 0.88) 0%, rgba(232, 242, 252, 0.76) 100%) !important;
+      border-color: rgba(15, 23, 42, 0.13) !important;
+      border-top-color: rgba(255, 255, 255, 0.95) !important;
+      box-shadow: 0 6px 18px rgba(15, 32, 56, 0.12), inset 0 1px 1px rgba(255, 255, 255, 0.92) !important;
+    }
+    html.light-theme.fg-accent-mode-glass #main-workspace .is-cur-track-card {
+      background: linear-gradient(145deg, rgba(224, 242, 254, 0.86) 0%, rgba(240, 249, 255, 0.78) 100%) !important;
+      border-color: rgba(14, 165, 233, 0.42) !important;
+      box-shadow: 0 0 0 1px rgba(14, 165, 233, 0.20), 0 6px 18px rgba(14, 116, 168, 0.12) !important;
+    }
+    html.light-theme #mini-player-bar {
+      background: linear-gradient(180deg, rgba(252, 254, 255, 0.84) 0%, rgba(234, 242, 251, 0.80) 100%) !important;
+      border-color: rgba(15, 23, 42, 0.11) !important;
+      border-top-color: rgba(255, 255, 255, 0.95) !important;
+      box-shadow: 0 10px 28px rgba(15, 32, 56, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.92) !important;
+      color: #0f172a;
+    }
+    html.light-theme body.is-native-android #mini-player-bar {
+      background: linear-gradient(180deg, rgba(248, 252, 255, 0.92) 0%, rgba(234, 242, 251, 0.90) 100%) !important;
+    }
+    html.light-theme #bottom-dock-scrim {
+      background: linear-gradient(to top, rgba(232, 241, 250, 0.76) 0%, rgba(238, 244, 250, 0.28) 54%, transparent 100%);
+    }
+    html.light-theme body.has-custom-home-bg #bottom-dock-scrim {
+      background: linear-gradient(to top, rgba(226, 236, 246, 0.42) 0%, transparent 100%);
+    }
+    html.light-theme .collapsible-compact-bar::before {
+      background: linear-gradient(180deg, rgba(242, 247, 252, 0.88) 0%, rgba(242, 247, 252, 0.62) 72%, transparent 100%);
+    }
+    html.light-theme .liquid-sheet,
+    html.light-theme .frosted-login-card {
+      background: linear-gradient(155deg, rgba(252, 254, 255, 0.92) 0%, rgba(236, 243, 251, 0.90) 58%, rgba(228, 238, 248, 0.92) 100%);
+      border-color: rgba(15, 23, 42, 0.12);
+      border-top-color: rgba(255, 255, 255, 0.96);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.94), 0 24px 60px rgba(15, 32, 56, 0.18);
+      color: #0f172a;
+    }
+    html.light-theme body.is-native-android .frosted-login-card {
+      background: linear-gradient(155deg, rgba(250, 252, 255, 0.96) 0%, rgba(234, 242, 250, 0.96) 100%);
+    }
+    html.light-theme .sheet-glass-group {
+      background: rgba(15, 23, 42, 0.045);
+      border-color: rgba(15, 23, 42, 0.10);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.72);
+    }
+    html.light-theme .sheet-grip {
+      background: rgba(15, 23, 42, 0.22);
+    }
+    html.light-theme input[type="range"].feng-slider::-webkit-slider-runnable-track {
+      background: rgba(15, 23, 42, 0.14);
+    }
+    html.light-theme input[type="range"].feng-slider::-webkit-slider-thumb {
+      border-color: rgba(14, 165, 233, 0.42);
+      box-shadow: 0 2px 8px rgba(15, 32, 56, 0.22);
+    }
+
+    /* Light-mode semantic text, surface & border mapping inside Main Workspace & Sheets
+       (Preserves dark immersive Now Playing, EQ, CoverFlow, Persona Card & Fav Artist Hero Card) */
+    html.light-theme #main-workspace .text-white,
+    html.light-theme .liquid-sheet .text-white,
+    html.light-theme .frosted-login-card .text-white {
+      color: #0f172a !important;
+    }
+    html.light-theme #main-workspace .text-white\/90,
+    html.light-theme #main-workspace .text-white\/85,
+    html.light-theme #main-workspace .text-white\/80,
+    html.light-theme .liquid-sheet .text-white\/90,
+    html.light-theme .liquid-sheet .text-white\/85,
+    html.light-theme .liquid-sheet .text-white\/80,
+    html.light-theme .frosted-login-card .text-white\/90 {
+      color: rgba(15, 23, 42, 0.88) !important;
+    }
+    html.light-theme #main-workspace .text-white\/75,
+    html.light-theme #main-workspace .text-white\/70,
+    html.light-theme #main-workspace .text-white\/65,
+    html.light-theme #main-workspace .text-white\/60,
+    html.light-theme .liquid-sheet .text-white\/75,
+    html.light-theme .liquid-sheet .text-white\/70,
+    html.light-theme .liquid-sheet .text-white\/65,
+    html.light-theme .liquid-sheet .text-white\/60 {
+      color: rgba(30, 41, 59, 0.78) !important;
+    }
+    html.light-theme #main-workspace .text-white\/55,
+    html.light-theme #main-workspace .text-white\/50,
+    html.light-theme #main-workspace .text-white\/45,
+    html.light-theme #main-workspace .text-white\/40,
+    html.light-theme #main-workspace .text-white\/35,
+    html.light-theme .liquid-sheet .text-white\/55,
+    html.light-theme .liquid-sheet .text-white\/50,
+    html.light-theme .liquid-sheet .text-white\/45,
+    html.light-theme .liquid-sheet .text-white\/40 {
+      color: rgba(51, 65, 85, 0.72) !important;
+    }
+    html.light-theme #main-workspace .text-sky-200,
+    html.light-theme #main-workspace .text-sky-300,
+    html.light-theme #main-workspace .text-sky-200\/85,
+    html.light-theme #main-workspace .text-sky-200\/75,
+    html.light-theme .liquid-sheet .text-sky-200,
+    html.light-theme .liquid-sheet .text-sky-300 {
+      color: #0369a1 !important;
+    }
+    html.light-theme #main-workspace .text-indigo-200,
+    html.light-theme #main-workspace .text-indigo-300,
+    html.light-theme .liquid-sheet .text-indigo-200 {
+      color: #4338ca !important;
+    }
+    html.light-theme #main-workspace .text-emerald-100,
+    html.light-theme #main-workspace .text-emerald-200,
+    html.light-theme #main-workspace .text-emerald-300,
+    html.light-theme .liquid-sheet .text-emerald-200,
+    html.light-theme .liquid-sheet .text-emerald-300 {
+      color: #047857 !important;
+    }
+    html.light-theme #main-workspace .text-amber-100,
+    html.light-theme #main-workspace .text-amber-200,
+    html.light-theme #main-workspace .text-amber-300,
+    html.light-theme #main-workspace .text-amber-300\/90,
+    html.light-theme .liquid-sheet .text-amber-200,
+    html.light-theme .liquid-sheet .text-amber-300 {
+      color: #b45309 !important;
+    }
+    html.light-theme #main-workspace .text-teal-200,
+    html.light-theme #main-workspace .text-teal-300,
+    html.light-theme .liquid-sheet .text-teal-200,
+    html.light-theme .liquid-sheet .text-teal-300 {
+      color: #0f766e !important;
+    }
+    html.light-theme #main-workspace .text-rose-200,
+    html.light-theme #main-workspace .text-rose-300,
+    html.light-theme .liquid-sheet .text-rose-200,
+    html.light-theme .liquid-sheet .text-rose-300 {
+      color: #be123c !important;
+    }
+    html.light-theme #main-workspace .text-cyan-200,
+    html.light-theme .liquid-sheet .text-cyan-200 {
+      color: #0e7490 !important;
+    }
+    html.light-theme #main-workspace .text-zinc-200,
+    html.light-theme #main-workspace .text-zinc-300,
+    html.light-theme .liquid-sheet .text-zinc-200 {
+      color: #334155 !important;
+    }
+    html.light-theme #toast-banner {
+      background: linear-gradient(155deg, rgba(252, 254, 255, 0.94) 0%, rgba(232, 241, 251, 0.90) 100%);
+      border-color: rgba(15, 23, 42, 0.12);
+      box-shadow: 0 12px 32px rgba(15, 32, 56, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+      color: #0f172a !important;
+    }
+    html.light-theme #main-workspace .bg-white\/20,
+    html.light-theme .liquid-sheet .bg-white\/20 {
+      background-color: rgba(14, 165, 233, 0.16) !important;
+    }
+    html.light-theme #main-workspace .bg-white\/15,
+    html.light-theme .liquid-sheet .bg-white\/15 {
+      background-color: rgba(15, 23, 42, 0.10) !important;
+    }
+    html.light-theme #main-workspace .bg-white\/10,
+    html.light-theme .liquid-sheet .bg-white\/10 {
+      background-color: rgba(15, 23, 42, 0.07) !important;
+    }
+    html.light-theme #main-workspace .bg-white\/\[0\.08\],
+    html.light-theme #main-workspace .bg-white\/5,
+    html.light-theme .liquid-sheet .bg-white\/\[0\.08\],
+    html.light-theme .liquid-sheet .bg-white\/5 {
+      background-color: rgba(15, 23, 42, 0.05) !important;
+    }
+    html.light-theme #main-workspace .border-white\/25,
+    html.light-theme .liquid-sheet .border-white\/25 {
+      border-color: rgba(14, 165, 233, 0.34) !important;
+    }
+    html.light-theme #main-workspace .border-white\/20,
+    html.light-theme #main-workspace .border-white\/15,
+    html.light-theme #main-workspace .border-white\/10,
+    html.light-theme .liquid-sheet .border-white\/20,
+    html.light-theme .liquid-sheet .border-white\/15,
+    html.light-theme .liquid-sheet .border-white\/10 {
+      border-color: rgba(15, 23, 42, 0.11) !important;
+    }
+    html.light-theme #main-workspace input::placeholder,
+    html.light-theme .liquid-sheet input::placeholder,
+    html.light-theme .frosted-login-card input::placeholder {
+      color: rgba(71, 85, 105, 0.62) !important;
+    }
+    html.light-theme #main-workspace .bg-black\/30,
+    html.light-theme #main-workspace .bg-black\/25,
+    html.light-theme .liquid-sheet .bg-black\/30 {
+      background-color: rgba(15, 23, 42, 0.07) !important;
+    }
+    /* Crisp iOS-style floating header legibility over custom wallpapers in Light theme (no muddy dark-on-dark glow) */
+    html.light-theme body.has-custom-home-bg #main-workspace header h1,
+    html.light-theme body.has-custom-home-bg #main-workspace header .text-white:not(.liquid-pill):not(.lib-top-glass-orb),
+    html.light-theme body.has-custom-home-bg #main-workspace .collapsible-compact-bar > span {
+      color: #ffffff !important;
+      text-shadow: 0 1px 10px rgba(0, 0, 0, 0.44);
+    }
+    html.light-theme body.has-custom-home-bg #main-workspace header .liquid-pill,
+    html.light-theme body.has-custom-home-bg #main-workspace header .liquid-pill svg {
+      color: #0f172a !important;
+      text-shadow: none !important;
+    }
+    html.light-theme body.has-custom-home-bg #main-workspace header p,
+    html.light-theme body.has-custom-home-bg #main-workspace header #library-subtitle,
+    html.light-theme body.has-custom-home-bg #main-workspace header .text-white\/55,
+    html.light-theme body.has-custom-home-bg #main-workspace header .text-white\/50 {
+      color: rgba(255, 255, 255, 0.84) !important;
+      text-shadow: 0 1px 8px rgba(0, 0, 0, 0.42);
+    }
+    html.light-theme body.has-custom-home-bg #main-workspace header .text-sky-200,
+    html.light-theme body.has-custom-home-bg #main-workspace header .text-sky-200\/85 {
+      color: #bae6fd !important;
+      text-shadow: 0 1px 8px rgba(0, 0, 0, 0.40);
+    }
+    html.light-theme body.has-custom-home-bg #main-workspace .collapsible-compact-bar::before {
+      background: linear-gradient(180deg, rgba(15, 23, 42, 0.44) 0%, rgba(15, 23, 42, 0.16) 72%, transparent 100%);
+    }
+
+    /* Preserve dark atmospheric Persona Card & Fav Artist Hero Card text legibility in Light theme */
+    html.light-theme .stat-persona-card .text-white,
+    html.light-theme .stat-fav-artist-card.has-hero-cover .text-white {
+      color: #ffffff !important;
+    }
+    html.light-theme .stat-persona-card .text-white\/90,
+    html.light-theme .stat-persona-card .text-white\/85,
+    html.light-theme .stat-persona-card .text-white\/80,
+    html.light-theme .stat-fav-artist-card.has-hero-cover .text-white\/80 {
+      color: rgba(255, 255, 255, 0.88) !important;
+    }
+    html.light-theme .stat-persona-card .text-white\/75,
+    html.light-theme .stat-persona-card .text-white\/70,
+    html.light-theme .stat-persona-card .text-white\/65,
+    html.light-theme .stat-persona-card .text-white\/55,
+    html.light-theme .stat-fav-artist-card.has-hero-cover .text-white\/70,
+    html.light-theme .stat-fav-artist-card.has-hero-cover .text-white\/55 {
+      color: rgba(255, 255, 255, 0.74) !important;
+    }
+    html.light-theme .stat-persona-card .bg-white\/10,
+    html.light-theme .stat-persona-card .bg-white\/15 {
+      background-color: rgba(255, 255, 255, 0.16) !important;
+    }
+    /* Preserve dark immersive CoverFlow / Poster Canvas text inside #view-library */
+    html.light-theme #lib-canvas .text-white,
+    html.light-theme #lib-coverflow .text-white {
+      color: #ffffff !important;
+    }
+    html.light-theme #lib-canvas .text-white\/70,
+    html.light-theme #lib-coverflow .text-white\/70,
+    html.light-theme #lib-coverflow .text-white\/60 {
+      color: rgba(255, 255, 255, 0.74) !important;
+    }
+
+    /* Light-theme adaptation for Pale Sky-Blue Overview Bento Cards & Period Summary Cards */
+    html.light-theme .stat-overview-card {
+      background:
+        radial-gradient(ellipse 90% 84% at 94% 6%, rgba(238, 248, 255, 0.72) 0%, rgba(198, 227, 243, 0.34) 46%, transparent 76%),
+        linear-gradient(146deg, rgba(214, 236, 249, 0.76) 0%, rgba(186, 220, 240, 0.62) 52%, rgba(160, 204, 232, 0.64) 100%);
+      border: 0.75px solid rgba(108, 168, 206, 0.42);
+      border-top-color: rgba(255, 255, 255, 0.88);
+      box-shadow:
+        0 8px 22px rgba(24, 68, 104, 0.10),
+        inset 0 1px 0 rgba(255, 255, 255, 0.82);
+    }
+    html.light-theme .stat-overview-scrim {
+      background: linear-gradient(
+        96deg,
+        rgba(244, 250, 255, 0.42) 0%,
+        rgba(232, 244, 252, 0.16) 46%,
+        transparent 74%
+      );
+    }
+    html.light-theme #stats-panel-overview .stat-aurora-num {
+      background: linear-gradient(112deg, #0b243b 0%, #153c5e 66%, #1f547e 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      filter: none;
+    }
+    html.light-theme #stats-panel-overview .stat-ov-label {
+      color: rgba(20, 52, 80, 0.82);
+      text-shadow: none;
+    }
+    html.light-theme #stats-panel-overview .stat-ov-unit {
+      color: rgba(24, 58, 88, 0.78);
+      text-shadow: none;
+    }
+    html.light-theme #stats-panel-overview .stat-ov-sub {
+      color: rgba(34, 72, 104, 0.72);
+      text-shadow: none;
+    }
+    html.light-theme #stats-panel-overview #stat-unique-pct {
+      color: rgba(16, 56, 88, 0.88);
+      text-shadow: none;
+    }
+    html.light-theme #stats-panel-overview .stat-ov-track-bg {
+      background-color: rgba(20, 62, 96, 0.14) !important;
+    }
+    html.light-theme #stats-panel-overview #stat-unique-bar {
+      background: linear-gradient(90deg, #3898d4 0%, #0284c7 100%);
+      box-shadow: 0 0 6px rgba(14, 165, 233, 0.28);
+    }
+    html.light-theme .stat-bf-field-img,
+    html.light-theme .stat-bf-hero-img,
+    html.light-theme .stat-compass-rig,
+    html.light-theme .stat-hourglass-rig {
+      filter: brightness(0.90) contrast(1.14) saturate(1.16);
+    }
+    html.light-theme .stat-period-summary-card {
+      background:
+        radial-gradient(ellipse 76% 70% at 88% 12%, rgba(236, 247, 255, 0.66), transparent 62%),
+        linear-gradient(150deg, rgba(214, 236, 249, 0.74) 0%, rgba(186, 220, 240, 0.60) 56%, rgba(162, 206, 232, 0.64) 100%);
+      border-color: rgba(108, 168, 206, 0.40);
+      border-top-color: rgba(255, 255, 255, 0.86);
+      text-shadow: none;
+    }
+    html.light-theme .stat-period-kpis {
+      border-top-color: rgba(20, 62, 96, 0.12);
+    }
+    html.light-theme .stat-period-kpi + .stat-period-kpi::before {
+      background: rgba(20, 62, 96, 0.12);
+    }
+    html.light-theme .stat-constellation-detail {
+      background: rgba(244, 250, 255, 0.72);
+      border-color: rgba(108, 168, 206, 0.34);
+    }
+    html.light-theme .stat-day-detail-drawer {
+      background: rgba(244, 250, 255, 0.78);
+      border-color: rgba(15, 23, 42, 0.10);
+    }
+    html.light-theme #view-stats .stat-bar-track,
+    html.light-theme #stat-report-chart .bg-white\/10 {
+      background-color: rgba(15, 23, 42, 0.08) !important;
+    }
+    html.light-theme .about-repo-link {
+      background: linear-gradient(155deg, rgba(255, 255, 255, 0.82) 0%, rgba(235, 244, 252, 0.74) 100%);
+      border-color: rgba(15, 23, 42, 0.12);
     }
 

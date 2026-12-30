@@ -389,9 +389,16 @@
             mode: 'compact',
             activeAttr: 'statsTab'
           });
+          InteractiveRefractiveGlassLens.bindRail({
+            rail: $('diy-theme-tabs'),
+            selector: '.diy-theme-tab-btn',
+            mode: 'compact',
+            activeAttr: 'themeMode'
+          });
         } else {
           bindGlassSelector('.lib-tab-btn');
           bindGlassSelector('.stats-tab-btn');
+          bindGlassSelector('.diy-theme-tab-btn');
         }
         if (typeof shouldUseRefractiveDockLens === 'function' && shouldUseRefractiveDockLens() && typeof InteractiveRefractiveGlassLens !== 'undefined') {
           InteractiveRefractiveGlassLens.bindDock('.dock-nav-btn');
@@ -2370,6 +2377,62 @@
           showToast('已复制 songs.json 模板');
         });
         BackupSpace.init();
+
+        // Global Theme Mode Segmented Liquid Glass Control (Follow System / Light / Dark)
+        const applyGlobalThemeModeChoice = async (nextMode) => {
+          const mode = typeof normalizeAppThemeMode === 'function' ? normalizeAppThemeMode(nextMode) : 'system';
+          const prev = typeof getAppThemeMode === 'function' ? getAppThemeMode() : 'system';
+          state.diy.themeMode = mode;
+          if (typeof applyAppThemeMode === 'function') {
+            applyAppThemeMode({ animateSwitch: true, animateIcon: true, forceNative: true });
+          }
+          if (typeof applyDiySettings === 'function') {
+            const appearanceSummaryEl = $('diy-appearance-summary');
+            if (appearanceSummaryEl) {
+              const accentModeNow = typeof getGlobalAccentMode === 'function' ? getGlobalAccentMode(state.diy) : 'glass';
+              const accentLbl = accentModeNow === 'cover' ? '跟随封面' : accentModeNow === 'ice' ? '经典冰蓝' : '液态玻璃';
+              const themeLbl = mode === 'light' ? '浅色' : mode === 'dark' ? '深色' : '自动';
+              const orientLbl = state.diy.orientationMode === 'portrait' ? '竖屏' : state.diy.orientationMode === 'landscape' ? '横屏' : '';
+              appearanceSummaryEl.textContent = orientLbl ? `${themeLbl} · ${orientLbl}` : `${themeLbl} · ${accentLbl}`;
+            }
+          }
+          await saveAppState();
+          if (prev !== mode) {
+            showToast(mode === 'light' ? '已切换为浅色主题' : mode === 'dark' ? '已切换为深色主题' : '已切换为跟随系统主题');
+          }
+        };
+        document.querySelectorAll('.diy-theme-tab-btn').forEach((btn) => {
+          on(btn, 'click', async () => {
+            await applyGlobalThemeModeChoice(btn.dataset.themeMode || 'system');
+          });
+        });
+        const themeRailEl = $('diy-theme-tabs');
+        if (themeRailEl) {
+          on(themeRailEl, 'keydown', async (e) => {
+            if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+            e.preventDefault();
+            const order = ['system', 'light', 'dark'];
+            const cur = typeof getAppThemeMode === 'function' ? getAppThemeMode() : 'system';
+            const idx = Math.max(0, order.indexOf(cur));
+            const next = order[(idx + (e.key === 'ArrowRight' ? 1 : order.length - 1)) % order.length];
+            await applyGlobalThemeModeChoice(next);
+            const targetBtn = themeRailEl.querySelector(`.diy-theme-tab-btn[data-theme-mode="${next}"]`);
+            if (targetBtn && typeof targetBtn.focus === 'function') targetBtn.focus();
+          });
+        }
+        // Re-sync system theme when returning to foreground & pause decorative animations while hidden
+        const syncDocVisibilityAndTheme = () => {
+          if (document.body) document.body.classList.toggle('is-doc-hidden', Boolean(document.hidden));
+          if (!document.hidden && typeof applyAppThemeMode === 'function') {
+            if (typeof getAppThemeMode === 'function' && getAppThemeMode() === 'system') {
+              applyAppThemeMode({ animateSwitch: false, animateIcon: false, forceNative: true });
+            } else if (typeof syncNativeAppearanceTheme === 'function') {
+              syncNativeAppearanceTheme(true);
+            }
+          }
+        };
+        document.addEventListener('visibilitychange', syncDocVisibilityAndTheme);
+        window.addEventListener('pageshow', syncDocVisibilityAndTheme);
 
         // Screen Orientation Lock Controls (Auto / Portrait / Landscape)
         document.querySelectorAll('.diy-orient-btn').forEach((btn) => {

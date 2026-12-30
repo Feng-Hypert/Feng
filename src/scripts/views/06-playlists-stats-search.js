@@ -1832,20 +1832,29 @@
             uniqueBarEl.style.width = `${uniquePct}%`;
           }
         }
-        // Truthful hourglass sand volume mapped directly to real completion percentage
-        const hgTopSand = $('stat-hg-top-sand');
-        const hgBotSand = $('stat-hg-bot-sand');
-        const hgStream = $('stat-hg-stream');
-        const ratio = Math.max(0, Math.min(1, uniquePct / 100));
-        if (hgTopSand) {
-          const topH = Math.round((1 - ratio) * 26 * 10) / 10;
-          hgTopSand.setAttribute('y', String((36.2 - topH).toFixed(1)));
-          hgTopSand.setAttribute('height', String(topH.toFixed(1)));
+        // Hydrate cached pre-rendered transparent WebP atmospheric motif assets once
+        if (typeof STAT_MOTIF_ASSETS === 'object' && STAT_MOTIF_ASSETS) {
+          const motifPairs = [
+            ['stat-motif-bf-field', STAT_MOTIF_ASSETS.butterflyField],
+            ['stat-motif-bf-hero', STAT_MOTIF_ASSETS.butterflyHero],
+            ['stat-motif-bf-accent', STAT_MOTIF_ASSETS.butterflyHero],
+            ['stat-motif-compass-dial', STAT_MOTIF_ASSETS.compassDial],
+            ['stat-motif-compass-needle', STAT_MOTIF_ASSETS.compassNeedle],
+            ['stat-motif-hourglass', STAT_MOTIF_ASSETS.hourglass]
+          ];
+          for (const [elId, uri] of motifPairs) {
+            const imgEl = $(elId);
+            if (imgEl && uri && !imgEl.getAttribute('src')) {
+              imgEl.src = uri;
+            }
+          }
         }
-        if (hgBotSand) {
-          const botH = Math.round(ratio * 26 * 10) / 10;
-          hgBotSand.setAttribute('y', String((66 - botH).toFixed(1)));
-          hgBotSand.setAttribute('height', String(botH.toFixed(1)));
+        // Subtle falling sand accent active only when 0 < uniquePct < 100 & reduced motion is off
+        const hgStream = $('stat-hg-stream');
+        const uniqueCard = document.querySelector('#stats-panel-overview .stat-overview-unique');
+        const ratio = Math.max(0, Math.min(1, uniquePct / 100));
+        if (uniqueCard) {
+          uniqueCard.dataset.uniqueRatio = ratio.toFixed(2);
         }
         if (hgStream) {
           hgStream.classList.toggle('is-flowing', ratio > 0 && ratio < 1 && !isReducedMotionPreferred());
@@ -1856,6 +1865,21 @@
           playsCard.classList.remove('is-motif-settled');
           void playsCard.offsetWidth;
           playsCard.classList.add('is-motif-settled');
+        }
+        // Pause overview motif animations automatically when scrolled out of the stats viewport
+        if (typeof IntersectionObserver !== 'undefined' && !window._statOverviewVisObs) {
+          const ovGrid = document.querySelector('#stats-panel-overview > .grid');
+          const statsScroll = $('stats-scroll-container');
+          if (ovGrid) {
+            window._statOverviewVisObs = new IntersectionObserver((entries) => {
+              const entry = entries && entries[0];
+              const ovPanel = $('stats-panel-overview');
+              if (ovPanel && entry) {
+                ovPanel.classList.toggle('is-overview-offscreen', !entry.isIntersecting);
+              }
+            }, { root: statsScroll || null, threshold: 0.02 });
+            window._statOverviewVisObs.observe(ovGrid);
+          }
         }
 
         const expanded = Boolean(state.statsTopExpanded);
