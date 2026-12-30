@@ -176,11 +176,15 @@
         syncNativeDockState();
         document.querySelectorAll('.lib-tab-btn').forEach((btn) => {
           const active = btn.dataset.libTab === state.libTab;
+          btn.classList.toggle('is-active-tab', active);
           btn.classList.toggle('bg-white', active);
           btn.classList.toggle('text-zinc-950', active);
           btn.classList.toggle('text-white/75', !active);
           btn.classList.toggle('hover:text-white', !active);
         });
+        if (typeof InteractiveRefractiveGlassLens !== 'undefined' && typeof InteractiveRefractiveGlassLens.syncRail === 'function') {
+          InteractiveRefractiveGlassLens.syncRail($('lib-filter-tabs'), state.libTab);
+        }
 
         const sortBtn = $('btn-lib-sort');
         if (sortBtn) sortBtn.classList.remove('hidden');
@@ -336,6 +340,9 @@
           renderPlaylists();
         } else if (viewName === 'stats') {
           renderStats({ animate: true });
+          if (typeof InteractiveRefractiveGlassLens !== 'undefined' && typeof InteractiveRefractiveGlassLens.syncRail === 'function') {
+            requestAnimationFrame(() => InteractiveRefractiveGlassLens.syncRail($('stats-filter-tabs'), state.statsTab || 'overview'));
+          }
         } else if (viewName === 'diy' || viewName === 'settings-appearance' || viewName === 'settings-lyrics' || viewName === 'settings-playback' || viewName === 'settings-library') {
           if (typeof applyDiySettings === 'function') applyDiySettings();
           if (typeof applyAudioFxUI === 'function') applyAudioFxUI();

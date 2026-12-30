@@ -448,10 +448,17 @@
       backface-visibility: hidden;
       -webkit-backface-visibility: hidden;
     }
-    body.is-native-android #bottom-tab-dock-pill > .dock-pill-surface {
+    body.is-native-android #bottom-tab-dock-pill:not(.dock-lens-light) > .dock-pill-surface,
+    body.is-native-android .dock-compact-rail:not(.dock-lens-light) > .dock-pill-surface {
       background: linear-gradient(160deg, rgba(32, 38, 52, 0.62) 0%, rgba(16, 21, 32, 0.72) 100%) !important;
       backdrop-filter: blur(16px) saturate(170%) !important;
       -webkit-backdrop-filter: blur(16px) saturate(170%) !important;
+    }
+    body.is-native-android #bottom-tab-dock-pill.dock-lens-light > .dock-pill-surface,
+    body.is-native-android .dock-compact-rail.dock-lens-light > .dock-pill-surface {
+      background: linear-gradient(180deg, rgba(236, 240, 248, 0.70) 0%, rgba(214, 222, 234, 0.64) 100%) !important;
+      backdrop-filter: blur(14px) saturate(165%) !important;
+      -webkit-backdrop-filter: blur(14px) saturate(165%) !important;
     }
     /* Android Chromium Skia/Vulkan black-tile immunity:
        Eliminate backdrop-filter readbacks over masked/blurred motion backdrops & nested sheet backdrop-filters,
@@ -947,7 +954,10 @@
       }
       #bottom-tab-dock-pill .dock-lens-backdrop,
       #bottom-tab-dock-pill .dock-lens-lit-clip,
-      #bottom-tab-dock-pill .dock-lens-rim {
+      #bottom-tab-dock-pill .dock-lens-rim,
+      .dock-compact-rail .dock-lens-backdrop,
+      .dock-compact-rail .dock-lens-lit-clip,
+      .dock-compact-rail .dock-lens-rim {
         display: none !important;
       }
     }
@@ -1170,7 +1180,8 @@
     }
 
     /* Layer 5: Strictly Clipped & Curled Solid-Blue Active Layer (z:5 — inside lens boundary ONLY!) */
-    #bottom-tab-dock-pill > .dock-lens-lit-clip {
+    #bottom-tab-dock-pill > .dock-lens-lit-clip,
+    .dock-compact-rail > .dock-lens-lit-clip {
       position: absolute;
       left: 0;
       top: 0;
@@ -1180,6 +1191,12 @@
       pointer-events: none;
       opacity: 0;
       transform-origin: center center;
+      mask-size: 100% 100%;
+      mask-position: center;
+      mask-repeat: no-repeat;
+      -webkit-mask-size: 100% 100%;
+      -webkit-mask-position: center;
+      -webkit-mask-repeat: no-repeat;
       will-change: transform, opacity;
     }
     #bottom-tab-dock-pill .dock-lens-lit-viewport {
@@ -1227,7 +1244,8 @@
     }
 
     /* Layer 6: Monochrome Directional Fresnel Specular Rim (z:6 — ZERO fixed rainbow stroke!) */
-    #bottom-tab-dock-pill > .dock-lens-rim {
+    #bottom-tab-dock-pill > .dock-lens-rim,
+    .dock-compact-rail > .dock-lens-rim {
       position: absolute;
       left: 0;
       top: 0;
@@ -1244,6 +1262,159 @@
         inset 0 -2px 4px rgba(0, 0, 0, 0.08),
         inset 0 0 0 0.5px rgba(255, 255, 255, 0.22),
         0 0 0 0.5px rgba(0, 0, 0, 0.18);
+    }
+
+    /* =========================================================================
+       COMPACT LIQUID GLASS SEGMENTED DOCKS (曲库: 全部/专辑/歌手 & 足迹: 总览/周报/月报)
+       Shared 6-layer refractive architecture (zero ancestor backdrop-root, soft translucent rest pill)
+       ========================================================================= */
+    .dock-compact-rail,
+    .dock-compact-rail.liquid-pill,
+    .dock-compact-rail.dock-refractive-rail {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      padding: 4px !important;
+      border-radius: 9999px;
+      background: transparent !important;
+      backdrop-filter: none !important;
+      -webkit-backdrop-filter: none !important;
+      border: none !important;
+      box-shadow: none !important;
+      isolation: auto !important;
+      transform: none !important;
+      filter: none !important;
+      overflow: visible !important;
+      clip-path: none !important;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+    .dock-compact-rail > .dock-pill-surface {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      border-radius: 9999px;
+      pointer-events: none;
+      background: linear-gradient(
+        155deg,
+        rgba(255, 255, 255, 0.18) 0%,
+        rgba(255, 255, 255, 0.07) 52%,
+        rgba(255, 255, 255, 0.12) 100%
+      );
+      -webkit-backdrop-filter: blur(18px) saturate(180%);
+      backdrop-filter: blur(18px) saturate(180%);
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      box-shadow:
+        inset 0 1px 0.8px rgba(255, 255, 255, 0.42),
+        inset 0 -1px 0.8px rgba(255, 255, 255, 0.08),
+        0 8px 22px rgba(0, 0, 0, 0.28);
+    }
+    .dock-compact-rail.dock-lens-light > .dock-pill-surface {
+      background: linear-gradient(
+        180deg,
+        rgba(232, 238, 246, 0.66) 0%,
+        rgba(210, 218, 228, 0.56) 100%
+      );
+      border-color: rgba(255, 255, 255, 0.62);
+    }
+    .dock-compact-rail > .dock-resting-pill {
+      position: absolute;
+      left: 0;
+      top: 0;
+      z-index: 2;
+      border-radius: 9999px;
+      pointer-events: none;
+      background: rgba(255, 255, 255, 0.16);
+      box-shadow:
+        inset 0 1px 0.6px rgba(255, 255, 255, 0.34),
+        0 2px 8px rgba(0, 0, 0, 0.16);
+      will-change: transform, width, height, opacity;
+    }
+    .dock-compact-rail.dock-lens-light > .dock-resting-pill {
+      background: rgba(24, 34, 48, 0.12);
+    }
+    .dock-compact-rail > .dock-lens-backdrop {
+      position: absolute;
+      left: 0;
+      top: 0;
+      z-index: 3;
+      border-radius: 9999px;
+      pointer-events: none;
+      opacity: 0;
+      transform-origin: center center;
+      will-change: transform, opacity;
+      background: rgba(255, 255, 255, 0.02);
+      box-shadow:
+        0 6px 18px rgba(0, 0, 0, 0.24),
+        0 1px 4px rgba(0, 0, 0, 0.14);
+    }
+    .dock-compact-rail[data-lens-mode="fallback"] > .dock-lens-backdrop {
+      background: linear-gradient(
+        180deg,
+        rgba(255, 255, 255, 0.24) 0%,
+        rgba(255, 255, 255, 0.08) 50%,
+        rgba(15, 23, 42, 0.16) 100%
+      );
+      -webkit-backdrop-filter: blur(2px) saturate(180%) brightness(1.06);
+      backdrop-filter: blur(2px) saturate(180%) brightness(1.06);
+    }
+    .dock-compact-rail > .dock-base-layer {
+      position: relative;
+      z-index: 4;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .dock-compact-rail > .dock-base-layer > button {
+      position: relative;
+      background: transparent !important;
+      box-shadow: none !important;
+      color: rgba(255, 255, 255, 0.78) !important;
+      touch-action: none;
+      white-space: nowrap;
+      transition: padding-inline 0.24s cubic-bezier(0.22, 1, 0.36, 1), color 0.16s ease;
+    }
+    .dock-compact-rail.dock-lens-light > .dock-base-layer > button {
+      color: rgba(18, 26, 38, 0.80) !important;
+    }
+    .dock-compact-rail:not(.dock-lens-active) > .dock-base-layer > button.is-active-tab,
+    .dock-compact-rail:not(.dock-lens-active) > .dock-base-layer > button.bg-white {
+      color: #38bdf8 !important;
+    }
+    .dock-compact-rail.dock-lens-active > .dock-base-layer > button {
+      transform: none !important;
+      color: rgba(255, 255, 255, 0.78) !important;
+    }
+    .dock-compact-rail.dock-lens-light.dock-lens-active > .dock-base-layer > button {
+      color: rgba(18, 26, 38, 0.80) !important;
+    }
+    .dock-compact-rail .dock-lens-lit-viewport {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      pointer-events: none;
+      border-radius: inherit;
+    }
+    .dock-compact-rail .dock-lens-lit-track {
+      position: absolute;
+      left: 0;
+      top: 0;
+      transform-origin: 0 0;
+      pointer-events: none;
+      will-change: transform;
+    }
+    .dock-compact-rail .dock-lens-lit-compact {
+      position: absolute;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #29a8ff;
+      font-size: 12px;
+      font-weight: 600;
+      line-height: 1;
+      white-space: nowrap;
     }
 
     /* Floating Liquid Glass Capsule Docks (clean neutral specular crystal, zero outer color halo) */
@@ -4688,120 +4859,369 @@
       transition: border-color 240ms ease-out, box-shadow 240ms ease-out;
     }
 
-    /* 1A. Period Summary Card (近 7 天 / 近 30 天音乐足迹) — softer than Persona for clear visual hierarchy */
-    .stat-period-summary-card[data-slot="morning"] {
+    /* 1A. Period Summary Card (近 7 天七日星轨 / 近 30 天月度星图) — Unified Pale Sky-Blue Translucent Glass
+       Shares the exact low-saturation atmospheric glass material (#A4CEE8 / #C7E1F0 / #8DBBD1) with Overview Bento
+       so wallpaper shines through cleanly without heavy orange-purple fills or nested thick-bordered KPI boxes. */
+    .stat-period-summary-card {
       background:
-        radial-gradient(ellipse 74% 90% at 8% 12%, rgba(251, 191, 36, 0.17), transparent 62%),
-        radial-gradient(ellipse 72% 90% at 94% 88%, rgba(56, 189, 248, 0.19), transparent 64%),
-        linear-gradient(142deg, rgba(20, 42, 62, 0.44) 0%, rgba(16, 24, 40, 0.46) 54%, rgba(36, 30, 22, 0.36) 100%);
-      border-color: rgba(186, 230, 253, 0.24);
-      border-top-color: rgba(254, 240, 138, 0.40);
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 251, 235, 0.18);
+        radial-gradient(ellipse 74% 66% at 88% 12%, rgba(199, 225, 240, 0.24), transparent 64%),
+        linear-gradient(148deg, rgba(164, 206, 232, 0.23) 0%, rgba(141, 187, 209, 0.14) 54%, rgba(18, 34, 52, 0.24) 100%);
+      -webkit-backdrop-filter: blur(12px) saturate(132%);
+      backdrop-filter: blur(12px) saturate(132%);
+      border: 0.75px solid rgba(199, 225, 240, 0.30);
+      border-top-color: rgba(226, 242, 252, 0.46);
+      box-shadow: 0 8px 22px rgba(6, 14, 24, 0.22), inset 0 1px 0 rgba(232, 246, 255, 0.22);
+      text-shadow: 0 1px 3px rgba(6, 16, 28, 0.34);
     }
-    .stat-period-summary-card[data-slot="afternoon"] {
-      background:
-        radial-gradient(ellipse 76% 90% at 10% 14%, rgba(250, 204, 21, 0.17), transparent 62%),
-        radial-gradient(ellipse 72% 88% at 92% 86%, rgba(45, 212, 191, 0.16), transparent 64%),
-        linear-gradient(142deg, rgba(44, 34, 18, 0.42) 0%, rgba(16, 28, 38, 0.46) 55%, rgba(15, 42, 48, 0.38) 100%);
-      border-color: rgba(253, 230, 138, 0.24);
-      border-top-color: rgba(253, 224, 71, 0.38);
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(254, 249, 195, 0.18);
+    .stat-period-layout {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
     }
-    .stat-period-summary-card[data-slot="evening"] {
-      background:
-        radial-gradient(ellipse 78% 92% at 8% 14%, rgba(251, 146, 60, 0.21), transparent 62%),
-        radial-gradient(ellipse 76% 92% at 94% 88%, rgba(139, 92, 246, 0.18), transparent 64%),
-        linear-gradient(142deg, rgba(58, 28, 22, 0.44) 0%, rgba(34, 18, 38, 0.46) 54%, rgba(28, 22, 54, 0.44) 100%);
-      border-color: rgba(253, 186, 116, 0.26);
-      border-top-color: rgba(254, 215, 170, 0.40);
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.24), inset 0 1px 0 rgba(255, 237, 213, 0.18);
+    .stat-period-left {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-width: 0;
     }
-    .stat-period-summary-card[data-slot="night"] {
-      background:
-        radial-gradient(ellipse 78% 92% at 10% 14%, rgba(99, 102, 241, 0.22), transparent 62%),
-        radial-gradient(ellipse 74% 90% at 92% 88%, rgba(139, 92, 246, 0.19), transparent 64%),
-        linear-gradient(142deg, rgba(19, 30, 68, 0.48) 0%, rgba(26, 22, 56, 0.48) 54%, rgba(12, 18, 36, 0.50) 100%);
-      border-color: rgba(165, 180, 252, 0.26);
-      border-top-color: rgba(199, 210, 254, 0.38);
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.26), inset 0 1px 0 rgba(224, 231, 255, 0.16);
+    .stat-period-kpis {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      align-items: stretch;
+      padding: 2px 0;
     }
-
-    /* Inner KPI Glass Sub-Cards & Slot-Synced Report Pill Badge */
     .stat-period-kpi {
-      background: rgba(10, 13, 22, 0.24);
-      border: 1px solid rgba(255, 255, 255, 0.11);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10);
+      position: relative;
+      background: transparent;
+      border: none;
+      box-shadow: none;
+      padding: 2px 10px 2px 0;
+      min-width: 0;
+    }
+    .stat-period-kpi + .stat-period-kpi {
+      padding-left: 12px;
+      border-left: 0.75px solid rgba(199, 225, 240, 0.18);
     }
     .stat-period-badge {
       display: inline-flex;
       align-items: center;
-      padding: 2px 10px;
+      padding: 2px 9px;
       border-radius: 9999px;
       font-size: 10px;
       font-weight: 600;
-      letter-spacing: 0.02em;
-      background: rgba(56, 189, 248, 0.18);
-      border: 1px solid rgba(125, 211, 252, 0.32);
-      color: #bae6fd;
+      letter-spacing: 0.03em;
+      background: rgba(164, 206, 232, 0.16);
+      border: 0.75px solid rgba(199, 225, 240, 0.32);
+      color: #dff2fe;
     }
-    .stat-period-summary-card[data-slot="morning"] .stat-period-badge {
-      background: rgba(251, 191, 36, 0.16);
-      border-color: rgba(253, 230, 138, 0.34);
-      color: #fef3c7;
-    }
-    .stat-period-summary-card[data-slot="afternoon"] .stat-period-badge {
-      background: rgba(245, 158, 11, 0.18);
-      border-color: rgba(253, 224, 71, 0.32);
-      color: #fef08a;
-    }
-    .stat-period-summary-card[data-slot="evening"] .stat-period-badge {
-      background: rgba(251, 146, 60, 0.18);
-      border-color: rgba(253, 186, 116, 0.34);
-      color: #ffedd5;
-    }
-    .stat-period-summary-card[data-slot="night"] .stat-period-badge {
-      background: rgba(129, 140, 248, 0.20);
-      border-color: rgba(165, 180, 252, 0.34);
-      color: #e0e7ff;
-    }
-    .stat-period-summary-card[data-slot="evening"] .stat-period-mins-val { color: #fdba74; }
-    .stat-period-summary-card[data-slot="evening"] .stat-period-days-val { color: #e9d5ff; }
-    .stat-period-summary-card[data-slot="morning"] .stat-period-mins-val { color: #fde68a; }
-    .stat-period-summary-card[data-slot="morning"] .stat-period-days-val { color: #7dd3fc; }
-    .stat-period-summary-card[data-slot="afternoon"] .stat-period-mins-val { color: #fde047; }
-    .stat-period-summary-card[data-slot="afternoon"] .stat-period-days-val { color: #5eead4; }
-    .stat-period-summary-card[data-slot="night"] .stat-period-mins-val { color: #93c5fd; }
-    .stat-period-summary-card[data-slot="night"] .stat-period-days-val { color: #c4b5fd; }
+    .stat-period-mins-val { color: #d8effd; }
+    .stat-period-days-val { color: #bde0f4; }
 
-    /* 1B. Overview Top Bento Cards — Fixed FENG MUSIC Icon Sky-Blue (#58C0FF / #42ACF8 / #9BE0FF) Translucent Glass */
+    /* Musical Constellation Stage (Weekly 7-Day Star Trail & Monthly 30-Day Star Map) */
+    .stat-constellation-stage {
+      position: relative;
+      padding-top: 10px;
+      border-top: 0.75px solid rgba(199, 225, 240, 0.14);
+    }
+    .stat-constellation-caption {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+    .stat-constellation-svg {
+      display: block;
+      width: 100%;
+      height: auto;
+      overflow: visible;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .stat-star-trail-path,
+    .stat-star-map-arc {
+      vector-effect: non-scaling-stroke;
+    }
+    .stat-constellation-svg.is-constellation-anim .stat-star-trail-path,
+    .stat-constellation-svg.is-constellation-anim .stat-star-map-arc {
+      stroke-dasharray: 460;
+      stroke-dashoffset: 460;
+      animation: statConstellationDraw 980ms cubic-bezier(0.22, 1, 0.36, 1) var(--arc-delay, 80ms) forwards;
+    }
+    .stat-constellation-svg.is-constellation-anim .stat-star-node {
+      opacity: 0;
+      animation: statStarReveal 420ms cubic-bezier(0.2, 0, 0, 1) var(--star-delay, 0ms) forwards;
+    }
+    .stat-star-node {
+      cursor: pointer;
+      outline: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .stat-star-node:focus-visible .stat-star-sel-ring,
+    .stat-star-node.is-star-selected .stat-star-sel-ring {
+      opacity: 1;
+      transform: scale(1);
+    }
+    .stat-star-sel-ring {
+      opacity: 0;
+      transform-box: fill-box;
+      transform-origin: center;
+      transform: scale(0.72);
+      transition: opacity 180ms ease-out, transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .stat-star-core {
+      transition: opacity 180ms ease-out, filter 180ms ease-out;
+    }
+    .stat-star-node.is-star-selected .stat-star-core {
+      filter: drop-shadow(0 0 6px rgba(226, 245, 255, 0.92));
+    }
+    .stat-star-node.is-star-dimmed {
+      opacity: 0.42;
+      transition: opacity 180ms ease-out;
+    }
+    .stat-star-lbl {
+      font-size: 9.5px;
+      font-weight: 500;
+      fill: rgba(214, 236, 250, 0.66);
+      text-anchor: middle;
+      user-select: none;
+      transition: fill 160ms ease-out;
+    }
+    .stat-star-node[data-star-state="zero"] .stat-star-lbl,
+    .stat-star-node[data-star-state="missing"] .stat-star-lbl {
+      fill: rgba(199, 225, 240, 0.38);
+    }
+    .stat-star-node.is-star-selected .stat-star-lbl {
+      fill: #f0f9ff;
+      font-weight: 700;
+    }
+    .stat-star-anchor-lbl {
+      font-size: 8.5px;
+      font-weight: 500;
+      fill: rgba(199, 225, 240, 0.48);
+      user-select: none;
+    }
+    .stat-star-flare {
+      opacity: 0.86;
+      animation: statStarBreath 4.2s ease-in-out infinite;
+    }
+    @keyframes statConstellationDraw {
+      to { stroke-dashoffset: 0; }
+    }
+    @keyframes statStarReveal {
+      0% { opacity: 0; }
+      100% { opacity: 1; }
+    }
+    @keyframes statStarBreath {
+      0%, 100% { opacity: 0.66; }
+      50% { opacity: 0.96; }
+    }
+
+    /* Compact Inline Constellation Detail Drawer */
+    .stat-constellation-detail {
+      display: grid;
+      grid-template-rows: 0fr;
+      opacity: 0;
+      margin-top: 0;
+      transition: grid-template-rows 240ms cubic-bezier(0.2, 0, 0, 1), opacity 180ms ease-out, margin-top 220ms cubic-bezier(0.2, 0, 0, 1);
+    }
+    .stat-constellation-detail.is-open {
+      grid-template-rows: 1fr;
+      opacity: 1;
+      margin-top: 8px;
+    }
+    .stat-constellation-detail-inner {
+      overflow: hidden;
+    }
+    .stat-constellation-detail-card {
+      background: rgba(12, 24, 38, 0.32);
+      border: 0.75px solid rgba(199, 225, 240, 0.22);
+      border-radius: 16px;
+      padding: 10px 12px;
+    }
+
+    /* Landscape / Wide Viewport: Left Data + Right Gently Fading Constellation */
+    @media (min-width: 600px) {
+      .stat-period-layout {
+        display: grid;
+        grid-template-columns: minmax(210px, 0.88fr) minmax(250px, 1.12fr);
+        align-items: center;
+        gap: 16px;
+      }
+      .stat-constellation-stage {
+        padding-top: 0;
+        padding-left: 14px;
+        border-top: none;
+        border-left: 0.75px solid rgba(199, 225, 240, 0.14);
+        -webkit-mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0.74) 0%, #000 10%, #000 100%);
+        mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0.74) 0%, #000 10%, #000 100%);
+      }
+    }
+
+    /* 1B. Overview Top Bento Cards — Low-Saturation Pale Sky-Blue Atmospheric Glass
+       (#A4CEE8 / #C7E1F0 / #8DBBD1): wallpaper shines through cleanly, zero thick glowing borders,
+       dedicated motif layers (Blue Butterflies Light Field, Fading Compass, Translucent Hourglass). */
     .stat-overview-card {
       background:
-        radial-gradient(ellipse 90% 96% at 14% 10%, rgba(164, 226, 255, 0.48), transparent 60%),
-        radial-gradient(ellipse 88% 96% at 88% 90%, rgba(56, 178, 255, 0.42), transparent 64%),
-        linear-gradient(148deg, rgba(88, 192, 255, 0.56) 0%, rgba(66, 172, 248, 0.46) 52%, rgba(52, 154, 238, 0.40) 100%);
-      border-color: rgba(168, 228, 255, 0.62);
-      border-top-color: rgba(232, 248, 255, 0.86);
-      box-shadow: 0 8px 24px rgba(24, 128, 212, 0.28), inset 0 1px 0 rgba(240, 250, 255, 0.54);
-      text-shadow: 0 1px 4px rgba(10, 62, 118, 0.42);
+        radial-gradient(ellipse 80% 76% at 92% 8%, rgba(199, 225, 240, 0.27), transparent 62%),
+        linear-gradient(148deg, rgba(164, 206, 232, 0.25) 0%, rgba(141, 187, 209, 0.16) 54%, rgba(22, 42, 62, 0.24) 100%);
+      -webkit-backdrop-filter: blur(12px) saturate(134%);
+      backdrop-filter: blur(12px) saturate(134%);
+      border: 0.75px solid rgba(199, 225, 240, 0.32);
+      border-top-color: rgba(226, 242, 252, 0.48);
+      box-shadow: 0 8px 22px rgba(6, 14, 24, 0.22), inset 0 1px 0 rgba(232, 246, 255, 0.24);
+      text-shadow: 0 1px 3px rgba(6, 16, 28, 0.34);
     }
-    .stat-overview-card .text-white\/55,
-    .stat-overview-card .text-white\/50,
-    .stat-overview-card .text-white\/65 {
-      color: rgba(244, 251, 255, 0.92);
+    .stat-overview-content {
+      position: relative;
+      z-index: 2;
+      min-width: 0;
+    }
+    .stat-motif-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 0;
+      border-radius: inherit;
     }
     #stats-panel-overview .stat-aurora-num {
-      background: linear-gradient(112deg, #ffffff 0%, #f2faff 58%, #d6f1ff 100%);
+      background: linear-gradient(112deg, #f6fbff 0%, #dfeffa 64%, #c0def2 100%);
       -webkit-background-clip: text;
       background-clip: text;
       color: transparent;
-      filter: drop-shadow(0 1px 5px rgba(8, 56, 108, 0.36));
+      filter: none;
     }
     #stats-panel-overview #stat-unique-pct {
-      color: #f0f9ff;
+      color: rgba(224, 242, 254, 0.88);
     }
     #stats-panel-overview #stat-unique-bar {
-      background: linear-gradient(90deg, #9ce0ff 0%, #dcf4ff 56%, #ffffff 100%);
-      box-shadow: 0 0 10px rgba(210, 242, 255, 0.68);
+      background: linear-gradient(90deg, rgba(164, 206, 232, 0.82) 0%, rgba(214, 238, 252, 0.96) 100%);
+      box-shadow: 0 0 6px rgba(199, 225, 240, 0.38);
+    }
+
+    /* Card 3.1: Blue Butterflies Volumetric Light Field (TLOU Part II 8-14s lighting atmosphere, original blue butterflies) */
+    .stat-motif-butterflies {
+      -webkit-mask-image: radial-gradient(ellipse 84% 92% at 96% 12%, #000 0%, rgba(0, 0, 0, 0.84) 44%, rgba(0, 0, 0, 0.22) 72%, transparent 94%);
+      mask-image: radial-gradient(ellipse 84% 92% at 96% 12%, #000 0%, rgba(0, 0, 0, 0.84) 44%, rgba(0, 0, 0, 0.22) 72%, transparent 94%);
+    }
+    .stat-light-beam {
+      position: absolute;
+      top: -28%;
+      right: -18%;
+      width: 86%;
+      height: 122%;
+      background:
+        radial-gradient(ellipse 66% 56% at 78% 18%, rgba(222, 244, 255, 0.44) 0%, rgba(164, 206, 232, 0.22) 44%, rgba(141, 187, 209, 0.05) 74%, transparent 100%);
+      transform: rotate(-18deg);
+      transform-origin: top right;
+    }
+    .stat-light-haze {
+      position: absolute;
+      top: -10%;
+      right: -8%;
+      width: 72%;
+      height: 94%;
+      background:
+        linear-gradient(224deg, rgba(214, 238, 252, 0.28) 0%, rgba(164, 206, 232, 0.10) 40%, transparent 76%);
+    }
+    .stat-butterfly {
+      position: absolute;
+      display: block;
+      will-change: transform;
+      animation: statButterflyDrift var(--bf-dur, 8s) ease-in-out var(--bf-delay, 0s) infinite;
+    }
+    .stat-butterfly svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+      overflow: visible;
+    }
+    .stat-butterfly .bf-wing-l {
+      transform-origin: 18px 14px;
+      animation: statButterflyFlapL var(--bf-flap, 3s) ease-in-out var(--bf-delay, 0s) infinite;
+    }
+    .stat-butterfly .bf-wing-r {
+      transform-origin: 18px 14px;
+      animation: statButterflyFlapR var(--bf-flap, 3s) ease-in-out var(--bf-delay, 0s) infinite;
+    }
+    .stat-bf-1 { width: 26px; height: 20px; top: 15%; right: 10%; opacity: 0.96; filter: drop-shadow(0 2px 7px rgba(132, 196, 234, 0.42)); }
+    .stat-bf-2 { width: 17px; height: 13.5px; top: 38%; right: 24%; opacity: 0.78; filter: blur(0.2px); }
+    .stat-bf-3 { width: 14px; height: 11px; top: 10%; right: 30%; opacity: 0.66; filter: blur(0.35px); }
+    .stat-bf-4 { width: 11px; height: 8.5px; top: 53%; right: 10%; opacity: 0.50; filter: blur(0.85px); }
+    .stat-bf-5 { width: 8.5px; height: 7px; top: 27%; right: 5%; opacity: 0.44; filter: blur(1.1px); }
+
+    @keyframes statButterflyDrift {
+      0%, 100% { transform: translate3d(0, 0, 0) rotate(-14deg); }
+      35% { transform: translate3d(-4px, -3.5px, 0) rotate(-8deg); }
+      70% { transform: translate3d(2.5px, 3px, 0) rotate(-18deg); }
+    }
+    @keyframes statButterflyFlapL {
+      0%, 100% { transform: scaleX(1); }
+      50% { transform: scaleX(0.46); }
+    }
+    @keyframes statButterflyFlapR {
+      0%, 100% { transform: scaleX(1); }
+      50% { transform: scaleX(0.46); }
+    }
+
+    /* Card 3.2: Fading Engraved Glass Compass (渐隐指南针) */
+    .stat-motif-compass {
+      -webkit-mask-image: linear-gradient(90deg, transparent 0%, transparent 26%, rgba(0, 0, 0, 0.22) 48%, rgba(0, 0, 0, 0.78) 76%, #000 100%);
+      mask-image: linear-gradient(90deg, transparent 0%, transparent 26%, rgba(0, 0, 0, 0.22) 48%, rgba(0, 0, 0, 0.78) 76%, #000 100%);
+    }
+    .stat-compass-svg {
+      position: absolute;
+      right: -28px;
+      top: 50%;
+      width: 106px;
+      height: 106px;
+      transform: translateY(-50%);
+      opacity: 0.76;
+    }
+    .stat-compass-needle {
+      transform-origin: 60px 60px;
+      transform: rotate(18deg);
+    }
+    .stat-overview-plays.is-motif-settled .stat-compass-needle {
+      animation: statCompassSettle 1.9s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    @keyframes statCompassSettle {
+      0% { transform: rotate(-16deg); }
+      38% { transform: rotate(24deg); }
+      68% { transform: rotate(14deg); }
+      86% { transform: rotate(19.5deg); }
+      100% { transform: rotate(18deg); }
+    }
+
+    /* Card 3.3: Translucent Glass Hourglass (透明沙漏, sand ratio bound to real uniquePct) */
+    .stat-motif-hourglass {
+      -webkit-mask-image: linear-gradient(90deg, transparent 0%, transparent 48%, rgba(0, 0, 0, 0.28) 66%, rgba(0, 0, 0, 0.88) 86%, #000 100%);
+      mask-image: linear-gradient(90deg, transparent 0%, transparent 48%, rgba(0, 0, 0, 0.28) 66%, rgba(0, 0, 0, 0.88) 86%, #000 100%);
+    }
+    .stat-hourglass-svg {
+      position: absolute;
+      right: -2px;
+      top: 50%;
+      width: 44px;
+      height: 58px;
+      transform: translateY(-50%);
+      opacity: 0.74;
+    }
+    .stat-hg-stream {
+      opacity: 0;
+      transition: opacity 280ms ease;
+    }
+    .stat-hg-stream.is-flowing {
+      opacity: 1;
+    }
+    .stat-hg-stream.is-flowing .stat-hg-grain {
+      animation: statHourglassGrain 3.4s cubic-bezier(0.32, 0, 0.68, 1) infinite;
+    }
+    @keyframes statHourglassGrain {
+      0% { transform: translateY(0); opacity: 0; }
+      14% { opacity: 0.88; }
+      86% { opacity: 0.72; }
+      100% { transform: translateY(23px); opacity: 0; }
     }
 
     /* 2. Persona Card (richest atmospheric tier) + Medieval Astronomical Gold Engraving Emblem */
@@ -4987,7 +5407,17 @@
     }
 
     body.is-np-open #view-stats.is-midnight-companion .liquid-panel::before,
-    body.is-np-open .stat-persona-icon-float {
+    body.is-np-open .stat-persona-icon-float,
+    body.is-np-open .stat-butterfly,
+    body.is-np-open .stat-butterfly .bf-wing-l,
+    body.is-np-open .stat-butterfly .bf-wing-r,
+    body.is-np-open .stat-hg-grain,
+    body.is-np-open .stat-star-flare,
+    #view-stats.hidden .stat-butterfly,
+    #view-stats.hidden .stat-butterfly .bf-wing-l,
+    #view-stats.hidden .stat-butterfly .bf-wing-r,
+    #view-stats.hidden .stat-hg-grain,
+    #view-stats.hidden .stat-star-flare {
       animation-play-state: paused !important;
     }
 
@@ -5000,12 +5430,29 @@
       .stats-slide-in-left,
       .stat-jelly-card.is-jelly-pop,
       .stat-persona-icon-float,
+      .stat-butterfly,
+      .stat-butterfly .bf-wing-l,
+      .stat-butterfly .bf-wing-r,
+      .stat-compass-needle,
+      .stat-hg-grain,
+      .stat-star-flare,
+      .stat-constellation-svg.is-constellation-anim .stat-star-trail-path,
+      .stat-constellation-svg.is-constellation-anim .stat-star-map-arc,
+      .stat-constellation-svg.is-constellation-anim .stat-star-node,
       #view-stats.is-midnight-companion .liquid-panel::before {
         animation: none !important;
       }
+      .stat-constellation-svg.is-constellation-anim .stat-star-trail-path,
+      .stat-constellation-svg.is-constellation-anim .stat-star-map-arc {
+        stroke-dashoffset: 0 !important;
+      }
+      .stat-constellation-svg.is-constellation-anim .stat-star-node {
+        opacity: 1 !important;
+      }
       .stat-chart-bar,
       #stat-unique-bar,
-      .stat-day-detail-drawer {
+      .stat-day-detail-drawer,
+      .stat-constellation-detail {
         transition: opacity 150ms ease-out !important;
       }
       .stat-chart-bar {
@@ -9460,10 +9907,21 @@
 
       <!-- Row 2: Left-Aligned Filter Capsule [全部 | 专辑 | 歌手] + Right-Aligned 2-Line Source & Count -->
       <div class="px-4 sm:px-6 pb-2.5 flex items-center justify-between gap-3 shrink-0">
-        <div class="lib-filter-tabs liquid-pill p-1 rounded-full flex items-center gap-1 shrink-0">
-          <button data-lib-tab="songs" class="lib-tab-btn px-4 py-1 rounded-full text-xs font-semibold bg-white text-zinc-950 transition">全部</button>
-          <button data-lib-tab="albums" class="lib-tab-btn px-4 py-1 rounded-full text-xs font-semibold text-white/75 hover:text-white transition">专辑</button>
-          <button data-lib-tab="artists" class="lib-tab-btn px-4 py-1 rounded-full text-xs font-semibold text-white/75 hover:text-white transition">歌手</button>
+        <div id="lib-filter-tabs" class="lib-filter-tabs liquid-pill dock-compact-rail rounded-full shrink-0" role="tablist" aria-label="曲库筛选">
+          <div class="dock-pill-surface" aria-hidden="true"></div>
+          <div class="dock-resting-pill" aria-hidden="true"></div>
+          <div class="dock-lens-backdrop" aria-hidden="true"></div>
+          <div class="dock-base-layer">
+            <button data-lib-tab="songs" type="button" class="lib-tab-btn is-active-tab px-4 py-1 rounded-full text-xs font-semibold bg-white text-zinc-950 transition">全部</button>
+            <button data-lib-tab="albums" type="button" class="lib-tab-btn px-4 py-1 rounded-full text-xs font-semibold text-white/75 hover:text-white transition">专辑</button>
+            <button data-lib-tab="artists" type="button" class="lib-tab-btn px-4 py-1 rounded-full text-xs font-semibold text-white/75 hover:text-white transition">歌手</button>
+          </div>
+          <div class="dock-lens-lit-clip" aria-hidden="true">
+            <div class="dock-lens-lit-viewport">
+              <div class="dock-lens-lit-track"></div>
+            </div>
+          </div>
+          <div class="dock-lens-rim" aria-hidden="true"></div>
         </div>
         <div id="library-subtitle" class="min-w-0 text-right leading-tight">
           <div id="library-subtitle-source" class="text-[12px] font-medium text-white/65 truncate">本地</div>
@@ -10251,10 +10709,21 @@
           <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-white truncate">听歌足迹</h1>
           <p id="stats-subtitle" class="text-xs text-white/55 truncate">记录每一次律动</p>
         </div>
-        <div class="stats-filter-tabs liquid-pill p-1 rounded-full flex items-center gap-1 shrink-0">
-          <button data-stats-tab="overview" class="stats-tab-btn px-3 py-1 rounded-full text-xs font-semibold bg-white text-zinc-950 transition">总览</button>
-          <button data-stats-tab="weekly" class="stats-tab-btn px-3 py-1 rounded-full text-xs font-semibold text-white/75 hover:text-white transition">周报</button>
-          <button data-stats-tab="monthly" class="stats-tab-btn px-3 py-1 rounded-full text-xs font-semibold text-white/75 hover:text-white transition">月报</button>
+        <div id="stats-filter-tabs" class="stats-filter-tabs liquid-pill dock-compact-rail rounded-full shrink-0" role="tablist" aria-label="听歌足迹周期">
+          <div class="dock-pill-surface" aria-hidden="true"></div>
+          <div class="dock-resting-pill" aria-hidden="true"></div>
+          <div class="dock-lens-backdrop" aria-hidden="true"></div>
+          <div class="dock-base-layer">
+            <button data-stats-tab="overview" type="button" class="stats-tab-btn is-active-tab px-3 py-1 rounded-full text-xs font-semibold bg-white text-zinc-950 transition">总览</button>
+            <button data-stats-tab="weekly" type="button" class="stats-tab-btn px-3 py-1 rounded-full text-xs font-semibold text-white/75 hover:text-white transition">周报</button>
+            <button data-stats-tab="monthly" type="button" class="stats-tab-btn px-3 py-1 rounded-full text-xs font-semibold text-white/75 hover:text-white transition">月报</button>
+          </div>
+          <div class="dock-lens-lit-clip" aria-hidden="true">
+            <div class="dock-lens-lit-viewport">
+              <div class="dock-lens-lit-track"></div>
+            </div>
+          </div>
+          <div class="dock-lens-rim" aria-hidden="true"></div>
         </div>
       </header>
       </div>
@@ -10262,39 +10731,169 @@
         <!-- Overview Panel -->
         <div id="stats-panel-overview" class="space-y-4">
           <div class="grid grid-cols-12 gap-2.5 items-stretch">
-            <!-- B2 Hero Left: Cumulative Listening Time -->
+            <!-- B2 Hero Left: Cumulative Listening Time — Blue Butterflies Light Field (蓝蝶光域) -->
             <div class="col-span-7 stat-card-enter-wrap flex" style="--stat-delay:0ms;">
-              <div data-stat-jelly="minutes" class="stat-jelly-card stat-overview-card w-full liquid-panel rounded-3xl p-4 flex flex-col justify-between min-h-[146px]">
-                <div class="text-[11px] font-medium text-white/55">累计聆听时长</div>
-                <div class="my-1">
-                  <div class="flex items-baseline gap-1.5 flex-wrap">
-                    <span id="stat-total-minutes" class="stat-aurora-num font-extrabold tracking-tight tabular-nums leading-none" style="font-size:46px;">0</span>
-                    <span id="stat-total-minutes-unit" class="text-xs font-semibold text-white/65">分钟</span>
-                  </div>
+              <div data-stat-jelly="minutes" class="stat-jelly-card stat-overview-card stat-overview-minutes w-full liquid-panel rounded-3xl p-4 flex flex-col justify-between min-h-[152px]">
+                <div class="stat-motif-layer stat-motif-butterflies" aria-hidden="true">
+                  <div class="stat-light-beam"></div>
+                  <div class="stat-light-haze"></div>
+                  <!-- 5 original depth-layered blue butterflies confined to upper-right / right light volume -->
+                  <span class="stat-butterfly stat-bf-1" style="--bf-dur:7.2s;--bf-flap:2.9s;--bf-delay:-0.6s;">
+                    <svg viewBox="0 0 36 28" fill="none">
+                      <defs>
+                        <linearGradient id="bfWingNear" x1="0" y1="0" x2="1" y2="1">
+                          <stop offset="0%" stop-color="#f0f9ff" stop-opacity="0.98"/>
+                          <stop offset="45%" stop-color="#8fd0f5" stop-opacity="0.94"/>
+                          <stop offset="100%" stop-color="#4e9ac9" stop-opacity="0.74"/>
+                        </linearGradient>
+                      </defs>
+                      <g class="bf-wing-l">
+                        <path d="M17.6 13.4C14.8 7.6 7.5 3.2 3.4 6.2C0.5 8.4 2.4 13.5 7.4 15.6C4.8 17.6 4.8 22.3 8.2 23.6C11.6 24.9 15.6 20.6 17.6 16.4Z" fill="url(#bfWingNear)"/>
+                        <path d="M17 13.6C13.4 10.6 8.4 8.6 5.2 8.2M16.8 14.8C12.2 14.4 8.4 15.4 6.4 17.2M17 15.6C14 18.2 11.4 20.6 9.4 21.8" stroke="#eef8ff" stroke-opacity="0.45" stroke-width="0.65" stroke-linecap="round"/>
+                      </g>
+                      <g class="bf-wing-r">
+                        <path d="M18.4 13.4C21.2 7.6 28.5 3.2 32.6 6.2C35.5 8.4 33.6 13.5 28.6 15.6C31.2 17.6 31.2 22.3 27.8 23.6C24.4 24.9 20.4 20.6 18.4 16.4Z" fill="url(#bfWingNear)"/>
+                        <path d="M19 13.6C22.6 10.6 27.6 8.6 30.8 8.2M19.2 14.8C23.8 14.4 27.6 15.4 29.6 17.2M19 15.6C22 18.2 24.6 20.6 26.6 21.8" stroke="#eef8ff" stroke-opacity="0.45" stroke-width="0.65" stroke-linecap="round"/>
+                      </g>
+                      <path d="M18 9.2V19.6" stroke="#d8f0ff" stroke-opacity="0.72" stroke-width="1.1" stroke-linecap="round"/>
+                      <path d="M17.5 9.6C16.6 7.4 15.4 6.3 14.2 5.9M18.5 9.6C19.4 7.4 20.6 6.3 21.8 5.9" stroke="#d8f0ff" stroke-opacity="0.52" stroke-width="0.6" stroke-linecap="round"/>
+                    </svg>
+                  </span>
+                  <span class="stat-butterfly stat-bf-2" style="--bf-dur:8.8s;--bf-flap:3.4s;--bf-delay:-2.3s;">
+                    <svg viewBox="0 0 36 28" fill="none">
+                      <g class="bf-wing-l"><path d="M17.6 13.4C14.8 7.8 7.8 3.6 3.8 6.4C1 8.5 2.8 13.4 7.6 15.5C5.2 17.5 5.2 22 8.4 23.2C11.6 24.4 15.6 20.4 17.6 16.4Z" fill="#b4dcf2" fill-opacity="0.78"/></g>
+                      <g class="bf-wing-r"><path d="M18.4 13.4C21.2 7.8 28.2 3.6 32.2 6.4C35 8.5 33.2 13.4 28.4 15.5C30.8 17.5 30.8 22 27.6 23.2C24.4 24.4 20.4 20.4 18.4 16.4Z" fill="#b4dcf2" fill-opacity="0.78"/></g>
+                      <path d="M18 9.6V19.2" stroke="#e4f4ff" stroke-opacity="0.62" stroke-width="1" stroke-linecap="round"/>
+                    </svg>
+                  </span>
+                  <span class="stat-butterfly stat-bf-3" style="--bf-dur:9.6s;--bf-flap:3.8s;--bf-delay:-5.1s;">
+                    <svg viewBox="0 0 36 28" fill="none">
+                      <g class="bf-wing-l"><path d="M17.6 13.4C14.8 8 8.2 4 4.2 6.6C1.4 8.6 3.2 13.4 7.8 15.4C5.4 17.4 5.6 21.8 8.8 23C11.8 24.1 15.6 20.2 17.6 16.4Z" fill="#9bc9e4" fill-opacity="0.66"/></g>
+                      <g class="bf-wing-r"><path d="M18.4 13.4C21.2 8 27.8 4 31.8 6.6C34.6 8.6 32.8 13.4 28.2 15.4C30.6 17.4 30.4 21.8 27.2 23C24.2 24.1 20.4 20.2 18.4 16.4Z" fill="#9bc9e4" fill-opacity="0.66"/></g>
+                      <path d="M18 10V18.8" stroke="#d8eefc" stroke-opacity="0.52" stroke-width="0.95" stroke-linecap="round"/>
+                    </svg>
+                  </span>
+                  <span class="stat-butterfly stat-bf-4" style="--bf-dur:11.4s;--bf-flap:4.3s;--bf-delay:-3.7s;">
+                    <svg viewBox="0 0 36 28" fill="none">
+                      <g class="bf-wing-l"><path d="M17.6 13.4C14.8 8.2 8.4 4.4 4.6 7C2 8.8 3.6 13.4 8 15.4C5.8 17.4 6 21.4 9 22.6C12 23.8 15.6 20 17.6 16.4Z" fill="#cde6f5" fill-opacity="0.56"/></g>
+                      <g class="bf-wing-r"><path d="M18.4 13.4C21.2 8.2 27.6 4.4 31.4 7C34 8.8 32.4 13.4 28 15.4C30.2 17.4 30 21.4 27 22.6C24 23.8 20.4 20 18.4 16.4Z" fill="#cde6f5" fill-opacity="0.56"/></g>
+                    </svg>
+                  </span>
+                  <span class="stat-butterfly stat-bf-5" style="--bf-dur:12.8s;--bf-flap:4.8s;--bf-delay:-7.4s;">
+                    <svg viewBox="0 0 36 28" fill="none">
+                      <g class="bf-wing-l"><path d="M17.6 13.4C14.8 8.2 8.6 4.6 5 7.2C2.4 9 4 13.4 8.2 15.4C6 17.4 6.2 21.2 9.2 22.4C12 23.5 15.6 19.8 17.6 16.4Z" fill="#d8edf9" fill-opacity="0.48"/></g>
+                      <g class="bf-wing-r"><path d="M18.4 13.4C21.2 8.2 27.4 4.6 31 7.2C33.6 9 32 13.4 27.8 15.4C30 17.4 29.8 21.2 26.8 22.4C24 23.5 20.4 19.8 18.4 16.4Z" fill="#d8edf9" fill-opacity="0.48"/></g>
+                    </svg>
+                  </span>
                 </div>
-                <div id="stat-total-minutes-sub" class="text-[11px] text-white/50 tabular-nums truncate">约 0 小时 0 分</div>
+                <div class="stat-overview-content flex-1 flex flex-col justify-between">
+                  <div class="text-[11px] font-medium text-sky-100/80">累计聆听时长</div>
+                  <div class="my-1">
+                    <div class="flex items-baseline gap-1.5 flex-wrap">
+                      <span id="stat-total-minutes" class="stat-aurora-num font-extrabold tracking-tight tabular-nums leading-none" style="font-size:44px;">0</span>
+                      <span id="stat-total-minutes-unit" class="text-xs font-semibold text-sky-100/75">分钟</span>
+                    </div>
+                  </div>
+                  <div id="stat-total-minutes-sub" class="text-[11px] text-sky-100/65 tabular-nums truncate">约 0 小时 0 分</div>
+                </div>
               </div>
             </div>
-            <!-- B2 Right Stacked: Plays + Explored Tracks -->
+            <!-- B2 Right Stacked: Plays (Fading Compass) + Explored Tracks (Translucent Hourglass) -->
             <div class="col-span-5 flex flex-col gap-2.5">
               <div class="stat-card-enter-wrap flex-1 flex" style="--stat-delay:75ms;">
-                <div data-stat-jelly="plays" class="stat-jelly-card stat-overview-card w-full liquid-panel rounded-3xl p-3.5 flex-1 flex flex-col justify-between">
-                  <div class="text-[11px] text-white/55">累计听歌次数</div>
-                  <div class="flex items-baseline gap-1 mt-1">
-                    <span id="stat-total-plays" class="stat-aurora-num font-extrabold tabular-nums leading-tight" style="font-size:22px;">0</span>
-                    <span id="stat-total-plays-unit" class="text-[11px] text-white/55">次</span>
+                <div data-stat-jelly="plays" class="stat-jelly-card stat-overview-card stat-overview-plays w-full liquid-panel rounded-3xl p-3.5 flex-1 flex flex-col justify-between">
+                  <div class="stat-motif-layer stat-motif-compass" aria-hidden="true">
+                    <svg class="stat-compass-svg" viewBox="0 0 120 120" fill="none">
+                      <defs>
+                        <linearGradient id="statCompRing" x1="0" y1="0" x2="1" y2="1">
+                          <stop offset="0%" stop-color="#e8f5fd" stop-opacity="0.65"/>
+                          <stop offset="55%" stop-color="#a4cee8" stop-opacity="0.34"/>
+                          <stop offset="100%" stop-color="#c7e1f0" stop-opacity="0.52"/>
+                        </linearGradient>
+                        <linearGradient id="statCompNeedleN" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stop-color="#eef8ff" stop-opacity="0.92"/>
+                          <stop offset="100%" stop-color="#8dbbd1" stop-opacity="0.62"/>
+                        </linearGradient>
+                      </defs>
+                      <!-- Outer glass bezel & fine degree ticks -->
+                      <circle cx="60" cy="60" r="52" stroke="url(#statCompRing)" stroke-width="0.9"/>
+                      <circle cx="60" cy="60" r="45" stroke="#c7e1f0" stroke-opacity="0.24" stroke-width="0.65" stroke-dasharray="1.5 4.38"/>
+                      <circle cx="60" cy="60" r="35" stroke="#a4cee8" stroke-opacity="0.22" stroke-width="0.6"/>
+                      <circle cx="60" cy="60" r="14" stroke="#d8eefb" stroke-opacity="0.26" stroke-width="0.65"/>
+                      <!-- Cardinal geometric ticks -->
+                      <path d="M60 6V16M60 104V114M6 60H16M104 60H114" stroke="#e2f3fd" stroke-opacity="0.58" stroke-width="0.95" stroke-linecap="round"/>
+                      <path d="M21.8 21.8L27.5 27.5M92.5 92.5L98.2 98.2M98.2 21.8L92.5 27.5M27.5 92.5L21.8 98.2" stroke="#b9dced" stroke-opacity="0.34" stroke-width="0.75" stroke-linecap="round"/>
+                      <!-- 4-point subtle rose -->
+                      <path d="M60 22L63.5 56.5L98 60L63.5 63.5L60 98L56.5 63.5L22 60L56.5 56.5Z" fill="#a4cee8" fill-opacity="0.10" stroke="#c7e1f0" stroke-opacity="0.22" stroke-width="0.6"/>
+                      <!-- Gently damped compass needle -->
+                      <g class="stat-compass-needle">
+                        <path d="M60 18L64.4 60H55.6Z" fill="url(#statCompNeedleN)"/>
+                        <path d="M60 102L63.8 60H56.2Z" fill="#8dbbd1" fill-opacity="0.32" stroke="#c7e1f0" stroke-opacity="0.40" stroke-width="0.65"/>
+                        <circle cx="60" cy="60" r="3.4" fill="#d9f0fc" fill-opacity="0.78" stroke="#ffffff" stroke-opacity="0.62" stroke-width="0.7"/>
+                        <circle cx="60" cy="60" r="1.2" fill="#2c4b62"/>
+                      </g>
+                    </svg>
+                  </div>
+                  <div class="stat-overview-content flex-1 flex flex-col justify-between">
+                    <div class="text-[11px] font-medium text-sky-100/80">累计听歌次数</div>
+                    <div class="flex items-baseline gap-1 mt-1">
+                      <span id="stat-total-plays" class="stat-aurora-num font-extrabold tabular-nums leading-tight" style="font-size:22px;">0</span>
+                      <span id="stat-total-plays-unit" class="text-[11px] text-sky-100/70">次</span>
+                    </div>
                   </div>
                 </div>
               </div>
               <div class="stat-card-enter-wrap flex-1 flex" style="--stat-delay:150ms;">
-                <div data-stat-jelly="unique" class="stat-jelly-card stat-overview-card w-full liquid-panel rounded-3xl p-3.5 flex-1 flex flex-col justify-between">
-                  <div class="flex items-center justify-between gap-1">
-                    <span class="text-[11px] text-white/55">已听曲目</span>
-                    <span id="stat-unique-pct" class="text-[10px] text-sky-200/75 tabular-nums">0%</span>
+                <div data-stat-jelly="unique" class="stat-jelly-card stat-overview-card stat-overview-unique w-full liquid-panel rounded-3xl p-3.5 flex-1 flex flex-col justify-between">
+                  <div class="stat-motif-layer stat-motif-hourglass" aria-hidden="true">
+                    <svg class="stat-hourglass-svg" viewBox="0 0 56 76" fill="none">
+                      <defs>
+                        <linearGradient id="hgGlass" x1="0" y1="0" x2="1" y2="1">
+                          <stop offset="0%" stop-color="#eaf6fe" stop-opacity="0.58"/>
+                          <stop offset="50%" stop-color="#a4cee8" stop-opacity="0.24"/>
+                          <stop offset="100%" stop-color="#d4eaf8" stop-opacity="0.46"/>
+                        </linearGradient>
+                        <linearGradient id="hgSand" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stop-color="#d8f0ff" stop-opacity="0.88"/>
+                          <stop offset="100%" stop-color="#7ebae0" stop-opacity="0.72"/>
+                        </linearGradient>
+                        <clipPath id="hgTopBulbClip">
+                          <path d="M13 10H43C43 22 33.8 31 28 36.2C22.2 31 13 22 13 10Z"/>
+                        </clipPath>
+                        <clipPath id="hgBotBulbClip">
+                          <path d="M28 39.8C33.8 45 43 54 43 66H13C13 54 22.2 45 28 39.8Z"/>
+                        </clipPath>
+                      </defs>
+                      <!-- Top & bottom fine frame caps -->
+                      <path d="M10 8.5H46M10 67.5H46" stroke="#d8eefb" stroke-opacity="0.58" stroke-width="1.2" stroke-linecap="round"/>
+                      <path d="M12.5 11H43.5M12.5 65H43.5" stroke="#a4cee8" stroke-opacity="0.28" stroke-width="0.65" stroke-linecap="round"/>
+                      <!-- Real completion-mapped upper & lower luminous pale-blue sand -->
+                      <g clip-path="url(#hgTopBulbClip)">
+                        <rect id="stat-hg-top-sand" x="11" y="10" width="34" height="27" fill="url(#hgSand)"/>
+                      </g>
+                      <g clip-path="url(#hgBotBulbClip)">
+                        <rect id="stat-hg-bot-sand" x="11" y="66" width="34" height="0" fill="url(#hgSand)"/>
+                      </g>
+                      <!-- Restraint: subtle slow falling sand stream active only when 0 < pct < 100 -->
+                      <g id="stat-hg-stream" class="stat-hg-stream">
+                        <line x1="28" y1="37" x2="28" y2="62" stroke="#c7e1f0" stroke-opacity="0.28" stroke-width="0.8" stroke-dasharray="1.5 3.5"/>
+                        <circle class="stat-hg-grain" cx="28" cy="39" r="1.15" fill="#e6f6ff" fill-opacity="0.85"/>
+                      </g>
+                      <!-- Outer transparent glass silhouette + specular highlight -->
+                      <path d="M13 10H43C43 22 33.4 31.2 28 36.4C22.6 31.2 13 22 13 10Z" stroke="url(#hgGlass)" stroke-width="1.05" fill="#c7e1f0" fill-opacity="0.05"/>
+                      <path d="M28 39.6C33.4 44.8 43 54 43 66H13C13 54 22.6 44.8 28 39.6Z" stroke="url(#hgGlass)" stroke-width="1.05" fill="#c7e1f0" fill-opacity="0.05"/>
+                      <path d="M16.5 13C16.8 20.4 20.8 26.8 25.2 31.6M16.8 62.5C17.4 55.6 21 49.4 25 45" stroke="#ffffff" stroke-opacity="0.32" stroke-width="0.85" stroke-linecap="round"/>
+                    </svg>
                   </div>
-                  <div id="stat-unique-tracks" class="stat-aurora-num text-base font-extrabold tabular-nums leading-tight mt-0.5 truncate">0/0</div>
-                  <div class="w-full h-1.5 rounded-full bg-white/10 overflow-hidden mt-1.5">
-                    <div id="stat-unique-bar" class="h-full rounded-full bg-gradient-to-r from-sky-400 via-sky-300 to-cyan-200" style="width:0%;"></div>
+                  <div class="stat-overview-content flex-1 flex flex-col justify-between pr-10">
+                    <div class="flex items-center justify-between gap-1">
+                      <span class="text-[11px] font-medium text-sky-100/80 whitespace-nowrap">已听曲目</span>
+                      <span id="stat-unique-pct" class="text-[10.5px] font-semibold text-sky-100/85 tabular-nums whitespace-nowrap">0%</span>
+                    </div>
+                    <div id="stat-unique-tracks" class="stat-aurora-num text-base font-extrabold tabular-nums leading-tight mt-0.5 truncate">0/0</div>
+                    <div class="w-full h-[3px] rounded-full bg-sky-100/20 overflow-hidden mt-2">
+                      <div id="stat-unique-bar" class="h-full rounded-full" style="width:0%;"></div>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -18984,11 +19583,15 @@
         syncNativeDockState();
         document.querySelectorAll('.lib-tab-btn').forEach((btn) => {
           const active = btn.dataset.libTab === state.libTab;
+          btn.classList.toggle('is-active-tab', active);
           btn.classList.toggle('bg-white', active);
           btn.classList.toggle('text-zinc-950', active);
           btn.classList.toggle('text-white/75', !active);
           btn.classList.toggle('hover:text-white', !active);
         });
+        if (typeof InteractiveRefractiveGlassLens !== 'undefined' && typeof InteractiveRefractiveGlassLens.syncRail === 'function') {
+          InteractiveRefractiveGlassLens.syncRail($('lib-filter-tabs'), state.libTab);
+        }
 
         const sortBtn = $('btn-lib-sort');
         if (sortBtn) sortBtn.classList.remove('hidden');
@@ -19144,6 +19747,9 @@
           renderPlaylists();
         } else if (viewName === 'stats') {
           renderStats({ animate: true });
+          if (typeof InteractiveRefractiveGlassLens !== 'undefined' && typeof InteractiveRefractiveGlassLens.syncRail === 'function') {
+            requestAnimationFrame(() => InteractiveRefractiveGlassLens.syncRail($('stats-filter-tabs'), state.statsTab || 'overview'));
+          }
         } else if (viewName === 'diy' || viewName === 'settings-appearance' || viewName === 'settings-lyrics' || viewName === 'settings-playback' || viewName === 'settings-library') {
           if (typeof applyDiySettings === 'function') applyDiySettings();
           if (typeof applyAudioFxUI === 'function') applyAudioFxUI();
@@ -31705,11 +32311,15 @@
         }
         document.querySelectorAll('.stats-tab-btn').forEach((btn) => {
           const active = btn.dataset.statsTab === state.statsTab;
+          btn.classList.toggle('is-active-tab', active);
           btn.classList.toggle('bg-white', active);
           btn.classList.toggle('text-zinc-950', active);
           btn.classList.toggle('text-white/75', !active);
           btn.classList.toggle('hover:text-white', !active);
         });
+        if (typeof InteractiveRefractiveGlassLens !== 'undefined' && typeof InteractiveRefractiveGlassLens.syncRail === 'function') {
+          InteractiveRefractiveGlassLens.syncRail($('stats-filter-tabs'), state.statsTab);
+        }
         const isOverview = state.statsTab === 'overview';
         const ov = $('stats-panel-overview');
         const rep = $('stats-panel-report');
@@ -31722,6 +32332,246 @@
           replayStatsPanelSlide(rep, dir);
           renderPeriodReport(state.statsTab, { animate: true });
         }
+      }
+
+      // Deterministic Catmull-Rom to Cubic Bezier SVG path builder (zero randomness)
+      function buildSmoothSplinePath(pts) {
+        if (!Array.isArray(pts) || pts.length === 0) return '';
+        if (pts.length === 1) return `M ${pts[0].x.toFixed(1)} ${pts[0].y.toFixed(1)}`;
+        let d = `M ${pts[0].x.toFixed(1)} ${pts[0].y.toFixed(1)}`;
+        for (let i = 0; i < pts.length - 1; i++) {
+          const p0 = pts[Math.max(0, i - 1)];
+          const p1 = pts[i];
+          const p2 = pts[i + 1];
+          const p3 = pts[Math.min(pts.length - 1, i + 2)];
+          const cp1x = p1.x + (p2.x - p0.x) / 6;
+          const cp1y = p1.y + (p2.y - p0.y) / 6;
+          const cp2x = p2.x - (p3.x - p1.x) / 6;
+          const cp2y = p2.y - (p3.y - p1.y) / 6;
+          d += ` C ${cp1x.toFixed(1)} ${cp1y.toFixed(1)}, ${cp2x.toFixed(1)} ${cp2y.toFixed(1)}, ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`;
+        }
+        return d;
+      }
+
+      function classifyStarBucketState(bucket) {
+        if (!bucket || bucket.missing === true) return 'missing';
+        const mins = Number(bucket.minutes || 0);
+        const plays = Number(bucket.plays || 0);
+        return (mins > 0 || plays > 0) ? 'active' : 'zero';
+      }
+
+      // Weekly 7-Day Star Trail (七日星轨): strictly 7 chronological real days mapped to luminance & radius
+      function buildWeeklyStarTrailSvg(dayBuckets, shouldAnimate = true) {
+        const list = Array.isArray(dayBuckets) ? dayBuckets.slice(0, 7) : [];
+        const maxMins = Math.max(0, ...list.map((b) => (classifyStarBucketState(b) === 'active' ? Number(b.minutes || 0) : 0)));
+        const count = Math.max(1, list.length);
+        const xStart = 24;
+        const xEnd = 316;
+        const pts = list.map((b, i) => {
+          const t = count > 1 ? i / (count - 1) : 0.5;
+          const st = classifyStarBucketState(b);
+          const ratio = (st === 'active' && maxMins > 0) ? Math.min(1, Math.max(0.08, Number(b.minutes || 0) / maxMins)) : 0;
+          const baseArcY = 58 - Math.sin(t * Math.PI) * 14;
+          const y = st === 'active'
+            ? Math.max(16, Math.min(64, baseArcY - Math.sqrt(ratio) * 23))
+            : Math.min(66, baseArcY + 4);
+          return {
+            idx: i,
+            x: xStart + t * (xEnd - xStart),
+            y,
+            state: st,
+            ratio,
+            isPeak: st === 'active' && maxMins > 0 && Number(b.minutes || 0) === maxMins,
+            bucket: b
+          };
+        });
+        const splineD = buildSmoothSplinePath(pts);
+        const animCls = shouldAnimate && !isReducedMotionPreferred() ? ' is-constellation-anim' : '';
+        const nodesMarkup = pts.map((p) => {
+          const delay = 140 + p.idx * 68;
+          const ariaTxt = p.state === 'missing'
+            ? `${p.bucket.detailTitle || p.bucket.label} 数据缺失`
+            : p.state === 'zero'
+              ? `${p.bucket.detailTitle || p.bucket.label} 无听歌记录`
+              : `${p.bucket.detailTitle || p.bucket.label} ${p.bucket.minutes} 分钟 ${p.bucket.plays} 次`;
+          let starVisual = '';
+          if (p.state === 'missing') {
+            starVisual = `<circle class="stat-star-core" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="2.8" fill="none" stroke="rgba(199, 225, 240, 0.36)" stroke-width="1" stroke-dasharray="1.8 1.8"/>`;
+          } else if (p.state === 'zero') {
+            starVisual = `<circle class="stat-star-core" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="3.2" fill="rgba(14, 24, 38, 0.56)" stroke="rgba(199, 225, 240, 0.46)" stroke-width="1.05"/>`;
+          } else {
+            const w = Math.sqrt(p.ratio);
+            const rCore = (2.8 + w * 2.6).toFixed(2);
+            const rHalo = (Number(rCore) * 2.75).toFixed(1);
+            const haloOp = (0.20 + w * 0.24).toFixed(2);
+            const flare = p.isPeak
+              ? `<path class="stat-star-flare" d="M${p.x.toFixed(1)} ${(p.y - 12.5).toFixed(1)} L${(p.x + 1.3).toFixed(1)} ${(p.y - 1.3).toFixed(1)} L${(p.x + 12.5).toFixed(1)} ${p.y.toFixed(1)} L${(p.x + 1.3).toFixed(1)} ${(p.y + 1.3).toFixed(1)} L${p.x.toFixed(1)} ${(p.y + 12.5).toFixed(1)} L${(p.x - 1.3).toFixed(1)} ${(p.y + 1.3).toFixed(1)} L${(p.x - 12.5).toFixed(1)} ${p.y.toFixed(1)} L${(p.x - 1.3).toFixed(1)} ${(p.y - 1.3).toFixed(1)} Z" fill="url(#statStarFlareGrad)"/>`
+              : '';
+            starVisual = `
+              <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${rHalo}" fill="url(#statStarHaloGrad)" opacity="${haloOp}"/>
+              ${flare}
+              <circle class="stat-star-core" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${rCore}" fill="url(#statStarCoreGrad)"/>`;
+          }
+          return `
+            <g class="stat-star-node" role="button" tabindex="0" data-star-idx="${p.idx}" data-star-state="${p.state}" data-star-key="${escapeHtml(p.bucket.key || '')}" aria-pressed="false" aria-label="${escapeHtml(ariaTxt)}" style="--star-delay:${delay}ms;">
+              <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="15" fill="transparent"/>
+              <circle class="stat-star-sel-ring" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="9.5" fill="none" stroke="rgba(226, 245, 255, 0.78)" stroke-width="1"/>
+              ${starVisual}
+              <text class="stat-star-lbl" x="${p.x.toFixed(1)}" y="87">${escapeHtml(p.bucket.label || '')}</text>
+            </g>`;
+        }).join('');
+
+        return `
+          <svg id="stat-constellation-svg" class="stat-constellation-svg stat-star-trail-svg${animCls}" viewBox="0 0 340 96" fill="none" aria-label="七日星轨">
+            <defs>
+              <linearGradient id="statStarTrailGrad" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stop-color="#8dbbd1" stop-opacity="0.34"/>
+                <stop offset="32%" stop-color="#c7e1f0" stop-opacity="0.82"/>
+                <stop offset="68%" stop-color="#e8f6ff" stop-opacity="0.92"/>
+                <stop offset="100%" stop-color="#a4cee8" stop-opacity="0.58"/>
+              </linearGradient>
+              <radialGradient id="statStarHaloGrad" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stop-color="#e4f5ff" stop-opacity="0.95"/>
+                <stop offset="48%" stop-color="#a4cee8" stop-opacity="0.36"/>
+                <stop offset="100%" stop-color="#8dbbd1" stop-opacity="0"/>
+              </radialGradient>
+              <radialGradient id="statStarCoreGrad" cx="38%" cy="35%" r="65%">
+                <stop offset="0%" stop-color="#ffffff"/>
+                <stop offset="62%" stop-color="#d2ecfb"/>
+                <stop offset="100%" stop-color="#8dbbd1"/>
+              </radialGradient>
+              <radialGradient id="statStarFlareGrad" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stop-color="#ffffff" stop-opacity="0.96"/>
+                <stop offset="55%" stop-color="#c7e1f0" stop-opacity="0.55"/>
+                <stop offset="100%" stop-color="#a4cee8" stop-opacity="0"/>
+              </radialGradient>
+            </defs>
+            <!-- Faint celestial reference arc (no heavy chart grid) -->
+            <path d="M 12 68 Q 170 40 328 68" stroke="rgba(199, 225, 240, 0.14)" stroke-width="0.75" stroke-dasharray="2.2 4.4"/>
+            <!-- Soft starlight trail glow + crisp connecting spline -->
+            ${splineD ? `<path class="stat-star-trail-path" d="${splineD}" stroke="#a4cee8" stroke-opacity="0.22" stroke-width="3.2" stroke-linecap="round" style="--arc-delay:60ms;"/>` : ''}
+            ${splineD ? `<path class="stat-star-trail-path" d="${splineD}" stroke="url(#statStarTrailGrad)" stroke-width="1.15" stroke-linecap="round" style="--arc-delay:60ms;"/>` : ''}
+            ${nodesMarkup}
+          </svg>`;
+      }
+
+      // Monthly 30-Day Star Map (月度星图): deterministic reproducible 5-arc chronological constellation (1 node per valid date)
+      function buildMonthlyStarMapSvg(dayBuckets, shouldAnimate = true) {
+        const list = Array.isArray(dayBuckets) ? dayBuckets : [];
+        const maxMins = Math.max(0, ...list.map((b) => (classifyStarBucketState(b) === 'active' ? Number(b.minutes || 0) : 0)));
+        const colsPerArc = 6;
+        const pts = list.map((b, i) => {
+          const row = Math.floor(i / colsPerArc);
+          const col = i % colsPerArc;
+          const st = classifyStarBucketState(b);
+          const ratio = (st === 'active' && maxMins > 0) ? Math.min(1, Math.max(0.08, Number(b.minutes || 0) / maxMins)) : 0;
+          const rowStagger = (row % 2 === 1) ? 7 : 0;
+          const x = 50 + col * 51 + rowStagger;
+          const arcBow = Math.sin((col / (colsPerArc - 1)) * Math.PI) * 5.2;
+          const durLift = st === 'active' ? Math.sqrt(ratio) * 3.8 : -1.0;
+          const y = 18 + row * 23 - arcBow - durLift;
+          return {
+            idx: i,
+            row,
+            col,
+            x,
+            y,
+            state: st,
+            ratio,
+            isPeak: st === 'active' && maxMins > 0 && Number(b.minutes || 0) === maxMins,
+            bucket: b
+          };
+        });
+
+        const totalRows = Math.ceil(pts.length / colsPerArc);
+        const arcPaths = [];
+        const anchorLabels = [];
+        for (let r = 0; r < totalRows; r++) {
+          const rowPts = pts.filter((p) => p.row === r);
+          if (!rowPts.length) continue;
+          const d = buildSmoothSplinePath(rowPts);
+          if (d) {
+            arcPaths.push(`<path class="stat-star-map-arc" d="${d}" stroke="url(#statMapArcGrad)" stroke-width="0.95" stroke-linecap="round" style="--arc-delay:${50 + r * 70}ms;"/>`);
+          }
+          const first = rowPts[0];
+          const shortMd = first.bucket.shortMd || first.bucket.label || '';
+          anchorLabels.push(`<text class="stat-star-anchor-lbl" x="8" y="${(first.y + 3).toFixed(1)}">${escapeHtml(shortMd)}</text>`);
+          // Faint constellation bridge to next week arc
+          if (r < totalRows - 1) {
+            const nextFirst = pts.find((p) => p.row === r + 1);
+            const last = rowPts[rowPts.length - 1];
+            if (last && nextFirst) {
+              arcPaths.push(`<line x1="${last.x.toFixed(1)}" y1="${last.y.toFixed(1)}" x2="${nextFirst.x.toFixed(1)}" y2="${nextFirst.y.toFixed(1)}" stroke="rgba(199, 225, 240, 0.10)" stroke-width="0.7" stroke-dasharray="2 4"/>`);
+            }
+          }
+        }
+        const lastPt = pts[pts.length - 1];
+        if (lastPt && lastPt.bucket.shortMd) {
+          anchorLabels.push(`<text class="stat-star-anchor-lbl" x="${Math.min(334, lastPt.x + 12).toFixed(1)}" y="${(lastPt.y + 12).toFixed(1)}" text-anchor="end">${escapeHtml(lastPt.bucket.shortMd)}</text>`);
+        }
+
+        const animCls = shouldAnimate && !isReducedMotionPreferred() ? ' is-constellation-anim' : '';
+        const nodesMarkup = pts.map((p) => {
+          const delay = 90 + p.idx * 18;
+          const ariaTxt = p.state === 'missing'
+            ? `${p.bucket.detailTitle || p.bucket.label} 数据缺失`
+            : p.state === 'zero'
+              ? `${p.bucket.detailTitle || p.bucket.label} 无听歌记录`
+              : `${p.bucket.detailTitle || p.bucket.label} ${p.bucket.minutes} 分钟 ${p.bucket.plays} 次`;
+          let starVisual = '';
+          if (p.state === 'missing') {
+            starVisual = `<circle class="stat-star-core" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="2.2" fill="none" stroke="rgba(199, 225, 240, 0.34)" stroke-width="0.9" stroke-dasharray="1.5 1.5"/>`;
+          } else if (p.state === 'zero') {
+            starVisual = `<circle class="stat-star-core" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="2.6" fill="rgba(14, 24, 38, 0.56)" stroke="rgba(199, 225, 240, 0.44)" stroke-width="0.95"/>`;
+          } else {
+            const w = Math.sqrt(p.ratio);
+            const rCore = (2.1 + w * 2.3).toFixed(2);
+            const rHalo = (Number(rCore) * 2.6).toFixed(1);
+            const haloOp = (0.18 + w * 0.24).toFixed(2);
+            const flare = p.isPeak
+              ? `<path class="stat-star-flare" d="M${p.x.toFixed(1)} ${(p.y - 10).toFixed(1)} L${(p.x + 1.1).toFixed(1)} ${(p.y - 1.1).toFixed(1)} L${(p.x + 10).toFixed(1)} ${p.y.toFixed(1)} L${(p.x + 1.1).toFixed(1)} ${(p.y + 1.1).toFixed(1)} L${p.x.toFixed(1)} ${(p.y + 10).toFixed(1)} L${(p.x - 1.1).toFixed(1)} ${(p.y + 1.1).toFixed(1)} L${(p.x - 10).toFixed(1)} ${p.y.toFixed(1)} L${(p.x - 1.1).toFixed(1)} ${(p.y - 1.1).toFixed(1)} Z" fill="url(#statMapFlareGrad)"/>`
+              : '';
+            starVisual = `
+              <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${rHalo}" fill="url(#statMapHaloGrad)" opacity="${haloOp}"/>
+              ${flare}
+              <circle class="stat-star-core" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${rCore}" fill="url(#statMapCoreGrad)"/>`;
+          }
+          return `
+            <g class="stat-star-node" role="button" tabindex="0" data-star-idx="${p.idx}" data-star-state="${p.state}" data-star-key="${escapeHtml(p.bucket.key || '')}" aria-pressed="false" aria-label="${escapeHtml(ariaTxt)}" style="--star-delay:${delay}ms;">
+              <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="11" fill="transparent"/>
+              <circle class="stat-star-sel-ring" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="7.5" fill="none" stroke="rgba(226, 245, 255, 0.80)" stroke-width="0.95"/>
+              ${starVisual}
+            </g>`;
+        }).join('');
+
+        return `
+          <svg id="stat-constellation-svg" class="stat-constellation-svg stat-star-map-svg${animCls}" viewBox="0 0 340 128" fill="none" aria-label="月度星图">
+            <defs>
+              <linearGradient id="statMapArcGrad" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stop-color="#8dbbd1" stop-opacity="0.26"/>
+                <stop offset="48%" stop-color="#c7e1f0" stop-opacity="0.62"/>
+                <stop offset="100%" stop-color="#a4cee8" stop-opacity="0.34"/>
+              </linearGradient>
+              <radialGradient id="statMapHaloGrad" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stop-color="#e4f5ff" stop-opacity="0.95"/>
+                <stop offset="50%" stop-color="#a4cee8" stop-opacity="0.34"/>
+                <stop offset="100%" stop-color="#8dbbd1" stop-opacity="0"/>
+              </radialGradient>
+              <radialGradient id="statMapCoreGrad" cx="38%" cy="35%" r="65%">
+                <stop offset="0%" stop-color="#ffffff"/>
+                <stop offset="62%" stop-color="#d2ecfb"/>
+                <stop offset="100%" stop-color="#8dbbd1"/>
+              </radialGradient>
+              <radialGradient id="statMapFlareGrad" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stop-color="#ffffff" stop-opacity="0.95"/>
+                <stop offset="55%" stop-color="#c7e1f0" stop-opacity="0.52"/>
+                <stop offset="100%" stop-color="#a4cee8" stop-opacity="0"/>
+              </radialGradient>
+            </defs>
+            ${arcPaths.join('')}
+            ${anchorLabels.join('')}
+            ${nodesMarkup}
+          </svg>`;
       }
 
       function renderPeriodReport(period = 'weekly', opts = {}) {
@@ -31797,10 +32647,12 @@
           dayBuckets.push({
             key: dk,
             label: isWeekly ? `周${weekNames[d.getDay()]}` : `${d.getDate()}`,
+            shortMd: fmtMd(d),
             detailTitle: `${d.getMonth() + 1}月${d.getDate()}日 周${weekNames[d.getDay()]}`,
             plays: dayPlays,
             sec: daySec,
             minutes: dayMins,
+            missing: false,
             events: dayEvs,
             topTrack: pickBucketTopTrack(dayEvs)
           });
@@ -31919,29 +32771,50 @@
             });
         const maxBar = Math.max(1, ...chartBars.map((b) => b.val));
         const cardAnimCls = shouldAnimate ? 'stat-stagger-card' : '';
+        const constellationSvg = isWeekly
+          ? buildWeeklyStarTrailSvg(dayBuckets, shouldAnimate)
+          : buildMonthlyStarMapSvg(dayBuckets, shouldAnimate);
 
         container.innerHTML = `
-          <div${periodThemeAttr} class="${cardAnimCls} stat-period-summary-card liquid-panel rounded-3xl p-4 space-y-3" style="--stat-delay:0ms;">
-            <div class="flex items-center justify-between">
-              <div>
-                <span class="stat-period-badge">${isWeekly ? '听歌周报' : '听歌月报'}</span>
-                <h2 class="text-base font-bold text-white mt-1.5">${isWeekly ? '近 7 天音乐足迹' : '近 30 天音乐足迹'}</h2>
+          <div data-period="${isWeekly ? 'weekly' : 'monthly'}" class="${cardAnimCls} stat-period-summary-card liquid-panel rounded-3xl p-4" style="--stat-delay:0ms;">
+            <div class="stat-period-layout">
+              <div class="stat-period-left">
+                <div class="flex items-start justify-between gap-2">
+                  <div class="min-w-0">
+                    <span class="stat-period-badge">${isWeekly ? '听歌周报' : '听歌月报'}</span>
+                    <h2 class="text-base font-bold text-white mt-1.5">${isWeekly ? '近 7 天音乐足迹' : '近 30 天音乐足迹'}</h2>
+                  </div>
+                  <span class="text-[11px] text-sky-100/60 tabular-nums shrink-0 pt-0.5">${rangeLabel}</span>
+                </div>
+
+                <div class="stat-period-kpis">
+                  <div class="stat-period-kpi">
+                    <div class="text-[10px] text-sky-100/60">听歌次数</div>
+                    <div class="text-lg font-bold text-white tabular-nums mt-0.5 whitespace-nowrap"><span id="report-kpi-plays">${periodEvents.length.toLocaleString('en-US')}</span> <span class="text-[10px] font-normal text-sky-100/60">次</span></div>
+                  </div>
+                  <div class="stat-period-kpi">
+                    <div class="text-[10px] text-sky-100/60">聆听时长</div>
+                    <div class="stat-period-mins-val text-lg font-bold tabular-nums mt-0.5 whitespace-nowrap"><span id="report-kpi-mins">${periodMinutes.toLocaleString('en-US')}</span> <span class="text-[10px] font-normal text-sky-100/60">分钟</span></div>
+                  </div>
+                  <div class="stat-period-kpi">
+                    <div class="text-[10px] text-sky-100/60">陪伴天数</div>
+                    <div class="stat-period-days-val text-lg font-bold tabular-nums mt-0.5 whitespace-nowrap"><span id="report-kpi-days">${activeDays}</span> <span class="text-[10px] font-normal text-sky-100/60">/ ${days}天</span></div>
+                  </div>
+                </div>
               </div>
-              <span class="text-xs text-white/60 tabular-nums">${rangeLabel}</span>
+
+              <div class="stat-constellation-stage">
+                <div class="stat-constellation-caption">
+                  <span class="text-[10px] font-medium text-sky-100/70 tracking-wide">${isWeekly ? '七日星轨' : '月度星图'}</span>
+                  <span class="text-[10px] text-sky-100/45">轻点星点查看当日</span>
+                </div>
+                ${constellationSvg}
+              </div>
             </div>
 
-            <div class="grid grid-cols-3 gap-2">
-              <div class="stat-period-kpi rounded-2xl p-3">
-                <div class="text-[10px] text-white/55">听歌次数</div>
-                <div class="text-lg font-bold text-white tabular-nums mt-0.5"><span id="report-kpi-plays">${periodEvents.length.toLocaleString('en-US')}</span> <span class="text-[10px] font-normal text-white/60">次</span></div>
-              </div>
-              <div class="stat-period-kpi rounded-2xl p-3">
-                <div class="text-[10px] text-white/55">聆听时长</div>
-                <div class="stat-period-mins-val text-lg font-bold text-sky-300 tabular-nums mt-0.5"><span id="report-kpi-mins">${periodMinutes.toLocaleString('en-US')}</span> <span class="text-[10px] font-normal text-white/60">分钟</span></div>
-              </div>
-              <div class="stat-period-kpi rounded-2xl p-3">
-                <div class="text-[10px] text-white/55">陪伴天数</div>
-                <div class="stat-period-days-val text-lg font-bold text-teal-300 tabular-nums mt-0.5"><span id="report-kpi-days">${activeDays}</span> <span class="text-[10px] font-normal text-white/60">/ ${days}天</span></div>
+            <div id="stat-constellation-detail" class="stat-constellation-detail" aria-hidden="true">
+              <div class="stat-constellation-detail-inner">
+                <div id="stat-constellation-detail-body" class="stat-constellation-detail-card space-y-2"></div>
               </div>
             </div>
           </div>
@@ -32044,6 +32917,75 @@
             });
           });
         }
+
+        // Interactive constellation star selection & compact inline detail drawer
+        let selectedStarIdx = -1;
+        const starNodes = [...container.querySelectorAll('.stat-star-node')];
+        const starDetailEl = $('stat-constellation-detail');
+        const starDetailBodyEl = $('stat-constellation-detail-body');
+        const renderStarDetail = (idx) => {
+          const isSame = idx === selectedStarIdx;
+          selectedStarIdx = isSame ? -1 : idx;
+          if (typeof triggerHaptic === 'function') triggerHaptic('selection');
+          starNodes.forEach((node, i) => {
+            const isSel = i === selectedStarIdx;
+            node.classList.toggle('is-star-selected', isSel);
+            node.classList.toggle('is-star-dimmed', selectedStarIdx >= 0 && !isSel);
+            node.setAttribute('aria-pressed', isSel ? 'true' : 'false');
+          });
+          if (!starDetailEl || !starDetailBodyEl) return;
+          if (selectedStarIdx < 0) {
+            starDetailEl.classList.remove('is-open');
+            starDetailEl.setAttribute('aria-hidden', 'true');
+            return;
+          }
+          const b = dayBuckets[selectedStarIdx];
+          if (!b) return;
+          const st = classifyStarBucketState(b);
+          const summaryText = st === 'missing'
+            ? '当日统计数据缺失'
+            : st === 'zero'
+              ? '当日无听歌记录'
+              : `聆听 ${b.minutes} 分钟 · 共 ${b.plays} 次`;
+          const fav = b.topTrack;
+          starDetailBodyEl.innerHTML = `
+            <div class="flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <div class="text-xs font-bold text-white truncate">${escapeHtml(b.detailTitle || b.label)}</div>
+                <div class="text-[11px] text-sky-100/80 tabular-nums mt-0.5">${escapeHtml(summaryText)}</div>
+              </div>
+              <button type="button" id="btn-stat-star-close" class="px-2.5 py-1 rounded-full bg-white/10 hover:bg-white/20 text-[10.5px] text-white/75 shrink-0">收起</button>
+            </div>
+            ${
+              fav
+                ? `<div data-star-fav-track="${escapeHtml(fav.id)}" class="stat-star-fav-row rounded-xl bg-white/[0.06] hover:bg-white/[0.12] px-2.5 py-1.5 flex items-center justify-between gap-2.5 cursor-pointer transition">
+                    <div class="flex items-center gap-2 min-w-0 flex-1">
+                      <img src="${escapeHtml(sanitizeCoverUrl(fav.cover))}" alt="" class="w-8 h-8 rounded-lg object-cover bg-white/10 shrink-0" />
+                      <div class="min-w-0 flex-1">
+                        <div class="text-xs font-semibold text-white truncate">${escapeHtml(fav.title)}</div>
+                        <div class="text-[10.5px] text-sky-100/60 truncate">${escapeHtml(fav.artist)}</div>
+                      </div>
+                    </div>
+                    <span class="text-[10.5px] font-semibold text-sky-200 tabular-nums shrink-0">${fav.count} 次 ›</span>
+                  </div>`
+                : ''
+            }`;
+          const closeStarBtn = $('btn-stat-star-close');
+          if (closeStarBtn) on(closeStarBtn, 'click', () => renderStarDetail(selectedStarIdx));
+          const favStarRow = starDetailBodyEl.querySelector('.stat-star-fav-row');
+          if (favStarRow) on(favStarRow, 'click', () => loadTrack(favStarRow.dataset.starFavTrack, true));
+          starDetailEl.classList.add('is-open');
+          starDetailEl.setAttribute('aria-hidden', 'false');
+        };
+        starNodes.forEach((node) => {
+          on(node, 'click', () => renderStarDetail(Number(node.dataset.starIdx)));
+          on(node, 'keydown', (e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              renderStarDetail(Number(node.dataset.starIdx));
+            }
+          });
+        });
 
         // Interactive bar selection & detail drawer
         let selectedBarIdx = -1;
@@ -32246,6 +33188,31 @@
           } else {
             uniqueBarEl.style.width = `${uniquePct}%`;
           }
+        }
+        // Truthful hourglass sand volume mapped directly to real completion percentage
+        const hgTopSand = $('stat-hg-top-sand');
+        const hgBotSand = $('stat-hg-bot-sand');
+        const hgStream = $('stat-hg-stream');
+        const ratio = Math.max(0, Math.min(1, uniquePct / 100));
+        if (hgTopSand) {
+          const topH = Math.round((1 - ratio) * 26 * 10) / 10;
+          hgTopSand.setAttribute('y', String((36.2 - topH).toFixed(1)));
+          hgTopSand.setAttribute('height', String(topH.toFixed(1)));
+        }
+        if (hgBotSand) {
+          const botH = Math.round(ratio * 26 * 10) / 10;
+          hgBotSand.setAttribute('y', String((66 - botH).toFixed(1)));
+          hgBotSand.setAttribute('height', String(botH.toFixed(1)));
+        }
+        if (hgStream) {
+          hgStream.classList.toggle('is-flowing', ratio > 0 && ratio < 1 && !isReducedMotionPreferred());
+        }
+        // Gentle single-entry damped compass needle settle on overview enter
+        const playsCard = document.querySelector('#stats-panel-overview .stat-overview-plays');
+        if (playsCard && shouldAnimate && !isReducedMotionPreferred()) {
+          playsCard.classList.remove('is-motif-settled');
+          void playsCard.offsetWidth;
+          playsCard.classList.add('is-motif-settled');
         }
 
         const expanded = Boolean(state.statsTopExpanded);
@@ -42401,7 +43368,13 @@
       })();
 
       // =========================================================================
-      // iOS 26 LIQUID GLASS BOTTOM DOCK REFRACTIVE ENGINE (Android & iOS < 26)
+      // iOS 26 LIQUID GLASS UNIFIED REFRACTIVE RAIL ENGINE (4-Dock Shared)
+      //
+      // Supports independent destroyable instances for:
+      // 1) Portrait bottom main Dock (X-axis, 4 icon+label tabs)
+      // 2) Landscape right-side main Dock (Y-axis, 4 icon tabs)
+      // 3) Library filter capsule (X-axis, 3 compact text tabs: 全部 / 专辑 / 歌手)
+      // 4) Listening Stats capsule (X-axis, 3 compact text tabs: 总览 / 周报 / 月报)
       //
       // Optical refraction, closed-form damped springs, and dual-layer icon curl
       // mathematics adapted from MIT-licensed open-source projects (pure Vanilla JS,
@@ -42414,11 +43387,15 @@
       // =========================================================================
       const InteractiveRefractiveGlassLens = (() => {
         const SVG_NS = 'http://www.w3.org/2000/svg';
-        const LIFT_WIDTH_RATIO = 1.22;  // Lifted lens width ≈ 1.22x resting selected capsule width
-        const LIFT_HEIGHT_RATIO = 1.13; // Lifted lens height ≈ 1.13x Dock height (overhangs outer edges)
-        const MAGNIFY_ZOOM = 1.10;      // Center optical magnification starting point (1.10x)
+        const LIFT_WIDTH_RATIO = 1.22;  // Main Dock lifted width ≈ 1.22x resting capsule width
+        const LIFT_HEIGHT_RATIO = 1.13; // Main Dock lifted height ≈ 1.13x Dock height (overhangs outer edges)
+        const MAGNIFY_ZOOM = 1.10;      // Main Dock center optical magnification (1.10x)
         const MAGNIFY_GAIN = 0.10;
-        const HANG_SEC = 0.18;          // Hold lifted lens briefly while snapping on release
+        const COMPACT_WIDTH_RATIO = 1.18;
+        const COMPACT_HEIGHT_RATIO = 1.18;
+        const COMPACT_ZOOM = 1.08;
+        const RELEASE_HANG_SEC = 0.095; // Consistent hold measured from pointer release (not pointerdown)
+        const MIN_TAP_LIFT_SEC = 0.145; // Minimum lift duration so quick taps still feel tactile
 
         const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
 
@@ -42430,11 +43407,11 @@
 
         const SPRINGS = {
           rise: springFrom(0.24, 0.88),
-          fall: springFrom(0.34, 0.72),
-          fade: springFrom(0.30, 0.96),
+          fall: springFrom(0.32, 0.74),
+          fade: springFrom(0.26, 0.96),
           follow: springFrom(0.14, 0.88),
-          snap: springFrom(0.38, 0.74),
-          surge: springFrom(0.34, 0.56)
+          snap: springFrom(0.36, 0.74),
+          surge: springFrom(0.32, 0.58)
         };
 
         function createSpring(initial = 0, cfg = SPRINGS.rise) {
@@ -42452,7 +43429,7 @@
           spring.c = cfg.damping;
         }
 
-        // Exact analytical damped harmonic oscillator (supports both stepSpring(s, dt) and stepSpring(s, target, dt))
+        // Exact analytical damped harmonic oscillator (supports stepSpring(s, dt) and stepSpring(s, target, dt))
         function stepSpring(spring, arg2, arg3) {
           let dtSec;
           if (typeof arg3 === 'number') {
@@ -42511,7 +43488,7 @@
         // Honest browser capability detection:
         // - Chromium / Android WebView supports live `backdrop-filter: url(#svg)` real background refraction.
         // - Legacy WebKit (iOS < 26 WKWebView) cannot run SVG backdrop-filter and tears moving SVG element filters;
-        //   it degrades honestly to a clean dual-layer clipped 1.10x magnifier + specular glass dome.
+        //   degrades cleanly to a dual-layer clipped magnifier + specular glass dome without claiming native parity.
         function canRefractBackdrop(uaOverride) {
           if (typeof window !== 'undefined' && window.__fengForceDockLensFallback) return false;
           const ua = typeof uaOverride === 'string'
@@ -42530,15 +43507,15 @@
           return !(typeof CSS !== 'undefined' && typeof CSS.supports === 'function' && CSS.supports('anchor-name', '--lg'));
         }
 
-        // Zero-OOB convex meniscus bevel profile (Snell's law + Chromium backdrop-filter bounds guard):
-        // Enforces `d - s(d) * (1 + spread) >= 0` across all RGB channels so Skia never mirrors out-of-bounds
-        // rays back into the Dock interior, forming crisp top/bottom (or left/right) dark refracted arcs
-        // directly from the real background outside the Dock edges.
+        // Smooth convex flat-top meniscus bevel profile (Snell's law + strict in-box ceiling):
+        // Enforces `d - s(d) * (1 + spread) >= 0` across all RGB channels so Chromium/Android WebView Skia
+        // NEVER reads transparent (0,0,0,0) pixels outside [0..w, 0..h] (preventing top-left dark glitch blocks)
+        // while still cleanly bending high-contrast edges & refracting the real outer backdrop across the lip.
         function bevelProfile(bezel, thickness, ior = 1.5, spread = 0.14) {
           const N = 256;
           const out = new Float32Array(N);
           const nRatio = 1 / Math.max(1.05, ior);
-          const oobFactor = 0.96 / (1 + Math.max(0, spread));
+          const oobFactor = 0.94 / (1 + Math.max(0, spread));
           for (let i = 0; i < N; i++) {
             const t = i / (N - 1);
             const d = t * bezel;
@@ -42547,7 +43524,7 @@
             const slope = (q * q * q) / Math.max(0.08, Math.pow(1 - q * q * q * q * 0.92, 0.75));
             const incident = Math.atan(Math.min(2.2, slope));
             const refracted = Math.asin(Math.min(0.99, Math.sin(incident) * nRatio));
-            const rawShift = (Math.tan(incident - refracted) * thickness * 0.68 + dome * thickness * 0.42) * Math.pow(1 - t, 0.28);
+            const rawShift = (Math.tan(incident - refracted) * thickness * 0.64 + dome * thickness * 0.38) * Math.pow(1 - t, 0.32);
             out[i] = Math.min(rawShift, d * oobFactor);
           }
           return (distance) => {
@@ -42560,18 +43537,20 @@
           };
         }
 
-        // Dual-layer active icon curl physics (adapted from unzoid/liquid-glass MIT & refraction.ts)
-        const CURL_SPLIT = 11.5;
-        const CURL_DEEP = 6.5;
-        const CURL_REACH = 20;
+        // Restrained dual-layer active icon/label curl physics (adapted from unzoid/liquid-glass MIT & READ dock.frag):
+        // Preserves a wide crystal-clear optical plateau (~78%) so straddling icons & Chinese labels stay crisp
+        // with smooth edge curvature and zero over-twist or missing strokes.
+        const CURL_SPLIT = 9.5;
+        const CURL_DEEP = 5.0;
+        const CURL_REACH = 14;
 
-        function curlPull(d, short) {
+        function curlPull(d, short, scale = 1) {
           const falloff = (within, band) => {
             const t = clamp(within / band, 0, 1);
             return 1 - Math.sqrt(t * (2 - t));
           };
-          const body = 0.068 * short * falloff(d, 0.13 * short);
-          return body + 4.0 * falloff(d + body, 8.0);
+          const body = 0.042 * short * falloff(d, 0.12 * short);
+          return (body + 2.4 * falloff(d + body, 6.5)) * scale;
         }
 
         function curlReach(d, x, pull, zoom, room) {
@@ -42580,10 +43559,10 @@
           const fade = d < CURL_DEEP
             ? smooth(d / CURL_DEEP)
             : 1 - smooth((d - CURL_DEEP) / (CURL_REACH - CURL_DEEP));
-          return Math.min((Math.abs(x) * (zoom - 1) + CURL_DEEP - 1) * 0.48 * fade, Math.max(0, d + pull + room));
+          return Math.min((Math.abs(x) * (zoom - 1) + CURL_DEEP - 1) * 0.36 * fade, Math.max(0, d + pull + room));
         }
 
-        function curlRay(px, py, hw, hh, ray, dispersion, zoom, room) {
+        function curlRay(px, py, hw, hh, ray, dispersion, zoom, room, curlScale = 1) {
           const r = Math.min(hw, hh);
           const field = (x, y) => {
             const vx = x - clamp(x, r - hw, hw - r);
@@ -42596,16 +43575,16 @@
           let ox = 0;
           let oy = 0;
           if (ray && d < CURL_SPLIT) {
-            const k = ray * dispersion * 1.15 * (1 - d / CURL_SPLIT) * ((2 * r) / 57);
+            const k = ray * dispersion * 0.85 * curlScale * (1 - d / CURL_SPLIT) * ((2 * r) / 57);
             ox = (-0.2588 * nx + 0.9659 * ny) * k;
             oy = (0.9659 * nx + 0.2588 * ny) * k;
           }
           const [mx, my, e] = field(px + ox, py + oy);
-          const pull = e > 0 ? curlPull(e, 2 * r) : 0;
-          return [ox - mx * pull + mx * Math.abs(mx) * curlReach(e, px, pull, zoom, room), oy - my * pull];
+          const pull = e > 0 ? curlPull(e, 2 * r, curlScale) : 0;
+          return [ox - mx * pull + mx * Math.abs(mx) * curlReach(e, px, pull, zoom, room) * curlScale, oy - my * pull];
         }
 
-        // ---------- SVG Displacement & Specular Rim Baker ----------
+        // ---------- Per-Shape SVG Optical Filter Baker (Strict userSpaceOnUse Alignment) ----------
         let svgDefs = null;
         let filterCounter = 0;
         const bakeCache = new Map();
@@ -42635,14 +43614,16 @@
         function bakeLensOptics(width, height, opts = {}) {
           if (typeof document === 'undefined' || typeof document.createElement !== 'function') return null;
           const w = Math.max(24, Math.round(width));
-          const h = Math.max(24, Math.round(height));
+          const h = Math.max(20, Math.round(height));
           const r = Math.min(w, h) * 0.5;
           const zoom = opts.zoom ?? MAGNIFY_ZOOM;
-          const dispersion = opts.dispersion ?? 0.95;
-          const bezel = opts.bezel ?? Math.round(Math.min(w, h) * 0.26);
-          const thickness = opts.thickness ?? Math.round(Math.min(w, h) * 0.34);
+          const dispersion = opts.dispersion ?? 0.92;
+          const curlScale = opts.curlScale ?? 1.0;
+          const bezel = opts.bezel ?? Math.round(Math.min(w, h) * 0.24);
+          const thickness = opts.thickness ?? Math.round(Math.min(w, h) * 0.32);
           const ior = opts.ior ?? 1.50;
-          const key = `${w}|${h}|${zoom.toFixed(3)}|${dispersion.toFixed(2)}|${bezel}|${thickness}|${ior.toFixed(2)}`;
+          const density = Math.min(Math.max(1, (typeof window !== 'undefined' && window.devicePixelRatio) || 1), 2);
+          const key = `${w}|${h}|${density.toFixed(2)}|${zoom.toFixed(3)}|${dispersion.toFixed(2)}|${curlScale.toFixed(2)}|${bezel}|${thickness}|${ior.toFixed(2)}`;
           if (bakeCache.has(key)) return bakeCache.get(key);
 
           const canvas = document.createElement('canvas');
@@ -42654,7 +43635,6 @@
             return null;
           }
 
-          const density = Math.min((typeof window !== 'undefined' && window.devicePixelRatio) || 1, 2);
           const cw = Math.max(2, Math.ceil(w * density));
           const ch = Math.max(2, Math.ceil(h * density));
           canvas.width = cw;
@@ -42721,10 +43701,10 @@
                 softZone[i] = Math.pow(clamp(1 - d / Math.max(1, bezel), 0, 1), 1.45);
               }
 
-              if (d >= 0 && d < CURL_REACH + 2) {
-                const [gx, gy] = curlRay(px, py, hw, hh, 0, 0, zoom, 8);
-                const [rx, ry] = curlRay(px, py, hw, hh, 1, dispersion, zoom, 8);
-                const [bx, by] = curlRay(px, py, hw, hh, -1, dispersion, zoom, 8);
+              if (curlScale > 0.01 && d >= 0 && d < CURL_REACH + 2) {
+                const [gx, gy] = curlRay(px, py, hw, hh, 0, 0, zoom, 6, curlScale);
+                const [rx, ry] = curlRay(px, py, hw, hh, 1, dispersion, zoom, 6, curlScale);
+                const [bx, by] = curlRay(px, py, hw, hh, -1, dispersion, zoom, 6, curlScale);
                 iconGdx[i] = gx; iconGdy[i] = gy;
                 iconRdx[i] = rx; iconRdy[i] = ry;
                 iconBdx[i] = bx; iconBdy[i] = by;
@@ -42760,7 +43740,7 @@
             return canvas.toDataURL('image/png');
           };
 
-          // Pass 1: achromatic center magnification map (fades cleanly to 0 across outer rim)
+          // Pass 1: achromatic center magnification map (strictly neutral 128 at outer boundary)
           const reach = Math.max(w, h) / 2;
           const zoomImg = ctx.createImageData(cw, ch);
           for (let y = 0; y < ch; y++) {
@@ -42771,7 +43751,7 @@
               const qx = Math.abs(px) - (hw - r);
               const qy = Math.abs(py) - (hh - r);
               const d = r - (Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0));
-              const zFade = clamp((d - bezel * 0.22) / Math.max(1, bezel * 0.55), 0, 1);
+              const zFade = clamp((d - bezel * 0.25) / Math.max(1, bezel * 0.55), 0, 1);
               const smoothZ = zFade * zFade * (3 - 2 * zFade);
               zoomImg.data[o] = Math.round(127.5 - (px / reach) * 127.5 * smoothZ);
               zoomImg.data[o + 1] = Math.round(127.5 - (py / reach) * 127.5 * smoothZ);
@@ -42807,14 +43787,14 @@
 
           const area = { x: 0, y: 0, width: w, height: h };
 
-          // Filter 1: Live backdrop refraction (magnify -> 3-channel RGB bevel Snell refraction -> rim smooth -> shape clip)
+          // Filter 1: Live backdrop refraction strictly aligned to userSpaceOnUse [0..w, 0..h]
+          // Eliminates top-left transparent-margin (0,0,0,0) displacement glitches on Android WebView / Adreno GPUs!
           const bgId = `feng-lg-bg-${++filterCounter}`;
           const bgFilter = svgEl('filter', {
             id: bgId,
-            x: '-0.35',
-            y: '-0.35',
-            width: '1.7',
-            height: '1.7',
+            filterUnits: 'userSpaceOnUse',
+            primitiveUnits: 'userSpaceOnUse',
+            ...area,
             'color-interpolation-filters': 'sRGB'
           });
           bgFilter.append(
@@ -42851,7 +43831,7 @@
           bgFilter.append(
             svgEl('feComposite', { in: 'r', in2: 'g', operator: 'arithmetic', k2: 1, k3: 1, result: 'rg' }),
             svgEl('feComposite', { in: 'rg', in2: 'b', operator: 'arithmetic', k2: 1, k3: 1, result: 'bent' }),
-            svgEl('feGaussianBlur', { in: 'bent', stdDeviation: '0.85', result: 'bent-soft' }),
+            svgEl('feGaussianBlur', { in: 'bent', stdDeviation: '0.75', result: 'bent-soft' }),
             svgEl('feImage', { href: softUrl, ...area, preserveAspectRatio: 'none', result: 'rim-zone' }),
             svgEl('feComposite', { in: 'bent-soft', in2: 'rim-zone', operator: 'in', result: 'rim-soft' }),
             svgEl('feComposite', { in: 'bent', in2: 'rim-zone', operator: 'out', result: 'core' }),
@@ -42861,7 +43841,7 @@
           );
           defs.appendChild(bgFilter);
 
-          // Filter 2: Lit solid-blue icon layer curl + subtle optical rim dispersion
+          // Filter 2: Lit active blue icon/label layer curl + delicate optical edge dispersion
           const litId = `feng-lg-lit-${++filterCounter}`;
           const litFilter = svgEl('filter', {
             id: litId,
@@ -42879,9 +43859,9 @@
             svgEl('feDisplacementMap', { in: 'SourceGraphic', in2: 'field-r', scale: litScale, xChannelSelector: 'R', yChannelSelector: 'G', result: 'r-ray' }),
             svgEl('feDisplacementMap', { in: 'SourceGraphic', in2: 'field-b', scale: litScale, xChannelSelector: 'R', yChannelSelector: 'G', result: 'b-ray' }),
             svgEl('feComposite', { in: 'r-ray', in2: 'g-ray', operator: 'out', result: 'r-edge' }),
-            svgEl('feColorMatrix', { in: 'r-edge', type: 'matrix', values: '0.16 0 0 0 0.60  0 0.14 0 0 0.28  0 0 0.22 0 0.84  0 0 0 0.42 0', result: 'warm' }),
+            svgEl('feColorMatrix', { in: 'r-edge', type: 'matrix', values: '0.14 0 0 0 0.56  0 0.14 0 0 0.28  0 0 0.22 0 0.82  0 0 0 0.34 0', result: 'warm' }),
             svgEl('feComposite', { in: 'b-ray', in2: 'g-ray', operator: 'out', result: 'b-edge' }),
-            svgEl('feColorMatrix', { in: 'b-edge', type: 'matrix', values: '0.10 0 0 0 0.10  0 0.22 0 0 0.86  0 0 0.22 0 0.88  0 0 0 0.45 0', result: 'cool' })
+            svgEl('feColorMatrix', { in: 'b-edge', type: 'matrix', values: '0.10 0 0 0 0.10  0 0.22 0 0 0.84  0 0 0.22 0 0.88  0 0 0 0.36 0', result: 'cool' })
           );
           const litMerge = svgEl('feMerge', { result: 'curled' });
           litMerge.append(
@@ -42891,7 +43871,7 @@
           );
           litFilter.append(
             litMerge,
-            svgEl('feGaussianBlur', { in: 'curled', stdDeviation: '0.35', result: 'curled-soft' }),
+            svgEl('feGaussianBlur', { in: 'curled', stdDeviation: '0.28', result: 'curled-soft' }),
             svgEl('feImage', { href: softUrl, ...area, preserveAspectRatio: 'none', result: 'lit-rim-zone' }),
             svgEl('feComposite', { in: 'curled-soft', in2: 'lit-rim-zone', operator: 'in', result: 'lit-rim-soft' }),
             svgEl('feComposite', { in: 'curled', in2: 'lit-rim-zone', operator: 'out', result: 'lit-core' }),
@@ -42904,6 +43884,8 @@
           const baked = {
             w,
             h,
+            bgId,
+            litId,
             bgFilter: `url(#${bgId})`,
             litFilter: `url(#${litId})`,
             rimUrl: `url("${rimUrl}")`,
@@ -42913,7 +43895,7 @@
           return baked;
         }
 
-        // Pure geometry solver for portrait horizontal & landscape vertical Dock (unit-testable)
+        // Pure geometry solver for portrait horizontal, landscape vertical, and compact segmented pills
         function computeLensGeometry(opts) {
           const {
             railW,
@@ -42925,6 +43907,7 @@
             lift,
             surge = 0,
             vertical = false,
+            compact = false,
             viewportW = 390,
             viewportH = 844
           } = opts;
@@ -42939,14 +43922,18 @@
           const restW = a.w + (b.w - a.w) * frac;
           const restH = a.h + (b.h - a.h) * frac;
           const clampedLift = clamp(lift, 0, 1.15);
-          const clampedSurge = clamp(surge, -0.09, 0.11);
+          const clampedSurge = clamp(surge, -0.08, 0.10);
+
+          const wRatio = compact ? COMPACT_WIDTH_RATIO : LIFT_WIDTH_RATIO;
+          const hRatio = compact ? COMPACT_HEIGHT_RATIO : LIFT_HEIGHT_RATIO;
+          const zoomGain = compact ? (COMPACT_ZOOM - 1) : MAGNIFY_GAIN;
 
           const liftedW = vertical
-            ? Math.round(railW * LIFT_HEIGHT_RATIO)
-            : Math.round(restW * LIFT_WIDTH_RATIO);
+            ? Math.round(railW * hRatio)
+            : Math.round(restW * wRatio);
           const liftedH = vertical
-            ? Math.round(restH * LIFT_WIDTH_RATIO)
-            : Math.round(railH * LIFT_HEIGHT_RATIO);
+            ? Math.round(restH * wRatio)
+            : Math.round(railH * hRatio);
 
           const sxJelly = vertical ? 1 - clampedSurge * 0.62 : 1 + clampedSurge;
           const syJelly = vertical ? 1 + clampedSurge : 1 - clampedSurge * 0.62;
@@ -42957,7 +43944,6 @@
           let cx = vertical ? railW * 0.5 : a.cx + (b.cx - a.cx) * frac;
           let cy = vertical ? a.cy + (b.cy - a.cy) * frac : railH * 0.5;
 
-          // Keep lifted lens safely inside viewport edges without sacrificing Dock overhang
           if (vertical) {
             const maxLeft = viewportW - 2 - railLeft - w;
             const minLeft = 2 - railLeft;
@@ -42985,7 +43971,7 @@
             cy,
             left: cx - w * 0.5,
             top: cy - h * 0.5,
-            scale: 1 + MAGNIFY_GAIN * clamp(clampedLift, 0, 1)
+            scale: 1 + zoomGain * clamp(clampedLift, 0, 1)
           };
         }
 
@@ -43001,17 +43987,38 @@
           }
         }
 
-        function bindDock(selector = '.dock-nav-btn') {
-          const buttons = [...document.querySelectorAll(selector)];
+        const railInstances = new WeakMap();
+        const activeInstances = new Set();
+
+        function bindRail(config = {}) {
+          const selector = config.selector || '.dock-nav-btn';
+          const mode = config.mode === 'compact' ? 'compact' : 'main';
+          const isCompact = mode === 'compact';
+          const activeAttr = config.activeAttr || (isCompact ? '' : 'nav');
+
+          let rail = config.rail || null;
+          let buttons = rail && typeof rail.querySelectorAll === 'function'
+            ? [...rail.querySelectorAll(selector)]
+            : [...document.querySelectorAll(selector)];
           if (!buttons.length) return null;
-          const rail = (typeof document.getElementById === 'function' && document.getElementById('bottom-tab-dock-pill'))
-            || (buttons[0].closest && buttons[0].closest('#bottom-tab-dock-pill'))
-            || buttons[0].parentElement;
-          if (!rail || typeof window === 'undefined' || !window.PointerEvent || rail.dataset.glassSelectorBound === '1') {
-            return null;
+
+          if (!rail) {
+            if (!isCompact) {
+              rail = (typeof document.getElementById === 'function' && document.getElementById('bottom-tab-dock-pill'))
+                || (buttons[0].closest && buttons[0].closest('#bottom-tab-dock-pill'))
+                || buttons[0].parentElement;
+            } else {
+              rail = (buttons[0].closest && buttons[0].closest('.dock-compact-rail, .liquid-pill'))
+                || buttons[0].parentElement;
+            }
           }
+          if (!rail || typeof window === 'undefined' || !window.PointerEvent) return null;
+          if (railInstances.has(rail)) return railInstances.get(rail);
+          if (rail.dataset.glassSelectorBound === '1') return null;
+
           rail.dataset.glassSelectorBound = '1';
           rail.classList.add('glass-selector', 'dock-refractive-rail');
+          if (isCompact) rail.classList.add('dock-compact-rail');
 
           const ensureChild = (cls, tag = 'div') => {
             const existing = rail.querySelector && rail.querySelector(`.${cls}`);
@@ -43042,32 +44049,60 @@
           }
           const lensRim = ensureChild('dock-lens-rim');
 
-          // Populate solid-blue active mirror track inside the clipped lens layer
+          // Explicitly lock high-DPI mask sizing so DPR > 1 (e.g. Samsung Z Flip3) never shifts/crops the mask!
+          if (lensLitClip.style) {
+            lensLitClip.style.maskSize = '100% 100%';
+            lensLitClip.style.maskPosition = 'center';
+            lensLitClip.style.maskRepeat = 'no-repeat';
+            lensLitClip.style.webkitMaskSize = '100% 100%';
+            lensLitClip.style.webkitMaskPosition = 'center';
+            lensLitClip.style.webkitMaskRepeat = 'no-repeat';
+          }
+
+          // Populate active sky-blue mirror track inside the clipped lens layer
           lensLitTrack.innerHTML = '';
           const litItems = buttons.map((btn) => {
             const item = document.createElement('div');
-            item.className = 'dock-lens-lit-item';
-            const iconWrap = document.createElement('span');
-            iconWrap.className = 'dock-icon-wrap';
-            const solidSvg = btn.querySelector && (btn.querySelector('.dock-icon-solid') || btn.querySelector('svg'));
-            if (solidSvg && typeof solidSvg.cloneNode === 'function') {
-              iconWrap.appendChild(solidSvg.cloneNode(true));
-            }
-            item.appendChild(iconWrap);
-            const lbl = btn.querySelector && (btn.querySelector('.dock-label') || btn.querySelector('span'));
-            if (lbl && lbl.textContent) {
+            item.className = isCompact ? 'dock-lens-lit-item dock-lens-lit-compact' : 'dock-lens-lit-item';
+            if (isCompact) {
               const s = document.createElement('span');
               s.className = 'dock-label';
-              s.textContent = lbl.textContent;
+              s.textContent = (btn.textContent || '').trim();
               item.appendChild(s);
+            } else {
+              const iconWrap = document.createElement('span');
+              iconWrap.className = 'dock-icon-wrap';
+              const solidSvg = btn.querySelector && (btn.querySelector('.dock-icon-solid') || btn.querySelector('svg'));
+              if (solidSvg && typeof solidSvg.cloneNode === 'function') {
+                iconWrap.appendChild(solidSvg.cloneNode(true));
+              }
+              item.appendChild(iconWrap);
+              const lbl = btn.querySelector && (btn.querySelector('.dock-label') || btn.querySelector('span'));
+              if (lbl && lbl.textContent) {
+                const s = document.createElement('span');
+                s.className = 'dock-label';
+                s.textContent = lbl.textContent;
+                item.appendChild(s);
+              }
             }
             lensLitTrack.appendChild(item);
             return item;
           });
 
+          const wRatio = isCompact ? COMPACT_WIDTH_RATIO : LIFT_WIDTH_RATIO;
+          const hRatio = isCompact ? COMPACT_HEIGHT_RATIO : LIFT_HEIGHT_RATIO;
+          const zoomTarget = isCompact ? COMPACT_ZOOM : MAGNIFY_ZOOM;
+          const curlScale = isCompact ? 0.42 : 1.0;
+
           let layout = null;
           let optics = null;
-          let activeIdx = Math.max(0, buttons.findIndex((b) => b.classList.contains('is-active-tab')));
+          const detectActiveIndex = () => {
+            const idx = buttons.findIndex((b) =>
+              b.classList.contains('is-active-tab') || (isCompact && b.classList.contains('bg-white'))
+            );
+            return idx >= 0 ? idx : 0;
+          };
+          let activeIdx = detectActiveIndex();
           let initialIdx = activeIdx;
           let previewIdx = activeIdx;
 
@@ -43081,7 +44116,9 @@
           let grabOffset = 0;
           let moved = false;
           let ticked = false;
-          let liftedAt = -Infinity;
+          let pressedAt = -Infinity;
+          let releasedAt = -Infinity;
+          let releaseHangSec = RELEASE_HANG_SEC;
           let leaving = false;
           let rafId = 0;
           let lastTs = 0;
@@ -43089,13 +44126,17 @@
           let prevAxis = null;
           let suppressClickUntil = 0;
           let isDarkTheme = true;
+          let destroyed = false;
 
           const getActiveIndex = () => {
-            const idx = buttons.findIndex((b) => b.classList.contains('is-active-tab'));
+            const idx = buttons.findIndex((b) =>
+              b.classList.contains('is-active-tab') || (isCompact && b.classList.contains('bg-white'))
+            );
             return idx >= 0 ? idx : activeIdx;
           };
 
           const isCollapsedOrb = () => Boolean(
+            !isCompact &&
             rail.id === 'bottom-tab-dock-pill' &&
             ((typeof state !== 'undefined' && state.dockCollapsed) ||
               Boolean(
@@ -43135,11 +44176,13 @@
             const tears = filtersTearWhileMoving();
             rail.dataset.lensMode = useChromium ? 'chromium-svg' : 'fallback';
             if (useChromium && optics) {
-              lensBackdrop.style.backdropFilter = `${optics.bgFilter} saturate(1.18) brightness(1.03)`;
+              lensBackdrop.style.backdropFilter = `${optics.bgFilter} saturate(1.16) brightness(1.03)`;
               lensBackdrop.style.webkitBackdropFilter = '';
               lensLitViewport.style.filter = optics.litFilter;
               lensLitClip.style.maskImage = optics.maskUrl;
               lensLitClip.style.webkitMaskImage = optics.maskUrl;
+              lensLitClip.style.maskSize = '100% 100%';
+              lensLitClip.style.webkitMaskSize = '100% 100%';
             } else {
               lensBackdrop.style.backdropFilter = '';
               lensBackdrop.style.webkitBackdropFilter = '';
@@ -43150,13 +44193,13 @@
           };
 
           const measureLayout = () => {
-            if (isCollapsedOrb()) return null;
+            if (destroyed || isCollapsedOrb()) return null;
             const r = rail.getBoundingClientRect();
             if (!r || !r.width || !r.height) return null;
             const bLayerRect = baseLayer && baseLayer !== rail && typeof baseLayer.getBoundingClientRect === 'function'
               ? baseLayer.getBoundingClientRect()
               : r;
-            const vertical = r.height > r.width * 1.15;
+            const vertical = !isCompact && r.height > r.width * 1.15;
             const items = buttons.map((btn) => {
               const b = btn.getBoundingClientRect();
               return {
@@ -43173,12 +44216,14 @@
 
             const restW = items[0].w;
             const restH = items[0].h;
+            const maxItemW = Math.max(...items.map((it) => it.w));
+            const maxItemH = Math.max(...items.map((it) => it.h));
             const liftedW = vertical
-              ? Math.round(r.width * LIFT_HEIGHT_RATIO)
-              : Math.round(restW * LIFT_WIDTH_RATIO);
+              ? Math.round(r.width * hRatio)
+              : Math.round(maxItemW * wRatio);
             const liftedH = vertical
-              ? Math.round(restH * LIFT_WIDTH_RATIO)
-              : Math.round(r.height * LIFT_HEIGHT_RATIO);
+              ? Math.round(maxItemH * wRatio)
+              : Math.round(r.height * hRatio);
 
             layout = {
               railLeft: r.left,
@@ -43209,10 +44254,11 @@
             });
 
             optics = bakeLensOptics(liftedW, liftedH, {
-              zoom: MAGNIFY_ZOOM,
-              dispersion: 0.95,
-              bezel: Math.round(Math.min(liftedW, liftedH) * 0.26),
-              thickness: Math.round(Math.min(liftedW, liftedH) * 0.34),
+              zoom: zoomTarget,
+              dispersion: isCompact ? 0.78 : 0.92,
+              curlScale,
+              bezel: Math.max(6, Math.round(Math.min(liftedW, liftedH) * (isCompact ? 0.22 : 0.24))),
+              thickness: Math.max(10, Math.round(Math.min(liftedW, liftedH) * (isCompact ? 0.28 : 0.32))),
               ior: 1.50
             });
 
@@ -43279,21 +44325,34 @@
             return ((axisVal - layout.minAxis) / span) * (layout.items.length - 1);
           };
 
+          const itemSizeAtAxis = (axisVal) => {
+            if (!layout || !layout.items.length) return { w: 60, h: 32 };
+            const pos = clamp(posFromAxis(axisVal), 0, layout.items.length - 1);
+            const lo = Math.floor(pos);
+            const hi = Math.min(layout.items.length - 1, lo + 1);
+            const f = pos - lo;
+            return {
+              w: layout.items[lo].w + (layout.items[hi].w - layout.items[lo].w) * f,
+              h: layout.items[lo].h + (layout.items[hi].h - layout.items[lo].h) * f
+            };
+          };
+
           const render = () => {
-            if (!layout) return;
+            if (destroyed || !layout) return;
             const collapsed = isCollapsedOrb();
             const reduced = prefersReducedMotion();
             const lift = reduced ? 0 : clamp(liftSpring.value, 0, 1.12);
             const rest = reduced ? 1 : clamp(restSpring.value, 0, 1);
-            const surge = reduced ? 0 : clamp(surgeSpring.value, -0.09, 0.11);
+            const surge = reduced ? 0 : clamp(surgeSpring.value, -0.08, 0.10);
 
             const boxW = optics ? optics.w : layout.liftedW;
             const boxH = optics ? optics.h : layout.liftedH;
+            const baseItemSize = itemSizeAtAxis(axisSpring.value);
             const sxJelly = layout.vertical ? 1 - surge * 0.62 : 1 + surge;
             const syJelly = layout.vertical ? 1 + surge : 1 - surge * 0.62;
 
-            const curW = (layout.restW + (boxW - layout.restW) * lift) * sxJelly;
-            const curH = (layout.restH + (boxH - layout.restH) * lift) * syJelly;
+            const curW = (baseItemSize.w + (boxW - baseItemSize.w) * lift) * sxJelly;
+            const curH = (baseItemSize.h + (boxH - baseItemSize.h) * lift) * syJelly;
             let cx = layout.vertical ? layout.railW * 0.5 : axisSpring.value;
             let cy = layout.vertical ? axisSpring.value : layout.railH * 0.5;
 
@@ -43305,13 +44364,13 @@
             const curLeft = cx - curW * 0.5;
             const curTop = cy - curH * 0.5;
 
-            // Layer 2: Resting semi-transparent selected capsule (visible at rest; fades out on lift)
+            // Layer 2: Resting semi-transparent neutral pill (fades cleanly out when lifted)
             restingPill.style.width = `${curW.toFixed(2)}px`;
             restingPill.style.height = `${curH.toFixed(2)}px`;
             restingPill.style.transform = `translate3d(${curLeft.toFixed(2)}px, ${curTop.toFixed(2)}px, 0)`;
             restingPill.style.opacity = (!collapsed && rest > 0.005) ? rest.toFixed(3) : '0';
 
-            const lensVisible = !collapsed && !reduced && (lift > 0.015 || rest < 0.985);
+            const lensVisible = !collapsed && !reduced && (lift > 0.01 || rest < 0.99);
             rail.classList.toggle('dock-lens-active', lensVisible);
 
             if (!lensVisible) {
@@ -43327,37 +44386,48 @@
             const boxLeft = cx - boxW * 0.5;
             const boxTop = cy - boxH * 0.5;
             const lensTransform = `translate3d(${boxLeft.toFixed(2)}px, ${boxTop.toFixed(2)}px, 0) scale(${scaleX.toFixed(4)}, ${scaleY.toFixed(4)})`;
-            const visOpacity = clamp(lift / 0.12, 0, 1).toFixed(3);
+            const glassAlpha = clamp(lift / 0.16, 0, 1).toFixed(3);
 
+            // Synchronized opacity handoff:
+            // Lit blue layer immediately takes 1.0 opacity the instant baseLayer is punched,
+            // preventing any background leak / icon dim blink / double-ghost during lift & settle!
             lensBackdrop.style.transform = lensTransform;
-            lensBackdrop.style.opacity = visOpacity;
+            lensBackdrop.style.opacity = glassAlpha;
             lensLitClip.style.transform = lensTransform;
-            lensLitClip.style.opacity = visOpacity;
+            lensLitClip.style.opacity = '1';
             lensRim.style.transform = lensTransform;
-            lensRim.style.opacity = visOpacity;
+            lensRim.style.opacity = glassAlpha;
 
-            // Counter-scale lit viewport so optical 1.10x zoom operates cleanly without rebaking SVG maps
-            const zoom = 1 + (MAGNIFY_ZOOM - 1) * clamp(lift, 0, 1);
+            // Counter-scale lit viewport so optical zoom operates in exact CSS coordinates without rebaking SVG maps
+            const zoom = 1 + (zoomTarget - 1) * clamp(lift, 0, 1);
             lensLitViewport.style.transform = `scale(${(1 / Math.max(0.01, scaleX)).toFixed(4)}, ${(1 / Math.max(0.01, scaleY)).toFixed(4)})`;
             const tx = boxW * 0.5 - cx * zoom;
             const ty = boxH * 0.5 - cy * zoom;
             lensLitTrack.style.transform = `translate3d(${tx.toFixed(2)}px, ${ty.toFixed(2)}px, 0) scale(${zoom.toFixed(4)})`;
 
-            // Punch exact even-odd lens hole into base normal-outline buttons (zero double-vision ghost!)
             punchBaseCutout(curLeft, curTop, curW, curH, true);
           };
 
           const tick = (now) => {
             rafId = 0;
+            if (destroyed || (typeof document !== 'undefined' && document.hidden)) {
+              lastTs = 0;
+              return;
+            }
             const dt = lastTs ? Math.min(0.04, (now - lastTs) / 1000) : 1 / 60;
             lastTs = now;
 
-            if (leaving && (now - liftedAt) / 1000 >= HANG_SEC) {
-              leaving = false;
-              tuneSpring(liftSpring, SPRINGS.fall);
-              liftSpring.target = 0;
-              tuneSpring(restSpring, SPRINGS.fade);
-              restSpring.target = 1;
+            // Separate release-time hold from press-time so short taps & long drags release with identical poise
+            if (leaving) {
+              const sinceRelease = (now - releasedAt) / 1000;
+              const sincePress = (now - pressedAt) / 1000;
+              if (sinceRelease >= releaseHangSec && sincePress >= (releaseHangSec > 0 ? MIN_TAP_LIFT_SEC : 0)) {
+                leaving = false;
+                tuneSpring(liftSpring, SPRINGS.fall);
+                liftSpring.target = 0;
+                tuneSpring(restSpring, SPRINGS.fade);
+                restSpring.target = 1;
+              }
             }
 
             const sAxis = stepSpring(axisSpring, dt);
@@ -43369,7 +44439,7 @@
             const speed = Math.abs(dx) / Math.max(0.004, dt);
             const alpha = 1 - Math.exp(-dt * 12);
             smoothPace += (speed - smoothPace) * alpha;
-            surgeSpring.target = clamp(smoothPace / 1100, 0, 0.085) * (liftSpring.value > 0.15 ? 1 : 0);
+            surgeSpring.target = clamp(smoothPace / 1100, 0, isCompact ? 0.065 : 0.085) * (liftSpring.value > 0.15 ? 1 : 0);
             const sSurge = stepSpring(surgeSpring, dt);
 
             render();
@@ -43384,6 +44454,7 @@
           };
 
           const wake = () => {
+            if (destroyed || (typeof document !== 'undefined' && document.hidden)) return;
             if (!rafId && typeof requestAnimationFrame === 'function') {
               lastTs = 0;
               rafId = requestAnimationFrame(tick);
@@ -43403,7 +44474,7 @@
             if (ev.pointerId !== pointerId || !layout) return;
             const coord = layout.vertical ? ev.clientY : ev.clientX;
             if (!moved && Math.abs(coord - originClient) > 5) moved = true;
-            if (moved && rail.id === 'bottom-tab-dock-pill' && typeof state !== 'undefined' && state.dockCollapsed) {
+            if (!isCompact && moved && rail.id === 'bottom-tab-dock-pill' && typeof state !== 'undefined' && state.dockCollapsed) {
               state.dockCollapsed = false;
               if (typeof syncNativeDockState === 'function') syncNativeDockState();
             }
@@ -43448,6 +44519,9 @@
               axisSpring.target = targetAxis;
             }
 
+            releasedAt = performance.now();
+            releaseHangSec = isCancel ? 0 : RELEASE_HANG_SEC;
+
             if (prefersReducedMotion()) {
               liftSpring.value = liftSpring.target = 0;
               restSpring.value = restSpring.target = 1;
@@ -43470,7 +44544,9 @@
                 triggerHaptic(8);
               }
               const targetBtn = buttons[targetIdx];
-              if (targetBtn && typeof targetBtn.click === 'function') {
+              if (typeof config.onCommit === 'function') {
+                config.onCommit(targetBtn, targetIdx);
+              } else if (targetBtn && typeof targetBtn.click === 'function') {
                 targetBtn.click();
               }
             }
@@ -43478,8 +44554,8 @@
 
           const onPointerEnd = (ev) => finishGesture(ev, ev && ev.type === 'pointercancel');
 
-          rail.addEventListener('pointerdown', (ev) => {
-            if (!ev.isPrimary || (ev.button != null && ev.button !== 0)) return;
+          const onPointerDown = (ev) => {
+            if (destroyed || !ev.isPrimary || (ev.button != null && ev.button !== 0)) return;
             if (pointerId != null) return;
 
             const fromCollapsedPill = isCollapsedOrb();
@@ -43515,7 +44591,8 @@
             moved = false;
             ticked = false;
             leaving = false;
-            liftedAt = performance.now();
+            pressedAt = performance.now();
+            releasedAt = -Infinity;
 
             try { rail.setPointerCapture(ev.pointerId); } catch {}
             applyEngineFilters();
@@ -43546,26 +44623,29 @@
             window.addEventListener('pointerup', onPointerEnd, true);
             window.addEventListener('pointercancel', onPointerEnd, true);
             wake();
-          });
+          };
 
-          // Guard against parent scroll/pull-to-refresh stealing drags on mobile WebViews
-          rail.addEventListener('touchstart', (ev) => {
+          const onTouchStart = (ev) => {
             if (isCollapsedOrb()) return;
             ev.stopPropagation();
-          }, { passive: true });
-          rail.addEventListener('touchmove', (ev) => {
+          };
+          const onTouchMove = (ev) => {
             if (pointerId == null) return;
             ev.preventDefault();
             ev.stopPropagation();
-          }, { passive: false });
-
-          rail.addEventListener('click', (ev) => {
+          };
+          const onClickCapture = (ev) => {
             if (!ev.isTrusted || ev.detail === 0) return;
             if (performance.now() < suppressClickUntil) {
               ev.preventDefault();
               ev.stopImmediatePropagation();
             }
-          }, true);
+          };
+
+          rail.addEventListener('pointerdown', onPointerDown);
+          rail.addEventListener('touchstart', onTouchStart, { passive: true });
+          rail.addEventListener('touchmove', onTouchMove, { passive: false });
+          rail.addEventListener('click', onClickCapture, true);
 
           const cancelActive = () => finishGesture(null, true);
           const onResize = () => {
@@ -43573,32 +44653,45 @@
             layout = null;
             if (typeof requestAnimationFrame === 'function') {
               requestAnimationFrame(() => {
-                if (measureLayout()) render();
+                if (!destroyed && measureLayout()) render();
               });
+            }
+          };
+          const onVisibilityChange = () => {
+            if (typeof document !== 'undefined' && document.hidden) {
+              cancelActive();
+              if (rafId && typeof cancelAnimationFrame === 'function') {
+                cancelAnimationFrame(rafId);
+                rafId = 0;
+              }
             }
           };
           window.addEventListener('blur', cancelActive);
           window.addEventListener('resize', onResize, { passive: true });
-          document.addEventListener('visibilitychange', () => {
-            if (document.hidden) cancelActive();
-          });
+          document.addEventListener('visibilitychange', onVisibilityChange);
 
           let resizeObserver = null;
           if (typeof ResizeObserver === 'function') {
             resizeObserver = new ResizeObserver(() => {
-              if (pointerId != null || leaving) return;
+              if (destroyed || pointerId != null || leaving) return;
               if (measureLayout()) render();
             });
             try { resizeObserver.observe(rail); } catch {}
           }
 
-          window.__fengSyncDockLensSelection = (navKey) => {
-            if (pointerId != null) return;
-            const idx = buttons.findIndex((b) => b.dataset.nav === navKey);
-            if (idx >= 0) {
-              activeIdx = idx;
-              initialIdx = idx;
-              previewIdx = idx;
+          const syncSelection = (activeVal) => {
+            if (destroyed || pointerId != null) return;
+            if (activeVal != null && activeAttr) {
+              const idx = buttons.findIndex((b) => b.dataset && b.dataset[activeAttr] === activeVal);
+              if (idx >= 0) {
+                activeIdx = idx;
+                initialIdx = idx;
+                previewIdx = idx;
+              }
+            } else {
+              activeIdx = getActiveIndex();
+              initialIdx = activeIdx;
+              previewIdx = activeIdx;
             }
             if (!leaving) {
               if (!layout || isCollapsedOrb()) {
@@ -43614,7 +44707,14 @@
             }
           };
 
-          window.__fengDockLensDebug = {
+          const handle = {
+            rail,
+            mode,
+            syncSelection,
+            remeasure: () => {
+              if (!destroyed && measureLayout()) render();
+            },
+            cancel: cancelActive,
             getMode: () => (rail.dataset.lensMode || (prefersReducedMotion() ? 'reduced' : (canRefractBackdrop() ? 'chromium-svg' : 'fallback'))),
             getState: () => ({
               pos: layout ? posFromAxis(axisSpring.value) : activeIdx,
@@ -43627,34 +44727,74 @@
               active: pointerId != null,
               layout
             }),
-            remeasure: () => {
-              if (measureLayout()) render();
+            destroy: () => {
+              if (destroyed) return;
+              destroyed = true;
+              cancelActive();
+              rail.removeEventListener('pointerdown', onPointerDown);
+              rail.removeEventListener('touchstart', onTouchStart);
+              rail.removeEventListener('touchmove', onTouchMove);
+              rail.removeEventListener('click', onClickCapture, true);
+              window.removeEventListener('blur', cancelActive);
+              window.removeEventListener('resize', onResize);
+              document.removeEventListener('visibilitychange', onVisibilityChange);
+              if (resizeObserver) resizeObserver.disconnect();
+              if (rafId && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(rafId);
+              punchBaseCutout(0, 0, 0, 0, false);
+              rail.classList.remove('dock-lens-active', 'is-tracking', 'is-settling');
+              delete rail.dataset.glassSelectorBound;
+              railInstances.delete(rail);
+              activeInstances.delete(handle);
             }
           };
 
+          railInstances.set(rail, handle);
+          activeInstances.add(handle);
+
+          if (!isCompact) {
+            window.__fengSyncDockLensSelection = (navKey) => handle.syncSelection(navKey);
+            window.__fengDockLensDebug = {
+              getMode: handle.getMode,
+              getState: handle.getState,
+              remeasure: handle.remeasure,
+              getAllInstances: () => [...activeInstances]
+            };
+          }
+
           if (typeof requestAnimationFrame === 'function') {
             requestAnimationFrame(() => {
-              if (measureLayout()) render();
+              if (!destroyed && measureLayout()) render();
             });
           } else if (measureLayout()) {
             render();
           }
 
-          return {
-            cancel: cancelActive,
-            destroy: () => {
-              cancelActive();
-              if (resizeObserver) resizeObserver.disconnect();
-              if (rafId && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(rafId);
-            }
-          };
+          return handle;
+        }
+
+        function bindDock(selector = '.dock-nav-btn') {
+          return bindRail({ selector, mode: 'main', activeAttr: 'nav' });
+        }
+
+        function syncRail(railEl, activeVal) {
+          if (!railEl) return;
+          const inst = railInstances.get(railEl);
+          if (inst) {
+            inst.remeasure();
+            inst.syncSelection(activeVal);
+          }
         }
 
         return {
           LIFT_WIDTH_RATIO,
           LIFT_HEIGHT_RATIO,
+          COMPACT_WIDTH_RATIO,
+          COMPACT_HEIGHT_RATIO,
           MAGNIFY_ZOOM,
           MAGNIFY_GAIN,
+          COMPACT_ZOOM,
+          RELEASE_HANG_SEC,
+          MIN_TAP_LIFT_SEC,
           SPRINGS,
           springFrom,
           createSpring,
@@ -43669,7 +44809,9 @@
           curlRay,
           bakeLensOptics,
           computeLensGeometry,
-          bindDock
+          bindRail,
+          bindDock,
+          syncRail
         };
       })();
       // =========================================================================
@@ -44050,8 +45192,23 @@
       }
 
       function bindEvents() {
-        bindGlassSelector('.lib-tab-btn');
-        bindGlassSelector('.stats-tab-btn');
+        if (typeof InteractiveRefractiveGlassLens !== 'undefined' && typeof InteractiveRefractiveGlassLens.bindRail === 'function') {
+          InteractiveRefractiveGlassLens.bindRail({
+            rail: $('lib-filter-tabs'),
+            selector: '.lib-tab-btn',
+            mode: 'compact',
+            activeAttr: 'libTab'
+          });
+          InteractiveRefractiveGlassLens.bindRail({
+            rail: $('stats-filter-tabs'),
+            selector: '.stats-tab-btn',
+            mode: 'compact',
+            activeAttr: 'statsTab'
+          });
+        } else {
+          bindGlassSelector('.lib-tab-btn');
+          bindGlassSelector('.stats-tab-btn');
+        }
         if (typeof shouldUseRefractiveDockLens === 'function' && shouldUseRefractiveDockLens() && typeof InteractiveRefractiveGlassLens !== 'undefined') {
           InteractiveRefractiveGlassLens.bindDock('.dock-nav-btn');
         } else {

@@ -428,10 +428,17 @@
       backface-visibility: hidden;
       -webkit-backface-visibility: hidden;
     }
-    body.is-native-android #bottom-tab-dock-pill > .dock-pill-surface {
+    body.is-native-android #bottom-tab-dock-pill:not(.dock-lens-light) > .dock-pill-surface,
+    body.is-native-android .dock-compact-rail:not(.dock-lens-light) > .dock-pill-surface {
       background: linear-gradient(160deg, rgba(32, 38, 52, 0.62) 0%, rgba(16, 21, 32, 0.72) 100%) !important;
       backdrop-filter: blur(16px) saturate(170%) !important;
       -webkit-backdrop-filter: blur(16px) saturate(170%) !important;
+    }
+    body.is-native-android #bottom-tab-dock-pill.dock-lens-light > .dock-pill-surface,
+    body.is-native-android .dock-compact-rail.dock-lens-light > .dock-pill-surface {
+      background: linear-gradient(180deg, rgba(236, 240, 248, 0.70) 0%, rgba(214, 222, 234, 0.64) 100%) !important;
+      backdrop-filter: blur(14px) saturate(165%) !important;
+      -webkit-backdrop-filter: blur(14px) saturate(165%) !important;
     }
     /* Android Chromium Skia/Vulkan black-tile immunity:
        Eliminate backdrop-filter readbacks over masked/blurred motion backdrops & nested sheet backdrop-filters,
@@ -927,7 +934,10 @@
       }
       #bottom-tab-dock-pill .dock-lens-backdrop,
       #bottom-tab-dock-pill .dock-lens-lit-clip,
-      #bottom-tab-dock-pill .dock-lens-rim {
+      #bottom-tab-dock-pill .dock-lens-rim,
+      .dock-compact-rail .dock-lens-backdrop,
+      .dock-compact-rail .dock-lens-lit-clip,
+      .dock-compact-rail .dock-lens-rim {
         display: none !important;
       }
     }
@@ -1150,7 +1160,8 @@
     }
 
     /* Layer 5: Strictly Clipped & Curled Solid-Blue Active Layer (z:5 — inside lens boundary ONLY!) */
-    #bottom-tab-dock-pill > .dock-lens-lit-clip {
+    #bottom-tab-dock-pill > .dock-lens-lit-clip,
+    .dock-compact-rail > .dock-lens-lit-clip {
       position: absolute;
       left: 0;
       top: 0;
@@ -1160,6 +1171,12 @@
       pointer-events: none;
       opacity: 0;
       transform-origin: center center;
+      mask-size: 100% 100%;
+      mask-position: center;
+      mask-repeat: no-repeat;
+      -webkit-mask-size: 100% 100%;
+      -webkit-mask-position: center;
+      -webkit-mask-repeat: no-repeat;
       will-change: transform, opacity;
     }
     #bottom-tab-dock-pill .dock-lens-lit-viewport {
@@ -1207,7 +1224,8 @@
     }
 
     /* Layer 6: Monochrome Directional Fresnel Specular Rim (z:6 — ZERO fixed rainbow stroke!) */
-    #bottom-tab-dock-pill > .dock-lens-rim {
+    #bottom-tab-dock-pill > .dock-lens-rim,
+    .dock-compact-rail > .dock-lens-rim {
       position: absolute;
       left: 0;
       top: 0;
@@ -1224,6 +1242,159 @@
         inset 0 -2px 4px rgba(0, 0, 0, 0.08),
         inset 0 0 0 0.5px rgba(255, 255, 255, 0.22),
         0 0 0 0.5px rgba(0, 0, 0, 0.18);
+    }
+
+    /* =========================================================================
+       COMPACT LIQUID GLASS SEGMENTED DOCKS (曲库: 全部/专辑/歌手 & 足迹: 总览/周报/月报)
+       Shared 6-layer refractive architecture (zero ancestor backdrop-root, soft translucent rest pill)
+       ========================================================================= */
+    .dock-compact-rail,
+    .dock-compact-rail.liquid-pill,
+    .dock-compact-rail.dock-refractive-rail {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      padding: 4px !important;
+      border-radius: 9999px;
+      background: transparent !important;
+      backdrop-filter: none !important;
+      -webkit-backdrop-filter: none !important;
+      border: none !important;
+      box-shadow: none !important;
+      isolation: auto !important;
+      transform: none !important;
+      filter: none !important;
+      overflow: visible !important;
+      clip-path: none !important;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+    .dock-compact-rail > .dock-pill-surface {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      border-radius: 9999px;
+      pointer-events: none;
+      background: linear-gradient(
+        155deg,
+        rgba(255, 255, 255, 0.18) 0%,
+        rgba(255, 255, 255, 0.07) 52%,
+        rgba(255, 255, 255, 0.12) 100%
+      );
+      -webkit-backdrop-filter: blur(18px) saturate(180%);
+      backdrop-filter: blur(18px) saturate(180%);
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      box-shadow:
+        inset 0 1px 0.8px rgba(255, 255, 255, 0.42),
+        inset 0 -1px 0.8px rgba(255, 255, 255, 0.08),
+        0 8px 22px rgba(0, 0, 0, 0.28);
+    }
+    .dock-compact-rail.dock-lens-light > .dock-pill-surface {
+      background: linear-gradient(
+        180deg,
+        rgba(232, 238, 246, 0.66) 0%,
+        rgba(210, 218, 228, 0.56) 100%
+      );
+      border-color: rgba(255, 255, 255, 0.62);
+    }
+    .dock-compact-rail > .dock-resting-pill {
+      position: absolute;
+      left: 0;
+      top: 0;
+      z-index: 2;
+      border-radius: 9999px;
+      pointer-events: none;
+      background: rgba(255, 255, 255, 0.16);
+      box-shadow:
+        inset 0 1px 0.6px rgba(255, 255, 255, 0.34),
+        0 2px 8px rgba(0, 0, 0, 0.16);
+      will-change: transform, width, height, opacity;
+    }
+    .dock-compact-rail.dock-lens-light > .dock-resting-pill {
+      background: rgba(24, 34, 48, 0.12);
+    }
+    .dock-compact-rail > .dock-lens-backdrop {
+      position: absolute;
+      left: 0;
+      top: 0;
+      z-index: 3;
+      border-radius: 9999px;
+      pointer-events: none;
+      opacity: 0;
+      transform-origin: center center;
+      will-change: transform, opacity;
+      background: rgba(255, 255, 255, 0.02);
+      box-shadow:
+        0 6px 18px rgba(0, 0, 0, 0.24),
+        0 1px 4px rgba(0, 0, 0, 0.14);
+    }
+    .dock-compact-rail[data-lens-mode="fallback"] > .dock-lens-backdrop {
+      background: linear-gradient(
+        180deg,
+        rgba(255, 255, 255, 0.24) 0%,
+        rgba(255, 255, 255, 0.08) 50%,
+        rgba(15, 23, 42, 0.16) 100%
+      );
+      -webkit-backdrop-filter: blur(2px) saturate(180%) brightness(1.06);
+      backdrop-filter: blur(2px) saturate(180%) brightness(1.06);
+    }
+    .dock-compact-rail > .dock-base-layer {
+      position: relative;
+      z-index: 4;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .dock-compact-rail > .dock-base-layer > button {
+      position: relative;
+      background: transparent !important;
+      box-shadow: none !important;
+      color: rgba(255, 255, 255, 0.78) !important;
+      touch-action: none;
+      white-space: nowrap;
+      transition: padding-inline 0.24s cubic-bezier(0.22, 1, 0.36, 1), color 0.16s ease;
+    }
+    .dock-compact-rail.dock-lens-light > .dock-base-layer > button {
+      color: rgba(18, 26, 38, 0.80) !important;
+    }
+    .dock-compact-rail:not(.dock-lens-active) > .dock-base-layer > button.is-active-tab,
+    .dock-compact-rail:not(.dock-lens-active) > .dock-base-layer > button.bg-white {
+      color: #38bdf8 !important;
+    }
+    .dock-compact-rail.dock-lens-active > .dock-base-layer > button {
+      transform: none !important;
+      color: rgba(255, 255, 255, 0.78) !important;
+    }
+    .dock-compact-rail.dock-lens-light.dock-lens-active > .dock-base-layer > button {
+      color: rgba(18, 26, 38, 0.80) !important;
+    }
+    .dock-compact-rail .dock-lens-lit-viewport {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      pointer-events: none;
+      border-radius: inherit;
+    }
+    .dock-compact-rail .dock-lens-lit-track {
+      position: absolute;
+      left: 0;
+      top: 0;
+      transform-origin: 0 0;
+      pointer-events: none;
+      will-change: transform;
+    }
+    .dock-compact-rail .dock-lens-lit-compact {
+      position: absolute;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #29a8ff;
+      font-size: 12px;
+      font-weight: 600;
+      line-height: 1;
+      white-space: nowrap;
     }
 
     /* Floating Liquid Glass Capsule Docks (clean neutral specular crystal, zero outer color halo) */
@@ -4668,120 +4839,369 @@
       transition: border-color 240ms ease-out, box-shadow 240ms ease-out;
     }
 
-    /* 1A. Period Summary Card (近 7 天 / 近 30 天音乐足迹) — softer than Persona for clear visual hierarchy */
-    .stat-period-summary-card[data-slot="morning"] {
+    /* 1A. Period Summary Card (近 7 天七日星轨 / 近 30 天月度星图) — Unified Pale Sky-Blue Translucent Glass
+       Shares the exact low-saturation atmospheric glass material (#A4CEE8 / #C7E1F0 / #8DBBD1) with Overview Bento
+       so wallpaper shines through cleanly without heavy orange-purple fills or nested thick-bordered KPI boxes. */
+    .stat-period-summary-card {
       background:
-        radial-gradient(ellipse 74% 90% at 8% 12%, rgba(251, 191, 36, 0.17), transparent 62%),
-        radial-gradient(ellipse 72% 90% at 94% 88%, rgba(56, 189, 248, 0.19), transparent 64%),
-        linear-gradient(142deg, rgba(20, 42, 62, 0.44) 0%, rgba(16, 24, 40, 0.46) 54%, rgba(36, 30, 22, 0.36) 100%);
-      border-color: rgba(186, 230, 253, 0.24);
-      border-top-color: rgba(254, 240, 138, 0.40);
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 251, 235, 0.18);
+        radial-gradient(ellipse 74% 66% at 88% 12%, rgba(199, 225, 240, 0.24), transparent 64%),
+        linear-gradient(148deg, rgba(164, 206, 232, 0.23) 0%, rgba(141, 187, 209, 0.14) 54%, rgba(18, 34, 52, 0.24) 100%);
+      -webkit-backdrop-filter: blur(12px) saturate(132%);
+      backdrop-filter: blur(12px) saturate(132%);
+      border: 0.75px solid rgba(199, 225, 240, 0.30);
+      border-top-color: rgba(226, 242, 252, 0.46);
+      box-shadow: 0 8px 22px rgba(6, 14, 24, 0.22), inset 0 1px 0 rgba(232, 246, 255, 0.22);
+      text-shadow: 0 1px 3px rgba(6, 16, 28, 0.34);
     }
-    .stat-period-summary-card[data-slot="afternoon"] {
-      background:
-        radial-gradient(ellipse 76% 90% at 10% 14%, rgba(250, 204, 21, 0.17), transparent 62%),
-        radial-gradient(ellipse 72% 88% at 92% 86%, rgba(45, 212, 191, 0.16), transparent 64%),
-        linear-gradient(142deg, rgba(44, 34, 18, 0.42) 0%, rgba(16, 28, 38, 0.46) 55%, rgba(15, 42, 48, 0.38) 100%);
-      border-color: rgba(253, 230, 138, 0.24);
-      border-top-color: rgba(253, 224, 71, 0.38);
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(254, 249, 195, 0.18);
+    .stat-period-layout {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
     }
-    .stat-period-summary-card[data-slot="evening"] {
-      background:
-        radial-gradient(ellipse 78% 92% at 8% 14%, rgba(251, 146, 60, 0.21), transparent 62%),
-        radial-gradient(ellipse 76% 92% at 94% 88%, rgba(139, 92, 246, 0.18), transparent 64%),
-        linear-gradient(142deg, rgba(58, 28, 22, 0.44) 0%, rgba(34, 18, 38, 0.46) 54%, rgba(28, 22, 54, 0.44) 100%);
-      border-color: rgba(253, 186, 116, 0.26);
-      border-top-color: rgba(254, 215, 170, 0.40);
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.24), inset 0 1px 0 rgba(255, 237, 213, 0.18);
+    .stat-period-left {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-width: 0;
     }
-    .stat-period-summary-card[data-slot="night"] {
-      background:
-        radial-gradient(ellipse 78% 92% at 10% 14%, rgba(99, 102, 241, 0.22), transparent 62%),
-        radial-gradient(ellipse 74% 90% at 92% 88%, rgba(139, 92, 246, 0.19), transparent 64%),
-        linear-gradient(142deg, rgba(19, 30, 68, 0.48) 0%, rgba(26, 22, 56, 0.48) 54%, rgba(12, 18, 36, 0.50) 100%);
-      border-color: rgba(165, 180, 252, 0.26);
-      border-top-color: rgba(199, 210, 254, 0.38);
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.26), inset 0 1px 0 rgba(224, 231, 255, 0.16);
+    .stat-period-kpis {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      align-items: stretch;
+      padding: 2px 0;
     }
-
-    /* Inner KPI Glass Sub-Cards & Slot-Synced Report Pill Badge */
     .stat-period-kpi {
-      background: rgba(10, 13, 22, 0.24);
-      border: 1px solid rgba(255, 255, 255, 0.11);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10);
+      position: relative;
+      background: transparent;
+      border: none;
+      box-shadow: none;
+      padding: 2px 10px 2px 0;
+      min-width: 0;
+    }
+    .stat-period-kpi + .stat-period-kpi {
+      padding-left: 12px;
+      border-left: 0.75px solid rgba(199, 225, 240, 0.18);
     }
     .stat-period-badge {
       display: inline-flex;
       align-items: center;
-      padding: 2px 10px;
+      padding: 2px 9px;
       border-radius: 9999px;
       font-size: 10px;
       font-weight: 600;
-      letter-spacing: 0.02em;
-      background: rgba(56, 189, 248, 0.18);
-      border: 1px solid rgba(125, 211, 252, 0.32);
-      color: #bae6fd;
+      letter-spacing: 0.03em;
+      background: rgba(164, 206, 232, 0.16);
+      border: 0.75px solid rgba(199, 225, 240, 0.32);
+      color: #dff2fe;
     }
-    .stat-period-summary-card[data-slot="morning"] .stat-period-badge {
-      background: rgba(251, 191, 36, 0.16);
-      border-color: rgba(253, 230, 138, 0.34);
-      color: #fef3c7;
-    }
-    .stat-period-summary-card[data-slot="afternoon"] .stat-period-badge {
-      background: rgba(245, 158, 11, 0.18);
-      border-color: rgba(253, 224, 71, 0.32);
-      color: #fef08a;
-    }
-    .stat-period-summary-card[data-slot="evening"] .stat-period-badge {
-      background: rgba(251, 146, 60, 0.18);
-      border-color: rgba(253, 186, 116, 0.34);
-      color: #ffedd5;
-    }
-    .stat-period-summary-card[data-slot="night"] .stat-period-badge {
-      background: rgba(129, 140, 248, 0.20);
-      border-color: rgba(165, 180, 252, 0.34);
-      color: #e0e7ff;
-    }
-    .stat-period-summary-card[data-slot="evening"] .stat-period-mins-val { color: #fdba74; }
-    .stat-period-summary-card[data-slot="evening"] .stat-period-days-val { color: #e9d5ff; }
-    .stat-period-summary-card[data-slot="morning"] .stat-period-mins-val { color: #fde68a; }
-    .stat-period-summary-card[data-slot="morning"] .stat-period-days-val { color: #7dd3fc; }
-    .stat-period-summary-card[data-slot="afternoon"] .stat-period-mins-val { color: #fde047; }
-    .stat-period-summary-card[data-slot="afternoon"] .stat-period-days-val { color: #5eead4; }
-    .stat-period-summary-card[data-slot="night"] .stat-period-mins-val { color: #93c5fd; }
-    .stat-period-summary-card[data-slot="night"] .stat-period-days-val { color: #c4b5fd; }
+    .stat-period-mins-val { color: #d8effd; }
+    .stat-period-days-val { color: #bde0f4; }
 
-    /* 1B. Overview Top Bento Cards — Fixed FENG MUSIC Icon Sky-Blue (#58C0FF / #42ACF8 / #9BE0FF) Translucent Glass */
+    /* Musical Constellation Stage (Weekly 7-Day Star Trail & Monthly 30-Day Star Map) */
+    .stat-constellation-stage {
+      position: relative;
+      padding-top: 10px;
+      border-top: 0.75px solid rgba(199, 225, 240, 0.14);
+    }
+    .stat-constellation-caption {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+    .stat-constellation-svg {
+      display: block;
+      width: 100%;
+      height: auto;
+      overflow: visible;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .stat-star-trail-path,
+    .stat-star-map-arc {
+      vector-effect: non-scaling-stroke;
+    }
+    .stat-constellation-svg.is-constellation-anim .stat-star-trail-path,
+    .stat-constellation-svg.is-constellation-anim .stat-star-map-arc {
+      stroke-dasharray: 460;
+      stroke-dashoffset: 460;
+      animation: statConstellationDraw 980ms cubic-bezier(0.22, 1, 0.36, 1) var(--arc-delay, 80ms) forwards;
+    }
+    .stat-constellation-svg.is-constellation-anim .stat-star-node {
+      opacity: 0;
+      animation: statStarReveal 420ms cubic-bezier(0.2, 0, 0, 1) var(--star-delay, 0ms) forwards;
+    }
+    .stat-star-node {
+      cursor: pointer;
+      outline: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .stat-star-node:focus-visible .stat-star-sel-ring,
+    .stat-star-node.is-star-selected .stat-star-sel-ring {
+      opacity: 1;
+      transform: scale(1);
+    }
+    .stat-star-sel-ring {
+      opacity: 0;
+      transform-box: fill-box;
+      transform-origin: center;
+      transform: scale(0.72);
+      transition: opacity 180ms ease-out, transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .stat-star-core {
+      transition: opacity 180ms ease-out, filter 180ms ease-out;
+    }
+    .stat-star-node.is-star-selected .stat-star-core {
+      filter: drop-shadow(0 0 6px rgba(226, 245, 255, 0.92));
+    }
+    .stat-star-node.is-star-dimmed {
+      opacity: 0.42;
+      transition: opacity 180ms ease-out;
+    }
+    .stat-star-lbl {
+      font-size: 9.5px;
+      font-weight: 500;
+      fill: rgba(214, 236, 250, 0.66);
+      text-anchor: middle;
+      user-select: none;
+      transition: fill 160ms ease-out;
+    }
+    .stat-star-node[data-star-state="zero"] .stat-star-lbl,
+    .stat-star-node[data-star-state="missing"] .stat-star-lbl {
+      fill: rgba(199, 225, 240, 0.38);
+    }
+    .stat-star-node.is-star-selected .stat-star-lbl {
+      fill: #f0f9ff;
+      font-weight: 700;
+    }
+    .stat-star-anchor-lbl {
+      font-size: 8.5px;
+      font-weight: 500;
+      fill: rgba(199, 225, 240, 0.48);
+      user-select: none;
+    }
+    .stat-star-flare {
+      opacity: 0.86;
+      animation: statStarBreath 4.2s ease-in-out infinite;
+    }
+    @keyframes statConstellationDraw {
+      to { stroke-dashoffset: 0; }
+    }
+    @keyframes statStarReveal {
+      0% { opacity: 0; }
+      100% { opacity: 1; }
+    }
+    @keyframes statStarBreath {
+      0%, 100% { opacity: 0.66; }
+      50% { opacity: 0.96; }
+    }
+
+    /* Compact Inline Constellation Detail Drawer */
+    .stat-constellation-detail {
+      display: grid;
+      grid-template-rows: 0fr;
+      opacity: 0;
+      margin-top: 0;
+      transition: grid-template-rows 240ms cubic-bezier(0.2, 0, 0, 1), opacity 180ms ease-out, margin-top 220ms cubic-bezier(0.2, 0, 0, 1);
+    }
+    .stat-constellation-detail.is-open {
+      grid-template-rows: 1fr;
+      opacity: 1;
+      margin-top: 8px;
+    }
+    .stat-constellation-detail-inner {
+      overflow: hidden;
+    }
+    .stat-constellation-detail-card {
+      background: rgba(12, 24, 38, 0.32);
+      border: 0.75px solid rgba(199, 225, 240, 0.22);
+      border-radius: 16px;
+      padding: 10px 12px;
+    }
+
+    /* Landscape / Wide Viewport: Left Data + Right Gently Fading Constellation */
+    @media (min-width: 600px) {
+      .stat-period-layout {
+        display: grid;
+        grid-template-columns: minmax(210px, 0.88fr) minmax(250px, 1.12fr);
+        align-items: center;
+        gap: 16px;
+      }
+      .stat-constellation-stage {
+        padding-top: 0;
+        padding-left: 14px;
+        border-top: none;
+        border-left: 0.75px solid rgba(199, 225, 240, 0.14);
+        -webkit-mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0.74) 0%, #000 10%, #000 100%);
+        mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0.74) 0%, #000 10%, #000 100%);
+      }
+    }
+
+    /* 1B. Overview Top Bento Cards — Low-Saturation Pale Sky-Blue Atmospheric Glass
+       (#A4CEE8 / #C7E1F0 / #8DBBD1): wallpaper shines through cleanly, zero thick glowing borders,
+       dedicated motif layers (Blue Butterflies Light Field, Fading Compass, Translucent Hourglass). */
     .stat-overview-card {
       background:
-        radial-gradient(ellipse 90% 96% at 14% 10%, rgba(164, 226, 255, 0.48), transparent 60%),
-        radial-gradient(ellipse 88% 96% at 88% 90%, rgba(56, 178, 255, 0.42), transparent 64%),
-        linear-gradient(148deg, rgba(88, 192, 255, 0.56) 0%, rgba(66, 172, 248, 0.46) 52%, rgba(52, 154, 238, 0.40) 100%);
-      border-color: rgba(168, 228, 255, 0.62);
-      border-top-color: rgba(232, 248, 255, 0.86);
-      box-shadow: 0 8px 24px rgba(24, 128, 212, 0.28), inset 0 1px 0 rgba(240, 250, 255, 0.54);
-      text-shadow: 0 1px 4px rgba(10, 62, 118, 0.42);
+        radial-gradient(ellipse 80% 76% at 92% 8%, rgba(199, 225, 240, 0.27), transparent 62%),
+        linear-gradient(148deg, rgba(164, 206, 232, 0.25) 0%, rgba(141, 187, 209, 0.16) 54%, rgba(22, 42, 62, 0.24) 100%);
+      -webkit-backdrop-filter: blur(12px) saturate(134%);
+      backdrop-filter: blur(12px) saturate(134%);
+      border: 0.75px solid rgba(199, 225, 240, 0.32);
+      border-top-color: rgba(226, 242, 252, 0.48);
+      box-shadow: 0 8px 22px rgba(6, 14, 24, 0.22), inset 0 1px 0 rgba(232, 246, 255, 0.24);
+      text-shadow: 0 1px 3px rgba(6, 16, 28, 0.34);
     }
-    .stat-overview-card .text-white\/55,
-    .stat-overview-card .text-white\/50,
-    .stat-overview-card .text-white\/65 {
-      color: rgba(244, 251, 255, 0.92);
+    .stat-overview-content {
+      position: relative;
+      z-index: 2;
+      min-width: 0;
+    }
+    .stat-motif-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 0;
+      border-radius: inherit;
     }
     #stats-panel-overview .stat-aurora-num {
-      background: linear-gradient(112deg, #ffffff 0%, #f2faff 58%, #d6f1ff 100%);
+      background: linear-gradient(112deg, #f6fbff 0%, #dfeffa 64%, #c0def2 100%);
       -webkit-background-clip: text;
       background-clip: text;
       color: transparent;
-      filter: drop-shadow(0 1px 5px rgba(8, 56, 108, 0.36));
+      filter: none;
     }
     #stats-panel-overview #stat-unique-pct {
-      color: #f0f9ff;
+      color: rgba(224, 242, 254, 0.88);
     }
     #stats-panel-overview #stat-unique-bar {
-      background: linear-gradient(90deg, #9ce0ff 0%, #dcf4ff 56%, #ffffff 100%);
-      box-shadow: 0 0 10px rgba(210, 242, 255, 0.68);
+      background: linear-gradient(90deg, rgba(164, 206, 232, 0.82) 0%, rgba(214, 238, 252, 0.96) 100%);
+      box-shadow: 0 0 6px rgba(199, 225, 240, 0.38);
+    }
+
+    /* Card 3.1: Blue Butterflies Volumetric Light Field (TLOU Part II 8-14s lighting atmosphere, original blue butterflies) */
+    .stat-motif-butterflies {
+      -webkit-mask-image: radial-gradient(ellipse 84% 92% at 96% 12%, #000 0%, rgba(0, 0, 0, 0.84) 44%, rgba(0, 0, 0, 0.22) 72%, transparent 94%);
+      mask-image: radial-gradient(ellipse 84% 92% at 96% 12%, #000 0%, rgba(0, 0, 0, 0.84) 44%, rgba(0, 0, 0, 0.22) 72%, transparent 94%);
+    }
+    .stat-light-beam {
+      position: absolute;
+      top: -28%;
+      right: -18%;
+      width: 86%;
+      height: 122%;
+      background:
+        radial-gradient(ellipse 66% 56% at 78% 18%, rgba(222, 244, 255, 0.44) 0%, rgba(164, 206, 232, 0.22) 44%, rgba(141, 187, 209, 0.05) 74%, transparent 100%);
+      transform: rotate(-18deg);
+      transform-origin: top right;
+    }
+    .stat-light-haze {
+      position: absolute;
+      top: -10%;
+      right: -8%;
+      width: 72%;
+      height: 94%;
+      background:
+        linear-gradient(224deg, rgba(214, 238, 252, 0.28) 0%, rgba(164, 206, 232, 0.10) 40%, transparent 76%);
+    }
+    .stat-butterfly {
+      position: absolute;
+      display: block;
+      will-change: transform;
+      animation: statButterflyDrift var(--bf-dur, 8s) ease-in-out var(--bf-delay, 0s) infinite;
+    }
+    .stat-butterfly svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+      overflow: visible;
+    }
+    .stat-butterfly .bf-wing-l {
+      transform-origin: 18px 14px;
+      animation: statButterflyFlapL var(--bf-flap, 3s) ease-in-out var(--bf-delay, 0s) infinite;
+    }
+    .stat-butterfly .bf-wing-r {
+      transform-origin: 18px 14px;
+      animation: statButterflyFlapR var(--bf-flap, 3s) ease-in-out var(--bf-delay, 0s) infinite;
+    }
+    .stat-bf-1 { width: 26px; height: 20px; top: 15%; right: 10%; opacity: 0.96; filter: drop-shadow(0 2px 7px rgba(132, 196, 234, 0.42)); }
+    .stat-bf-2 { width: 17px; height: 13.5px; top: 38%; right: 24%; opacity: 0.78; filter: blur(0.2px); }
+    .stat-bf-3 { width: 14px; height: 11px; top: 10%; right: 30%; opacity: 0.66; filter: blur(0.35px); }
+    .stat-bf-4 { width: 11px; height: 8.5px; top: 53%; right: 10%; opacity: 0.50; filter: blur(0.85px); }
+    .stat-bf-5 { width: 8.5px; height: 7px; top: 27%; right: 5%; opacity: 0.44; filter: blur(1.1px); }
+
+    @keyframes statButterflyDrift {
+      0%, 100% { transform: translate3d(0, 0, 0) rotate(-14deg); }
+      35% { transform: translate3d(-4px, -3.5px, 0) rotate(-8deg); }
+      70% { transform: translate3d(2.5px, 3px, 0) rotate(-18deg); }
+    }
+    @keyframes statButterflyFlapL {
+      0%, 100% { transform: scaleX(1); }
+      50% { transform: scaleX(0.46); }
+    }
+    @keyframes statButterflyFlapR {
+      0%, 100% { transform: scaleX(1); }
+      50% { transform: scaleX(0.46); }
+    }
+
+    /* Card 3.2: Fading Engraved Glass Compass (渐隐指南针) */
+    .stat-motif-compass {
+      -webkit-mask-image: linear-gradient(90deg, transparent 0%, transparent 26%, rgba(0, 0, 0, 0.22) 48%, rgba(0, 0, 0, 0.78) 76%, #000 100%);
+      mask-image: linear-gradient(90deg, transparent 0%, transparent 26%, rgba(0, 0, 0, 0.22) 48%, rgba(0, 0, 0, 0.78) 76%, #000 100%);
+    }
+    .stat-compass-svg {
+      position: absolute;
+      right: -28px;
+      top: 50%;
+      width: 106px;
+      height: 106px;
+      transform: translateY(-50%);
+      opacity: 0.76;
+    }
+    .stat-compass-needle {
+      transform-origin: 60px 60px;
+      transform: rotate(18deg);
+    }
+    .stat-overview-plays.is-motif-settled .stat-compass-needle {
+      animation: statCompassSettle 1.9s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    @keyframes statCompassSettle {
+      0% { transform: rotate(-16deg); }
+      38% { transform: rotate(24deg); }
+      68% { transform: rotate(14deg); }
+      86% { transform: rotate(19.5deg); }
+      100% { transform: rotate(18deg); }
+    }
+
+    /* Card 3.3: Translucent Glass Hourglass (透明沙漏, sand ratio bound to real uniquePct) */
+    .stat-motif-hourglass {
+      -webkit-mask-image: linear-gradient(90deg, transparent 0%, transparent 48%, rgba(0, 0, 0, 0.28) 66%, rgba(0, 0, 0, 0.88) 86%, #000 100%);
+      mask-image: linear-gradient(90deg, transparent 0%, transparent 48%, rgba(0, 0, 0, 0.28) 66%, rgba(0, 0, 0, 0.88) 86%, #000 100%);
+    }
+    .stat-hourglass-svg {
+      position: absolute;
+      right: -2px;
+      top: 50%;
+      width: 44px;
+      height: 58px;
+      transform: translateY(-50%);
+      opacity: 0.74;
+    }
+    .stat-hg-stream {
+      opacity: 0;
+      transition: opacity 280ms ease;
+    }
+    .stat-hg-stream.is-flowing {
+      opacity: 1;
+    }
+    .stat-hg-stream.is-flowing .stat-hg-grain {
+      animation: statHourglassGrain 3.4s cubic-bezier(0.32, 0, 0.68, 1) infinite;
+    }
+    @keyframes statHourglassGrain {
+      0% { transform: translateY(0); opacity: 0; }
+      14% { opacity: 0.88; }
+      86% { opacity: 0.72; }
+      100% { transform: translateY(23px); opacity: 0; }
     }
 
     /* 2. Persona Card (richest atmospheric tier) + Medieval Astronomical Gold Engraving Emblem */
@@ -4967,7 +5387,17 @@
     }
 
     body.is-np-open #view-stats.is-midnight-companion .liquid-panel::before,
-    body.is-np-open .stat-persona-icon-float {
+    body.is-np-open .stat-persona-icon-float,
+    body.is-np-open .stat-butterfly,
+    body.is-np-open .stat-butterfly .bf-wing-l,
+    body.is-np-open .stat-butterfly .bf-wing-r,
+    body.is-np-open .stat-hg-grain,
+    body.is-np-open .stat-star-flare,
+    #view-stats.hidden .stat-butterfly,
+    #view-stats.hidden .stat-butterfly .bf-wing-l,
+    #view-stats.hidden .stat-butterfly .bf-wing-r,
+    #view-stats.hidden .stat-hg-grain,
+    #view-stats.hidden .stat-star-flare {
       animation-play-state: paused !important;
     }
 
@@ -4980,12 +5410,29 @@
       .stats-slide-in-left,
       .stat-jelly-card.is-jelly-pop,
       .stat-persona-icon-float,
+      .stat-butterfly,
+      .stat-butterfly .bf-wing-l,
+      .stat-butterfly .bf-wing-r,
+      .stat-compass-needle,
+      .stat-hg-grain,
+      .stat-star-flare,
+      .stat-constellation-svg.is-constellation-anim .stat-star-trail-path,
+      .stat-constellation-svg.is-constellation-anim .stat-star-map-arc,
+      .stat-constellation-svg.is-constellation-anim .stat-star-node,
       #view-stats.is-midnight-companion .liquid-panel::before {
         animation: none !important;
       }
+      .stat-constellation-svg.is-constellation-anim .stat-star-trail-path,
+      .stat-constellation-svg.is-constellation-anim .stat-star-map-arc {
+        stroke-dashoffset: 0 !important;
+      }
+      .stat-constellation-svg.is-constellation-anim .stat-star-node {
+        opacity: 1 !important;
+      }
       .stat-chart-bar,
       #stat-unique-bar,
-      .stat-day-detail-drawer {
+      .stat-day-detail-drawer,
+      .stat-constellation-detail {
         transition: opacity 150ms ease-out !important;
       }
       .stat-chart-bar {

@@ -376,8 +376,23 @@
       }
 
       function bindEvents() {
-        bindGlassSelector('.lib-tab-btn');
-        bindGlassSelector('.stats-tab-btn');
+        if (typeof InteractiveRefractiveGlassLens !== 'undefined' && typeof InteractiveRefractiveGlassLens.bindRail === 'function') {
+          InteractiveRefractiveGlassLens.bindRail({
+            rail: $('lib-filter-tabs'),
+            selector: '.lib-tab-btn',
+            mode: 'compact',
+            activeAttr: 'libTab'
+          });
+          InteractiveRefractiveGlassLens.bindRail({
+            rail: $('stats-filter-tabs'),
+            selector: '.stats-tab-btn',
+            mode: 'compact',
+            activeAttr: 'statsTab'
+          });
+        } else {
+          bindGlassSelector('.lib-tab-btn');
+          bindGlassSelector('.stats-tab-btn');
+        }
         if (typeof shouldUseRefractiveDockLens === 'function' && shouldUseRefractiveDockLens() && typeof InteractiveRefractiveGlassLens !== 'undefined') {
           InteractiveRefractiveGlassLens.bindDock('.dock-nav-btn');
         } else {
