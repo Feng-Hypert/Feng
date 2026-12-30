@@ -2331,7 +2331,7 @@
         }
         const metaTheme = document.querySelector && document.querySelector('meta[name="theme-color"]');
         if (metaTheme) {
-          metaTheme.setAttribute('content', isLight ? '#eef4fa' : '#090b10');
+          metaTheme.setAttribute('content', isLight ? '#e7edf3' : '#090b10');
         }
 
         if (opts.animateSwitch && themeChanged && rootEl) {
@@ -2678,11 +2678,11 @@
         const raw = state.diy && state.diy.libLogoStyle;
         const style = LIB_LOGO_STYLES.includes(raw) ? raw : 'classic';
         if (state.diy) state.diy.libLogoStyle = style;
-        if (style === 'pixel-gothic') {
-          const img = $('lib-logo-pixel-img');
-          if (img && !img.getAttribute('src') && typeof FENG_PIXEL_GOTHIC_LOGO_URI === 'string' && FENG_PIXEL_GOTHIC_LOGO_URI) {
-            img.src = FENG_PIXEL_GOTHIC_LOGO_URI;
-          }
+        // Decode once, sharing the same alpha silhouette across theme and face changes.
+        const img = $('lib-logo-pixel-img');
+        if (img && !img.getAttribute('src') && typeof FENG_PIXEL_GOTHIC_LOGO_URI === 'string' && FENG_PIXEL_GOTHIC_LOGO_URI) {
+          img.src = FENG_PIXEL_GOTHIC_LOGO_URI;
+          img.parentElement.style.setProperty('--wordmark', 'url("' + FENG_PIXEL_GOTHIC_LOGO_URI + '")');
         }
         btn.dataset.logoStyle = style;
         if (animate) {

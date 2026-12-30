@@ -381,7 +381,7 @@ SOFTWARE.
         // Compile a small same-origin texture only when tab geometry or theme changes.
         function createLitTexture(layout, litItems, dark, compact, ready) {
           const { railW:w, railH:h, items, vertical } = layout;
-          const color = dark ? '#38c4ff' : '#0a84ff';
+          const color = dark ? '#38c4ff' : getComputedStyle(litItems[0]).getPropertyValue('--fog-blue').trim() || '#08669f';
           const svg = svgEl('svg', { width: Math.ceil(w*3), height: Math.ceil(h*3),
             viewBox: '0 0 ' + w + ' ' + h, color, fill:color });
           litItems.forEach((item, i) => {
@@ -968,7 +968,7 @@ SOFTWARE.
             rail.classList.toggle('dock-lens-light', isLight);
             if (!layout || prefersReducedMotion() || typeof Image === 'undefined' ||
                 typeof WebGLRenderingContext === 'undefined' || window.__fengForceDockLensFallback) return;
-            const key = [layout.railW, layout.railH, isLight, ...layout.centers].join('/');
+            const key = [layout.railW, layout.railH, isLight, document.body?.classList?.contains?.("has-custom-home-bg"), ...layout.centers].join('/');
             if (key === textureKey) return;
             textureKey = key;
             litImage = null;

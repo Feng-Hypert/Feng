@@ -436,9 +436,9 @@
     }
     body.is-native-android #bottom-tab-dock-pill.dock-lens-light > .dock-pill-surface,
     body.is-native-android .dock-compact-rail.dock-lens-light > .dock-pill-surface {
-      background: linear-gradient(180deg, rgba(236, 240, 248, 0.70) 0%, rgba(214, 222, 234, 0.64) 100%) !important;
-      backdrop-filter: blur(14px) saturate(165%) !important;
-      -webkit-backdrop-filter: blur(14px) saturate(165%) !important;
+      background: var(--fog-rail) !important;
+      backdrop-filter: blur(14px) saturate(125%) !important;
+      -webkit-backdrop-filter: blur(14px) saturate(125%) !important;
     }
     /* Android Chromium Skia/Vulkan black-tile immunity:
        Eliminate backdrop-filter readbacks over masked/blurred motion backdrops & nested sheet backdrop-filters,
@@ -998,19 +998,12 @@
         0 18px 42px rgba(0, 0, 0, 0.48);
     }
     #bottom-tab-dock-pill.dock-lens-light > .dock-pill-surface {
-      background: linear-gradient(
-        180deg,
-        rgba(232, 236, 244, 0.62) 0%,
-        rgba(208, 214, 224, 0.52) 50%,
-        rgba(222, 228, 236, 0.58) 100%
-      );
-      -webkit-backdrop-filter: blur(14px) saturate(175%) brightness(1.03);
-      backdrop-filter: blur(14px) saturate(175%) brightness(1.03);
-      border-color: rgba(255, 255, 255, 0.56);
-      box-shadow:
-        inset 0 1.2px 0.8px rgba(255, 255, 255, 0.72),
-        inset 0 -1px 0.8px rgba(255, 255, 255, 0.20),
-        0 14px 36px rgba(0, 0, 0, 0.24);
+      background: var(--fog-rail);
+      -webkit-backdrop-filter: blur(16px) saturate(128%);
+      backdrop-filter: blur(16px) saturate(128%);
+      border-color: rgba(63,87,112,.12);
+      border-top-color: var(--fog-rim);
+      box-shadow: var(--fog-shadow), inset 0 -1px 0 rgba(255,255,255,.18);
     }
 
     /* Layer 2: Resting Selected Capsule (plain neutral translucent pill at rest; fades cleanly on lift) */
@@ -1028,10 +1021,8 @@
       will-change: transform, width, height, opacity;
     }
     #bottom-tab-dock-pill.dock-lens-light > .dock-resting-pill {
-      background: rgba(28, 34, 44, 0.14);
-      box-shadow:
-        inset 0 0.8px 0.6px rgba(255, 255, 255, 0.28),
-        0 1px 4px rgba(0, 0, 0, 0.08);
+      background: var(--fog-selected);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.30), 0 2px 5px rgba(38,56,77,.08);
     }
 
     /* Layer 3: Real Live-Backdrop Refractive Lens (z:3 — ABOVE .dock-pill-surface, BELOW .dock-base-layer!) */
@@ -1296,12 +1287,12 @@
         0 8px 22px rgba(0, 0, 0, 0.28);
     }
     .dock-compact-rail.dock-lens-light > .dock-pill-surface {
-      background: linear-gradient(
-        180deg,
-        rgba(232, 238, 246, 0.66) 0%,
-        rgba(210, 218, 228, 0.56) 100%
-      );
-      border-color: rgba(255, 255, 255, 0.62);
+      background: var(--fog-rail);
+      -webkit-backdrop-filter: blur(16px) saturate(128%);
+      backdrop-filter: blur(16px) saturate(128%);
+      border-color: rgba(63,87,112,.12);
+      border-top-color: var(--fog-rim);
+      box-shadow: var(--fog-shadow), inset 0 -1px 0 rgba(255,255,255,.18);
     }
     .dock-compact-rail > .dock-resting-pill {
       position: absolute;
@@ -1317,7 +1308,8 @@
       will-change: transform, width, height, opacity;
     }
     .dock-compact-rail.dock-lens-light > .dock-resting-pill {
-      background: rgba(24, 34, 48, 0.12);
+      background: var(--fog-selected);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.30), 0 2px 5px rgba(38,56,77,.08);
     }
     .dock-compact-rail > .dock-lens-backdrop {
       position: absolute;
@@ -5626,21 +5618,79 @@
     }
 
     html.light-theme {
-      background-color: #eef4fa;
       color-scheme: light;
+      --fog-paper: #e7edf3;
+      --fog-ink: #243141;
+      --fog-muted: #526274;
+      --fog-blue: #08669f;
+      --fog-panel: rgba(230,237,244,.52);
+      --fog-rail: rgba(214,225,236,.42);
+      --fog-control: rgba(220,231,241,.63);
+      --fog-rim: rgba(255,255,255,.46);
+      --fog-shadow: 0 6px 18px rgba(38,56,77,.10);
+      --fog-selected: rgba(142,163,184,.24);
+      background-color: var(--fog-paper);
     }
     html.light-theme body {
-      color: #0f172a;
+      color: var(--fog-ink);
     }
     /* Default light canvas when no custom home wallpaper is active (custom wallpaper, dim & blur remain untouched!) */
-    html.light-theme .full-bleed-bg {
-      background: linear-gradient(160deg, #f3f7fc 0%, #e7f0f8 52%, #dde9f5 100%) !important;
+    html.light-theme body > .full-bleed-bg {
+      background: linear-gradient(154deg, #e4ebf2, var(--fog-paper) 48%, #d4dfeb) !important;
     }
-    html.light-theme #home-aurora-layer .aurora-orb-1 { opacity: 0.24; }
-    html.light-theme #home-aurora-layer .aurora-orb-2 { opacity: 0.20; }
-    html.light-theme #home-aurora-layer .aurora-orb-3 { opacity: 0.18; }
-    html.light-theme .full-bleed-bg > .bg-gradient-to-b {
-      background: linear-gradient(180deg, rgba(255, 255, 255, 0.28) 0%, transparent 45%, rgba(226, 238, 250, 0.34) 100%) !important;
+    html.light-theme.fg-accent-mode-glass #home-aurora-layer {
+      --aurora-1: #a7ccde;
+      --aurora-2: #bfc5e4;
+      --aurora-3: #a7cdd1;
+    }
+    html.light-theme #home-aurora-layer .aurora-orb-1 { opacity: .60; }
+    html.light-theme #home-aurora-layer .aurora-orb-2 { opacity: .54; }
+    html.light-theme #home-aurora-layer .aurora-orb-3 { opacity: .43; }
+    html.light-theme.fg-accent-mode-cover #home-aurora-layer { opacity: .52; }
+    html.light-theme body > .full-bleed-bg > .bg-gradient-to-b {
+      background: linear-gradient(180deg, rgba(211,226,240,.12), transparent 45%, rgba(132,159,188,.13)) !important;
+    }
+    /* Raise the material opacity locally on wallpaper, keeping the user's dim/blur untouched. */
+    html.light-theme body.has-custom-home-bg {
+      --fog-panel: rgba(230,237,244,.82);
+      --fog-rail: rgba(214,225,236,.84);
+      --fog-control: rgba(220,231,241,.85);
+      --fog-muted: #3f5062;
+      --fog-blue: #004f80;
+    }
+    html.light-theme #btn-lib-logo-cycle .lib-logo-classic,
+    html.light-theme #btn-lib-logo-cycle .lib-logo-serif-word {
+      color: #1c2632 !important;
+      text-shadow: none;
+    }
+    html.light-theme .lib-logo-serif-halo { visibility: hidden; }
+    html.light-theme .lib-logo-star-dot { filter: none; }
+    html.light-theme .lib-logo-pixel-img { filter: brightness(0); }
+    @supports ((mask-image: none) or (-webkit-mask-image: none)) {
+      html.light-theme .lib-logo-pixel-gothic {
+        position: relative;
+      }
+      html.light-theme .lib-logo-pixel-gothic::before {
+        content: "";
+        position: absolute;
+        inset-inline: 2px;
+        top: 50%;
+        transform: translateY(-50%);
+        height: clamp(44px, 12.2vw, 56px);
+        background: #1c2632;
+        -webkit-mask: var(--wordmark) center / contain no-repeat;
+        mask: var(--wordmark) center / contain no-repeat;
+        image-rendering: pixelated;
+      }
+      html.light-theme .lib-logo-pixel-img { opacity: 0; }
+    }
+    html.light-theme body.has-custom-home-bg #view-library {
+      background: linear-gradient(to bottom, rgba(222,233,244,.82), rgba(222,233,244,.73) calc(var(--safe-top) + 86px), transparent calc(var(--safe-top) + 178px));
+    }
+    html.light-theme body.has-custom-home-bg #library-subtitle,
+    html.light-theme body.has-custom-home-bg #library-subtitle > div {
+      color: var(--fog-ink) !important;
+      text-shadow: none;
     }
     html.light-theme body.has-custom-home-bg .full-bleed-bg > .bg-gradient-to-b {
       background: linear-gradient(180deg, rgba(255, 255, 255, 0.10) 0%, transparent 50%, rgba(15, 23, 42, 0.14) 100%) !important;
@@ -5650,49 +5700,43 @@
     html.light-theme #main-workspace .liquid-panel:not(.stat-overview-card):not(.stat-period-summary-card):not(.stat-persona-card):not(.has-hero-cover),
     html.light-theme #main-workspace .song-card-glass,
     html.light-theme #main-workspace .clear-liquid-card {
-      background: linear-gradient(
-        165deg,
-        rgba(255, 255, 255, 0.78) 0%,
-        rgba(241, 246, 252, 0.68) 54%,
-        rgba(255, 255, 255, 0.74) 100%
-      );
-      border: 1px solid rgba(15, 23, 42, 0.10);
-      border-top-color: rgba(255, 255, 255, 0.90);
-      border-bottom-color: rgba(15, 23, 42, 0.08);
-      box-shadow: 0 6px 18px rgba(15, 32, 56, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.84);
+      background: var(--fog-panel);
+      border: 1px solid rgba(38,56,77,.10);
+      border-top-color: var(--fog-rim);
+      box-shadow: var(--fog-shadow);
     }
     html.light-theme body.is-native-android #main-workspace .liquid-panel:not(.stat-overview-card):not(.stat-period-summary-card):not(.stat-persona-card):not(.has-hero-cover),
     html.light-theme body.is-native-android #main-workspace .song-card-glass,
     html.light-theme body.is-native-android #main-workspace .clear-liquid-card,
     html.light-theme body.is-native-android #main-workspace .kg-track-row,
     html.light-theme body.is-native-android #main-workspace .cloud-sr-row {
-      background: rgba(246, 250, 255, 0.84) !important;
+      background: var(--fog-panel) !important;
       border-color: rgba(15, 23, 42, 0.11) !important;
       box-shadow: 0 3px 12px rgba(15, 32, 56, 0.08) !important;
     }
-    html.light-theme #main-workspace .liquid-pill,
-    html.light-theme .liquid-sheet .liquid-pill,
+    html.light-theme #main-workspace .liquid-pill:not(.dock-compact-rail),
+    html.light-theme .liquid-sheet .liquid-pill:not(.dock-compact-rail),
     html.light-theme .frosted-login-card .liquid-pill {
-      background: linear-gradient(180deg, rgba(255, 255, 255, 0.82), rgba(235, 243, 252, 0.68));
+      background: var(--fog-control);
       border: 1px solid rgba(15, 23, 42, 0.12);
-      border-top-color: rgba(255, 255, 255, 0.94);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.90), 0 4px 14px rgba(15, 32, 56, 0.09);
-      color: #0f172a;
+      border-top-color: var(--fog-rim);
+      box-shadow: inset 0 1px 0 var(--fog-rim), 0 4px 14px rgba(15, 32, 56, 0.09);
+      color: var(--fog-ink);
     }
     html.light-theme .lib-top-glass-orb,
     html.light-theme .lib-fan-item {
-      color: #0f172a;
-      background: linear-gradient(155deg, rgba(255, 255, 255, 0.88) 0%, rgba(236, 244, 252, 0.76) 100%);
+      color: var(--fog-ink);
+      background: var(--fog-control);
       border-color: rgba(15, 23, 42, 0.12);
-      border-top-color: rgba(255, 255, 255, 0.96);
+      border-top-color: var(--fog-rim);
       box-shadow: 0 6px 18px rgba(15, 32, 56, 0.12), inset 0 1px 1px rgba(255, 255, 255, 0.92);
     }
     html.light-theme.fg-accent-mode-glass .fg-accent-pill,
     html.light-theme .fg-accent-pill.is-liquid-glass {
       color: #0f2940;
-      background: linear-gradient(155deg, rgba(255, 255, 255, 0.86) 0%, rgba(226, 239, 250, 0.74) 100%);
+      background: var(--fog-control);
       border-color: rgba(15, 23, 42, 0.14);
-      box-shadow: 0 3px 10px rgba(15, 32, 56, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.90);
+      box-shadow: 0 3px 10px rgba(15, 32, 56, 0.08), inset 0 1px 0 var(--fog-rim);
     }
     html.light-theme .fg-accent-pill.is-classic-ice {
       color: #0369a1;
@@ -5700,10 +5744,10 @@
       border-color: rgba(14, 165, 233, 0.36);
     }
     html.light-theme.fg-accent-mode-glass #main-workspace .fg-adaptive-orb {
-      color: #0f172a !important;
-      background: linear-gradient(155deg, rgba(255, 255, 255, 0.88) 0%, rgba(232, 242, 252, 0.76) 100%) !important;
+      color: var(--fog-ink) !important;
+      background: var(--fog-control);
       border-color: rgba(15, 23, 42, 0.13) !important;
-      border-top-color: rgba(255, 255, 255, 0.95) !important;
+      border-top-color: var(--fog-rim) !important;
       box-shadow: 0 6px 18px rgba(15, 32, 56, 0.12), inset 0 1px 1px rgba(255, 255, 255, 0.92) !important;
     }
     html.light-theme.fg-accent-mode-glass #main-workspace .is-cur-track-card {
@@ -5712,17 +5756,28 @@
       box-shadow: 0 0 0 1px rgba(14, 165, 233, 0.20), 0 6px 18px rgba(14, 116, 168, 0.12) !important;
     }
     html.light-theme #mini-player-bar {
-      background: linear-gradient(180deg, rgba(252, 254, 255, 0.84) 0%, rgba(234, 242, 251, 0.80) 100%) !important;
-      border-color: rgba(15, 23, 42, 0.11) !important;
-      border-top-color: rgba(255, 255, 255, 0.95) !important;
-      box-shadow: 0 10px 28px rgba(15, 32, 56, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.92) !important;
-      color: #0f172a;
+      background: linear-gradient(165deg, rgba(244,249,254,.16), transparent 70%), var(--fog-rail) !important;
+      border-color: rgba(38,56,77,.12) !important;
+      border-top-color: var(--fog-rim) !important;
+      box-shadow: 0 9px 24px rgba(38,56,77,.13) !important;
+      color: var(--fog-ink);
     }
     html.light-theme body.is-native-android #mini-player-bar {
-      background: linear-gradient(180deg, rgba(248, 252, 255, 0.92) 0%, rgba(234, 242, 251, 0.90) 100%) !important;
+      background: var(--fog-rail) !important;
+    }
+    html.light-theme #bottom-tab-dock-pill > .dock-lens-backdrop,
+    html.light-theme .dock-compact-rail > .dock-lens-backdrop {
+      background: rgba(175,202,224,.12);
+      box-shadow: 0 5px 15px rgba(38,56,77,.13), inset 0 1px 1px rgba(255,255,255,.22);
+    }
+    html.light-theme #bottom-tab-dock-pill:not(.dock-lens-active) .dock-nav-btn.is-active-tab,
+    html.light-theme .dock-compact-rail:not(.dock-lens-active) > .dock-base-layer > button:is(.is-active-tab,.bg-white),
+    html.light-theme #bottom-tab-dock-pill .dock-lens-lit-item,
+    html.light-theme .dock-compact-rail .dock-lens-lit-item {
+      color: var(--fog-blue) !important;
     }
     html.light-theme #bottom-dock-scrim {
-      background: linear-gradient(to top, rgba(232, 241, 250, 0.76) 0%, rgba(238, 244, 250, 0.28) 54%, transparent 100%);
+      background: linear-gradient(to top, rgba(169,190,211,.28), transparent 94%);
     }
     html.light-theme body.has-custom-home-bg #bottom-dock-scrim {
       background: linear-gradient(to top, rgba(226, 236, 246, 0.42) 0%, transparent 100%);
@@ -5732,14 +5787,14 @@
     }
     html.light-theme .liquid-sheet,
     html.light-theme .frosted-login-card {
-      background: linear-gradient(155deg, rgba(252, 254, 255, 0.92) 0%, rgba(236, 243, 251, 0.90) 58%, rgba(228, 238, 248, 0.92) 100%);
+      background: linear-gradient(155deg, rgba(231,239,247,.89), rgba(213,225,237,.86));
       border-color: rgba(15, 23, 42, 0.12);
-      border-top-color: rgba(255, 255, 255, 0.96);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.94), 0 24px 60px rgba(15, 32, 56, 0.18);
-      color: #0f172a;
+      border-top-color: var(--fog-rim);
+      box-shadow: inset 0 1px 0 var(--fog-rim), 0 24px 60px rgba(15, 32, 56, 0.18);
+      color: var(--fog-ink);
     }
     html.light-theme body.is-native-android .frosted-login-card {
-      background: linear-gradient(155deg, rgba(250, 252, 255, 0.96) 0%, rgba(234, 242, 250, 0.96) 100%);
+      background: linear-gradient(155deg, rgba(231,239,247,.89), rgba(213,225,237,.86));
     }
     html.light-theme .sheet-glass-group {
       background: rgba(15, 23, 42, 0.045);
@@ -5762,7 +5817,7 @@
     html.light-theme #main-workspace .text-white,
     html.light-theme .liquid-sheet .text-white,
     html.light-theme .frosted-login-card .text-white {
-      color: #0f172a !important;
+      color: var(--fog-ink) !important;
     }
     html.light-theme #main-workspace .text-white\/90,
     html.light-theme #main-workspace .text-white\/85,
@@ -5792,7 +5847,7 @@
     html.light-theme .liquid-sheet .text-white\/50,
     html.light-theme .liquid-sheet .text-white\/45,
     html.light-theme .liquid-sheet .text-white\/40 {
-      color: rgba(51, 65, 85, 0.72) !important;
+      color: var(--fog-muted) !important;
     }
     html.light-theme #main-workspace .text-sky-200,
     html.light-theme #main-workspace .text-sky-300,
@@ -5844,10 +5899,10 @@
       color: #334155 !important;
     }
     html.light-theme #toast-banner {
-      background: linear-gradient(155deg, rgba(252, 254, 255, 0.94) 0%, rgba(232, 241, 251, 0.90) 100%);
+      background: linear-gradient(155deg, rgba(231,239,247,.89), rgba(213,225,237,.86));
       border-color: rgba(15, 23, 42, 0.12);
-      box-shadow: 0 12px 32px rgba(15, 32, 56, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.95);
-      color: #0f172a !important;
+      box-shadow: 0 12px 32px rgba(15, 32, 56, 0.18), inset 0 1px 0 var(--fog-rim);
+      color: var(--fog-ink) !important;
     }
     html.light-theme #main-workspace .bg-white\/20,
     html.light-theme .liquid-sheet .bg-white\/20 {
@@ -5890,7 +5945,7 @@
       background-color: rgba(15, 23, 42, 0.07) !important;
     }
     /* Crisp iOS-style floating header legibility over custom wallpapers in Light theme (no muddy dark-on-dark glow) */
-    html.light-theme body.has-custom-home-bg #main-workspace header h1,
+    html.light-theme body.has-custom-home-bg #main-workspace header h1:not(.lib-logo-classic),
     html.light-theme body.has-custom-home-bg #main-workspace header .text-white:not(.liquid-pill):not(.lib-top-glass-orb),
     html.light-theme body.has-custom-home-bg #main-workspace .collapsible-compact-bar > span {
       color: #ffffff !important;
@@ -5954,7 +6009,7 @@
     /* Light-theme adaptation for Pale Sky-Blue Overview Bento Cards & Period Summary Cards */
     html.light-theme .stat-overview-card {
       background:
-        radial-gradient(ellipse 90% 84% at 94% 6%, rgba(238, 248, 255, 0.72) 0%, rgba(198, 227, 243, 0.34) 46%, transparent 76%),
+        radial-gradient(ellipse 90% 84% at 94% 6%, rgba(212, 230, 244, 0.46) 0%, rgba(198, 227, 243, 0.34) 46%, transparent 76%),
         linear-gradient(146deg, rgba(214, 236, 249, 0.76) 0%, rgba(186, 220, 240, 0.62) 52%, rgba(160, 204, 232, 0.64) 100%);
       border: 0.75px solid rgba(108, 168, 206, 0.42);
       border-top-color: rgba(255, 255, 255, 0.88);
@@ -6012,7 +6067,7 @@
     }
     html.light-theme .stat-period-summary-card {
       background:
-        radial-gradient(ellipse 84% 78% at 92% 10%, rgba(238, 248, 255, 0.72) 0%, rgba(198, 227, 243, 0.34) 46%, transparent 76%),
+        radial-gradient(ellipse 84% 78% at 92% 10%, rgba(212, 230, 244, 0.46) 0%, rgba(198, 227, 243, 0.34) 46%, transparent 76%),
         linear-gradient(148deg, rgba(214, 236, 249, 0.76) 0%, rgba(186, 220, 240, 0.62) 52%, rgba(160, 204, 232, 0.64) 100%);
       border-color: rgba(108, 168, 206, 0.42);
       border-top-color: rgba(255, 255, 255, 0.88);
@@ -6021,7 +6076,7 @@
     }
     html.light-theme .stat-period-summary-card[data-period="monthly"] {
       background:
-        radial-gradient(ellipse 84% 78% at 92% 10%, rgba(254, 247, 230, 0.74) 0%, rgba(206, 232, 248, 0.34) 48%, transparent 78%),
+        radial-gradient(ellipse 84% 78% at 92% 10%, rgba(238, 231, 211, 0.49) 0%, rgba(206, 232, 248, 0.34) 48%, transparent 78%),
         linear-gradient(148deg, rgba(220, 238, 249, 0.76) 0%, rgba(194, 222, 240, 0.62) 52%, rgba(174, 206, 228, 0.64) 100%);
       border-color: rgba(148, 178, 204, 0.44);
     }
