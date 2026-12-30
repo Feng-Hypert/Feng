@@ -753,50 +753,9 @@
         return Boolean(typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
       }
 
-      function animateNumericRoll(el, targetVal, opts = {}) {
-        if (!el) return;
-        const {
-          decimals = 0,
-          useGrouping = true,
-          format = null,
-          duration = 660,
-          shouldAnimate = true
-        } = opts;
-        if (el._rollRaf) {
-          cancelAnimationFrame(el._rollRaf);
-          el._rollRaf = 0;
-        }
-        const safeTarget = Number.isFinite(Number(targetVal)) ? Number(targetVal) : 0;
-        const renderVal = (v, isFinal) => {
-          if (typeof format === 'function') {
-            el.textContent = format(v, isFinal);
-            return;
-          }
-          if (decimals > 0) {
-            const raw = v.toFixed(decimals);
-            el.textContent = isFinal ? raw.replace(/\.0+$/, '') : raw;
-          } else {
-            const rounded = Math.round(v);
-            el.textContent = useGrouping ? rounded.toLocaleString('en-US') : String(rounded);
-          }
-        };
-        if (!shouldAnimate || isReducedMotionPreferred() || safeTarget <= 0 || typeof requestAnimationFrame !== 'function') {
-          renderVal(safeTarget, true);
-          return;
-        }
-        const startTs = performance.now();
-        renderVal(0, false);
-        const step = (now) => {
-          const t = Math.min(1, Math.max(0, (now - startTs) / duration));
-          const eased = 1 - Math.pow(1 - t, 4);
-          renderVal(safeTarget * eased, t >= 1);
-          if (t < 1) {
-            el._rollRaf = requestAnimationFrame(step);
-          } else {
-            el._rollRaf = 0;
-          }
-        };
-        el._rollRaf = requestAnimationFrame(step);
+      // Decorative replays must never count up from zero or rewrite unchanged metrics.
+      function setStatValue(el, value) {
+        if (el && el.textContent !== value) el.textContent = value;
       }
 
       function applyStatsMidnightCompanion(nowDate = new Date()) {
@@ -927,9 +886,62 @@
         return true;
       }
 
+      // The observer tracks only four mounted cards. The current report is replaced on tab changes.
+      let statMotifObserver;
+      function bindStatDepth(card) {
+        const art = card.querySelector?.('.stat-motif-layer');
+        if (!art) return;
+        if (typeof IntersectionObserver === 'function') {
+          statMotifObserver ??= new IntersectionObserver(entries => {
+            for (const entry of entries) {
+              const visible = entry.isIntersecting && entry.intersectionRatio > 0;
+              entry.target.classList.toggle('motif-visible', visible);
+              if (!visible) entry.target.querySelector('.stat-motif-layer')?._resetDepth?.();
+            }
+          }, { threshold: [0, .001] });
+          statMotifObserver.observe(card);
+        } else {
+          card.classList.add('motif-visible');
+        }
+
+        // Read geometry on entry only. Scroll and tab swipes keep normal browser ownership.
+        let rect, frame = 0, x = 0, y = 0;
+        const apply = () => {
+          frame = 0;
+          art.style.setProperty('--depth-x', x.toFixed(2) + 'px');
+          art.style.setProperty('--depth-y', y.toFixed(2) + 'px');
+        };
+        const move = e => {
+          if (!rect || isReducedMotionPreferred()) return;
+          x = Math.max(-5, Math.min(5, ((e.clientX - rect.left) / rect.width - .5) * 10));
+          y = Math.max(-4, Math.min(4, ((e.clientY - rect.top) / rect.height - .5) * 8));
+          if (!frame) frame = requestAnimationFrame(apply);
+        };
+        const enter = e => {
+          if (isReducedMotionPreferred() || e.isPrimary === false || !card.classList.contains("motif-visible")) return;
+          rect = card.getBoundingClientRect();
+          move(e);
+        };
+        const reset = () => {
+          if (!rect) return;
+          rect = null;
+          if (frame) cancelAnimationFrame(frame);
+          x = y = 0;
+          apply();
+        };
+        art._resetDepth = reset;
+        on(card, 'pointerenter', enter);
+        on(card, 'pointerdown', enter);
+        on(card, 'pointermove', move);
+        on(card, 'pointerleave', reset);
+        on(card, 'pointercancel', reset);
+        on(card, 'pointerup', e => { if (e.pointerType !== 'mouse') reset(); });
+      }
+
       function bindStatMotifCardInteraction(card) {
         if (!card || card._statMotifBound) return;
         card._statMotifBound = true;
+        bindStatDepth(card);
         let pressStartX = 0;
         let pressStartY = 0;
         let movedTooFar = false;
@@ -946,8 +958,6 @@
         const finishPressVisual = (triggerPop) => {
           if (!card.classList.contains('is-jelly-pressing')) return;
           card.classList.remove('is-jelly-pressing');
-          card.style.removeProperty('--jx');
-          card.style.removeProperty('--jy');
           if (!triggerPop || isReducedMotionPreferred()) return;
           card.classList.remove('is-jelly-pop');
           void card.offsetWidth;
@@ -962,11 +972,6 @@
           longPressFired = false;
           clearLongPress();
 
-          const rect = card.getBoundingClientRect();
-          const nx = rect.width ? ((pressStartX - rect.left) / rect.width - 0.5) * 2 : 0;
-          const ny = rect.height ? ((pressStartY - rect.top) / rect.height - 0.5) * 2 : 0;
-          card.style.setProperty('--jx', `${(nx * 2.5).toFixed(1)}px`);
-          card.style.setProperty('--jy', `${(ny * 2.5).toFixed(1)}px`);
           card.classList.remove('is-jelly-pop');
           card.classList.add('is-jelly-pressing');
           if (typeof triggerHaptic === 'function') triggerHaptic('light');
@@ -1273,12 +1278,23 @@
           ? (isWeekly ? STAT_MOTIF_ASSETS.medievalMoon : STAT_MOTIF_ASSETS.medievalSun)
           : '';
 
+        const oldCard = container.querySelector('.stat-period-summary-card');
+        if (oldCard) {
+          statMotifObserver?.unobserve(oldCard);
+          oldCard.querySelector('.stat-motif-layer')?._resetDepth?.();
+        }
+        const sameArt = oldCard?.dataset?.period === period && oldCard.querySelector('.stat-motif-layer');
         container.innerHTML = `
           <div data-period="${isWeekly ? 'weekly' : 'monthly'}" data-stat-jelly="${isWeekly ? 'weekly' : 'monthly'}" data-stat-motif="${isWeekly ? 'moon' : 'sun'}" tabindex="0" class="${cardAnimCls} stat-jelly-card stat-period-summary-card liquid-panel rounded-3xl p-4" style="--stat-delay:0ms;">
             <div class="stat-motif-layer stat-motif-celestial" aria-hidden="true">
               <div class="stat-celestial-aura"></div>
               <div class="stat-celestial-rig">
-                ${celestialUri ? `<img class="stat-celestial-img" src="${celestialUri}" alt="" decoding="async" draggable="false" />` : ''}
+                <div class="stat-near">
+                  ${celestialUri ? `<img class="stat-celestial-img" src="${celestialUri}" alt="" decoding="async" draggable="false" />` : ''}
+                  ${isWeekly ? `<span class="stat-orbit"><i></i></span>` : ''}
+                  <span class="stat-reflection"></span>
+                </div>
+                <span class="stat-dust"></span><span class="stat-dust stat-dust-far"></span>
               </div>
             </div>
             <div class="stat-overview-scrim" aria-hidden="true"></div>
@@ -1396,6 +1412,17 @@
 
         const periodSummaryCard = container.querySelector('.stat-period-summary-card');
         if (periodSummaryCard) {
+          const art = periodSummaryCard.querySelector('.stat-motif-layer');
+          if (sameArt) {
+            art.replaceWith(sameArt);
+          } else if (!isWeekly && celestialUri) {
+            const sun = art.querySelector('.stat-celestial-img');
+            for (const layer of ['corona', 'ring']) {
+              const band = sun.cloneNode(false);
+              band.className = 'stat-sun-' + layer;
+              sun.after(band);
+            }
+          }
           bindStatMotifCardInteraction(periodSummaryCard);
           if (shouldAnimate) {
             requestAnimationFrame(() => playStatCardMotif(periodSummaryCard));
@@ -1403,9 +1430,6 @@
         }
 
         if (shouldAnimate) {
-          animateNumericRoll($('report-kpi-plays'), periodEvents.length, { duration: 600, shouldAnimate: true });
-          animateNumericRoll($('report-kpi-mins'), periodMinutes, { duration: 660, shouldAnimate: true });
-          animateNumericRoll($('report-kpi-days'), activeDays, { duration: 520, useGrouping: false, shouldAnimate: true });
           requestAnimationFrame(() => {
             requestAnimationFrame(() => {
               container.querySelectorAll('.stat-chart-bar').forEach((bar) => bar.classList.add('is-grown'));
@@ -1508,14 +1532,14 @@
           if (totalPlays >= 10000) {
             const wanNum = totalPlays / 10000;
             const wanStr = wanNum.toFixed(1).replace(/\.0$/, '');
-            if (playsUnitEl) playsUnitEl.textContent = '万次';
+            setStatValue(playsUnitEl, '万次');
             playsEl.style.fontSize = wanStr.length >= 5 ? '18px' : '21px';
-            animateNumericRoll(playsEl, wanNum, { decimals: 1, duration: 680, shouldAnimate });
+            setStatValue(playsEl, wanStr);
           } else {
             const fmtPlays = totalPlays.toLocaleString('en-US');
-            if (playsUnitEl) playsUnitEl.textContent = '次';
+            setStatValue(playsUnitEl, '次');
             playsEl.style.fontSize = fmtPlays.length >= 5 ? '19px' : '23px';
-            animateNumericRoll(playsEl, totalPlays, { decimals: 0, useGrouping: true, duration: 680, shouldAnimate });
+            setStatValue(playsEl, fmtPlays);
           }
         }
 
@@ -1524,43 +1548,30 @@
         const minsUnitEl = $('stat-total-minutes-unit');
         const minsSubEl = $('stat-total-minutes-sub');
         if (minsEl) {
-          let mainNum = 0;
-          let mainDecimals = 0;
           let mainStr = '0';
           let unitStr = '分钟';
           let subStr = '约 0 小时 0 分';
           if (mins < 1000) {
-            mainNum = mins;
-            mainDecimals = 0;
             mainStr = String(mins);
             unitStr = '分钟';
             const h = Math.floor(mins / 60);
             const m = mins % 60;
             subStr = `约 ${h} 小时 ${m} 分`;
           } else if (mins < 10000) {
-            mainNum = Number((mins / 60).toFixed(1));
-            mainDecimals = 1;
-            mainStr = mainNum.toFixed(1).replace(/\.0$/, '');
+            mainStr = (mins / 60).toFixed(1).replace(/\.0$/, '');
             unitStr = '小时';
             subStr = `${mins.toLocaleString('en-US')} 分钟`;
           } else {
             const hrs = Math.round(mins / 60);
-            mainNum = hrs;
-            mainDecimals = 0;
             mainStr = hrs.toLocaleString('en-US');
             unitStr = '小时';
             const days = Math.max(1, Math.round(mins / 1440));
             subStr = `≈ ${days.toLocaleString('en-US')} 天`;
           }
-          if (minsUnitEl) minsUnitEl.textContent = unitStr;
-          if (minsSubEl) minsSubEl.textContent = subStr;
+          setStatValue(minsUnitEl, unitStr);
+          setStatValue(minsSubEl, subStr);
           minsEl.style.fontSize = mainStr.length <= 3 ? '46px' : mainStr.length <= 5 ? '40px' : '34px';
-          animateNumericRoll(minsEl, mainNum, {
-            decimals: mainDecimals,
-            useGrouping: mainDecimals === 0,
-            duration: 740,
-            shouldAnimate
-          });
+          setStatValue(minsEl, mainStr);
         }
 
         const libIdSet = hasOnlineSources() && typeof OnlineBridge.getLibraryTrackIdSet === 'function'
@@ -1584,42 +1595,17 @@
         const uniqueCount = listenedEntries.length;
         const totalTracksCount = libraryTracks.length;
         const uniquePct = totalTracksCount > 0 ? Math.min(100, Math.round((uniqueCount / totalTracksCount) * 100)) : 0;
-        const uniqueEl = $('stat-unique-tracks');
-        if (uniqueEl) {
-          const totalFmt = totalTracksCount.toLocaleString('en-US');
-          animateNumericRoll(uniqueEl, uniqueCount, {
-            duration: 640,
-            shouldAnimate,
-            format: (v) => `${Math.round(v).toLocaleString('en-US')}/${totalFmt}`
-          });
-        }
-        const uniquePctEl = $('stat-unique-pct');
-        if (uniquePctEl) {
-          animateNumericRoll(uniquePctEl, uniquePct, {
-            duration: 640,
-            shouldAnimate,
-            format: (v) => `${Math.round(v)}%`
-          });
-        }
+        setStatValue($('stat-unique-tracks'), uniqueCount.toLocaleString('en-US') + '/' + totalTracksCount.toLocaleString('en-US'));
+        setStatValue($('stat-unique-pct'), uniquePct + '%');
         const uniqueBarEl = $('stat-unique-bar');
-        if (uniqueBarEl) {
-          if (shouldAnimate && !isReducedMotionPreferred()) {
-            uniqueBarEl.style.transition = 'none';
-            uniqueBarEl.style.width = '0%';
-            void uniqueBarEl.offsetWidth;
-            uniqueBarEl.style.transition = '';
-            requestAnimationFrame(() => {
-              uniqueBarEl.style.width = `${uniquePct}%`;
-            });
-          } else {
-            uniqueBarEl.style.width = `${uniquePct}%`;
-          }
-        }
+        if (uniqueBarEl && uniqueBarEl.style.width !== uniquePct + '%') uniqueBarEl.style.width = uniquePct + '%';
         // Hydrate cached pre-rendered transparent WebP atmospheric motif assets once
         if (typeof STAT_MOTIF_ASSETS === 'object' && STAT_MOTIF_ASSETS) {
           const motifPairs = [
             ['stat-motif-bf-field', STAT_MOTIF_ASSETS.butterflyField],
             ['stat-motif-bf-hero', STAT_MOTIF_ASSETS.butterflyHero],
+            ['stat-wing-near', STAT_MOTIF_ASSETS.butterflyHero],
+            ['stat-wing-far', STAT_MOTIF_ASSETS.butterflyHero],
             ['stat-motif-bf-accent', STAT_MOTIF_ASSETS.butterflyHero],
             ['stat-motif-compass-dial', STAT_MOTIF_ASSETS.compassDial],
             ['stat-motif-compass-needle', STAT_MOTIF_ASSETS.compassNeedle],
@@ -1655,22 +1641,6 @@
             }
           });
         }
-        // Pause overview motif animations automatically when scrolled out of the stats viewport
-        if (typeof IntersectionObserver !== 'undefined' && !window._statOverviewVisObs) {
-          const ovGrid = document.querySelector('#stats-panel-overview > .grid');
-          const statsScroll = $('stats-scroll-container');
-          if (ovGrid) {
-            window._statOverviewVisObs = new IntersectionObserver((entries) => {
-              const entry = entries && entries[0];
-              const ovPanel = $('stats-panel-overview');
-              if (ovPanel && entry) {
-                ovPanel.classList.toggle('is-overview-offscreen', !entry.isIntersecting);
-              }
-            }, { root: statsScroll || null, threshold: 0.02 });
-            window._statOverviewVisObs.observe(ovGrid);
-          }
-        }
-
         const expanded = Boolean(state.statsTopExpanded);
         const visibleLimit = Math.max(120, Number(state.statsTopVisibleLimit) || 120);
         const displayEntries = expanded

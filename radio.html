@@ -4776,11 +4776,9 @@
       }
     }
     @keyframes statJellyPop {
-      0% { transform: scale3d(1.032, 0.942, 1); }
-      32% { transform: scale3d(0.962, 1.044, 1); }
-      60% { transform: scale3d(1.022, 0.984, 1); }
-      82% { transform: scale3d(0.994, 1.007, 1); }
-      100% { transform: scale3d(1, 1, 1); }
+      0% { opacity: .84; }
+      48% { opacity: .98; }
+      100% { opacity: 1; }
     }
     @keyframes statPersonaFloat {
       0%, 100% { transform: translate3d(0, -3px, 0) rotate(-3deg); }
@@ -4832,10 +4830,8 @@
       -webkit-user-select: none;
       transition: transform 140ms cubic-bezier(0.2, 0, 0, 1), border-color 180ms ease-out;
     }
-    .stat-jelly-card.is-jelly-pressing {
-      transform: translate3d(var(--jx, 0px), var(--jy, 0px), 0) scale3d(1.032, 0.942, 1);
-    }
-    .stat-jelly-card.is-jelly-pop {
+    .stat-jelly-card.is-jelly-pressing .stat-motif-layer { opacity: .84; }
+    .stat-jelly-card.is-jelly-pop .stat-motif-layer {
       animation: statJellyPop 460ms cubic-bezier(0.22, 1, 0.36, 1);
     }
 
@@ -5041,31 +5037,6 @@
       display: block;
       transform-origin: 50% 50%;
     }
-    /* Weekly (~1.15s) & Monthly (~1.20s) One-Shot Entrance & Tap/Long-Press Replay Animations */
-    .stat-period-summary-card[data-period="weekly"].is-motif-playing .stat-celestial-img {
-      animation: statMoonRiseOnce 1.15s cubic-bezier(0.22, 1, 0.36, 1) 1 both;
-    }
-    .stat-period-summary-card[data-period="monthly"].is-motif-playing .stat-celestial-img {
-      animation: statSunBloomOnce 1.20s cubic-bezier(0.22, 1, 0.36, 1) 1 both;
-    }
-    .stat-period-summary-card.is-motif-playing .stat-celestial-aura {
-      animation: statCelestialAuraOnce 1.15s ease-out 1 both;
-    }
-    @keyframes statMoonRiseOnce {
-      0% { transform: translate3d(8px, 6px, 0) rotate(-11deg) scale(0.93); opacity: 0.78; }
-      48% { transform: translate3d(-4px, -3px, 0) rotate(3.5deg) scale(1.035); opacity: 1; }
-      100% { transform: translate3d(0, 0, 0) rotate(0deg) scale(1); opacity: 1; }
-    }
-    @keyframes statSunBloomOnce {
-      0% { transform: rotate(-20deg) scale(0.93); opacity: 0.80; }
-      52% { transform: rotate(4deg) scale(1.04); opacity: 1; }
-      100% { transform: rotate(0deg) scale(1); opacity: 1; }
-    }
-    @keyframes statCelestialAuraOnce {
-      0% { opacity: 0.52; transform: scale(0.92); }
-      45% { opacity: 1; transform: scale(1.08); }
-      100% { opacity: 0.72; transform: scale(1); }
-    }
     @media (min-width: 600px) {
       .stat-period-kpis {
         max-width: 64%;
@@ -5230,43 +5201,6 @@
       display: block;
       transform: scaleX(-1) rotate(16deg);
     }
-    /* One-shot ~1.1s Butterfly Flight on View Enter & Tap / Long-Press Replay */
-    .stat-overview-minutes.is-motif-playing .stat-bf-hero-wrap {
-      animation: statButterflyFlightOnce 1.15s cubic-bezier(0.25, 0.46, 0.45, 0.94) 1 both;
-    }
-    .stat-overview-minutes.is-motif-playing .stat-bf-hero-img {
-      animation: statButterflyWingBeatOnce 1.10s ease-in-out 1 both;
-    }
-    .stat-overview-minutes.is-motif-playing .stat-bf-accent-wrap {
-      animation: statButterflyAccentOnce 1.12s cubic-bezier(0.22, 1, 0.36, 1) 70ms 1 both;
-    }
-    .stat-overview-minutes.is-motif-playing .stat-light-beam {
-      animation: statLightSweepOnce 1.10s ease-out 1 both;
-    }
-    @keyframes statButterflyFlightOnce {
-      0% { transform: translate3d(7px, 7px, 0) rotate(-12deg) scale(0.92); }
-      38% { transform: translate3d(-7px, -6px, 0) rotate(4deg) scale(1.04); }
-      72% { transform: translate3d(2px, -2px, 0) rotate(-7deg) scale(1.01); }
-      100% { transform: translate3d(0, 0, 0) rotate(-4deg) scale(1); }
-    }
-    @keyframes statButterflyWingBeatOnce {
-      0% { transform: scaleX(1) scaleY(1); }
-      22% { transform: scaleX(0.46) scaleY(1.05); }
-      46% { transform: scaleX(1.04) scaleY(0.98); }
-      72% { transform: scaleX(0.58) scaleY(1.04); }
-      100% { transform: scaleX(1) scaleY(1); }
-    }
-    @keyframes statButterflyAccentOnce {
-      0% { transform: translate3d(5px, 6px, 0) rotate(12deg) scale(0.90); opacity: 0.42; }
-      48% { transform: translate3d(-5px, -4px, 0) rotate(-6deg) scale(1.06); opacity: 0.70; }
-      100% { transform: translate3d(0, 0, 0) rotate(4deg) scale(1); opacity: 0.56; }
-    }
-    @keyframes statLightSweepOnce {
-      0% { opacity: 0.74; }
-      42% { opacity: 1; }
-      100% { opacity: 0.88; }
-    }
-
     /* Card 3.2: Fading Classical Brushed-Silver & Ice-Glass Compass (渐隐古典指南针) */
     .stat-motif-compass {
       -webkit-mask-image: linear-gradient(90deg, transparent 0%, transparent 24%, rgba(0, 0, 0, 0.14) 44%, rgba(0, 0, 0, 0.62) 68%, rgba(0, 0, 0, 0.92) 86%, #000 100%);
@@ -5299,26 +5233,6 @@
       transform-origin: 50% 50%;
       transform: rotate(22deg);
     }
-    .stat-overview-plays.is-motif-playing .stat-compass-needle-img {
-      animation: statCompassSettleOnce 1.15s cubic-bezier(0.22, 1, 0.36, 1) 1 both;
-    }
-    .stat-overview-plays.is-motif-playing .stat-compass-dial-img {
-      animation: statCompassDialOnce 1.05s cubic-bezier(0.22, 1, 0.36, 1) 1 both;
-    }
-    @keyframes statCompassSettleOnce {
-      0% { transform: rotate(22deg); }
-      20% { transform: rotate(-18deg); }
-      52% { transform: rotate(35deg); }
-      74% { transform: rotate(16deg); }
-      90% { transform: rotate(24deg); }
-      100% { transform: rotate(22deg); }
-    }
-    @keyframes statCompassDialOnce {
-      0% { transform: rotate(0deg); }
-      38% { transform: rotate(3.2deg); }
-      100% { transform: rotate(0deg); }
-    }
-
     /* Card 3.3: Fading Translucent Crystal Hourglass (渐隐透明沙漏 — oversized right-bleed glass background, zero hard cap/box edges) */
     .stat-motif-hourglass {
       -webkit-mask-image:
@@ -5354,53 +5268,193 @@
       display: block;
       transform-origin: 50% 50%;
     }
+    /* A fixed, fading window over two moving depth planes. The data is a sibling. */
+    .stat-motif-layer {
+      --depth-x: 0px;
+      --depth-y: 0px;
+      --glint: .65;
+    }
+    html.light-theme .stat-motif-layer { --glint: .4; }
+    .stat-near, .stat-wing, .stat-reflection, .stat-sun-corona, .stat-sun-ring,
+    .stat-dust, .stat-orbit, .stat-orbit i {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+    .stat-near, .stat-bf-hero-wrap, .stat-bf-accent-wrap, .stat-light-beam,
+    .stat-bf-field-img, .stat-dust, .stat-celestial-aura, .stat-reflection {
+      translate: var(--depth-x) var(--depth-y);
+      transition: translate .36s cubic-bezier(.2,.7,.3,1);
+    }
+    .stat-bf-field-img, .stat-dust-far, .stat-celestial-aura, .stat-light-beam, .stat-reflection {
+      translate: calc(var(--depth-x) * .34) calc(var(--depth-y) * .34);
+    }
+    .stat-reflection {
+      background: radial-gradient(ellipse 32% 20% at 44% 33%, rgba(226,247,255,.52), transparent);
+      animation: statGleam 8s ease-in-out infinite alternate;
+    }
+    .stat-motif-hourglass .stat-reflection {
+      background: linear-gradient(115deg, transparent 36%, rgba(221,244,255,.35) 47%, transparent 53%);
+      clip-path: ellipse(21% 35% at 50% 50%);
+    }
+    @keyframes statGleam {
+      from { transform: translate3d(-4%, 2%, 0); opacity: .12; }
+      to { transform: translate3d(6%, -2%, 0); opacity: var(--glint); }
+    }
+    /* One-shot replay adds light without rewinding any of the mechanical parts. */
+    .stat-jelly-card.is-motif-playing .stat-motif-layer::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(ellipse 40% 62% at 84% 42%, rgba(208,239,255,.32), transparent);
+      animation: statGlimmer 1.15s ease-in-out both;
+    }
+    @keyframes statGlimmer {
+      0%, 100% { opacity: 0; transform: translateX(0); }
+      40% { opacity: var(--glint); transform: translateX(-4%); }
+    }
+
+    /* The wing roots are at (32%,57%) and (39%,64%) on the original 200px sprite.
+       Keep the body, feelers and legs stationary between the two leaves. */
+    .stat-wing { object-fit: contain; }
+    @supports not ((mask-image: none) or (-webkit-mask-image: none)) {
+      .stat-sun-corona, .stat-sun-ring, .stat-orbit { display: none; }
+    }
+    .stat-bf-hero-img {
+      position: relative;
+      clip-path: polygon(0 0, 15% 0, 32% 56%, 36% 57%, 41% 63%, 44% 71%, 55% 100%, 0 100%);
+    }
+    #stat-wing-far {
+      clip-path: polygon(14% 0, 72% 0, 48% 35%, 36% 58%, 31% 57%);
+      transform-origin: 32% 57%;
+      animation: statWingBack 3.45s ease-in-out infinite;
+    }
+    #stat-wing-near {
+      clip-path: polygon(64% 0, 100% 0, 100% 100%, 54% 100%, 43% 71%, 39% 63%, 35% 57%, 47% 35%);
+      transform-origin: 39% 64%;
+      animation: statWingFront 3.45s -.13s ease-in-out infinite;
+    }
+    @keyframes statWingBack {
+      0%, 64%, 100% { transform: rotate(0); }
+      31% { transform: perspective(160px) rotateY(-19deg) rotate(4deg); }
+    }
+    @keyframes statWingFront {
+      0%, 68%, 100% { transform: rotate(0); }
+      32% { transform: perspective(160px) rotateY(31deg) rotate(-5deg); }
+    }
+    .stat-bf-field-img {
+      opacity: .71;
+      filter: blur(.65px);
+      animation: statFlutter 11s -3s ease-in-out infinite;
+    }
+    .stat-bf-accent-wrap { animation: statFlutter 7.4s ease-in-out infinite reverse; }
+    @keyframes statFlutter {
+      0%, 100% { transform: translate3d(-1px, 2px, 0); }
+      52% { transform: translate3d(2px, -2.5px, 0); }
+    }
+    .stat-light-beam {
+      background: linear-gradient(128deg, transparent 31%, rgba(209,238,255,.35) 47%, transparent 59%),
+        radial-gradient(ellipse 68% 58% at 80% 16%, rgba(226,245,255,.44), transparent);
+      animation: statShaft 15s ease-in-out infinite;
+    }
+    @keyframes statShaft {
+      0%, 100% { transform: rotate(-16deg) translateX(-3%); opacity: .25; }
+      50% { transform: rotate(-12deg) translateX(5%); opacity: var(--glint); }
+    }
+    .stat-overview-minutes.is-motif-playing .stat-bf-hero-wrap {
+      animation: statButterflyFlightOnce 1.1s ease-out both;
+    }
+    @keyframes statButterflyFlightOnce {
+      0%, 100% { transform: rotate(-4deg); }
+      45% { transform: translate3d(-3px,-3px,0) rotate(-1deg); }
+    }
+
+    /* Gentle magnetic settling, with the dial always fixed. */
+    .stat-compass-needle-img { animation: statCompassSettle 9.6s ease-in-out infinite; }
+    @keyframes statCompassSettle {
+      0%, 63%, 100% { transform: rotate(22deg); }
+      17% { transform: rotate(27deg); }
+      34% { transform: rotate(19.5deg); }
+      47% { transform: rotate(23.2deg); }
+      56% { transform: rotate(21.6deg); }
+    }
+    /* This 29px run is the distance from the neck to the original sand pile. */
     .stat-hg-stream {
       position: absolute;
-      left: 50%;
-      top: 47%;
+      left: calc(50% - 3px);
+      top: 49%;
       width: 6px;
-      height: 28px;
-      transform: translateX(-50%);
-      opacity: 0;
+      height: 29px;
+      overflow: hidden;
+      opacity: var(--glint);
     }
     .stat-hg-grain {
       position: absolute;
       left: 2px;
       top: 0;
-      width: 2.2px;
-      height: 2.2px;
-      border-radius: 9999px;
-      background: rgba(232, 248, 255, 0.94);
-      box-shadow: 0 0 4px rgba(169, 207, 229, 0.78);
-      opacity: 0;
+      width: 1.7px;
+      height: 2.5px;
+      border-radius: 50%;
+      background: #ccf3ff;
+      animation: statSand 1.65s cubic-bezier(.42,0,.8,.66) infinite;
     }
-    .stat-overview-unique.is-motif-playing .stat-hourglass-img {
-      animation: statHourglassTiltOnce 1.08s cubic-bezier(0.22, 1, 0.36, 1) 1 both;
+    .stat-hg-grain-2 { animation-delay: -.55s; left: 2.7px; }
+    .stat-hg-grain-3 { animation-delay: -1.1s; left: 1.6px; }
+    html.light-theme .stat-hg-grain { background: #287eae; }
+    @keyframes statSand {
+      0% { transform: translateY(0); opacity: 0; }
+      14%, 80% { opacity: 1; }
+      100% { transform: translateY(28px); opacity: 0; }
     }
-    .stat-overview-unique.is-motif-playing .stat-hg-stream {
-      opacity: 1;
+
+    /* Light travels on the diagonal of the existing lunar engraving. */
+    .stat-orbit {
+      inset: 14% auto auto 18%;
+      width: 68%;
+      height: 68%;
+      transform: rotate(-39deg) scaleY(.38);
+      opacity: var(--glint);
     }
-    .stat-overview-unique.is-motif-playing .stat-hg-grain-1 {
-      animation: statHourglassGrainOnce 0.88s cubic-bezier(0.32, 0, 0.68, 1) 0.04s 1 both;
+    .stat-orbit i {
+      border-radius: 50%;
+      background: conic-gradient(transparent 76%, rgba(186,228,255,.18) 92%, #ecfaff 99%, transparent);
+      -webkit-mask-image: radial-gradient(closest-side, transparent 96%, #000 98%, transparent);
+      mask-image: radial-gradient(closest-side, transparent 96%, #000 98%, transparent);
+      animation: statRevolve 35s linear infinite;
     }
-    .stat-overview-unique.is-motif-playing .stat-hg-grain-2 {
-      animation: statHourglassGrainOnce 0.88s cubic-bezier(0.32, 0, 0.68, 1) 0.19s 1 both;
+    .stat-dust {
+      background:
+        radial-gradient(circle at 54% 57%, #ebfbff 0.8px, transparent 2px),
+        radial-gradient(circle at 72% 36%, #daefff 1px, transparent 2.2px),
+        radial-gradient(circle at 45% 30%, #d1eeff 1px, transparent 2.7px),
+        radial-gradient(circle at 63% 78%, #fff 1px, transparent 2px);
+      animation: statTwinkle 8.4s ease-in-out infinite;
     }
-    .stat-overview-unique.is-motif-playing .stat-hg-grain-3 {
-      animation: statHourglassGrainOnce 0.88s cubic-bezier(0.32, 0, 0.68, 1) 0.34s 1 both;
+    .stat-dust-far { filter: blur(.65px); animation-duration: 11.7s; animation-delay: -5s; rotate: 67deg; }
+    @keyframes statTwinkle {
+      0%, 100% { transform: translate3d(-2px,3px,0); opacity: .12; }
+      52% { transform: translate3d(2px,-3px,0); opacity: var(--glint); }
     }
-    @keyframes statHourglassTiltOnce {
-      0% { transform: rotate(0deg) scale(1); }
-      32% { transform: rotate(5.5deg) scale(1.03); }
-      68% { transform: rotate(-1.8deg) scale(1.005); }
-      100% { transform: rotate(0deg) scale(1); }
+    @supports ((mask-image: none) or (-webkit-mask-image: none)) {
+      .stat-period-summary-card[data-period="monthly"] .stat-celestial-img { clip-path: circle(19.3%); }
+      .stat-sun-corona {
+        --band: radial-gradient(closest-side, transparent 37.6%, #000 38.6% 82.4%, transparent 83.2%);
+        animation: statRevolve 56s linear infinite;
+      }
+      .stat-sun-ring {
+        --band: radial-gradient(closest-side, transparent 82.3%, #000 83.1%);
+        animation: statRevolve 69s linear infinite reverse;
+      }
+      .stat-sun-corona, .stat-sun-ring {
+        -webkit-mask-image: var(--band);
+        mask-image: var(--band);
+        object-fit: contain;
+      }
     }
-    @keyframes statHourglassGrainOnce {
-      0% { transform: translate3d(0, 0, 0); opacity: 0; }
-      18% { opacity: 0.94; }
-      82% { opacity: 0.76; }
-      100% { transform: translate3d(0, 26px, 0); opacity: 0; }
-    }
+    @keyframes statRevolve { to { transform: rotate(1turn); } }
+
 
     /* 2. Persona Card (richest atmospheric tier) + Medieval Astronomical Gold Engraving Emblem */
     .stat-persona-card[data-slot="morning"] {
@@ -5586,33 +5640,28 @@
 
     body.is-np-open #view-stats.is-midnight-companion .liquid-panel::before,
     body.is-np-open .stat-persona-icon-float,
-    body.is-np-open .stat-bf-hero-wrap,
-    body.is-np-open .stat-bf-hero-img,
-    body.is-np-open .stat-bf-accent-wrap,
-    body.is-np-open .stat-hg-grain,
-    body.is-np-open .stat-celestial-img,
-    body.is-np-open .stat-celestial-aura,
-    body.is-doc-hidden .stat-bf-hero-wrap,
-    body.is-doc-hidden .stat-bf-hero-img,
-    body.is-doc-hidden .stat-bf-accent-wrap,
-    body.is-doc-hidden .stat-hg-grain,
-    body.is-doc-hidden .stat-celestial-img,
-    body.is-doc-hidden .stat-celestial-aura,
     body.is-doc-hidden .stat-persona-icon-float,
-    #stats-panel-overview.is-overview-offscreen .stat-bf-hero-wrap,
-    #stats-panel-overview.is-overview-offscreen .stat-bf-hero-img,
-    #stats-panel-overview.is-overview-offscreen .stat-bf-accent-wrap,
-    #stats-panel-overview.is-overview-offscreen .stat-hg-grain,
-    #view-stats.hidden .stat-bf-hero-wrap,
-    #view-stats.hidden .stat-bf-hero-img,
-    #view-stats.hidden .stat-bf-accent-wrap,
-    #view-stats.hidden .stat-hg-grain,
-    #view-stats.hidden .stat-celestial-img,
-    #view-stats.hidden .stat-celestial-aura {
+    body.is-doc-hidden #view-stats.is-midnight-companion .liquid-panel::before,
+    :is(body.is-np-open, body.is-doc-hidden, #view-stats.hidden, #stats-panel-report.hidden,
+        #stats-panel-overview.hidden, .stat-jelly-card:not(.motif-visible)) .stat-motif-layer,
+    :is(body.is-np-open, body.is-doc-hidden, #view-stats.hidden, #stats-panel-report.hidden,
+        #stats-panel-overview.hidden, .stat-jelly-card:not(.motif-visible)) .stat-motif-layer *,
+    :is(body.is-np-open, body.is-doc-hidden, #view-stats.hidden, #stats-panel-report.hidden,
+        #stats-panel-overview.hidden, .stat-jelly-card:not(.motif-visible)) .stat-motif-layer::after {
       animation-play-state: paused !important;
     }
 
     @media (prefers-reduced-motion: reduce) {
+      .stat-motif-layer, .stat-motif-layer *, .stat-motif-layer::after {
+        animation: none !important;
+        transition: none !important;
+        translate: none !important;
+      }
+      .stat-wing, .stat-hg-stream, .stat-reflection, .stat-orbit, .stat-dust,
+      .stat-sun-corona, .stat-sun-ring, .stat-motif-layer::after { display: none; }
+      .stat-bf-hero-img, .stat-celestial-img { clip-path: none !important; }
+      .stat-bf-field-img { opacity: .94; filter: none; }
+      .stat-jelly-card.is-jelly-pressing .stat-motif-layer { opacity: 1; }
       .settings-subpage-enter,
       .settings-subpage-back,
       .stat-stagger-card,
@@ -5621,16 +5670,6 @@
       .stats-slide-in-left,
       .stat-jelly-card.is-jelly-pop,
       .stat-persona-icon-float,
-      .stat-bf-hero-wrap,
-      .stat-bf-hero-img,
-      .stat-bf-accent-wrap,
-      .stat-light-beam,
-      .stat-compass-dial-img,
-      .stat-compass-needle-img,
-      .stat-hourglass-img,
-      .stat-hg-grain,
-      .stat-celestial-img,
-      .stat-celestial-aura,
       .diy-theme-tab-btn.is-theme-icon-anim .diy-theme-icon,
       #view-stats.is-midnight-companion .liquid-panel::before {
         animation: none !important;
@@ -6095,6 +6134,7 @@
       box-shadow: 0 0 6px rgba(14, 165, 233, 0.28);
     }
     html.light-theme .stat-bf-field-img,
+    html.light-theme .stat-wing,
     html.light-theme .stat-bf-hero-img,
     html.light-theme .stat-compass-rig,
     html.light-theme .stat-hourglass-rig,
@@ -11441,6 +11481,8 @@
                   <div class="stat-light-haze"></div>
                   <img id="stat-motif-bf-field" class="stat-bf-field-img" alt="" decoding="async" draggable="false" />
                   <span class="stat-bf-hero-wrap">
+                    <img id="stat-wing-far" class="stat-wing" alt="" draggable="false" />
+                    <img id="stat-wing-near" class="stat-wing" alt="" draggable="false" />
                     <img id="stat-motif-bf-hero" class="stat-bf-hero-img" alt="" decoding="async" draggable="false" />
                   </span>
                   <span class="stat-bf-accent-wrap">
@@ -11466,8 +11508,11 @@
                 <div data-stat-jelly="plays" data-stat-motif="compass" tabindex="0" class="stat-jelly-card stat-overview-card stat-overview-plays w-full liquid-panel rounded-3xl p-3.5 flex-1 flex flex-col justify-between">
                   <div class="stat-motif-layer stat-motif-compass" aria-hidden="true">
                     <div class="stat-compass-rig">
-                      <img id="stat-motif-compass-dial" class="stat-compass-dial-img" alt="" decoding="async" draggable="false" />
-                      <img id="stat-motif-compass-needle" class="stat-compass-needle-img" alt="" decoding="async" draggable="false" />
+                      <div class="stat-near">
+                        <img id="stat-motif-compass-dial" class="stat-compass-dial-img" alt="" decoding="async" draggable="false" />
+                        <img id="stat-motif-compass-needle" class="stat-compass-needle-img" alt="" decoding="async" draggable="false" />
+                        <span class="stat-reflection"></span>
+                      </div>
                     </div>
                   </div>
                   <div class="stat-overview-scrim" aria-hidden="true"></div>
@@ -11484,11 +11529,14 @@
                 <div data-stat-jelly="unique" data-stat-motif="hourglass" tabindex="0" class="stat-jelly-card stat-overview-card stat-overview-unique w-full liquid-panel rounded-3xl p-3.5 flex-1 flex flex-col justify-between">
                   <div class="stat-motif-layer stat-motif-hourglass" aria-hidden="true">
                     <div class="stat-hourglass-rig">
-                      <img id="stat-motif-hourglass" class="stat-hourglass-img" alt="" decoding="async" draggable="false" />
-                      <div id="stat-hg-stream" class="stat-hg-stream">
-                        <span class="stat-hg-grain stat-hg-grain-1"></span>
-                        <span class="stat-hg-grain stat-hg-grain-2"></span>
-                        <span class="stat-hg-grain stat-hg-grain-3"></span>
+                      <div class="stat-near">
+                        <img id="stat-motif-hourglass" class="stat-hourglass-img" alt="" decoding="async" draggable="false" />
+                        <div id="stat-hg-stream" class="stat-hg-stream">
+                          <span class="stat-hg-grain stat-hg-grain-1"></span>
+                          <span class="stat-hg-grain stat-hg-grain-2"></span>
+                          <span class="stat-hg-grain stat-hg-grain-3"></span>
+                        </div>
+                        <span class="stat-reflection"></span>
                       </div>
                     </div>
                   </div>
@@ -32776,50 +32824,9 @@
         return Boolean(typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
       }
 
-      function animateNumericRoll(el, targetVal, opts = {}) {
-        if (!el) return;
-        const {
-          decimals = 0,
-          useGrouping = true,
-          format = null,
-          duration = 660,
-          shouldAnimate = true
-        } = opts;
-        if (el._rollRaf) {
-          cancelAnimationFrame(el._rollRaf);
-          el._rollRaf = 0;
-        }
-        const safeTarget = Number.isFinite(Number(targetVal)) ? Number(targetVal) : 0;
-        const renderVal = (v, isFinal) => {
-          if (typeof format === 'function') {
-            el.textContent = format(v, isFinal);
-            return;
-          }
-          if (decimals > 0) {
-            const raw = v.toFixed(decimals);
-            el.textContent = isFinal ? raw.replace(/\.0+$/, '') : raw;
-          } else {
-            const rounded = Math.round(v);
-            el.textContent = useGrouping ? rounded.toLocaleString('en-US') : String(rounded);
-          }
-        };
-        if (!shouldAnimate || isReducedMotionPreferred() || safeTarget <= 0 || typeof requestAnimationFrame !== 'function') {
-          renderVal(safeTarget, true);
-          return;
-        }
-        const startTs = performance.now();
-        renderVal(0, false);
-        const step = (now) => {
-          const t = Math.min(1, Math.max(0, (now - startTs) / duration));
-          const eased = 1 - Math.pow(1 - t, 4);
-          renderVal(safeTarget * eased, t >= 1);
-          if (t < 1) {
-            el._rollRaf = requestAnimationFrame(step);
-          } else {
-            el._rollRaf = 0;
-          }
-        };
-        el._rollRaf = requestAnimationFrame(step);
+      // Decorative replays must never count up from zero or rewrite unchanged metrics.
+      function setStatValue(el, value) {
+        if (el && el.textContent !== value) el.textContent = value;
       }
 
       function applyStatsMidnightCompanion(nowDate = new Date()) {
@@ -32950,9 +32957,62 @@
         return true;
       }
 
+      // The observer tracks only four mounted cards. The current report is replaced on tab changes.
+      let statMotifObserver;
+      function bindStatDepth(card) {
+        const art = card.querySelector?.('.stat-motif-layer');
+        if (!art) return;
+        if (typeof IntersectionObserver === 'function') {
+          statMotifObserver ??= new IntersectionObserver(entries => {
+            for (const entry of entries) {
+              const visible = entry.isIntersecting && entry.intersectionRatio > 0;
+              entry.target.classList.toggle('motif-visible', visible);
+              if (!visible) entry.target.querySelector('.stat-motif-layer')?._resetDepth?.();
+            }
+          }, { threshold: [0, .001] });
+          statMotifObserver.observe(card);
+        } else {
+          card.classList.add('motif-visible');
+        }
+
+        // Read geometry on entry only. Scroll and tab swipes keep normal browser ownership.
+        let rect, frame = 0, x = 0, y = 0;
+        const apply = () => {
+          frame = 0;
+          art.style.setProperty('--depth-x', x.toFixed(2) + 'px');
+          art.style.setProperty('--depth-y', y.toFixed(2) + 'px');
+        };
+        const move = e => {
+          if (!rect || isReducedMotionPreferred()) return;
+          x = Math.max(-5, Math.min(5, ((e.clientX - rect.left) / rect.width - .5) * 10));
+          y = Math.max(-4, Math.min(4, ((e.clientY - rect.top) / rect.height - .5) * 8));
+          if (!frame) frame = requestAnimationFrame(apply);
+        };
+        const enter = e => {
+          if (isReducedMotionPreferred() || e.isPrimary === false || !card.classList.contains("motif-visible")) return;
+          rect = card.getBoundingClientRect();
+          move(e);
+        };
+        const reset = () => {
+          if (!rect) return;
+          rect = null;
+          if (frame) cancelAnimationFrame(frame);
+          x = y = 0;
+          apply();
+        };
+        art._resetDepth = reset;
+        on(card, 'pointerenter', enter);
+        on(card, 'pointerdown', enter);
+        on(card, 'pointermove', move);
+        on(card, 'pointerleave', reset);
+        on(card, 'pointercancel', reset);
+        on(card, 'pointerup', e => { if (e.pointerType !== 'mouse') reset(); });
+      }
+
       function bindStatMotifCardInteraction(card) {
         if (!card || card._statMotifBound) return;
         card._statMotifBound = true;
+        bindStatDepth(card);
         let pressStartX = 0;
         let pressStartY = 0;
         let movedTooFar = false;
@@ -32969,8 +33029,6 @@
         const finishPressVisual = (triggerPop) => {
           if (!card.classList.contains('is-jelly-pressing')) return;
           card.classList.remove('is-jelly-pressing');
-          card.style.removeProperty('--jx');
-          card.style.removeProperty('--jy');
           if (!triggerPop || isReducedMotionPreferred()) return;
           card.classList.remove('is-jelly-pop');
           void card.offsetWidth;
@@ -32985,11 +33043,6 @@
           longPressFired = false;
           clearLongPress();
 
-          const rect = card.getBoundingClientRect();
-          const nx = rect.width ? ((pressStartX - rect.left) / rect.width - 0.5) * 2 : 0;
-          const ny = rect.height ? ((pressStartY - rect.top) / rect.height - 0.5) * 2 : 0;
-          card.style.setProperty('--jx', `${(nx * 2.5).toFixed(1)}px`);
-          card.style.setProperty('--jy', `${(ny * 2.5).toFixed(1)}px`);
           card.classList.remove('is-jelly-pop');
           card.classList.add('is-jelly-pressing');
           if (typeof triggerHaptic === 'function') triggerHaptic('light');
@@ -33296,12 +33349,23 @@
           ? (isWeekly ? STAT_MOTIF_ASSETS.medievalMoon : STAT_MOTIF_ASSETS.medievalSun)
           : '';
 
+        const oldCard = container.querySelector('.stat-period-summary-card');
+        if (oldCard) {
+          statMotifObserver?.unobserve(oldCard);
+          oldCard.querySelector('.stat-motif-layer')?._resetDepth?.();
+        }
+        const sameArt = oldCard?.dataset?.period === period && oldCard.querySelector('.stat-motif-layer');
         container.innerHTML = `
           <div data-period="${isWeekly ? 'weekly' : 'monthly'}" data-stat-jelly="${isWeekly ? 'weekly' : 'monthly'}" data-stat-motif="${isWeekly ? 'moon' : 'sun'}" tabindex="0" class="${cardAnimCls} stat-jelly-card stat-period-summary-card liquid-panel rounded-3xl p-4" style="--stat-delay:0ms;">
             <div class="stat-motif-layer stat-motif-celestial" aria-hidden="true">
               <div class="stat-celestial-aura"></div>
               <div class="stat-celestial-rig">
-                ${celestialUri ? `<img class="stat-celestial-img" src="${celestialUri}" alt="" decoding="async" draggable="false" />` : ''}
+                <div class="stat-near">
+                  ${celestialUri ? `<img class="stat-celestial-img" src="${celestialUri}" alt="" decoding="async" draggable="false" />` : ''}
+                  ${isWeekly ? `<span class="stat-orbit"><i></i></span>` : ''}
+                  <span class="stat-reflection"></span>
+                </div>
+                <span class="stat-dust"></span><span class="stat-dust stat-dust-far"></span>
               </div>
             </div>
             <div class="stat-overview-scrim" aria-hidden="true"></div>
@@ -33419,6 +33483,17 @@
 
         const periodSummaryCard = container.querySelector('.stat-period-summary-card');
         if (periodSummaryCard) {
+          const art = periodSummaryCard.querySelector('.stat-motif-layer');
+          if (sameArt) {
+            art.replaceWith(sameArt);
+          } else if (!isWeekly && celestialUri) {
+            const sun = art.querySelector('.stat-celestial-img');
+            for (const layer of ['corona', 'ring']) {
+              const band = sun.cloneNode(false);
+              band.className = 'stat-sun-' + layer;
+              sun.after(band);
+            }
+          }
           bindStatMotifCardInteraction(periodSummaryCard);
           if (shouldAnimate) {
             requestAnimationFrame(() => playStatCardMotif(periodSummaryCard));
@@ -33426,9 +33501,6 @@
         }
 
         if (shouldAnimate) {
-          animateNumericRoll($('report-kpi-plays'), periodEvents.length, { duration: 600, shouldAnimate: true });
-          animateNumericRoll($('report-kpi-mins'), periodMinutes, { duration: 660, shouldAnimate: true });
-          animateNumericRoll($('report-kpi-days'), activeDays, { duration: 520, useGrouping: false, shouldAnimate: true });
           requestAnimationFrame(() => {
             requestAnimationFrame(() => {
               container.querySelectorAll('.stat-chart-bar').forEach((bar) => bar.classList.add('is-grown'));
@@ -33531,14 +33603,14 @@
           if (totalPlays >= 10000) {
             const wanNum = totalPlays / 10000;
             const wanStr = wanNum.toFixed(1).replace(/\.0$/, '');
-            if (playsUnitEl) playsUnitEl.textContent = '万次';
+            setStatValue(playsUnitEl, '万次');
             playsEl.style.fontSize = wanStr.length >= 5 ? '18px' : '21px';
-            animateNumericRoll(playsEl, wanNum, { decimals: 1, duration: 680, shouldAnimate });
+            setStatValue(playsEl, wanStr);
           } else {
             const fmtPlays = totalPlays.toLocaleString('en-US');
-            if (playsUnitEl) playsUnitEl.textContent = '次';
+            setStatValue(playsUnitEl, '次');
             playsEl.style.fontSize = fmtPlays.length >= 5 ? '19px' : '23px';
-            animateNumericRoll(playsEl, totalPlays, { decimals: 0, useGrouping: true, duration: 680, shouldAnimate });
+            setStatValue(playsEl, fmtPlays);
           }
         }
 
@@ -33547,43 +33619,30 @@
         const minsUnitEl = $('stat-total-minutes-unit');
         const minsSubEl = $('stat-total-minutes-sub');
         if (minsEl) {
-          let mainNum = 0;
-          let mainDecimals = 0;
           let mainStr = '0';
           let unitStr = '分钟';
           let subStr = '约 0 小时 0 分';
           if (mins < 1000) {
-            mainNum = mins;
-            mainDecimals = 0;
             mainStr = String(mins);
             unitStr = '分钟';
             const h = Math.floor(mins / 60);
             const m = mins % 60;
             subStr = `约 ${h} 小时 ${m} 分`;
           } else if (mins < 10000) {
-            mainNum = Number((mins / 60).toFixed(1));
-            mainDecimals = 1;
-            mainStr = mainNum.toFixed(1).replace(/\.0$/, '');
+            mainStr = (mins / 60).toFixed(1).replace(/\.0$/, '');
             unitStr = '小时';
             subStr = `${mins.toLocaleString('en-US')} 分钟`;
           } else {
             const hrs = Math.round(mins / 60);
-            mainNum = hrs;
-            mainDecimals = 0;
             mainStr = hrs.toLocaleString('en-US');
             unitStr = '小时';
             const days = Math.max(1, Math.round(mins / 1440));
             subStr = `≈ ${days.toLocaleString('en-US')} 天`;
           }
-          if (minsUnitEl) minsUnitEl.textContent = unitStr;
-          if (minsSubEl) minsSubEl.textContent = subStr;
+          setStatValue(minsUnitEl, unitStr);
+          setStatValue(minsSubEl, subStr);
           minsEl.style.fontSize = mainStr.length <= 3 ? '46px' : mainStr.length <= 5 ? '40px' : '34px';
-          animateNumericRoll(minsEl, mainNum, {
-            decimals: mainDecimals,
-            useGrouping: mainDecimals === 0,
-            duration: 740,
-            shouldAnimate
-          });
+          setStatValue(minsEl, mainStr);
         }
 
         const libIdSet = hasOnlineSources() && typeof OnlineBridge.getLibraryTrackIdSet === 'function'
@@ -33607,42 +33666,17 @@
         const uniqueCount = listenedEntries.length;
         const totalTracksCount = libraryTracks.length;
         const uniquePct = totalTracksCount > 0 ? Math.min(100, Math.round((uniqueCount / totalTracksCount) * 100)) : 0;
-        const uniqueEl = $('stat-unique-tracks');
-        if (uniqueEl) {
-          const totalFmt = totalTracksCount.toLocaleString('en-US');
-          animateNumericRoll(uniqueEl, uniqueCount, {
-            duration: 640,
-            shouldAnimate,
-            format: (v) => `${Math.round(v).toLocaleString('en-US')}/${totalFmt}`
-          });
-        }
-        const uniquePctEl = $('stat-unique-pct');
-        if (uniquePctEl) {
-          animateNumericRoll(uniquePctEl, uniquePct, {
-            duration: 640,
-            shouldAnimate,
-            format: (v) => `${Math.round(v)}%`
-          });
-        }
+        setStatValue($('stat-unique-tracks'), uniqueCount.toLocaleString('en-US') + '/' + totalTracksCount.toLocaleString('en-US'));
+        setStatValue($('stat-unique-pct'), uniquePct + '%');
         const uniqueBarEl = $('stat-unique-bar');
-        if (uniqueBarEl) {
-          if (shouldAnimate && !isReducedMotionPreferred()) {
-            uniqueBarEl.style.transition = 'none';
-            uniqueBarEl.style.width = '0%';
-            void uniqueBarEl.offsetWidth;
-            uniqueBarEl.style.transition = '';
-            requestAnimationFrame(() => {
-              uniqueBarEl.style.width = `${uniquePct}%`;
-            });
-          } else {
-            uniqueBarEl.style.width = `${uniquePct}%`;
-          }
-        }
+        if (uniqueBarEl && uniqueBarEl.style.width !== uniquePct + '%') uniqueBarEl.style.width = uniquePct + '%';
         // Hydrate cached pre-rendered transparent WebP atmospheric motif assets once
         if (typeof STAT_MOTIF_ASSETS === 'object' && STAT_MOTIF_ASSETS) {
           const motifPairs = [
             ['stat-motif-bf-field', STAT_MOTIF_ASSETS.butterflyField],
             ['stat-motif-bf-hero', STAT_MOTIF_ASSETS.butterflyHero],
+            ['stat-wing-near', STAT_MOTIF_ASSETS.butterflyHero],
+            ['stat-wing-far', STAT_MOTIF_ASSETS.butterflyHero],
             ['stat-motif-bf-accent', STAT_MOTIF_ASSETS.butterflyHero],
             ['stat-motif-compass-dial', STAT_MOTIF_ASSETS.compassDial],
             ['stat-motif-compass-needle', STAT_MOTIF_ASSETS.compassNeedle],
@@ -33678,22 +33712,6 @@
             }
           });
         }
-        // Pause overview motif animations automatically when scrolled out of the stats viewport
-        if (typeof IntersectionObserver !== 'undefined' && !window._statOverviewVisObs) {
-          const ovGrid = document.querySelector('#stats-panel-overview > .grid');
-          const statsScroll = $('stats-scroll-container');
-          if (ovGrid) {
-            window._statOverviewVisObs = new IntersectionObserver((entries) => {
-              const entry = entries && entries[0];
-              const ovPanel = $('stats-panel-overview');
-              if (ovPanel && entry) {
-                ovPanel.classList.toggle('is-overview-offscreen', !entry.isIntersecting);
-              }
-            }, { root: statsScroll || null, threshold: 0.02 });
-            window._statOverviewVisObs.observe(ovGrid);
-          }
-        }
-
         const expanded = Boolean(state.statsTopExpanded);
         const visibleLimit = Math.max(120, Number(state.statsTopVisibleLimit) || 120);
         const displayEntries = expanded
