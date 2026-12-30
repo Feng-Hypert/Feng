@@ -4,7 +4,7 @@
       // Preview under the finger with 1:1 liquid-glass tracking, then activate once on release.
       function bindGlassSelector(selector) {
         const buttons = [...document.querySelectorAll(selector)];
-        const rail = buttons[0]?.parentElement;
+        const rail = buttons[0]?.closest?.('#bottom-tab-dock-pill') || buttons[0]?.parentElement;
         if (!rail || !window.PointerEvent || rail.dataset.glassSelectorBound === '1') return;
         rail.dataset.glassSelectorBound = '1';
         const lens = document.createElement('i');

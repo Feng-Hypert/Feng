@@ -50,6 +50,9 @@
           const hideWebDock = hidden || (usesNativeIos26TabBar() && !isLandscapeSideDock);
           webDock.classList.toggle('hidden', hideWebDock);
         }
+        if (typeof window.__fengSyncDockLensSelection === 'function') {
+          window.__fengSyncDockLensSelection(activeDockTab);
+        }
         const hideStatusBar = Boolean(canvasImmersive && !npOpen && !eqOpen);
         const dockIpcSig = `${state.activeView}|${hidden || isLandscapeSideDock}|${collapsed}|${hideStatusBar}`;
         if (dockIpcSig === syncNativeDockState._lastIpcSig) return;

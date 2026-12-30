@@ -139,16 +139,8 @@
     .lib-top-glass-orb:active {
       transform: scale(0.91);
     }
-    /* Bottom / Landscape-Right Main Nav Dock & Segmented Glass Tabs:
-       Decoupled from global dynamic cover accent. Clean neutral liquid glass + sky-blue active icon/label. */
-    #bottom-tab-dock .dock-nav-btn:not(.is-active-tab) {
-      color: rgba(255, 255, 255, 0.72);
-    }
-    #bottom-tab-dock .dock-nav-btn:not(.is-active-tab) svg {
-      color: rgba(255, 255, 255, 0.90);
-      transition: color 0.22s ease, filter 0.22s ease;
-    }
-    #bottom-tab-dock .dock-nav-btn.is-active-tab,
+    /* Segmented Glass Tabs (Library & Stats): neutral liquid glass + sky-blue active label.
+       Main bottom navigation Dock uses the dedicated 6-layer Liquid Glass architecture below. */
     .dock-glass-tabs > button.is-active-tab {
       background: linear-gradient(
         155deg,
@@ -160,16 +152,8 @@
         inset 0 1px 0.6px rgba(255, 255, 255, 0.48),
         inset 0 -1px 0.6px rgba(255, 255, 255, 0.10),
         0 4px 12px rgba(0, 0, 0, 0.20) !important;
-      transition: background 0.28s ease, color 0.22s ease, box-shadow 0.28s ease;
-    }
-    #bottom-tab-dock .dock-nav-btn.is-active-tab svg {
-      color: #38bdf8 !important;
-      filter: drop-shadow(0 0 6px rgba(56, 189, 248, 0.42));
-      transition: color 0.22s ease, filter 0.22s ease;
-    }
-    #bottom-tab-dock .dock-nav-btn.is-active-tab span,
-    .dock-glass-tabs > button.is-active-tab {
       text-shadow: 0 0 8px rgba(56, 189, 248, 0.24);
+      transition: background 0.28s ease, color 0.22s ease, box-shadow 0.28s ease;
     }
     .is-cur-track-card {
       background: linear-gradient(
@@ -432,8 +416,9 @@
     .cloud-sr-row {
       contain: layout style;
     }
-    /* Android WebView stable GPU-promoted frosted backing for bottom Dock & Mini-Player (prevents scroll flicker & transparency drop) */
-    body.is-native-android #bottom-tab-dock > .liquid-dock,
+    /* Android WebView stable GPU-promoted frosted backing for Mini-Player & CoverFlow Dock.
+       IMPORTANT: #bottom-tab-dock-pill MUST NOT carry backdrop-filter or transform so Chromium's
+       sibling .dock-lens-backdrop can sample & refract the live scrolling page behind the Dock! */
     body.is-native-android #cf-bottom-dock-inner,
     body.is-native-android #mini-player-bar {
       background: linear-gradient(180deg, rgba(22, 28, 42, 0.84) 0%, rgba(12, 16, 25, 0.90) 100%) !important;
@@ -442,6 +427,11 @@
       transform: translateZ(0);
       backface-visibility: hidden;
       -webkit-backface-visibility: hidden;
+    }
+    body.is-native-android #bottom-tab-dock-pill > .dock-pill-surface {
+      background: linear-gradient(160deg, rgba(32, 38, 52, 0.62) 0%, rgba(16, 21, 32, 0.72) 100%) !important;
+      backdrop-filter: blur(16px) saturate(170%) !important;
+      -webkit-backdrop-filter: blur(16px) saturate(170%) !important;
     }
     /* Android Chromium Skia/Vulkan black-tile immunity:
        Eliminate backdrop-filter readbacks over masked/blurred motion backdrops & nested sheet backdrop-filters,
@@ -567,7 +557,7 @@
       padding-left: 0;
       padding-right: 0;
     }
-    html.dock-collapsed #bottom-tab-dock > .liquid-dock {
+    html.dock-collapsed #bottom-tab-dock > #bottom-tab-dock-pill {
       width: 54px;
       height: 54px;
       padding: 0;
@@ -575,6 +565,17 @@
       display: flex;
       align-items: center;
       justify-content: center;
+    }
+    html.dock-collapsed #bottom-tab-dock .dock-base-layer {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    html.dock-collapsed #bottom-tab-dock .dock-resting-pill,
+    html.dock-collapsed #bottom-tab-dock .dock-lens-backdrop,
+    html.dock-collapsed #bottom-tab-dock .dock-lens-lit-clip,
+    html.dock-collapsed #bottom-tab-dock .dock-lens-rim {
+      opacity: 0 !important;
     }
     html.dock-collapsed #bottom-tab-dock .dock-nav-btn:not(.is-active-tab) {
       display: none;
@@ -586,14 +587,15 @@
       border-radius: 9999px;
       background: transparent !important;
       box-shadow: none !important;
-      color: #38bdf8 !important;
+      color: #29a8ff !important;
     }
+    html.dock-collapsed #bottom-tab-dock .dock-nav-btn.is-active-tab .dock-icon-wrap,
     html.dock-collapsed #bottom-tab-dock .dock-nav-btn.is-active-tab svg {
-      width: 20px;
-      height: 20px;
+      width: 22px;
+      height: 22px;
       margin-bottom: 0;
     }
-    html.dock-collapsed #bottom-tab-dock .dock-nav-btn.is-active-tab span {
+    html.dock-collapsed #bottom-tab-dock .dock-nav-btn.is-active-tab .dock-label {
       display: none;
     }
 
@@ -926,100 +928,251 @@
       .glass-selector.is-settling .glass-selector-lens {
         transition: none;
       }
-      .dock-refractive-canvas,
-      .dock-refractive-fallback {
+      #bottom-tab-dock-pill .dock-lens-backdrop,
+      #bottom-tab-dock-pill .dock-lens-lit-clip,
+      #bottom-tab-dock-pill .dock-lens-rim {
         display: none !important;
       }
     }
 
-    /* Interactive Refractive Glass Lens (Android & iOS < 26 Dock Navigation) */
-    #bottom-tab-dock,
-    #bottom-tab-dock-pill.dock-refractive-rail {
+    /* =========================================================================
+       iOS 26 LIQUID GLASS BOTTOM DOCK ARCHITECTURE (Android & iOS < 26)
+       No ancestor backdrop-root: frosted Dock surface sits on sibling .dock-pill-surface (z:1)
+       so .dock-lens-backdrop (z:3) refracts BOTH the Dock and the live background outside its edges.
+       ========================================================================= */
+    #bottom-tab-dock {
       overflow: visible !important;
       clip-path: none !important;
+    }
+    #bottom-tab-dock-pill,
+    #bottom-tab-dock-pill.liquid-dock,
+    #bottom-tab-dock-pill.dock-refractive-rail {
+      position: relative;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      height: 60px;
+      padding: 4px 5px;
+      border-radius: 9999px;
+      background: transparent !important;
+      backdrop-filter: none !important;
+      -webkit-backdrop-filter: none !important;
+      border: none !important;
+      box-shadow: none !important;
+      isolation: auto !important;
+      transform: none !important;
+      filter: none !important;
+      overflow: visible !important;
+      clip-path: none !important;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+
+    /* Layer 1: Dock Frosted Glass Pill Surface (sibling behind lens) */
+    #bottom-tab-dock-pill > .dock-pill-surface {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      border-radius: 9999px;
+      pointer-events: none;
+      background: linear-gradient(
+        155deg,
+        rgba(255, 255, 255, 0.22) 0%,
+        rgba(255, 255, 255, 0.10) 50%,
+        rgba(255, 255, 255, 0.16) 100%
+      );
+      -webkit-backdrop-filter: blur(18px) saturate(185%);
+      backdrop-filter: blur(18px) saturate(185%);
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      box-shadow:
+        inset 0 1.2px 0.8px rgba(255, 255, 255, 0.48),
+        inset 0 -1px 0.8px rgba(255, 255, 255, 0.10),
+        0 18px 42px rgba(0, 0, 0, 0.48);
+    }
+    #bottom-tab-dock-pill.dock-lens-light > .dock-pill-surface {
+      background: linear-gradient(
+        180deg,
+        rgba(232, 236, 244, 0.62) 0%,
+        rgba(208, 214, 224, 0.52) 50%,
+        rgba(222, 228, 236, 0.58) 100%
+      );
+      -webkit-backdrop-filter: blur(14px) saturate(175%) brightness(1.03);
+      backdrop-filter: blur(14px) saturate(175%) brightness(1.03);
+      border-color: rgba(255, 255, 255, 0.56);
+      box-shadow:
+        inset 0 1.2px 0.8px rgba(255, 255, 255, 0.72),
+        inset 0 -1px 0.8px rgba(255, 255, 255, 0.20),
+        0 14px 36px rgba(0, 0, 0, 0.24);
+    }
+
+    /* Layer 2: Resting Selected Capsule (plain neutral translucent pill at rest; fades cleanly on lift) */
+    #bottom-tab-dock-pill > .dock-resting-pill {
+      position: absolute;
+      left: 0;
+      top: 0;
+      z-index: 2;
+      border-radius: 9999px;
+      pointer-events: none;
+      background: rgba(255, 255, 255, 0.16);
+      box-shadow:
+        inset 0 1px 0.6px rgba(255, 255, 255, 0.36),
+        0 3px 10px rgba(0, 0, 0, 0.18);
+      will-change: transform, width, height, opacity;
+    }
+    #bottom-tab-dock-pill.dock-lens-light > .dock-resting-pill {
+      background: rgba(28, 34, 44, 0.14);
+      box-shadow:
+        inset 0 0.8px 0.6px rgba(255, 255, 255, 0.28),
+        0 1px 4px rgba(0, 0, 0, 0.08);
+    }
+
+    /* Layer 3: Real Live-Backdrop Refractive Lens (z:3 — ABOVE .dock-pill-surface, BELOW .dock-base-layer!) */
+    #bottom-tab-dock-pill > .dock-lens-backdrop {
+      position: absolute;
+      left: 0;
+      top: 0;
+      z-index: 3;
+      border-radius: 9999px;
+      pointer-events: none;
+      opacity: 0;
+      transform-origin: center center;
+      will-change: transform, opacity;
+      background: rgba(255, 255, 255, 0.02);
+      box-shadow:
+        0 10px 26px rgba(0, 0, 0, 0.28),
+        0 2px 6px rgba(0, 0, 0, 0.16);
+    }
+    /* Honest legacy WebKit fallback (iOS < 26 / browsers without SVG backdrop-filter):
+       Clean translucent magnifier dome without claiming live background refraction. */
+    #bottom-tab-dock-pill[data-lens-mode="fallback"] > .dock-lens-backdrop {
+      background: linear-gradient(
+        180deg,
+        rgba(255, 255, 255, 0.24) 0%,
+        rgba(255, 255, 255, 0.08) 48%,
+        rgba(15, 23, 42, 0.18) 100%
+      );
+      -webkit-backdrop-filter: blur(2.5px) saturate(185%) brightness(1.06);
+      backdrop-filter: blur(2.5px) saturate(185%) brightness(1.06);
+    }
+
+    /* Layer 4: Base Normal Outline Buttons (z:4, punched with exact even-odd lens hole while active!) */
+    #bottom-tab-dock-pill > .dock-base-layer {
+      grid-column: 1 / -1;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 2px;
+      position: relative;
+      z-index: 4;
+      width: 100%;
+      height: 100%;
+    }
+    #bottom-tab-dock .dock-nav-btn {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      padding: 2px 0;
+      border: 0;
+      border-radius: 9999px;
+      background: transparent !important;
+      box-shadow: none !important;
+      color: rgba(255, 255, 255, 0.88);
+      cursor: pointer;
+      touch-action: none;
+      outline: none !important;
+      transition: none;
+    }
+    #bottom-tab-dock-pill.dock-lens-light .dock-nav-btn {
+      color: rgba(16, 22, 32, 0.88);
     }
     #bottom-tab-dock .dock-nav-btn:focus {
       outline: none !important;
     }
     #bottom-tab-dock .dock-nav-btn:focus-visible {
       outline: none !important;
-      box-shadow: 0 0 0 1.5px rgba(125, 211, 252, 0.65);
+      box-shadow: 0 0 0 1.5px rgba(125, 211, 252, 0.65) !important;
     }
-    #bottom-tab-dock #bottom-tab-dock-pill.dock-lens-active .dock-nav-btn:focus-visible {
+    #bottom-tab-dock-pill.dock-lens-active .dock-nav-btn:focus-visible {
       box-shadow: none !important;
     }
-    .dock-refractive-stage {
-      position: absolute;
-      inset: 0;
-      pointer-events: none;
-      overflow: visible;
-      z-index: 20;
+    #bottom-tab-dock .dock-nav-btn .dock-icon-wrap {
+      position: relative;
+      width: 22px;
+      height: 22px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
     }
-    .dock-refractive-canvas {
-      position: absolute;
-      pointer-events: none;
-      opacity: 0;
-      will-change: opacity;
+    #bottom-tab-dock .dock-nav-btn svg {
+      width: 21px;
+      height: 21px;
+      display: block;
     }
-    /* Keep underlying DOM buttons unscaled while optical lens handles 1.14x magnification & refraction */
-    html #bottom-tab-dock #bottom-tab-dock-pill.dock-refractive-rail.dock-lens-active > .dock-nav-btn {
+    #bottom-tab-dock .dock-nav-btn .dock-icon-solid {
+      display: none;
+    }
+    #bottom-tab-dock .dock-nav-btn .dock-label {
+      font-size: 10px;
+      font-weight: 500;
+      line-height: 1.1;
+      letter-spacing: 0.01em;
+    }
+    /* At rest ONLY (not lens-active): selected tab renders solid sky-blue icon & label */
+    #bottom-tab-dock-pill:not(.dock-lens-active) .dock-nav-btn.is-active-tab {
+      color: #29a8ff !important;
+    }
+    #bottom-tab-dock-pill:not(.dock-lens-active) .dock-nav-btn.is-active-tab .dock-icon-outline {
+      display: none;
+    }
+    #bottom-tab-dock-pill:not(.dock-lens-active) .dock-nav-btn.is-active-tab .dock-icon-solid {
+      display: block;
+    }
+    #bottom-tab-dock-pill:not(.dock-lens-active) .dock-nav-btn.is-active-tab .dock-label {
+      font-weight: 600;
+    }
+    /* Pre-bind / reduced-motion visual safety: keep subtle capsule on active button when resting pill is unmounted */
+    #bottom-tab-dock-pill:not(.dock-refractive-rail) .dock-nav-btn.is-active-tab {
+      background: rgba(255, 255, 255, 0.16) !important;
+    }
+    /* While lens active: base buttons ALWAYS render normal outline (never whole-tab blue switching!) */
+    #bottom-tab-dock-pill.dock-lens-active .dock-nav-btn {
       transform: none !important;
-      background: transparent !important;
-      box-shadow: none !important;
-      color: rgba(255, 255, 255, 0.80) !important;
-      text-shadow: none !important;
-      transition: color 0.12s ease !important;
-    }
-    html #bottom-tab-dock #bottom-tab-dock-pill.dock-refractive-rail[data-lens-mode="fallback"].dock-lens-active > .dock-nav-btn {
-      opacity: calc(1 - var(--lens-cover, 0)) !important;
-    }
-    html #bottom-tab-dock #bottom-tab-dock-pill.dock-refractive-rail.dock-lens-active > .dock-nav-btn svg {
       color: rgba(255, 255, 255, 0.88) !important;
-      filter: none !important;
     }
-    html #bottom-tab-dock #bottom-tab-dock-pill.dock-refractive-rail.dock-lens-active > .dock-nav-btn span {
-      color: rgba(255, 255, 255, 0.76) !important;
+    #bottom-tab-dock-pill.dock-lens-light.dock-lens-active .dock-nav-btn {
+      color: rgba(16, 22, 32, 0.88) !important;
     }
-    html #bottom-tab-dock #bottom-tab-dock-pill.dock-refractive-rail.dock-lens-active > .dock-nav-btn.glass-preview,
-    html #bottom-tab-dock #bottom-tab-dock-pill.dock-refractive-rail.dock-lens-active > .dock-nav-btn.glass-preview svg,
-    html #bottom-tab-dock #bottom-tab-dock-pill.dock-refractive-rail.dock-lens-active > .dock-nav-btn.glass-preview span {
-      color: #54b4f5 !important;
-      text-shadow: 0 0 8px rgba(84, 180, 245, 0.30) !important;
+    #bottom-tab-dock-pill.dock-lens-active .dock-nav-btn .dock-icon-outline {
+      display: block !important;
     }
-    html #bottom-tab-dock #bottom-tab-dock-pill.dock-refractive-rail.dock-lens-light.dock-lens-active > .dock-nav-btn.glass-preview,
-    html #bottom-tab-dock #bottom-tab-dock-pill.dock-refractive-rail.dock-lens-light.dock-lens-active > .dock-nav-btn.glass-preview svg,
-    html #bottom-tab-dock #bottom-tab-dock-pill.dock-refractive-rail.dock-lens-light.dock-lens-active > .dock-nav-btn.glass-preview span {
-      color: #0077c9 !important;
-      text-shadow: none !important;
+    #bottom-tab-dock-pill.dock-lens-active .dock-nav-btn .dock-icon-solid {
+      display: none !important;
     }
-    /* Non-shader smooth fallback: real clipped 1.14x optical magnifier + position-driven specular + frosted glass */
-    .dock-refractive-fallback {
+
+    /* Layer 5: Strictly Clipped & Curled Solid-Blue Active Layer (z:5 — inside lens boundary ONLY!) */
+    #bottom-tab-dock-pill > .dock-lens-lit-clip {
       position: absolute;
       left: 0;
       top: 0;
-      display: none;
-      opacity: 0;
+      z-index: 5;
       border-radius: 9999px;
       overflow: hidden;
       pointer-events: none;
-      will-change: transform, width, height, opacity;
-      background:
-        radial-gradient(ellipse 84% 76% at 50% 24%, rgba(255, 255, 255, 0.30), rgba(255, 255, 255, 0.10) 64%, rgba(16, 26, 44, 0.24) 100%),
-        linear-gradient(180deg, rgba(64, 78, 98, 0.44) 0%, rgba(34, 44, 62, 0.48) 100%);
-      -webkit-backdrop-filter: blur(8px) saturate(195%) brightness(1.08);
-      backdrop-filter: blur(8px) saturate(195%) brightness(1.08);
-      box-shadow:
-        0 10px 26px rgba(0, 4, 12, 0.40),
-        0 2px 6px rgba(0, 6, 16, 0.24);
+      opacity: 0;
+      transform-origin: center center;
+      will-change: transform, opacity;
     }
-    .dock-refractive-rail.dock-lens-light .dock-refractive-fallback {
-      background:
-        radial-gradient(ellipse 82% 72% at 50% 22%, rgba(255, 255, 255, 0.82), rgba(242, 248, 254, 0.62) 70%, rgba(196, 214, 232, 0.56) 100%);
-      box-shadow:
-        0 8px 22px rgba(18, 42, 68, 0.20),
-        0 2px 6px rgba(14, 36, 56, 0.14);
+    #bottom-tab-dock-pill .dock-lens-lit-viewport {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      pointer-events: none;
+      border-radius: inherit;
     }
-    .dock-refractive-fallback-track {
+    #bottom-tab-dock-pill .dock-lens-lit-track {
       position: absolute;
       left: 0;
       top: 0;
@@ -1027,50 +1180,53 @@
       pointer-events: none;
       will-change: transform;
     }
-    .dock-refractive-fallback-item {
+    #bottom-tab-dock-pill .dock-lens-lit-item {
       position: absolute;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      color: rgba(255, 255, 255, 0.88);
+      gap: 2px;
+      padding: 2px 0;
+      color: #29a8ff;
     }
-    .dock-refractive-rail.dock-lens-light .dock-refractive-fallback-item {
-      color: rgba(28, 38, 52, 0.86);
+    #bottom-tab-dock-pill .dock-lens-lit-item .dock-icon-wrap {
+      width: 22px;
+      height: 22px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
     }
-    .dock-refractive-fallback-item.is-active-preview {
-      color: #54b4f5;
-      filter: drop-shadow(0 0 6px rgba(84, 180, 245, 0.45));
+    #bottom-tab-dock-pill .dock-lens-lit-item svg {
+      width: 21px;
+      height: 21px;
+      display: block;
     }
-    .dock-refractive-rail.dock-lens-light .dock-refractive-fallback-item.is-active-preview {
-      color: #0077c9;
-      filter: none;
+    #bottom-tab-dock-pill .dock-lens-lit-item .dock-label {
+      font-size: 10px;
+      font-weight: 600;
+      line-height: 1.1;
+      letter-spacing: 0.01em;
     }
-    .dock-refractive-fallback-rim {
+
+    /* Layer 6: Monochrome Directional Fresnel Specular Rim (z:6 — ZERO fixed rainbow stroke!) */
+    #bottom-tab-dock-pill > .dock-lens-rim {
       position: absolute;
-      inset: 0;
-      border-radius: inherit;
+      left: 0;
+      top: 0;
+      z-index: 6;
+      border-radius: 9999px;
       pointer-events: none;
-      border: 1px solid rgba(255, 255, 255, 0.52);
-      background:
-        linear-gradient(
-          var(--lens-light-angle, 162deg),
-          rgba(255, 255, 255, 0.46) 0%,
-          rgba(255, 255, 255, 0.08) 24%,
-          rgba(255, 255, 255, 0) 56%,
-          rgba(175, 222, 248, 0.22) 100%
-        );
+      opacity: 0;
+      transform-origin: center center;
+      will-change: transform, opacity;
+      background-size: 100% 100%;
+      background-repeat: no-repeat;
       box-shadow:
-        inset 0 1.5px 1.5px rgba(255, 255, 255, 0.78),
-        inset 0 -1.5px 2px rgba(255, 255, 255, 0.28),
-        inset 0 0 10px rgba(0, 8, 20, 0.30);
-    }
-    .dock-refractive-rail.dock-lens-light .dock-refractive-fallback-rim {
-      border-color: rgba(255, 255, 255, 0.90);
-      box-shadow:
-        inset 0 1.5px 1.5px rgba(255, 255, 255, 0.95),
-        inset 0 -1.5px 2px rgba(18, 42, 68, 0.18),
-        inset 0 0 10px rgba(14, 34, 58, 0.24);
+        inset 0 3px 6px rgba(0, 0, 0, 0.10),
+        inset 0 -2px 4px rgba(0, 0, 0, 0.08),
+        inset 0 0 0 0.5px rgba(255, 255, 255, 0.22),
+        0 0 0 0.5px rgba(0, 0, 0, 0.18);
     }
 
     /* Floating Liquid Glass Capsule Docks (clean neutral specular crystal, zero outer color halo) */
