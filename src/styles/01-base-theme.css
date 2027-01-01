@@ -1634,12 +1634,34 @@
       opacity: calc(1 - var(--np-xfade-p, 1));
       transform: scale(calc(1 + var(--np-xfade-p, 0) * 0.025)) translateZ(0);
     }
+    /* S6 Smart Transition: Soft feathered cloud-edge radial dissolve synced to unified --np-xfade-p (0..1) timeline */
+    .np-cover-xfade-out.is-dissolving.is-smart-cloud {
+      --xf-hole: calc(var(--np-xfade-p, 0) * 142% - 26%);
+      --xf-feather: calc(var(--np-xfade-p, 0) * 142% + 26%);
+      opacity: calc(1 - var(--np-xfade-p, 0) * var(--np-xfade-p, 0));
+      transform: scale(calc(1 + var(--np-xfade-p, 0) * 0.032)) translateZ(0);
+      mask-image:
+        radial-gradient(ellipse 118% 92% at 50% 46%, transparent var(--xf-hole), rgba(0, 0, 0, 0.92) var(--xf-feather)),
+        radial-gradient(circle at 26% 68%, transparent calc(var(--xf-hole) - 10%), rgba(0, 0, 0, 0.96) calc(var(--xf-feather) + 8%)),
+        radial-gradient(circle at 76% 34%, transparent calc(var(--xf-hole) - 8%), rgba(0, 0, 0, 0.96) calc(var(--xf-feather) + 10%));
+      -webkit-mask-image:
+        radial-gradient(ellipse 118% 92% at 50% 46%, transparent var(--xf-hole), rgba(0, 0, 0, 0.92) var(--xf-feather)),
+        radial-gradient(circle at 26% 68%, transparent calc(var(--xf-hole) - 10%), rgba(0, 0, 0, 0.96) calc(var(--xf-feather) + 8%)),
+        radial-gradient(circle at 76% 34%, transparent calc(var(--xf-hole) - 8%), rgba(0, 0, 0, 0.96) calc(var(--xf-feather) + 10%));
+      mask-composite: intersect;
+      -webkit-mask-composite: source-in;
+      filter: blur(calc(var(--np-xfade-p, 0) * 2.5px));
+    }
     .np-cover-xfade-out.np-cover-xfade-motion {
       z-index: 2;
     }
     @media (prefers-reduced-motion: reduce) {
-      .np-cover-xfade-out.is-dissolving {
+      .np-cover-xfade-out.is-dissolving,
+      .np-cover-xfade-out.is-dissolving.is-smart-cloud {
         transform: translateZ(0);
+        filter: none;
+        mask-image: none;
+        -webkit-mask-image: none;
       }
     }
 

@@ -226,11 +226,20 @@
           }
         }
 
+        const incFadeEnabled = Object.prototype.hasOwnProperty.call(inc, 'fadeEnabled') ? Boolean(inc.fadeEnabled) : Boolean(base.fadeEnabled);
+        const incFadeSecs = Number(inc.fadeSecs) > 0 ? Math.min(8, Number(inc.fadeSecs)) : (Number(base.fadeSecs) > 0 ? Number(base.fadeSecs) : 2);
+        const incGapless = Object.prototype.hasOwnProperty.call(inc, 'gaplessEnabled') ? (inc.gaplessEnabled !== false) : (base.gaplessEnabled !== false);
+        const rawTxMode = String(inc.transitionMode || base.transitionMode || '');
+        const transitionMode = (rawTxMode === 'off' || rawTxMode === 'gapless' || rawTxMode === 'fixed' || rawTxMode === 'smart')
+          ? rawTxMode
+          : (incFadeEnabled && incFadeSecs > 0 ? 'fixed' : (incGapless ? 'gapless' : 'off'));
+
         const nextFx = {
           ...base,
           eqVersion: 2,
-          fadeEnabled: Object.prototype.hasOwnProperty.call(inc, 'fadeEnabled') ? Boolean(inc.fadeEnabled) : Boolean(base.fadeEnabled),
-          fadeSecs: Number(inc.fadeSecs) > 0 ? Math.min(8, Number(inc.fadeSecs)) : (Number(base.fadeSecs) > 0 ? Number(base.fadeSecs) : 2),
+          transitionMode,
+          fadeEnabled: incFadeEnabled,
+          fadeSecs: incFadeSecs,
           eqEnabled: Object.prototype.hasOwnProperty.call(inc, 'eqEnabled') ? Boolean(inc.eqEnabled) : Boolean(base.eqEnabled),
           eqPreset: presetId,
           eqPreampDb,
@@ -240,7 +249,7 @@
           peqBands,
           reverbPreset: REVERB_PRESETS[inc.reverbPreset] ? inc.reverbPreset : (REVERB_PRESETS[base.reverbPreset] ? base.reverbPreset : 'off'),
           loudnessEnabled: Object.prototype.hasOwnProperty.call(inc, 'loudnessEnabled') ? (inc.loudnessEnabled !== false) : (base.loudnessEnabled !== false),
-          gaplessEnabled: Object.prototype.hasOwnProperty.call(inc, 'gaplessEnabled') ? (inc.gaplessEnabled !== false) : (base.gaplessEnabled !== false),
+          gaplessEnabled: incGapless,
           eqGains,
           customPresets: mergedCustoms
         };
@@ -630,6 +639,14 @@
         const loud = fx.loudnessEnabled ? (audioFxRuntime.loudnessGain || 1) : 1;
         const eqActive = Boolean(fx.eqEnabled) && !eqAbBypassActive;
         const activePeq = eqActive ? getActivePeqBands(fx) : [];
+        const txMode = typeof getEffectiveTransitionMode === 'function'
+          ? getEffectiveTransitionMode(fx)
+          : (fx.transitionMode || (fx.fadeEnabled && Number(fx.fadeSecs) > 0 ? 'fixed' : (fx.gaplessEnabled !== false ? 'gapless' : 'off')));
+        const usbBypass = Boolean(
+          nativeAudioState.usbExclusive ||
+          (typeof UsbExclusiveUI !== 'undefined' && UsbExclusiveUI && typeof UsbExclusiveUI.getLastStatus === 'function' && UsbExclusiveUI.getLastStatus()?.active)
+        );
+        const effTxMode = usbBypass ? 'off' : txMode;
         postNativeAudioMessage({
           action: 'setAudioFx',
           eqEnabled: eqActive,
@@ -637,9 +654,10 @@
           peqBands: activePeq.map((b) => ({ type: b.type, freq: b.freq, gain: b.gain, q: b.q })),
           eqPreampGain: eqActive ? Math.max(0.06, Math.min(1.0, Number(audioFxRuntime.eqHeadroomGain) || 1)) : 1,
           reverbPreset: String(fx.reverbPreset || 'off'),
-          fadeEnabled: Boolean(fx.fadeEnabled),
-          fadeSecs: Math.max(0, Math.min(8, Number(fx.fadeSecs) || 0)),
-          gaplessEnabled: fx.gaplessEnabled !== false,
+          transitionMode: effTxMode,
+          fadeEnabled: effTxMode === 'fixed' || effTxMode === 'smart',
+          fadeSecs: effTxMode === 'smart' ? 3.2 : (effTxMode === 'fixed' ? Math.max(0, Math.min(8, Number(fx.fadeSecs) || 0)) : 0),
+          gaplessEnabled: effTxMode === 'gapless' || effTxMode === 'smart',
           loudnessGain: Math.max(0.25, Math.min(2.0, Number(loud) || 1)),
           fadeFactor: Math.max(0, Math.min(1, Number(fade))),
           rampSec: Math.max(0.02, Number(rampSec) || 0.08)
@@ -920,6 +938,45 @@
         }
 
         const fx = state.audioFx;
+        const txMode = typeof getEffectiveTransitionMode === 'function'
+          ? getEffectiveTransitionMode(fx)
+          : (fx.transitionMode || (fx.fadeEnabled && Number(fx.fadeSecs) > 0 ? 'fixed' : (fx.gaplessEnabled !== false ? 'gapless' : 'off')));
+        const txLabels = { off: '关闭', gapless: '无缝', fixed: `固定 ${Number(fx.fadeSecs) || 2}秒`, smart: '智能过渡' };
+        const txBadge = $('fx-transition-mode-badge');
+        if (txBadge) txBadge.textContent = txLabels[txMode] || '无缝';
+        document.querySelectorAll('.fx-transition-mode-btn').forEach((btn) => {
+          const active = btn.dataset.transitionMode === txMode;
+          btn.classList.toggle('bg-white/20', active);
+          btn.classList.toggle('text-white', active);
+          btn.classList.toggle('bg-white/[0.08]', !active);
+          btn.classList.toggle('text-white/75', !active);
+        });
+        const txStatus = $('fx-transition-status');
+        if (txStatus) {
+          const curTrack = Array.isArray(state.tracks) ? state.tracks.find((t) => t.id === state.currentTrackId) : null;
+          const usbBypass = typeof isUsbOrDsdPassthroughActive === 'function'
+            ? isUsbOrDsdPassthroughActive(curTrack, null)
+            : Boolean(nativeAudioState.usbExclusive);
+          if (usbBypass) {
+            txStatus.textContent = 'USB 独占 / DSD 原样直通中 · 所有过渡混音自动旁路';
+          } else if (txMode === 'smart') {
+            const isOnlineBuild = typeof hasOnlineSources === 'function' && hasOnlineSources();
+            txStatus.textContent = isOnlineBuild
+              ? '按曲尾/下曲开头静音与响度自适应柔和交叠 + 封面云边溶解（在线流暂未满足真双路续流条件，仅对本地曲库生效）'
+              : '按曲尾/下曲开头静音与响度自适应柔和交叠 + 统一时间轴封面云边溶解（本地曲库生效，单曲循环/短曲自动降级）';
+          } else if (txMode === 'fixed') {
+            txStatus.textContent = `固定 ${Number(fx.fadeSecs) || 2} 秒双轨等功率交叠与封面溶解（独立于智能过渡）`;
+          } else if (txMode === 'gapless') {
+            txStatus.textContent = '本地曲目提前预装下一首尾帧，专辑/Live 连播 0 间隔衔接';
+          } else {
+            txStatus.textContent = '已关闭无缝与交叉淡化，按曲目自然结束顺序切歌';
+          }
+        }
+        const fixedBlock = $('fx-fixed-fade-block');
+        if (fixedBlock) {
+          fixedBlock.classList.toggle('opacity-60', txMode !== 'fixed');
+        }
+
         const fadeBtn = $('btn-fx-fade-toggle');
         if (fadeBtn) {
           fadeBtn.classList.toggle('bg-sky-500', fx.fadeEnabled);

@@ -1673,12 +1673,34 @@
       opacity: calc(1 - var(--np-xfade-p, 1));
       transform: scale(calc(1 + var(--np-xfade-p, 0) * 0.025)) translateZ(0);
     }
+    /* S6 Smart Transition: Soft feathered cloud-edge radial dissolve synced to unified --np-xfade-p (0..1) timeline */
+    .np-cover-xfade-out.is-dissolving.is-smart-cloud {
+      --xf-hole: calc(var(--np-xfade-p, 0) * 142% - 26%);
+      --xf-feather: calc(var(--np-xfade-p, 0) * 142% + 26%);
+      opacity: calc(1 - var(--np-xfade-p, 0) * var(--np-xfade-p, 0));
+      transform: scale(calc(1 + var(--np-xfade-p, 0) * 0.032)) translateZ(0);
+      mask-image:
+        radial-gradient(ellipse 118% 92% at 50% 46%, transparent var(--xf-hole), rgba(0, 0, 0, 0.92) var(--xf-feather)),
+        radial-gradient(circle at 26% 68%, transparent calc(var(--xf-hole) - 10%), rgba(0, 0, 0, 0.96) calc(var(--xf-feather) + 8%)),
+        radial-gradient(circle at 76% 34%, transparent calc(var(--xf-hole) - 8%), rgba(0, 0, 0, 0.96) calc(var(--xf-feather) + 10%));
+      -webkit-mask-image:
+        radial-gradient(ellipse 118% 92% at 50% 46%, transparent var(--xf-hole), rgba(0, 0, 0, 0.92) var(--xf-feather)),
+        radial-gradient(circle at 26% 68%, transparent calc(var(--xf-hole) - 10%), rgba(0, 0, 0, 0.96) calc(var(--xf-feather) + 8%)),
+        radial-gradient(circle at 76% 34%, transparent calc(var(--xf-hole) - 8%), rgba(0, 0, 0, 0.96) calc(var(--xf-feather) + 10%));
+      mask-composite: intersect;
+      -webkit-mask-composite: source-in;
+      filter: blur(calc(var(--np-xfade-p, 0) * 2.5px));
+    }
     .np-cover-xfade-out.np-cover-xfade-motion {
       z-index: 2;
     }
     @media (prefers-reduced-motion: reduce) {
-      .np-cover-xfade-out.is-dissolving {
+      .np-cover-xfade-out.is-dissolving,
+      .np-cover-xfade-out.is-dissolving.is-smart-cloud {
         transform: translateZ(0);
+        filter: none;
+        mask-image: none;
+        -webkit-mask-image: none;
       }
     }
 
@@ -12373,10 +12395,25 @@
           </button>
 
           <div id="np-audiofx-controls" class="space-y-3.5">
-            <!-- Overlapping Crossfade (0-8s) -->
+            <!-- S6 Transition Mode Selector (Off / Gapless / Fixed Crossfade / Apple-Style Smart Transition) -->
             <div class="space-y-2">
+              <div class="flex items-center justify-between text-xs text-white/85">
+                <span class="font-medium">切歌过渡模式</span>
+                <span id="fx-transition-mode-badge" class="text-[10px] text-sky-300 font-medium">无缝</span>
+              </div>
+              <div class="grid grid-cols-4 gap-1.5" role="group" aria-label="切歌过渡模式">
+                <button type="button" data-transition-mode="off" class="fx-transition-mode-btn py-1.5 rounded-xl text-[11px] font-medium bg-white/[0.08] text-white/75 transition">关闭</button>
+                <button type="button" data-transition-mode="gapless" class="fx-transition-mode-btn py-1.5 rounded-xl text-[11px] font-medium bg-white/20 text-white transition">无缝</button>
+                <button type="button" data-transition-mode="fixed" class="fx-transition-mode-btn py-1.5 rounded-xl text-[11px] font-medium bg-white/[0.08] text-white/75 transition">固定淡化</button>
+                <button type="button" data-transition-mode="smart" class="fx-transition-mode-btn py-1.5 rounded-xl text-[11px] font-medium bg-white/[0.08] text-white/75 transition">智能过渡</button>
+              </div>
+              <p id="fx-transition-status" class="text-[10px] text-white/50 leading-relaxed">本地曲目提前预装下一首尾帧，专辑/Live 连播 0 间隔衔接</p>
+            </div>
+
+            <!-- Overlapping Crossfade (0-8s) -->
+            <div id="fx-fixed-fade-block" class="space-y-2 pt-2 border-t border-white/10">
               <div class="flex items-center justify-between text-xs text-white/80">
-                <span>切歌淡入淡出（Crossfade）</span>
+                <span>固定淡入淡出（Crossfade）</span>
                 <button id="btn-fx-fade-toggle" class="w-10 h-5 rounded-full bg-white/15 p-0.5 transition-colors flex items-center justify-start" aria-label="开关切歌淡入淡出">
                   <span class="w-4 h-4 rounded-full bg-white shadow"></span>
                 </button>
@@ -12388,7 +12425,7 @@
                 <button data-fade-sec="6" class="fx-fade-btn py-1.5 rounded-xl text-[11px] font-medium bg-white/[0.08] text-white/75">6秒</button>
                 <button data-fade-sec="8" class="fx-fade-btn py-1.5 rounded-xl text-[11px] font-medium bg-white/[0.08] text-white/75">8秒</button>
               </div>
-              <p class="text-[10px] text-white/45 leading-relaxed">原生本地曲目采用 0–8 秒双轨等功率交叠混音，流媒体自动平滑淡入淡出</p>
+              <p class="text-[10px] text-white/45 leading-relaxed">固定时长采用 0–8 秒双轨等功率交叠；智能过渡则按曲尾/下曲开头静音与响度自适应交叠</p>
             </div>
 
             <!-- Loudness Normalization -->
@@ -12410,7 +12447,7 @@
                   <span class="w-4 h-4 rounded-full bg-white shadow"></span>
                 </button>
               </div>
-              <p class="text-[10px] text-white/45 leading-relaxed">本地曲目提前预装下一首尾帧，专辑/Live 连播 0 间隔衔接</p>
+              <p class="text-[10px] text-white/45 leading-relaxed">专辑/Live 曲目 0 间隔衔接（独立于固定淡化与智能过渡）</p>
             </div>
 
           </div>
@@ -15772,6 +15809,7 @@
               ? Math.max(0.06, Math.min(1.0, audioFxRuntime.eqHeadroomGain))
               : 1,
             reverbPreset: String(state.audioFx?.reverbPreset || 'off'),
+            transitionMode: String(state.audioFx?.transitionMode || (state.audioFx?.fadeEnabled && Number(state.audioFx?.fadeSecs) > 0 ? 'fixed' : (state.audioFx?.gaplessEnabled !== false ? 'gapless' : 'off'))),
             fadeEnabled: Boolean(state.audioFx?.fadeEnabled),
             fadeSecs: Number(state.audioFx?.fadeSecs) || 0,
             gaplessEnabled: state.audioFx?.gaplessEnabled !== false,
@@ -15866,6 +15904,7 @@
         consecutivePlayFailures: 0,
         audioFx: {
           eqVersion: 2,
+          transitionMode: 'gapless', // 'off' | 'gapless' | 'fixed' | 'smart'
           fadeEnabled: false,
           fadeSecs: 2,
           eqEnabled: false,
@@ -19782,6 +19821,316 @@
         }
       }
 
+      const TRACK_EDGE_CACHE_MAX = 48;
+      const trackEdgeProfileCache = new Map();
+      const trackEdgeInFlight = new Map();
+      const SMART_TRANSITION_SILENCE_DB = -42;
+
+      function getEffectiveTransitionMode(fx = state.audioFx) {
+        const raw = String(fx?.transitionMode || '');
+        if (raw === 'off' || raw === 'gapless' || raw === 'fixed' || raw === 'smart') return raw;
+        if (fx?.fadeEnabled && Number(fx?.fadeSecs) > 0) return 'fixed';
+        if (fx?.gaplessEnabled !== false) return 'gapless';
+        return 'off';
+      }
+
+      function isDsdTrack(track) {
+        if (!track || typeof track !== 'object') return false;
+        const name = String(track.fileName || track.nativePath || track.src || track.title || '').toLowerCase();
+        if (/\.(dsf|dff|wsd)(\?|#|$)/i.test(name)) return true;
+        const spec = state.trackSpecs && track.id ? state.trackSpecs[track.id] : null;
+        const codec = String(spec?.codec || track.codec || '').toUpperCase();
+        if (codec.includes('DSD') || codec.includes('DOP')) return true;
+        return false;
+      }
+
+      function isUsbOrDsdPassthroughActive(outTrack = null, inTrack = null) {
+        const usbActive = Boolean(
+          nativeAudioState.usbExclusive ||
+          (typeof UsbExclusiveUI !== 'undefined' && UsbExclusiveUI && typeof UsbExclusiveUI.getLastStatus === 'function' && UsbExclusiveUI.getLastStatus()?.active)
+        );
+        if (usbActive) return true;
+        return isDsdTrack(outTrack) || isDsdTrack(inTrack);
+      }
+
+      function isOnlineSmartTransitionEligible(outTrack = null, inTrack = null) {
+        const outCloud = Boolean(outTrack && ((typeof isCloudSourceTrack === 'function' && isCloudSourceTrack(outTrack)) || (outTrack.isRemote && /^https?:\/\//i.test(String(outTrack.src || '')))));
+        const inCloud = Boolean(inTrack && ((typeof isCloudSourceTrack === 'function' && isCloudSourceTrack(inTrack)) || (inTrack.isRemote && /^https?:\/\//i.test(String(inTrack.src || '')))));
+        if (!outCloud && !inCloud) return true;
+        // S6-4: Online transition strictly gated on S5 SmartHeadCache verified continuation + dual-path Web Audio MSE (never faked on native URL passthrough or CORS streamAudio)
+        if (!hasOnlineSources() || hasNativeAudioBridge()) return false;
+        if (typeof OnlineBridge === 'undefined' || typeof OnlineBridge.isOnlineTransitionReady !== 'function') return false;
+        if (!OnlineBridge.isOnlineTransitionReady()) return false;
+        if (typeof activeWebAudioEl !== 'undefined' && typeof streamAudio !== 'undefined' && activeWebAudioEl === streamAudio) return false;
+        return false; // v1 dual-path online MSE crossfade remains gated OFF until verified end-to-end across dual MediaSource decks
+      }
+
+      function analyzeTrackEdgeMetricsFromSamples(tailSamples, headSamples, sampleRate, totalDurationSec = 0) {
+        const sr = Math.max(8000, Number(sampleRate) || 44100);
+        const frameLen = Math.max(128, Math.round(sr * 0.05)); // 50ms analysis frame
+        const silenceLin = Math.pow(10, SMART_TRANSITION_SILENCE_DB / 20);
+        const toDb = (rms) => (rms > 1e-6 ? 20 * Math.log10(rms) : -96);
+
+        const computeFrameRms = (arr) => {
+          if (!arr || !arr.length) return [];
+          const out = [];
+          for (let i = 0; i < arr.length; i += frameLen) {
+            const end = Math.min(arr.length, i + frameLen);
+            let sum = 0;
+            for (let j = i; j < end; j++) {
+              const v = arr[j];
+              sum += v * v;
+            }
+            out.push(Math.sqrt(sum / Math.max(1, end - i)));
+          }
+          return out;
+        };
+
+        const tailFrames = computeFrameRms(tailSamples);
+        const headFrames = computeFrameRms(headSamples);
+
+        // Trailing contiguous silence (seconds)
+        let tailSilentCount = 0;
+        for (let i = tailFrames.length - 1; i >= 0; i--) {
+          if (tailFrames[i] < silenceLin) tailSilentCount++;
+          else break;
+        }
+        const tailSilenceSec = Math.min(10, Number((tailSilentCount * 0.05).toFixed(2)));
+
+        // Leading contiguous silence (seconds)
+        let headSilentCount = 0;
+        for (let i = 0; i < headFrames.length; i++) {
+          if (headFrames[i] < silenceLin) headSilentCount++;
+          else break;
+        }
+        const headSilenceSec = Math.min(6, Number((headSilentCount * 0.05).toFixed(2)));
+
+        // Active tail RMS (last 4s before trailing silence) + decay slope (dB/sec)
+        const tailActiveEnd = Math.max(1, tailFrames.length - tailSilentCount);
+        const tailActiveStart = Math.max(0, tailActiveEnd - 80); // 80 * 50ms = 4s
+        let tailSq = 0;
+        let tailN = 0;
+        for (let i = tailActiveStart; i < tailActiveEnd; i++) {
+          tailSq += tailFrames[i] * tailFrames[i];
+          tailN++;
+        }
+        const tailRmsDb = Number(toDb(Math.sqrt(tailSq / Math.max(1, tailN))).toFixed(1));
+
+        let tailSlopeDbPerSec = 0;
+        const halfN = Math.floor((tailActiveEnd - tailActiveStart) / 2);
+        if (halfN >= 4) {
+          let firstSq = 0;
+          let secondSq = 0;
+          for (let i = tailActiveStart; i < tailActiveStart + halfN; i++) firstSq += tailFrames[i] * tailFrames[i];
+          for (let i = tailActiveStart + halfN; i < tailActiveEnd; i++) secondSq += tailFrames[i] * tailFrames[i];
+          const firstDb = toDb(Math.sqrt(firstSq / halfN));
+          const secondDb = toDb(Math.sqrt(secondSq / Math.max(1, tailActiveEnd - (tailActiveStart + halfN))));
+          const dtSec = Math.max(0.25, halfN * 0.05);
+          tailSlopeDbPerSec = Number(((secondDb - firstDb) / dtSec).toFixed(2));
+        }
+
+        // Active head RMS (first 4s after leading silence)
+        const headActiveStart = Math.min(headFrames.length, headSilentCount);
+        const headActiveEnd = Math.min(headFrames.length, headActiveStart + 80);
+        let headSq = 0;
+        let headN = 0;
+        for (let i = headActiveStart; i < headActiveEnd; i++) {
+          headSq += headFrames[i] * headFrames[i];
+          headN++;
+        }
+        const headRmsDb = Number(toDb(Math.sqrt(headSq / Math.max(1, headN))).toFixed(1));
+
+        return {
+          analyzed: true,
+          duration: Number(totalDurationSec) || 0,
+          tailSilenceSec,
+          headSilenceSec,
+          tailRmsDb,
+          headRmsDb,
+          tailSlopeDbPerSec
+        };
+      }
+
+      async function analyzeLocalTrackAudioProfile(rawTrack) {
+        if (!rawTrack || !rawTrack.id) return null;
+        if (typeof isCloudSourceTrack === 'function' && isCloudSourceTrack(rawTrack)) return null;
+        if (rawTrack.isRemote && /^https?:\/\//i.test(String(rawTrack.src || ''))) return null;
+        if (isDsdTrack(rawTrack)) return null;
+
+        const cacheKey = `${rawTrack.id}|${Number(rawTrack.size) || 0}|${Math.round(Number(rawTrack.duration) || 0)}`;
+        if (trackEdgeProfileCache.has(cacheKey)) {
+          const hit = trackEdgeProfileCache.get(cacheKey);
+          trackEdgeProfileCache.delete(cacheKey);
+          trackEdgeProfileCache.set(cacheKey, hit);
+          return hit;
+        }
+        if (trackEdgeInFlight.has(cacheKey)) return trackEdgeInFlight.get(cacheKey);
+
+        const task = (async () => {
+          const Ctx = (typeof window !== 'undefined' && (window.OfflineAudioContext || window.AudioContext || window.webkitAudioContext)) || null;
+          if (!Ctx) return null;
+          let arrayBuf = null;
+          try {
+            const file = await resolveTrackFile(rawTrack, false);
+            if (!file || typeof file.arrayBuffer !== 'function') return null;
+            // Guard mobile WebView RAM: skip decoding huge uncompressed files (> 64 MiB)
+            if (Number(file.size) > 64 * 1024 * 1024) return null;
+            arrayBuf = await file.arrayBuffer();
+          } catch {
+            return null;
+          }
+          if (!arrayBuf || !arrayBuf.byteLength) return null;
+          let decoded = null;
+          let tempCtx = null;
+          try {
+            if (typeof audioCtx !== 'undefined' && audioCtx && typeof audioCtx.decodeAudioData === 'function') {
+              decoded = await audioCtx.decodeAudioData(arrayBuf.slice(0));
+            } else {
+              const AC = window.AudioContext || window.webkitAudioContext;
+              if (!AC) return null;
+              tempCtx = new AC();
+              decoded = await tempCtx.decodeAudioData(arrayBuf.slice(0));
+            }
+          } catch {
+            return null;
+          } finally {
+            if (tempCtx) { try { await tempCtx.close(); } catch {} }
+          }
+          if (!decoded || !decoded.length || !decoded.sampleRate) return null;
+          const sr = decoded.sampleRate;
+          const ch0 = decoded.getChannelData(0);
+          const tailLen = Math.min(ch0.length, Math.round(sr * 12));
+          const headLen = Math.min(ch0.length, Math.round(sr * 10));
+          const tailSlice = ch0.subarray(Math.max(0, ch0.length - tailLen));
+          const headSlice = ch0.subarray(0, headLen);
+          const profile = analyzeTrackEdgeMetricsFromSamples(tailSlice, headSlice, sr, decoded.duration);
+          trackEdgeProfileCache.set(cacheKey, profile);
+          while (trackEdgeProfileCache.size > TRACK_EDGE_CACHE_MAX) {
+            const oldest = trackEdgeProfileCache.keys().next().value;
+            trackEdgeProfileCache.delete(oldest);
+          }
+          return profile;
+        })().catch(() => null).finally(() => { trackEdgeInFlight.delete(cacheKey); });
+
+        trackEdgeInFlight.set(cacheKey, task);
+        return task;
+      }
+
+      function computeSmartTransitionPlan(outProfile, inProfile, opts = {}) {
+        const outTrack = opts.outTrack || null;
+        const inTrack = opts.inTrack || null;
+        const playMode = opts.playMode || state.playMode;
+        const isBackgrounded = Boolean(opts.isBackgrounded);
+        const usbOrDsd = opts.usbOrDsd !== undefined ? Boolean(opts.usbOrDsd) : isUsbOrDsdPassthroughActive(outTrack, inTrack);
+
+        if (usbOrDsd) {
+          return { active: false, mode: 'bypass', overlapSec: 0, headTrimSec: 0, curve: 'equal-power', degraded: true, reason: 'usb-or-dsd-passthrough' };
+        }
+        if (playMode === 'one') {
+          return { active: false, mode: 'one', overlapSec: 0, headTrimSec: 0, curve: 'equal-power', degraded: true, reason: 'repeat-one' };
+        }
+        if (opts.onlineEligible === false || (!opts.skipOnlineCheck && !isOnlineSmartTransitionEligible(outTrack, inTrack))) {
+          return { active: false, mode: 'degraded', overlapSec: 0, headTrimSec: 0, curve: 'equal-power', degraded: true, reason: 'online-unverified-gate' };
+        }
+        if (isBackgrounded && !hasNativeAudioBridge()) {
+          return { active: false, mode: 'degraded', overlapSec: 0, headTrimSec: 0, curve: 'equal-power', degraded: true, reason: 'background-degrade' };
+        }
+
+        const outDur = Number(opts.outDuration || outProfile?.duration || outTrack?.duration || 0);
+        const inDur = Number(opts.inDuration || inProfile?.duration || inTrack?.duration || 0);
+        if ((outDur > 0 && outDur < 20) || (inDur > 0 && inDur < 15)) {
+          return { active: false, mode: 'degraded', overlapSec: 0, headTrimSec: 0, curve: 'equal-power', degraded: true, reason: 'track-too-short' };
+        }
+
+        // Safe degradation when acoustic edge profiles are unavailable
+        if (!outProfile?.analyzed || !inProfile?.analyzed) {
+          const safeCap = (outDur > 0 && inDur > 0) ? Math.min(outDur * 0.18, inDur * 0.18) : 2.2;
+          return {
+            active: true,
+            mode: 'smart',
+            overlapSec: Number(Math.max(1.2, Math.min(2.4, safeCap)).toFixed(2)),
+            headTrimSec: 0,
+            curve: 'equal-power',
+            degraded: true,
+            reason: 'analysis-unavailable-fallback'
+          };
+        }
+
+        const tailSil = Math.max(0, Number(outProfile.tailSilenceSec) || 0);
+        const headSil = Math.max(0, Number(inProfile.headSilenceSec) || 0);
+        const tailDb = Number.isFinite(outProfile.tailRmsDb) ? outProfile.tailRmsDb : -18;
+        const headDb = Number.isFinite(inProfile.headRmsDb) ? inProfile.headRmsDb : -18;
+        const slope = Number.isFinite(outProfile.tailSlopeDbPerSec) ? outProfile.tailSlopeDbPerSec : 0;
+
+        // Adaptive overlap driven by real acoustic tail decay, silence & loudness contrast
+        let overlap = 3.2;
+        if (tailSil >= 2.0) overlap += Math.min(2.2, tailSil * 0.65);
+        else if (tailSil >= 0.8) overlap += tailSil * 0.45;
+        if (slope < -2.2) overlap += Math.min(1.4, Math.abs(slope) * 0.25);
+        if (tailDb < -22) overlap += 0.85;
+        else if (tailDb > -12 && headDb > -12) overlap -= 1.05; // loud-to-loud: tighter crisp blend
+        const loudnessDelta = Math.abs(tailDb - headDb);
+        if (loudnessDelta > 6) overlap += Math.min(1.1, (loudnessDelta - 6) * 0.12);
+
+        const headTrimSec = headSil > 0.35 ? Number(Math.min(3.5, headSil - 0.15).toFixed(2)) : 0;
+        const durCap = (outDur > 0 && inDur > 0) ? Math.min(outDur * 0.22, inDur * 0.22) : 7.0;
+        const clampedOverlap = Number(Math.max(1.5, Math.min(7.0, durCap, overlap)).toFixed(2));
+
+        return {
+          active: true,
+          mode: 'smart',
+          overlapSec: clampedOverlap,
+          headTrimSec,
+          curve: 'equal-power',
+          degraded: false,
+          reason: 'acoustic-adaptive'
+        };
+      }
+
+      const smartTransitionCache = {
+        key: '',
+        plan: null,
+        pendingKey: ''
+      };
+
+      async function prepareSmartTransitionForUpcoming() {
+        if (getEffectiveTransitionMode() !== 'smart') return null;
+        const outId = state.currentTrackId;
+        const inId = getUpcomingQueueTrackId();
+        if (!outId || !inId || outId === inId) return null;
+        const outTrack = state.tracks.find((t) => t.id === outId);
+        const inTrack = state.tracks.find((t) => t.id === inId);
+        if (!outTrack || !inTrack) return null;
+        const key = `${outId}->${inId}|${Number(state.queueRevision) || 1}`;
+        if (smartTransitionCache.key === key && smartTransitionCache.plan) return smartTransitionCache.plan;
+        if (smartTransitionCache.pendingKey === key) return null;
+        smartTransitionCache.pendingKey = key;
+        try {
+          if (isUsbOrDsdPassthroughActive(outTrack, inTrack) || !isOnlineSmartTransitionEligible(outTrack, inTrack)) {
+            const p = computeSmartTransitionPlan(null, null, { outTrack, inTrack });
+            smartTransitionCache.key = key;
+            smartTransitionCache.plan = p;
+            return p;
+          }
+          const [outProf, inProf] = await Promise.all([
+            analyzeLocalTrackAudioProfile(outTrack),
+            analyzeLocalTrackAudioProfile(inTrack)
+          ]);
+          const plan = computeSmartTransitionPlan(outProf, inProf, {
+            outTrack,
+            inTrack,
+            outDuration: Number(audio.duration) || Number(outTrack.duration) || 0,
+            inDuration: Number(inTrack.duration) || 0,
+            isBackgrounded: Boolean(typeof document !== 'undefined' && document.hidden)
+          });
+          smartTransitionCache.key = key;
+          smartTransitionCache.plan = plan;
+          return plan;
+        } finally {
+          if (smartTransitionCache.pendingKey === key) smartTransitionCache.pendingKey = '';
+        }
+      }
+
       const transitionState = {
         nextToken: 0,
         activeToken: 0,
@@ -20257,6 +20606,21 @@
         const transitionToken = ++transitionState.nextToken;
         transitionState.armedNativeToken = transitionToken;
         transitionState.armedNativeQueueRev = qRev;
+        const curRawForTx = state.tracks.find((t) => t.id === forTrackId) || null;
+        const rawTxMode = getEffectiveTransitionMode();
+        const usbOrDsd = isUsbOrDsdPassthroughActive(curRawForTx, nextRaw);
+        const isCloudPair = Boolean(
+          (curRawForTx && ((typeof isCloudSourceTrack === 'function' && isCloudSourceTrack(curRawForTx)) || (curRawForTx.isRemote && /^https?:\/\//i.test(String(curRawForTx.src || ''))))) ||
+          ((typeof isCloudSourceTrack === 'function' && isCloudSourceTrack(nextRaw)) || (nextRaw.isRemote && /^https?:\/\//i.test(String(nextRaw.src || ''))))
+        );
+        const effectiveTxMode = usbOrDsd ? 'off'
+          : (rawTxMode === 'smart' && isCloudPair ? 'gapless' : rawTxMode);
+        const nativeFadeEnabled = effectiveTxMode === 'fixed' || effectiveTxMode === 'smart';
+        const nativeFadeSecs = effectiveTxMode === 'smart'
+          ? 3.2
+          : (effectiveTxMode === 'fixed' ? Math.max(0, Math.min(8, Number(state.audioFx?.fadeSecs) || 0)) : 0);
+        const nativeGaplessEnabled = effectiveTxMode === 'gapless' || effectiveTxMode === 'smart';
+
         nativeAudioState.scheduledNextTrackId = nextRaw.id;
         postNativeAudioMessage({
           action: 'setNextUp',
@@ -20277,9 +20641,11 @@
           eqEnabled: Boolean(state.audioFx?.eqEnabled) && !eqAbBypassActive,
           eqGains: (state.audioFx?.eqGains || [0, 0, 0, 0, 0]).map((g) => Math.max(-12, Math.min(12, Number(g) || 0))),
           reverbPreset: String(state.audioFx?.reverbPreset || 'off'),
-          fadeEnabled: Boolean(state.audioFx?.fadeEnabled),
-          fadeSecs: Number(state.audioFx?.fadeSecs) || 0,
-          gaplessEnabled: state.audioFx?.gaplessEnabled !== false,
+          transitionMode: effectiveTxMode,
+          fadeEnabled: nativeFadeEnabled,
+          fadeSecs: nativeFadeSecs,
+          gaplessEnabled: nativeGaplessEnabled,
+          smartHeadTrimSec: 0,
           loudnessGain,
           lyrics: (parsedNextLyrics || []).map((item) => ({ t: Number(item.time) || 0, text: String(item.text || '') })),
           lyricOffset: Number(state.lyricOffsets[nextRaw.id] || 0),
@@ -20433,7 +20799,8 @@
         }
         if (payload.crossfade && typeof startCoverDissolveTimeline === 'function') {
           const xfadeDur = Number(payload.transitionDuration) || Number(state.audioFx?.fadeSecs) || 2;
-          startCoverDissolveTimeline(prevCover, track.cover, xfadeDur, commitToken, payload.transitionMode || 'fixed', false);
+          const xfadeMode = String(payload.transitionMode || (getEffectiveTransitionMode() === 'smart' ? 'smart' : 'fixed'));
+          startCoverDissolveTimeline(prevCover, track.cover, xfadeDur, commitToken, xfadeMode, false);
         } else if (typeof clearCoverDissolveOverlay === 'function') {
           clearCoverDissolveOverlay();
         }
@@ -38731,11 +39098,20 @@
           }
         }
 
+        const incFadeEnabled = Object.prototype.hasOwnProperty.call(inc, 'fadeEnabled') ? Boolean(inc.fadeEnabled) : Boolean(base.fadeEnabled);
+        const incFadeSecs = Number(inc.fadeSecs) > 0 ? Math.min(8, Number(inc.fadeSecs)) : (Number(base.fadeSecs) > 0 ? Number(base.fadeSecs) : 2);
+        const incGapless = Object.prototype.hasOwnProperty.call(inc, 'gaplessEnabled') ? (inc.gaplessEnabled !== false) : (base.gaplessEnabled !== false);
+        const rawTxMode = String(inc.transitionMode || base.transitionMode || '');
+        const transitionMode = (rawTxMode === 'off' || rawTxMode === 'gapless' || rawTxMode === 'fixed' || rawTxMode === 'smart')
+          ? rawTxMode
+          : (incFadeEnabled && incFadeSecs > 0 ? 'fixed' : (incGapless ? 'gapless' : 'off'));
+
         const nextFx = {
           ...base,
           eqVersion: 2,
-          fadeEnabled: Object.prototype.hasOwnProperty.call(inc, 'fadeEnabled') ? Boolean(inc.fadeEnabled) : Boolean(base.fadeEnabled),
-          fadeSecs: Number(inc.fadeSecs) > 0 ? Math.min(8, Number(inc.fadeSecs)) : (Number(base.fadeSecs) > 0 ? Number(base.fadeSecs) : 2),
+          transitionMode,
+          fadeEnabled: incFadeEnabled,
+          fadeSecs: incFadeSecs,
           eqEnabled: Object.prototype.hasOwnProperty.call(inc, 'eqEnabled') ? Boolean(inc.eqEnabled) : Boolean(base.eqEnabled),
           eqPreset: presetId,
           eqPreampDb,
@@ -38745,7 +39121,7 @@
           peqBands,
           reverbPreset: REVERB_PRESETS[inc.reverbPreset] ? inc.reverbPreset : (REVERB_PRESETS[base.reverbPreset] ? base.reverbPreset : 'off'),
           loudnessEnabled: Object.prototype.hasOwnProperty.call(inc, 'loudnessEnabled') ? (inc.loudnessEnabled !== false) : (base.loudnessEnabled !== false),
-          gaplessEnabled: Object.prototype.hasOwnProperty.call(inc, 'gaplessEnabled') ? (inc.gaplessEnabled !== false) : (base.gaplessEnabled !== false),
+          gaplessEnabled: incGapless,
           eqGains,
           customPresets: mergedCustoms
         };
@@ -39135,6 +39511,14 @@
         const loud = fx.loudnessEnabled ? (audioFxRuntime.loudnessGain || 1) : 1;
         const eqActive = Boolean(fx.eqEnabled) && !eqAbBypassActive;
         const activePeq = eqActive ? getActivePeqBands(fx) : [];
+        const txMode = typeof getEffectiveTransitionMode === 'function'
+          ? getEffectiveTransitionMode(fx)
+          : (fx.transitionMode || (fx.fadeEnabled && Number(fx.fadeSecs) > 0 ? 'fixed' : (fx.gaplessEnabled !== false ? 'gapless' : 'off')));
+        const usbBypass = Boolean(
+          nativeAudioState.usbExclusive ||
+          (typeof UsbExclusiveUI !== 'undefined' && UsbExclusiveUI && typeof UsbExclusiveUI.getLastStatus === 'function' && UsbExclusiveUI.getLastStatus()?.active)
+        );
+        const effTxMode = usbBypass ? 'off' : txMode;
         postNativeAudioMessage({
           action: 'setAudioFx',
           eqEnabled: eqActive,
@@ -39142,9 +39526,10 @@
           peqBands: activePeq.map((b) => ({ type: b.type, freq: b.freq, gain: b.gain, q: b.q })),
           eqPreampGain: eqActive ? Math.max(0.06, Math.min(1.0, Number(audioFxRuntime.eqHeadroomGain) || 1)) : 1,
           reverbPreset: String(fx.reverbPreset || 'off'),
-          fadeEnabled: Boolean(fx.fadeEnabled),
-          fadeSecs: Math.max(0, Math.min(8, Number(fx.fadeSecs) || 0)),
-          gaplessEnabled: fx.gaplessEnabled !== false,
+          transitionMode: effTxMode,
+          fadeEnabled: effTxMode === 'fixed' || effTxMode === 'smart',
+          fadeSecs: effTxMode === 'smart' ? 3.2 : (effTxMode === 'fixed' ? Math.max(0, Math.min(8, Number(fx.fadeSecs) || 0)) : 0),
+          gaplessEnabled: effTxMode === 'gapless' || effTxMode === 'smart',
           loudnessGain: Math.max(0.25, Math.min(2.0, Number(loud) || 1)),
           fadeFactor: Math.max(0, Math.min(1, Number(fade))),
           rampSec: Math.max(0.02, Number(rampSec) || 0.08)
@@ -39425,6 +39810,45 @@
         }
 
         const fx = state.audioFx;
+        const txMode = typeof getEffectiveTransitionMode === 'function'
+          ? getEffectiveTransitionMode(fx)
+          : (fx.transitionMode || (fx.fadeEnabled && Number(fx.fadeSecs) > 0 ? 'fixed' : (fx.gaplessEnabled !== false ? 'gapless' : 'off')));
+        const txLabels = { off: '关闭', gapless: '无缝', fixed: `固定 ${Number(fx.fadeSecs) || 2}秒`, smart: '智能过渡' };
+        const txBadge = $('fx-transition-mode-badge');
+        if (txBadge) txBadge.textContent = txLabels[txMode] || '无缝';
+        document.querySelectorAll('.fx-transition-mode-btn').forEach((btn) => {
+          const active = btn.dataset.transitionMode === txMode;
+          btn.classList.toggle('bg-white/20', active);
+          btn.classList.toggle('text-white', active);
+          btn.classList.toggle('bg-white/[0.08]', !active);
+          btn.classList.toggle('text-white/75', !active);
+        });
+        const txStatus = $('fx-transition-status');
+        if (txStatus) {
+          const curTrack = Array.isArray(state.tracks) ? state.tracks.find((t) => t.id === state.currentTrackId) : null;
+          const usbBypass = typeof isUsbOrDsdPassthroughActive === 'function'
+            ? isUsbOrDsdPassthroughActive(curTrack, null)
+            : Boolean(nativeAudioState.usbExclusive);
+          if (usbBypass) {
+            txStatus.textContent = 'USB 独占 / DSD 原样直通中 · 所有过渡混音自动旁路';
+          } else if (txMode === 'smart') {
+            const isOnlineBuild = typeof hasOnlineSources === 'function' && hasOnlineSources();
+            txStatus.textContent = isOnlineBuild
+              ? '按曲尾/下曲开头静音与响度自适应柔和交叠 + 封面云边溶解（在线流暂未满足真双路续流条件，仅对本地曲库生效）'
+              : '按曲尾/下曲开头静音与响度自适应柔和交叠 + 统一时间轴封面云边溶解（本地曲库生效，单曲循环/短曲自动降级）';
+          } else if (txMode === 'fixed') {
+            txStatus.textContent = `固定 ${Number(fx.fadeSecs) || 2} 秒双轨等功率交叠与封面溶解（独立于智能过渡）`;
+          } else if (txMode === 'gapless') {
+            txStatus.textContent = '本地曲目提前预装下一首尾帧，专辑/Live 连播 0 间隔衔接';
+          } else {
+            txStatus.textContent = '已关闭无缝与交叉淡化，按曲目自然结束顺序切歌';
+          }
+        }
+        const fixedBlock = $('fx-fixed-fade-block');
+        if (fixedBlock) {
+          fixedBlock.classList.toggle('opacity-60', txMode !== 'fixed');
+        }
+
         const fadeBtn = $('btn-fx-fade-toggle');
         if (fadeBtn) {
           fadeBtn.classList.toggle('bg-sky-500', fx.fadeEnabled);
@@ -45900,9 +46324,16 @@
                     q: Math.max(0.1, Math.min(20, Number(b.q) || 1))
                   }))
                 : undefined;
+              const rawMode = String(parsed.audioFx.transitionMode || '');
+              const validMode = (rawMode === 'off' || rawMode === 'gapless' || rawMode === 'fixed' || rawMode === 'smart')
+                ? rawMode
+                : (Boolean(parsed.audioFx.fadeEnabled) && Number(parsed.audioFx.fadeSecs) > 0
+                    ? 'fixed'
+                    : (parsed.audioFx.gaplessEnabled !== false ? 'gapless' : 'off'));
               const nextFx = {
                 ...state.audioFx,
                 eqVersion: 2,
+                transitionMode: validMode,
                 fadeEnabled: Boolean(parsed.audioFx.fadeEnabled),
                 fadeSecs: Number(parsed.audioFx.fadeSecs) > 0 ? Number(parsed.audioFx.fadeSecs) : state.audioFx.fadeSecs,
                 eqEnabled: Boolean(parsed.audioFx.eqEnabled),
@@ -50445,22 +50876,63 @@ SOFTWARE.
           syncActiveLyric(false);
           sampleTrackLoudness(cur, dur);
           syncAndroidWidgetState(false);
+          const activeTxMode = typeof getEffectiveTransitionMode === 'function'
+            ? getEffectiveTransitionMode(state.audioFx)
+            : (state.audioFx.fadeEnabled && state.audioFx.fadeSecs > 0 ? 'fixed' : 'off');
           if (
             !hasNativeAudioBridge() &&
             state.isPlaying &&
-            state.audioFx.fadeEnabled &&
-            state.audioFx.fadeSecs > 0 &&
+            (activeTxMode === 'fixed' || activeTxMode === 'smart') &&
             state.playMode !== 'one' &&
             state.queue.length > 1
           ) {
-            const fadeSec = Number(state.audioFx.fadeSecs) || 0;
+            const curTrackObj = state.tracks.find((t) => t.id === state.currentTrackId) || null;
+            const nextIdForPlan = typeof getUpcomingQueueTrackId === 'function' ? getUpcomingQueueTrackId() : null;
+            const nextTrackObj = nextIdForPlan ? state.tracks.find((t) => t.id === nextIdForPlan) : null;
             const rem = dur - cur;
+            // Proactively analyze local tail/head edges when approaching last 25s in Smart mode
+            if (activeTxMode === 'smart' && rem <= 25 && rem > 6 && typeof prepareSmartTransitionForUpcoming === 'function') {
+              prepareSmartTransitionForUpcoming().catch(() => {});
+            }
+
+            let targetMode = activeTxMode;
+            let fadeSec = activeTxMode === 'fixed' ? (Number(state.audioFx.fadeSecs) || 0) : 0;
+            let headTrimSec = 0;
+            let allowOverlap = false;
+
+            if (activeTxMode === 'smart') {
+              const usbOrDsd = typeof isUsbOrDsdPassthroughActive === 'function' && isUsbOrDsdPassthroughActive(curTrackObj, nextTrackObj);
+              const cachedKey = `${state.currentTrackId || ''}->${nextIdForPlan || ''}|${Number(state.queueRevision) || 1}`;
+              const plan = (typeof smartTransitionCache !== 'undefined' && smartTransitionCache.key === cachedKey && smartTransitionCache.plan)
+                ? smartTransitionCache.plan
+                : (typeof computeSmartTransitionPlan === 'function'
+                    ? computeSmartTransitionPlan(null, null, {
+                        outTrack: curTrackObj,
+                        inTrack: nextTrackObj,
+                        outDuration: dur,
+                        inDuration: Number(nextTrackObj?.duration) || 0,
+                        isBackgrounded: Boolean(document.hidden),
+                        usbOrDsd
+                      })
+                    : { active: false, overlapSec: 0, headTrimSec: 0 });
+              if (plan && plan.active && plan.overlapSec >= 0.5) {
+                fadeSec = plan.overlapSec;
+                headTrimSec = Number(plan.headTrimSec) || 0;
+                allowOverlap = true;
+              }
+            } else if (fadeSec > 0) {
+              const usbOrDsd = typeof isUsbOrDsdPassthroughActive === 'function' && isUsbOrDsdPassthroughActive(curTrackObj, nextTrackObj);
+              allowOverlap = !usbOrDsd;
+            }
+
             // If user seeked back outside tail window, recover gain cleanly
             if (audioFxRuntime.fadeOutTriggered && rem > fadeSec + 0.75 && !transitionState.inProgress) {
               audioFxRuntime.fadeOutTriggered = false;
               audioFxRuntime.crossFadeFactor = 1;
               applyMasterGain(0.08);
             } else if (
+              allowOverlap &&
+              fadeSec > 0 &&
               !audioFxRuntime.fadeOutTriggered &&
               !transitionState.inProgress &&
               !transitionState.arming &&
@@ -50470,8 +50942,8 @@ SOFTWARE.
             ) {
               const targetOverlap = Math.max(0.35, Math.min(fadeSec, rem));
               if (typeof triggerWebLocalCrossfade === 'function') {
-                triggerWebLocalCrossfade(targetOverlap, { mode: 'fixed' }).then((started) => {
-                  if (!started && !transitionState.inProgress && !audioFxRuntime.fadeOutTriggered && state.isPlaying && !hasNativeAudioBridge()) {
+                triggerWebLocalCrossfade(targetOverlap, { mode: targetMode, headTrimSec }).then((started) => {
+                  if (!started && targetMode === 'fixed' && !transitionState.inProgress && !audioFxRuntime.fadeOutTriggered && state.isPlaying && !hasNativeAudioBridge()) {
                     const curRem = (Number(audio.duration) || 0) - (Number(audio.currentTime) || 0);
                     if (curRem > 0.1 && curRem <= fadeSec + 0.5) {
                       audioFxRuntime.fadeOutTriggered = true;
@@ -50480,7 +50952,7 @@ SOFTWARE.
                     }
                   }
                 }).catch(() => {});
-              } else {
+              } else if (targetMode === 'fixed') {
                 audioFxRuntime.fadeOutTriggered = true;
                 audioFxRuntime.crossFadeFactor = 0;
                 applyMasterGain(Math.max(0.15, rem));
@@ -50629,18 +51101,60 @@ SOFTWARE.
         on('playback-rate-slider', 'change', (e) => applySteplessPlaybackRate(e.target.value, true));
         on('btn-rate-reset', () => applySteplessPlaybackRate(1, true));
 
-        // Audio FX Controls (Overlapping Crossfade 0-8s, Spatial Reverb, 5-Band EQ, Loudness)
+        // Audio FX Controls (Off / Gapless / Fixed Crossfade 0-8s / Smart Transition, Spatial Reverb, EQ v2, Loudness)
         applyAudioFxUI();
+        document.querySelectorAll('.fx-transition-mode-btn').forEach((btn) => {
+          on(btn, 'click', async () => {
+            const mode = String(btn.dataset.transitionMode || 'gapless');
+            if (!['off', 'gapless', 'fixed', 'smart'].includes(mode)) return;
+            state.audioFx.transitionMode = mode;
+            if (mode === 'off') {
+              state.audioFx.fadeEnabled = false;
+              state.audioFx.gaplessEnabled = false;
+              if (typeof cancelActiveTransition === 'function') cancelActiveTransition('mode-off');
+              audioFxRuntime.crossFadeFactor = 1;
+              applyMasterGain(0.1);
+            } else if (mode === 'gapless') {
+              state.audioFx.fadeEnabled = false;
+              state.audioFx.gaplessEnabled = true;
+              if (typeof cancelActiveTransition === 'function') cancelActiveTransition('mode-gapless');
+              audioFxRuntime.crossFadeFactor = 1;
+              applyMasterGain(0.1);
+            } else if (mode === 'fixed') {
+              state.audioFx.fadeEnabled = true;
+              if (!state.audioFx.fadeSecs || state.audioFx.fadeSecs <= 0) state.audioFx.fadeSecs = 2;
+            } else if (mode === 'smart') {
+              state.audioFx.fadeEnabled = true;
+              state.audioFx.gaplessEnabled = true;
+              if (typeof prepareSmartTransitionForUpcoming === 'function') {
+                prepareSmartTransitionForUpcoming().catch(() => {});
+              }
+            }
+            syncNativeAudioFxToIos(0.06);
+            syncNativeNextUp();
+            applyAudioFxUI();
+            await saveAppState();
+            const toastMap = {
+              off: '切歌过渡已关闭',
+              gapless: '已切换为无缝播放（Gapless）',
+              fixed: `已切换为固定淡入淡出（${state.audioFx.fadeSecs}秒）`,
+              smart: '已开启智能歌曲过渡（按静音与响度自适应交叠）'
+            };
+            showToast(toastMap[mode]);
+          });
+        });
         on('btn-fx-fade-toggle', async () => {
-          state.audioFx.fadeEnabled = !state.audioFx.fadeEnabled;
-          if (state.audioFx.fadeEnabled && (!state.audioFx.fadeSecs || state.audioFx.fadeSecs <= 0)) {
-            state.audioFx.fadeSecs = 2;
-          }
-          if (!state.audioFx.fadeEnabled) {
+          const nextOn = !state.audioFx.fadeEnabled;
+          state.audioFx.fadeEnabled = nextOn;
+          if (nextOn) {
+            if (!state.audioFx.fadeSecs || state.audioFx.fadeSecs <= 0) state.audioFx.fadeSecs = 2;
+            state.audioFx.transitionMode = 'fixed';
+            syncNativeAudioFxToIos(0.06);
+          } else {
+            state.audioFx.transitionMode = state.audioFx.gaplessEnabled !== false ? 'gapless' : 'off';
+            if (typeof cancelActiveTransition === 'function') cancelActiveTransition('fade-off');
             audioFxRuntime.crossFadeFactor = 1;
             applyMasterGain(0.1);
-          } else {
-            syncNativeAudioFxToIos(0.06);
           }
           syncNativeNextUp();
           applyAudioFxUI();
@@ -50653,10 +51167,13 @@ SOFTWARE.
             state.audioFx.fadeSecs = sec;
             if (sec === 0) {
               state.audioFx.fadeEnabled = false;
+              state.audioFx.transitionMode = state.audioFx.gaplessEnabled !== false ? 'gapless' : 'off';
+              if (typeof cancelActiveTransition === 'function') cancelActiveTransition('fade-0');
               audioFxRuntime.crossFadeFactor = 1;
               applyMasterGain(0.1);
             } else {
               state.audioFx.fadeEnabled = true;
+              state.audioFx.transitionMode = 'fixed';
               syncNativeAudioFxToIos(0.06);
             }
             syncNativeNextUp();
@@ -51073,6 +51590,11 @@ SOFTWARE.
         // Gapless playback, Auto cross-source fallback, Bilingual lyrics toggle, Offline LRU cache & View switcher (bound once!)
         on('btn-fx-gapless-toggle', async () => {
           state.audioFx.gaplessEnabled = state.audioFx.gaplessEnabled === false ? true : false;
+          if (state.audioFx.gaplessEnabled) {
+            if (state.audioFx.transitionMode === 'off') state.audioFx.transitionMode = 'gapless';
+          } else if (state.audioFx.transitionMode === 'gapless' || state.audioFx.transitionMode === 'smart') {
+            state.audioFx.transitionMode = state.audioFx.fadeEnabled && state.audioFx.fadeSecs > 0 ? 'fixed' : 'off';
+          }
           syncNativeAudioFxToIos(0.05);
           if (state.audioFx.gaplessEnabled) syncNativeNextUp();
           applyAudioFxUI();

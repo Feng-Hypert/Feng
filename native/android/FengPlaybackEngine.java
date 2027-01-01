@@ -95,6 +95,7 @@ final class FengPlaybackEngine extends android.content.ContextWrapper {
     private volatile boolean fxEqEnabled = false;
     private final float[] fxEqGains = new float[]{0f, 0f, 0f, 0f, 0f};
     private volatile String fxReverbPreset = "off";
+    private volatile String fxTransitionMode = "gapless";
     private volatile boolean fxFadeEnabled = false;
     private volatile double fxFadeSecs = 0.0;
     private volatile float fxLoudnessGain = 1.0f;
@@ -723,9 +724,13 @@ final class FengPlaybackEngine extends android.content.ContextWrapper {
             runOnUiThread(() -> handleNativeAudioError(nextGen, "音频解码错误 (" + what + ")"));
             return true;
         });
+        final int trimMs = (int) Math.round(Math.max(0.0, Math.min(4.0, next.optDouble("smartHeadTrimSec", 0.0))) * 1000.0);
         try {
             inRef.setVolume(0f, 0f);
             applyPlaybackSpeed(inRef);
+            if (trimMs > 50 && dMs > 0 && trimMs < dMs - 1000) {
+                try { inRef.seekTo(trimMs); } catch (Exception ignored) {}
+            }
             inRef.start();
         } catch (Exception e) {
             stopFadingOutPlayer();
@@ -741,6 +746,7 @@ final class FengPlaybackEngine extends android.content.ContextWrapper {
             ev.put("duration", nativeCurrentDurationSec);
             ev.put("crossfade", true);
             ev.put("transitionDuration", Math.max(0.35, fadeDurSec));
+            ev.put("transitionMode", "smart".equals(fxTransitionMode) ? "smart" : "fixed");
             long trToken = next.optLong("transitionToken", 0L);
             long qRev = next.optLong("queueRevision", 0L);
             if (trToken > 0L) ev.put("transitionToken", trToken);
@@ -1355,6 +1361,7 @@ final class FengPlaybackEngine extends android.content.ContextWrapper {
             : 1.0f;
         if (body.has("gaplessEnabled")) gaplessEnabled = body.optBoolean("gaplessEnabled", true);
         if (body.has("reverbPreset")) fxReverbPreset = body.optString("reverbPreset", "off");
+        if (body.has("transitionMode")) fxTransitionMode = body.optString("transitionMode", "gapless");
         if (body.has("fadeEnabled")) fxFadeEnabled = body.optBoolean("fadeEnabled", false);
         if (body.has("fadeSecs")) fxFadeSecs = Math.max(0.0, Math.min(8.0, body.optDouble("fadeSecs", 0.0)));
 
@@ -2274,6 +2281,8 @@ final class FengPlaybackEngine extends android.content.ContextWrapper {
                 boolean prevFadeOn = fxFadeEnabled;
                 double prevFadeSecs = fxFadeSecs;
                 boolean prevGapless = gaplessEnabled;
+                String prevTxMode = fxTransitionMode;
+                if (msg.has("transitionMode")) fxTransitionMode = msg.optString("transitionMode", fxTransitionMode);
                 if (msg.has("fadeEnabled")) fxFadeEnabled = msg.optBoolean("fadeEnabled", false);
                 if (msg.has("fadeSecs")) fxFadeSecs = Math.max(0.0, Math.min(8.0, msg.optDouble("fadeSecs", 0.0)));
                 if (msg.has("gaplessEnabled")) gaplessEnabled = msg.optBoolean("gaplessEnabled", true);
@@ -2298,7 +2307,7 @@ final class FengPlaybackEngine extends android.content.ContextWrapper {
                     releaseHwReverb();
                 }
                 rampNativeVolume(Math.max(0f, Math.min(1.0f, fxLoudnessGain * fxFadeFactor)), rampSec);
-                if (nextUpSpec != null && (prevFadeOn != fxFadeEnabled || Math.abs(prevFadeSecs - fxFadeSecs) > 0.05 || prevGapless != gaplessEnabled)) {
+                if (nextUpSpec != null && (prevFadeOn != fxFadeEnabled || Math.abs(prevFadeSecs - fxFadeSecs) > 0.05 || prevGapless != gaplessEnabled || !prevTxMode.equals(fxTransitionMode))) {
                     armNextGaplessIfPossible();
                 }
             } else if ("setNextUp".equals(action)) {

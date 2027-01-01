@@ -1450,10 +1450,25 @@
           </button>
 
           <div id="np-audiofx-controls" class="space-y-3.5">
-            <!-- Overlapping Crossfade (0-8s) -->
+            <!-- S6 Transition Mode Selector (Off / Gapless / Fixed Crossfade / Apple-Style Smart Transition) -->
             <div class="space-y-2">
+              <div class="flex items-center justify-between text-xs text-white/85">
+                <span class="font-medium">切歌过渡模式</span>
+                <span id="fx-transition-mode-badge" class="text-[10px] text-sky-300 font-medium">无缝</span>
+              </div>
+              <div class="grid grid-cols-4 gap-1.5" role="group" aria-label="切歌过渡模式">
+                <button type="button" data-transition-mode="off" class="fx-transition-mode-btn py-1.5 rounded-xl text-[11px] font-medium bg-white/[0.08] text-white/75 transition">关闭</button>
+                <button type="button" data-transition-mode="gapless" class="fx-transition-mode-btn py-1.5 rounded-xl text-[11px] font-medium bg-white/20 text-white transition">无缝</button>
+                <button type="button" data-transition-mode="fixed" class="fx-transition-mode-btn py-1.5 rounded-xl text-[11px] font-medium bg-white/[0.08] text-white/75 transition">固定淡化</button>
+                <button type="button" data-transition-mode="smart" class="fx-transition-mode-btn py-1.5 rounded-xl text-[11px] font-medium bg-white/[0.08] text-white/75 transition">智能过渡</button>
+              </div>
+              <p id="fx-transition-status" class="text-[10px] text-white/50 leading-relaxed">本地曲目提前预装下一首尾帧，专辑/Live 连播 0 间隔衔接</p>
+            </div>
+
+            <!-- Overlapping Crossfade (0-8s) -->
+            <div id="fx-fixed-fade-block" class="space-y-2 pt-2 border-t border-white/10">
               <div class="flex items-center justify-between text-xs text-white/80">
-                <span>切歌淡入淡出（Crossfade）</span>
+                <span>固定淡入淡出（Crossfade）</span>
                 <button id="btn-fx-fade-toggle" class="w-10 h-5 rounded-full bg-white/15 p-0.5 transition-colors flex items-center justify-start" aria-label="开关切歌淡入淡出">
                   <span class="w-4 h-4 rounded-full bg-white shadow"></span>
                 </button>
@@ -1465,7 +1480,7 @@
                 <button data-fade-sec="6" class="fx-fade-btn py-1.5 rounded-xl text-[11px] font-medium bg-white/[0.08] text-white/75">6秒</button>
                 <button data-fade-sec="8" class="fx-fade-btn py-1.5 rounded-xl text-[11px] font-medium bg-white/[0.08] text-white/75">8秒</button>
               </div>
-              <p class="text-[10px] text-white/45 leading-relaxed">原生本地曲目采用 0–8 秒双轨等功率交叠混音，流媒体自动平滑淡入淡出</p>
+              <p class="text-[10px] text-white/45 leading-relaxed">固定时长采用 0–8 秒双轨等功率交叠；智能过渡则按曲尾/下曲开头静音与响度自适应交叠</p>
             </div>
 
             <!-- Loudness Normalization -->
@@ -1487,7 +1502,7 @@
                   <span class="w-4 h-4 rounded-full bg-white shadow"></span>
                 </button>
               </div>
-              <p class="text-[10px] text-white/45 leading-relaxed">本地曲目提前预装下一首尾帧，专辑/Live 连播 0 间隔衔接</p>
+              <p class="text-[10px] text-white/45 leading-relaxed">专辑/Live 曲目 0 间隔衔接（独立于固定淡化与智能过渡）</p>
             </div>
 
           </div>
