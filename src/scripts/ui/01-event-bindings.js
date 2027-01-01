@@ -400,9 +400,9 @@
           bindGlassSelector('.stats-tab-btn');
           bindGlassSelector('.diy-theme-tab-btn');
         }
-        if (typeof shouldUseRefractiveDockLens === 'function' && shouldUseRefractiveDockLens() && typeof InteractiveRefractiveGlassLens !== 'undefined') {
-          InteractiveRefractiveGlassLens.bindDock('.dock-nav-btn');
-        } else {
+        // Native iOS owns portrait visibility. Keep the hidden web rail ready for rotation.
+        if (typeof InteractiveRefractiveGlassLens === 'undefined' ||
+            !InteractiveRefractiveGlassLens.bindDock('.dock-nav-btn')) {
           bindGlassSelector('.dock-nav-btn');
         }
         bindSheetGrips();
@@ -1129,13 +1129,44 @@
           if (e.key === 'Enter') submitPlaylistNameModal();
         });
 
-        // Dedicated Search View
-        on('btn-search-back', () => switchView(state.searchReturnView || 'library'));
-        on('search-input', 'input', (e) => renderSearchResults(e.target.value));
+        // Dedicated Search View (IME composition guard + 150ms debounce)
+        let searchInputTimer = null;
+        let searchComposing = false;
+        const flushSearchInput = (val) => {
+          if (searchInputTimer) {
+            clearTimeout(searchInputTimer);
+            searchInputTimer = null;
+          }
+          renderSearchResults(val);
+        };
+        on('btn-search-back', () => {
+          if (searchInputTimer) { clearTimeout(searchInputTimer); searchInputTimer = null; }
+          switchView(state.searchReturnView || 'library');
+        });
+        on('search-input', 'compositionstart', () => { searchComposing = true; });
+        on('search-input', 'compositionend', (e) => {
+          searchComposing = false;
+          flushSearchInput(e.target.value);
+        });
+        on('search-input', 'input', (e) => {
+          const val = e.target.value;
+          $('btn-search-clear')?.classList.toggle('hidden', !(val || '').trim());
+          if (searchComposing || e.isComposing) return;
+          if (searchInputTimer) clearTimeout(searchInputTimer);
+          if (!(val || '').trim()) {
+            flushSearchInput('');
+            return;
+          }
+          searchInputTimer = setTimeout(() => {
+            searchInputTimer = null;
+            renderSearchResults($('search-input')?.value ?? val);
+          }, 150);
+        });
         on('btn-search-clear', () => {
-          $('search-input').value = '';
-          renderSearchResults('');
-          $('search-input').focus();
+          const inp = $('search-input');
+          if (inp) inp.value = '';
+          flushSearchInput('');
+          inp?.focus();
         });
 
         // Prevent iOS Safari / WKWebView pinch gesture zoom globally
@@ -1646,7 +1677,10 @@
           on(sl, 'input', handleSeekInput);
         });
 
-        let lastStatTick = 0;
+        let lastStatTick = Date.now();
+        for (const event of ['playing', 'pause', 'waiting', 'seeking']) {
+          audio.addEventListener(event, () => { lastStatTick = Date.now(); });
+        }
         let lastStatSaveTick = 0;
         let _lastCurFmt = '';
         let _lastDurFmt = '';
@@ -1713,6 +1747,13 @@
             }
             const dk = toLocalDateKey(now);
             state.stats.dailySeconds[dk] = (state.stats.dailySeconds[dk] || 0) + 5;
+            const night = statsNightKey(new Date(now));
+            if (night) {
+              const nights = state.stats.nightSeconds || (state.stats.nightSeconds = {});
+              const seconds = Number(nights[night] || 0) + 5;
+              nights[night] = seconds;
+              if (seconds % 60 === 0 && state.activeView === 'stats') applyStatsMidnightCompanion();
+            }
             if (now - lastStatSaveTick >= 15000) {
               lastStatSaveTick = now;
               saveAppState();

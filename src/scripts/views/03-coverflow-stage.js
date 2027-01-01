@@ -3595,6 +3595,9 @@
           const trig = fan.querySelector('.cf-fan-trigger');
           if (trig) trig.setAttribute('aria-expanded', 'false');
         });
+        if (typeof window.__fengSyncCoverFlowFanArcs === 'function') {
+          window.__fengSyncCoverFlowFanArcs();
+        }
       }
 
       function toggleCoverFlowRadialFan(fanId) {
@@ -3605,6 +3608,9 @@
         fan.classList.toggle('is-open', willOpen);
         const trig = fan.querySelector('.cf-fan-trigger');
         if (trig) trig.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+        if (typeof window.__fengSyncCoverFlowFanArcs === 'function') {
+          window.__fengSyncCoverFlowFanArcs();
+        }
         cfHaptic(7);
       }
 

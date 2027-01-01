@@ -836,8 +836,9 @@ final class FengPlaybackEngine extends android.content.ContextWrapper {
         int secBucket = Math.max(0, (int) Math.floor(curSec));
         if (secBucket != widgetSecondBucket) {
             widgetSecondBucket = secBucket;
-            // Persist elapsed every 5s so launcher onUpdate stays fresh without 1Hz SharedPreferences churn
-            if (secBucket % 5 == 0) {
+            boolean hasWidgets = FengWidgetProvider.hasInstalledWidgets();
+            // Persist elapsed every 30s (only when widgets exist) so launcher onUpdate stays fresh without flash churn
+            if (hasWidgets && secBucket % 30 == 0) {
                 getSharedPreferences(MainActivity.WIDGET_PREF_NAME, MODE_PRIVATE)
                     .edit()
                     .putFloat("w_elapsed", (float) Math.max(0.0, curSec))
@@ -867,15 +868,18 @@ final class FengPlaybackEngine extends android.content.ContextWrapper {
                         try {
                             playingNow = activePlayer.isPlaying();
                             curSec = position();
-                            int dMs = activePlayer.getDuration();
-                            if (dMs > 0) {
-                                durSec = dMs / 1000.0;
-                                nativeCurrentDurationSec = durSec;
+                            if (durSec <= 0.0) {
+                                int dMs = activePlayer.getDuration();
+                                if (dMs > 0) {
+                                    durSec = dMs / 1000.0;
+                                    nativeCurrentDurationSec = durSec;
+                                }
                             }
                         } catch (Exception ignored) {}
                     }
                 }
                 boolean hasClient = (client.get() != null);
+                boolean screenOn = isScreenInteractive();
                 if (playingNow) {
                     if (!crossfadeInProgress && fxFadeEnabled && fxFadeSecs >= 0.5 && nextCrossfadeReady && nextGaplessPlayer != null && nextUpSpec != null
                         && durSec > fxFadeSecs * 2.0 + 1.5 && (durSec - curSec) <= fxFadeSecs && (durSec - curSec) > 0.12) {
@@ -890,8 +894,11 @@ final class FengPlaybackEngine extends android.content.ContextWrapper {
                     }
                     widgetPositionBucket = bucket;
                     syncWidgetProgressTick(curSec, durSec);
-                    updateAndroidNativeLyricsForTime(curSec, false);
-                    if (hasClient) {
+                    if (screenOn) {
+                        updateAndroidNativeLyricsForTime(curSec, false);
+                    }
+                    // Only push 4Hz JS timeupdate while app is actively foregrounded
+                    if (hasClient && appInForeground) {
                         try {
                             JSONObject extra = new JSONObject();
                             extra.put("currentTime", curSec);
@@ -901,13 +908,19 @@ final class FengPlaybackEngine extends android.content.ContextWrapper {
                     }
                 }
                 // A transient buffering interval must not permanently stop the ticker.
-                // Slow down to 1.5s when WebView is detached and screen is off (outside crossfade window) to save battery.
+                // Slow down in background / screen-off (outside crossfade window) to save battery.
                 long delayMs = 250L;
-                if (!hasClient && !isScreenInteractive()) {
+                if (!appInForeground) {
                     boolean nearCrossfade = !crossfadeInProgress && fxFadeEnabled && fxFadeSecs >= 0.5
                         && nextCrossfadeReady && nextGaplessPlayer != null && nextUpSpec != null
                         && durSec > 0 && (durSec - curSec) <= (fxFadeSecs + 3.0);
-                    if (!nearCrossfade) delayMs = 1500L;
+                    if (!nearCrossfade) {
+                        if (!screenOn) {
+                            delayMs = 1500L;
+                        } else if (!androidOverlayLyricsEnabled) {
+                            delayMs = 1000L;
+                        }
+                    }
                 }
                 if (nativeAudioPlaying && audioTimeTicker == this) audioTimerHandler.postDelayed(this, delayMs);
             }
@@ -1527,8 +1540,10 @@ final class FengPlaybackEngine extends android.content.ContextWrapper {
                         }
                         widgetPositionBucket = bucket;
                         syncWidgetProgressTick(posSec, nativeCurrentDurationSec);
-                        updateAndroidNativeLyricsForTime(posSec, false);
-                        if (client.get() != null) {
+                        if (isScreenInteractive()) {
+                            updateAndroidNativeLyricsForTime(posSec, false);
+                        }
+                        if (client.get() != null && appInForeground) {
                             try {
                                 JSONObject extra = new JSONObject();
                                 extra.put("currentTime", posSec);
@@ -1540,7 +1555,7 @@ final class FengPlaybackEngine extends android.content.ContextWrapper {
 
                     @Override public void onUsbVolumeControlChanged(boolean active, int step300) {
                         service.setUsbRemoteVolume(active, step300, step -> {
-                            if (usbAudio != null) usbAudio.setVolumeStepAbsolute(step);
+                            if (usbAudio != null && usbAudio.shouldInterceptVolumeKey()) usbAudio.setVolumeStepAbsolute(step);
                         });
                     }
 
@@ -1560,9 +1575,19 @@ final class FengPlaybackEngine extends android.content.ContextWrapper {
         boolean wasFg = appInForeground;
         appInForeground = fg;
         if (usbAudio != null) usbAudio.setAppForeground(fg);
-        if (fg && nativeAudioActive && nativeAudioPlaying && !usbConfigured()) {
-            // Snap ticker immediately back to 250ms responsiveness when returning to foreground
-            startAudioTimeTicker();
+        if (fg && nativeAudioActive) {
+            if (!wasFg && client.get() != null) {
+                try {
+                    JSONObject extra = new JSONObject();
+                    extra.put("currentTime", position());
+                    extra.put("duration", nativeCurrentDurationSec);
+                    emitNativeAudioEvent("timeupdate", extra);
+                } catch (Exception ignored) {}
+            }
+            if (nativeAudioPlaying && !usbConfigured()) {
+                // Snap ticker immediately back to 250ms responsiveness when returning to foreground
+                startAudioTimeTicker();
+            }
         } else if (wasFg && !fg && nativeAudioActive && nativeAudioPlaying && nativeCurrentDurationSec > 1.0 && FengWidgetProvider.hasInstalledWidgets()) {
             FengWidgetProvider.refreshProgressOnly(getApplicationContext(), position(), nativeCurrentDurationSec);
         }
@@ -1758,18 +1783,36 @@ final class FengPlaybackEngine extends android.content.ContextWrapper {
         String mainLine = "";
         String subLine = "";
         synchronized (nativeLyricsList) {
-            if (nativeLyricsList.isEmpty()) return;
+            int n = nativeLyricsList.size();
+            if (n == 0) return;
             double eff = curSec + nativeLyricOffsetSec;
             int idx = -1;
-            for (int i = 0; i < nativeLyricsList.size(); i++) {
-                if (eff >= nativeLyricsList.get(i).t) idx = i;
-                else break;
+            // O(1) incremental fast path for steady forward playback, O(log N) binary search on seek/jump
+            int cur = activeNativeLyricIdx;
+            if (cur >= 0 && cur < n && eff >= nativeLyricsList.get(cur).t) {
+                if (cur + 1 >= n || eff < nativeLyricsList.get(cur + 1).t) {
+                    idx = cur;
+                } else if (cur + 2 >= n || eff < nativeLyricsList.get(cur + 2).t) {
+                    idx = cur + 1;
+                }
+            }
+            if (idx < 0) {
+                int lo = 0, hi = n - 1;
+                while (lo <= hi) {
+                    int mid = (lo + hi) >>> 1;
+                    if (eff >= nativeLyricsList.get(mid).t) {
+                        idx = mid;
+                        lo = mid + 1;
+                    } else {
+                        hi = mid - 1;
+                    }
+                }
             }
             int target = Math.max(0, idx);
             if (!force && target == activeNativeLyricIdx) return;
             activeNativeLyricIdx = target;
             mainLine = nativeLyricsList.get(target).text;
-            subLine = (target + 1 < nativeLyricsList.size()) ? nativeLyricsList.get(target + 1).text : nativeCurrentTitle;
+            subLine = (target + 1 < n) ? nativeLyricsList.get(target + 1).text : nativeCurrentTitle;
         }
         updateAndroidOverlayText(mainLine, subLine);
     }
@@ -1951,6 +1994,9 @@ final class FengPlaybackEngine extends android.content.ContextWrapper {
             coverExecutor.execute(() -> {
                 try {
                     File coverFile = new File(getFilesDir(), MainActivity.WIDGET_COVER_FILE);
+                    boolean hasWidgets = FengWidgetProvider.hasInstalledWidgets();
+                    android.graphics.Bitmap decodedArtwork = null;
+                    boolean decodedInMemory = false;
                     if (coverChanged) {
                         if (coverDataUrl != null && coverDataUrl.startsWith("data:image/")) {
                             String b64 = coverDataUrl;
@@ -1964,7 +2010,19 @@ final class FengPlaybackEngine extends android.content.ContextWrapper {
                             }
                             if (decoded != null && decoded.length > 0) {
                                 String digest = decoded.length + ":" + java.util.Arrays.hashCode(decoded);
-                                if (!coverFile.exists() || !digest.equals(lastWidgetCoverDigest)) {
+                                // Decode once directly in memory for MediaSession/notification (avoids write->read disk roundtrip)
+                                try {
+                                    android.graphics.BitmapFactory.Options bounds = new android.graphics.BitmapFactory.Options();
+                                    bounds.inJustDecodeBounds = true;
+                                    android.graphics.BitmapFactory.decodeByteArray(decoded, 0, decoded.length, bounds);
+                                    int sample = 1;
+                                    while ((bounds.outWidth / sample) > 768 || (bounds.outHeight / sample) > 768) sample *= 2;
+                                    android.graphics.BitmapFactory.Options opts = new android.graphics.BitmapFactory.Options();
+                                    opts.inSampleSize = sample;
+                                    decodedArtwork = android.graphics.BitmapFactory.decodeByteArray(decoded, 0, decoded.length, opts);
+                                    decodedInMemory = true;
+                                } catch (Throwable ignored) {}
+                                if (hasWidgets && (!coverFile.exists() || !digest.equals(lastWidgetCoverDigest))) {
                                     File tmpFile = new File(getFilesDir(), MainActivity.WIDGET_COVER_FILE + ".tmp");
                                     try (FileOutputStream fos = new FileOutputStream(tmpFile, false)) {
                                         fos.write(decoded);
@@ -1980,6 +2038,8 @@ final class FengPlaybackEngine extends android.content.ContextWrapper {
                                     }
                                     lastWidgetCoverDigest = digest;
                                     FengWidgetProvider.invalidateCoverCache();
+                                } else if (!hasWidgets) {
+                                    lastWidgetCoverDigest = "";
                                 }
                             } else {
                                 synchronized (FengWidgetProvider.COVER_FILE_LOCK) {
@@ -1997,8 +2057,9 @@ final class FengPlaybackEngine extends android.content.ContextWrapper {
                         }
                     }
                     if (coverChanged && !destroyedFlag && generation == audioLoadGeneration) {
-                        // Decode once off the main thread for both MediaSession and notification.
-                        android.graphics.Bitmap artwork = coverFile.exists() ? FengWidgetProvider.loadRawCoverBitmap(this) : null;
+                        android.graphics.Bitmap artwork = decodedInMemory
+                            ? decodedArtwork
+                            : (coverFile.exists() ? FengWidgetProvider.loadRawCoverBitmap(this) : null);
                         widgetSyncHandler.post(() -> {
                             if (!destroyedFlag && generation == audioLoadGeneration) service.setArtwork(artwork);
                         });

@@ -191,7 +191,10 @@ struct FengUsbEngine {
     XorShift64 rng;
 
     // Live atomic controls
-    std::atomic<float> targetGain{1.0f};
+    // Gain is applied on dequeue, so even buffered PCM obeys the current DAC guard.
+    std::atomic<float> targetGain{0.0f};
+    std::atomic<uint32_t> completedOutUrbs{0};
+    XorShift64 outputRng;
     std::atomic<float> leftBalance{1.0f};
     std::atomic<float> rightBalance{1.0f};
     float smoothedGain = 1.0f;
@@ -253,7 +256,6 @@ struct FengUsbEngine {
         havePrev = false;
         prevSample.assign(static_cast<size_t>(std::max(1, outChannels)), 0.0f);
         currSample.assign(static_cast<size_t>(std::max(1, outChannels)), 0.0f);
-        smoothedGain = targetGain.load(std::memory_order_relaxed);
     }
 
     void decodeSourceToFloat(const uint8_t* src, int numFrames, int srcChannels, int srcEncoding, std::vector<float>& outFloat) {
@@ -392,7 +394,6 @@ struct FengUsbEngine {
             return 0;
         }
 
-        const float goalGain = targetGain.load(std::memory_order_relaxed);
         const float balL = leftBalance.load(std::memory_order_relaxed);
         const float balR = rightBalance.load(std::memory_order_relaxed);
         const bool isBalanceCentered = (std::fabs(balL - 1.0f) < 1e-6f) && (std::fabs(balR - 1.0f) < 1e-6f);
@@ -400,8 +401,6 @@ struct FengUsbEngine {
             (srcRate == outSampleRate) &&
             (srcChannels == outChannels) &&
             isBalanceCentered &&
-            (std::fabs(goalGain - 1.0f) < 1e-6f) &&
-            (std::fabs(smoothedGain - 1.0f) < 1e-6f) &&
             ((srcEncoding == kEncPcm16 && outSubslotBytes == 2) ||
              (srcEncoding == kEncPcm24Packed && outSubslotBytes == 3) ||
              (srcEncoding == kEncPcm32 && outSubslotBytes == 4 && outBitDepth == 32));
@@ -441,22 +440,17 @@ struct FengUsbEngine {
         decodeSourceToFloat(src, chunkInFrames, srcChannels, srcEncoding, scratchIn);
         const int dstCh = outChannels;
         const bool wantTpdf = tpdfEnabled.load(std::memory_order_relaxed) && (outSubslotBytes == 2) &&
-                              (srcEncoding != kEncPcm16 || !isBalanceCentered || std::fabs(goalGain - 1.0f) > 1e-5f || srcRate != outSampleRate);
-        const float gainStep = 1.0f / std::max(1.0f, static_cast<float>(outSampleRate) * 0.010f); // 10ms smoothing
+                              (srcEncoding != kEncPcm16 || !isBalanceCentered || srcRate != outSampleRate);
 
         if (srcRate == outSampleRate) {
             scratchOut.resize(static_cast<size_t>(chunkInFrames) * static_cast<size_t>(dstFrameBytes));
             for (int f = 0; f < chunkInFrames; ++f) {
-                const float diff = goalGain - smoothedGain;
-                if (std::fabs(diff) <= gainStep) smoothedGain = goalGain;
-                else smoothedGain += (diff > 0.0f ? gainStep : -gainStep);
-
                 const float* inFrame = scratchIn.data() + static_cast<size_t>(f) * static_cast<size_t>(dstCh);
                 uint8_t* outFrame = scratchOut.data() + static_cast<size_t>(f) * static_cast<size_t>(dstFrameBytes);
                 for (int c = 0; c < dstCh; ++c) {
                     const double chBal = (dstCh >= 2 && c == 0) ? static_cast<double>(balL)
                                        : (dstCh >= 2 && c == 1) ? static_cast<double>(balR) : 1.0;
-                    packSample(static_cast<double>(inFrame[c]) * static_cast<double>(smoothedGain) * chBal,
+                    packSample(static_cast<double>(inFrame[c]) * chBal,
                                wantTpdf, outFrame + c * outSubslotBytes);
                 }
             }
@@ -482,10 +476,6 @@ struct FengUsbEngine {
         while (inIdx < chunkInFrames) {
             const float* nextFrame = scratchIn.data() + static_cast<size_t>(inIdx) * static_cast<size_t>(dstCh);
             while (resamplePhase < 1.0) {
-                const float diff = goalGain - smoothedGain;
-                if (std::fabs(diff) <= gainStep) smoothedGain = goalGain;
-                else smoothedGain += (diff > 0.0f ? gainStep : -gainStep);
-
                 const size_t base = scratchOut.size();
                 scratchOut.resize(base + static_cast<size_t>(dstFrameBytes));
                 uint8_t* outFrame = scratchOut.data() + base;
@@ -495,7 +485,7 @@ struct FengUsbEngine {
                                           static_cast<double>(nextFrame[c]) * t;
                     const double chBal = (dstCh >= 2 && c == 0) ? static_cast<double>(balL)
                                        : (dstCh >= 2 && c == 1) ? static_cast<double>(balR) : 1.0;
-                    packSample(interp * static_cast<double>(smoothedGain) * chBal, wantTpdf, outFrame + c * outSubslotBytes);
+                    packSample(interp * chBal, wantTpdf, outFrame + c * outSubslotBytes);
                 }
                 resamplePhase += step;
             }
@@ -588,17 +578,25 @@ struct FengUsbEngine {
                 }
                 if (got > 0) {
                     playedFrames.fetch_add(static_cast<int64_t>(got / static_cast<uint32_t>(frameBytes)), std::memory_order_relaxed);
-                    // Apply tiny 4 ms soft fade-in after silence/unpause to suppress clicks across 16/24/32-bit
-                    if (rampEnv < 1.0f) {
+                    // Attenuate immediately. Ramp up over 10 ms only after hardware confirmation.
+                    const float goal = targetGain.load(std::memory_order_acquire);
+                    smoothedGain = std::min(smoothedGain, goal);
+                    if (rampEnv < 1.0f || smoothedGain < 1.0f) {
                         const int gotFrames = static_cast<int>(got / static_cast<uint32_t>(frameBytes));
                         const float step = 1.0f / std::max(1.0f, static_cast<float>(outSampleRate) * 0.004f);
-                        for (int f = 0; f < gotFrames && rampEnv < 1.0f; ++f) {
+                        const float rise = step * 0.4f;
+                        const bool dither = tpdfEnabled.load(std::memory_order_relaxed);
+                        for (int f = 0; f < gotFrames; ++f) {
                             rampEnv = std::min(1.0f, rampEnv + step);
+                            smoothedGain = std::min(goal, smoothedGain + rise);
+                            const double gain = static_cast<double>(rampEnv) * smoothedGain;
+                            if (gain == 1.0) break; // remaining samples are bit-exact
                             for (int c = 0; c < outChannels; ++c) {
                                 uint8_t* sp = dst + (f * outChannels + c) * outSubslotBytes;
                                 if (outSubslotBytes == 2) {
                                     int16_t v = static_cast<int16_t>(static_cast<uint16_t>(sp[0]) | (static_cast<uint16_t>(sp[1]) << 8));
-                                    int16_t scaled = static_cast<int16_t>(std::lrint(static_cast<float>(v) * rampEnv));
+                                    const double noise = dither && gain > 0 ? outputRng.nextTpdf() : 0.0;
+                                    const int scaled = std::clamp<int>(static_cast<int>(std::lrint(v * gain + noise)), -32768, 32767);
                                     sp[0] = static_cast<uint8_t>(scaled & 0xFF);
                                     sp[1] = static_cast<uint8_t>((scaled >> 8) & 0xFF);
                                 } else if (outSubslotBytes == 3) {
@@ -608,7 +606,7 @@ struct FengUsbEngine {
                                     const int32_t v = (raw24 & 0x800000u)
                                         ? static_cast<int32_t>(raw24 | 0xFF000000u)
                                         : static_cast<int32_t>(raw24);
-                                    int32_t scaled = static_cast<int32_t>(std::lrint(static_cast<double>(v) * static_cast<double>(rampEnv)));
+                                    int32_t scaled = static_cast<int32_t>(std::lrint(static_cast<double>(v) * gain));
                                     sp[0] = static_cast<uint8_t>(scaled & 0xFF);
                                     sp[1] = static_cast<uint8_t>((scaled >> 8) & 0xFF);
                                     sp[2] = static_cast<uint8_t>((scaled >> 16) & 0xFF);
@@ -616,8 +614,9 @@ struct FengUsbEngine {
                                     int32_t v = static_cast<int32_t>(
                                         static_cast<uint32_t>(sp[0]) | (static_cast<uint32_t>(sp[1]) << 8) |
                                         (static_cast<uint32_t>(sp[2]) << 16) | (static_cast<uint32_t>(sp[3]) << 24));
-                                    int32_t scaled = static_cast<int32_t>(std::llround(static_cast<double>(v) * static_cast<double>(rampEnv)));
+                                    int32_t scaled = static_cast<int32_t>(std::llround(static_cast<double>(v) * gain));
                                     uint32_t u = static_cast<uint32_t>(scaled);
+                                    if (outBitDepth <= 24) u &= 0xffffff00u;
                                     sp[0] = static_cast<uint8_t>(u & 0xFFu);
                                     sp[1] = static_cast<uint8_t>((u >> 8) & 0xFFu);
                                     sp[2] = static_cast<uint8_t>((u >> 16) & 0xFFu);
@@ -822,6 +821,7 @@ struct FengUsbEngine {
                         fatalError.store(true, std::memory_order_release);
                         break;
                     }
+                    completedOutUrbs.fetch_add(1, std::memory_order_release);
                     isoPackets.fetch_add(slot->numPackets, std::memory_order_relaxed);
                     if (running.load(std::memory_order_acquire) && !fatalError.load(std::memory_order_acquire)) {
                         if (!submitSlot(*slot)) break;
@@ -958,6 +958,7 @@ struct FengUsbEngine {
         framePhaseAcc = 0.0;
         primed.store(false, std::memory_order_release);
         rampEnv = 0.0f;
+        smoothedGain = targetGain.load(std::memory_order_acquire);
         {
             std::lock_guard<std::mutex> prodLock(producerMutex);
             if (!ring.allocate(kDefaultRingBytes)) {
@@ -1093,7 +1094,22 @@ Java_com_feng_usbaudio_FengUsbNative_nativeMarkEos(JNIEnv*, jclass, jlong handle
 JNIEXPORT void JNICALL
 Java_com_feng_usbaudio_FengUsbNative_nativeSetVolume(JNIEnv*, jclass, jlong handle, jfloat linearGain) {
     auto* eng = fromHandle(handle);
-    if (eng) eng->targetGain.store(std::clamp(static_cast<float>(linearGain), 0.0f, 1.0f), std::memory_order_relaxed);
+    if (eng) eng->targetGain.store(std::clamp(static_cast<float>(linearGain), 0.0f, 1.0f), std::memory_order_release);
+}
+
+// Called only on the USB control worker before restoring unity hardware gain.
+// Wait out all submitted packets plus one possibly being filled. Never wait on the ISO thread.
+JNIEXPORT jboolean JNICALL
+Java_com_feng_usbaudio_FengUsbNative_nativeAwaitVolumeDrain(JNIEnv*, jclass, jlong handle) {
+    auto* eng = fromHandle(handle);
+    if (!eng) return JNI_FALSE;
+    const uint32_t start = eng->completedOutUrbs.load(std::memory_order_acquire);
+    for (int i = 0; i < 200; ++i) {
+        if (!eng->running.load(std::memory_order_acquire) ||
+            eng->completedOutUrbs.load(std::memory_order_acquire) - start > kOutUrbCount) return JNI_TRUE;
+        usleep(1000);
+    }
+    return JNI_FALSE;
 }
 
 JNIEXPORT void JNICALL

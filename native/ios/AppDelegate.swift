@@ -1505,6 +1505,18 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
         }
         enginePlayer.setEnergyMonitoringEnabled(useEnginePlayer && energyMonitorRequested)
         flushPendingOpenNowPlaying()
+        // Immediately sync latest native playback position back to WebKit on foreground return
+        if useEnginePlayer {
+            let cur = enginePlayer.currentTime()
+            if cur.isFinite {
+                sendEvent("timeupdate", extra: ["currentTime": cur, "duration": currentDuration])
+            }
+        } else if let p = player {
+            let cur = CMTimeGetSeconds(p.currentTime())
+            if cur.isFinite {
+                sendEvent("timeupdate", extra: ["currentTime": cur, "duration": currentDuration])
+            }
+        }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { [weak self] in
             self?.webView?.evaluateJavaScript("window.__fengAppForegroundResume && window.__fengAppForegroundResume()", completionHandler: nil)
         }
@@ -3199,7 +3211,9 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
             guard let self = self, self.useEnginePlayer else { return }
             self.sampleWidgetClock(cur)
             self.updateNativeLyricForTime(cur, force: false)
-            self.sendEvent("timeupdate", extra: ["currentTime": cur, "duration": dur])
+            if self.isAppForeground {
+                self.sendEvent("timeupdate", extra: ["currentTime": cur, "duration": dur])
+            }
         }
         enginePlayer.onAudioEnergy = { [weak self] rms, bass in
             guard let self = self, self.useEnginePlayer, self.isAppForeground, self.energyMonitorRequested else { return }
@@ -3366,7 +3380,9 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
             if cur.isFinite {
                 self.sampleWidgetClock(cur)
                 self.updateNativeLyricForTime(cur, force: false)
-                self.sendEvent("timeupdate", extra: ["currentTime": cur, "duration": self.currentDuration])
+                if self.isAppForeground {
+                    self.sendEvent("timeupdate", extra: ["currentTime": cur, "duration": self.currentDuration])
+                }
             }
         }
 

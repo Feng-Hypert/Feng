@@ -279,6 +279,9 @@
           if (state.multiSelectMode) exitMultiSelectMode(false);
         }
         // Reclaim oversized off-view DOM lists so WKWebView memory stays flat across long sessions
+        if (prevView === 'stats' && viewName !== 'stats') {
+          if (typeof stopAllStatMotifAnimations === 'function') stopAllStatMotifAnimations();
+        }
         if (prevView === 'search' && viewName !== 'search') {
           const sr = $('search-results-container');
           if (sr && sr.childElementCount > 40) sr.innerHTML = '';

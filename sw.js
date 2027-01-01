@@ -3,8 +3,9 @@
 // Never intercepts audio streams, Range requests, WebDAV, third-party APIs, or sibling site pages.
 const SCOPE = self.registration.scope;
 const CACHE_PREFIX = 'feng-music-public:' + encodeURIComponent(SCOPE) + ':';
-const CACHE_NAME = CACHE_PREFIX + 'v3';
+const CACHE_NAME = CACHE_PREFIX + 'v4';
 const LEGACY_CACHES = new Set(['feng-music-v1']);
+const RADIO_NETWORK_TIMEOUT_MS = 1500;
 
 const RADIO_URL = new URL('radio.html', SCOPE).href;
 const STATIC_URLS = new Set(
@@ -16,7 +17,13 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
       .open(CACHE_NAME)
-      .then((cache) => cache.addAll(PRECACHE_URLS.map((url) => new Request(url, { cache: 'reload' }))))
+      .then((cache) =>
+        cache.addAll(
+          PRECACHE_URLS.map((url) =>
+            url === RADIO_URL ? new Request(url, { cache: 'no-cache' }) : new Request(url)
+          )
+        )
+      )
       .then(() => self.skipWaiting())
   );
 });
@@ -48,19 +55,39 @@ self.addEventListener('fetch', (event) => {
   const key = url.href;
   if (key === RADIO_URL) {
     event.respondWith(
-      fetch(request)
-        .then((response) => {
+      (async () => {
+        const cache = await caches.open(CACHE_NAME);
+        const cached = await cache.match(RADIO_URL);
+
+        const networkPromise = fetch(request).then((response) => {
           if (response && response.ok && response.type === 'basic') {
-            const copy = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(RADIO_URL, copy)).catch(() => {});
+            cache.put(RADIO_URL, response.clone()).catch(() => {});
           }
           return response;
-        })
-        .catch(async (err) => {
-          const cached = await caches.open(CACHE_NAME).then((cache) => cache.match(RADIO_URL));
-          if (cached) return cached;
-          throw err;
-        })
+        });
+
+        // If we have a cached copy, never hang on slow/weak networks: race network against 1.5s budget,
+        // serve cache immediately on timeout/failure, and let the network update cache in the background.
+        if (cached) {
+          event.waitUntil(networkPromise.catch(() => {}));
+          let timerId = null;
+          try {
+            const fresh = await Promise.race([
+              networkPromise,
+              new Promise((resolve) => {
+                timerId = setTimeout(() => resolve(null), RADIO_NETWORK_TIMEOUT_MS);
+              })
+            ]);
+            if (timerId) clearTimeout(timerId);
+            if (fresh && fresh.ok) return fresh;
+          } catch {
+            if (timerId) clearTimeout(timerId);
+          }
+          return cached;
+        }
+
+        return networkPromise;
+      })()
     );
     return;
   }

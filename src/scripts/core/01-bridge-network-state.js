@@ -1,12 +1,12 @@
       // Safe DOM Helpers
       const $ = (id) => document.getElementById(id);
-      const on = (target, eventOrHandler, maybeHandler) => {
+      const on = (target, eventOrHandler, maybeHandler, options) => {
         const el = typeof target === 'string' ? $(target) : target;
         if (!el) return;
         if (typeof eventOrHandler === 'function') {
-          el.addEventListener('click', eventOrHandler);
+          el.addEventListener('click', eventOrHandler, maybeHandler);
         } else if (typeof maybeHandler === 'function') {
-          el.addEventListener(eventOrHandler, maybeHandler);
+          el.addEventListener(eventOrHandler, maybeHandler, options);
         }
       };
 

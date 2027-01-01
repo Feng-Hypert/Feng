@@ -21,6 +21,9 @@
         };
 
         let lastInfo = null;
+        let lastDiagInfo = null;
+        let lastSigKey = '';
+        let pendingRenderWhenVisible = false;
         let bound = false;
         let sliderSendTimer = null;
         let isDraggingVolume = false;
@@ -241,19 +244,61 @@
         const render = (info) => {
           if (!info || typeof info !== 'object') return;
           lastInfo = info;
+          if (info.diagnostics) lastDiagInfo = info;
           if (!info.connected || info.authorized) {
             autoRequestedDeviceId = -1;
           }
 
-          // 1. Settings entry card
-          const settingsBox = $('android-usb-settings');
-          if (settingsBox) settingsBox.classList.remove('hidden');
-          const settingsStatus = $('usb-output-status');
-          if (settingsStatus) settingsStatus.textContent = info.status || '等待连接';
-          const settingsDetail = $('usb-output-detail');
-          if (settingsDetail) {
-            settingsDetail.textContent = [info.device, info.linkState || info.detail].filter(Boolean).join(' · ');
+          if (typeof document !== 'undefined' && document.hidden) {
+            pendingRenderWhenVisible = true;
+            return;
           }
+
+          const activeView = typeof state !== 'undefined' ? state.activeView : '';
+          const onSettingsRow = activeView === 'diy' || activeView === 'settings-playback' || activeView === 'usb-exclusive';
+          const onUsbPage = activeView === 'usb-exclusive';
+          const onDiagPage = activeView === 'usb-diagnostics';
+
+          // 1. Settings entry card (only touch when visible on settings/USB views)
+          if (onSettingsRow) {
+            const settingsBox = $('android-usb-settings');
+            if (settingsBox) settingsBox.classList.remove('hidden');
+            const settingsStatus = $('usb-output-status');
+            const nextStatus = info.status || '等待连接';
+            if (settingsStatus && settingsStatus.textContent !== nextStatus) settingsStatus.textContent = nextStatus;
+            const settingsDetail = $('usb-output-detail');
+            if (settingsDetail) {
+              const nextDetail = [info.device, info.linkState || info.detail].filter(Boolean).join(' · ');
+              if (settingsDetail.textContent !== nextDetail) settingsDetail.textContent = nextDetail;
+            }
+          }
+
+          if (!onUsbPage && !onDiagPage) {
+            pendingRenderWhenVisible = true;
+            return;
+          }
+
+          if (onDiagPage) {
+            pendingRenderWhenVisible = false;
+            if (info.diagnostics) {
+              renderDiagnostics(info);
+            } else if (lastDiagInfo && lastDiagInfo.diagnostics) {
+              // Update only live counters without wiping diagnostic environment/endpoint cards with empty placeholders
+              const cntEl = $('usb-diag-counters');
+              if (cntEl) {
+                cntEl.innerHTML = `
+                  <div class="grid grid-cols-3 gap-2 text-center">
+                    <div class="bg-white/5 rounded-xl p-2.5"><div class="text-[10px] text-white/45">当前 / 最低水位</div><div class="text-xs font-bold text-white mt-0.5">${Number(info.bufferMs || 0)} / ${Number(info.minBufferMs) >= 0 ? info.minBufferMs : '-'} ms</div></div>
+                    <div class="bg-white/5 rounded-xl p-2.5"><div class="text-[10px] text-white/45">ISO 包 / XRUN</div><div class="text-xs font-bold text-white mt-0.5">${Number(info.isoPackets || 0)} / ${Number(info.xruns || 0)}</div></div>
+                    <div class="bg-white/5 rounded-xl p-2.5"><div class="text-[10px] text-white/45">反馈时钟 / 错误码</div><div class="text-xs font-bold text-white mt-0.5">${Number(info.feedbackRateHz || 0) || '-'} / ${Number(info.lastErrno || 0)}</div></div>
+                  </div>
+                `;
+              }
+            }
+            return;
+          }
+
+          pendingRenderWhenVisible = false;
 
           // 2. Hero Device Card
           const dot = $('usb-card-status-dot');
@@ -369,15 +414,21 @@
           renderSampleRateOptions(info);
           const sigEl = $('usb-signal-path');
           if (sigEl) {
-            if (info.active && info.sourceSummary) {
-              sigEl.innerHTML = `
-                <div class="space-y-1 text-[11px] text-white/75">
-                  <div><span class="text-white/45">源文件：</span>${escapeHtml(info.sourceSummary)}</div>
-                  <div><span class="text-white/45">播放流：</span>${escapeHtml(info.streamSummary || info.sourceSummary)}</div>
-                  <div><span class="text-white/45">DAC 端点：</span>${escapeHtml(info.dacEndpointSummary || '-')}</div>
-                </div>`;
-            } else {
-              sigEl.textContent = 'USB 独占播放开始后显示源文件、播放流和 DAC 端点';
+            const sigKey = (info.active && info.sourceSummary)
+              ? `1|${info.sourceSummary}|${info.streamSummary || ''}|${info.dacEndpointSummary || ''}`
+              : '0';
+            if (sigKey !== lastSigKey) {
+              lastSigKey = sigKey;
+              if (info.active && info.sourceSummary) {
+                sigEl.innerHTML = `
+                  <div class="space-y-1 text-[11px] text-white/75">
+                    <div><span class="text-white/45">源文件：</span>${escapeHtml(info.sourceSummary)}</div>
+                    <div><span class="text-white/45">播放流：</span>${escapeHtml(info.streamSummary || info.sourceSummary)}</div>
+                    <div><span class="text-white/45">DAC 端点：</span>${escapeHtml(info.dacEndpointSummary || '-')}</div>
+                  </div>`;
+              } else {
+                sigEl.textContent = 'USB 独占播放开始后显示源文件、播放流和 DAC 端点';
+              }
             }
           }
 
@@ -449,8 +500,8 @@
           setSwitchVisual($('chk-usb-delay-link'), Boolean(info.delayLinkSetup));
           setSwitchVisual($('chk-usb-attach-entry'), Boolean(info.usbAttachEntry));
 
-          // 9. Diagnostics View (if present)
-          if (info.diagnostics || state.activeView === 'usb-diagnostics') {
+          // 9. Diagnostics View (only when fresh diagnostics payload explicitly arrives)
+          if (info.diagnostics) {
             renderDiagnostics(info);
           }
         };
@@ -472,6 +523,7 @@
         };
 
         const onViewOpened = () => {
+          if (lastInfo) render(lastInfo);
           if (!isAndroidUsbCapable() || typeof postNativeAudioMessage !== 'function') return;
           if (lastInfo?.connected && !lastInfo?.authorized) {
             const devId = Number.isFinite(Number(lastInfo.deviceId)) ? Number(lastInfo.deviceId) : 0;
@@ -485,6 +537,7 @@
         };
 
         const onDiagnosticsOpened = () => {
+          if (lastDiagInfo) renderDiagnostics(lastDiagInfo);
           if (isAndroidUsbCapable() && typeof postNativeAudioMessage === 'function') {
             postNativeAudioMessage({ action: 'queryUsbDiagnostics' });
           }
@@ -495,6 +548,14 @@
           bound = true;
 
           window.__fengUsbOutput = (info) => render(info);
+          if (typeof document !== 'undefined') {
+            document.addEventListener('visibilitychange', () => {
+              if (!document.hidden && pendingRenderWhenVisible && lastInfo) {
+                pendingRenderWhenVisible = false;
+                render(lastInfo);
+              }
+            });
+          }
 
           if (!isAndroidUsbCapable()) return;
 

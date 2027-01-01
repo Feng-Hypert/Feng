@@ -237,7 +237,26 @@ SOFTWARE.
         // ---------- Per-Shape SVG Optical Filter Baker (Strict userSpaceOnUse Alignment) ----------
         let svgDefs = null;
         let filterCounter = 0;
+        const MAX_BAKE_CACHE = 16;
         const bakeCache = new Map();
+
+        function evictOldestBake() {
+          while (bakeCache.size >= MAX_BAKE_CACHE) {
+            const oldestKey = bakeCache.keys().next().value;
+            const oldest = bakeCache.get(oldestKey);
+            bakeCache.delete(oldestKey);
+            if (oldest && svgDefs) {
+              if (oldest.bgId) {
+                const n = svgDefs.querySelector && svgDefs.querySelector(`#${oldest.bgId}`);
+                if (n && n.parentNode) n.parentNode.removeChild(n);
+              }
+              if (oldest.litId) {
+                const n = svgDefs.querySelector && svgDefs.querySelector(`#${oldest.litId}`);
+                if (n && n.parentNode) n.parentNode.removeChild(n);
+              }
+            }
+          }
+        }
 
         function svgEl(name, attrs) {
           const n = document.createElementNS(SVG_NS, name);
@@ -366,7 +385,7 @@ SOFTWARE.
               clip.appendChild(canvas);
             }
             if (lastImage !== image) {
-              const density = Math.min(3, window.devicePixelRatio || 1);
+              const density = Math.min(2, window.devicePixelRatio || 1);
               canvas.width = Math.ceil(w * density);
               canvas.height = Math.ceil(h * density);
               gl.viewport(0, 0, canvas.width, canvas.height);
@@ -377,6 +396,8 @@ SOFTWARE.
               gl.uniform2fv(loc['itemCenters[0]'], layout.centers);
               lastImage = image;
             }
+            gl.clearColor(0, 0, 0, 0);
+            gl.clear(gl.COLOR_BUFFER_BIT);
             gl.uniform2f(loc.center, x, y);
             gl.uniform2f(loc.scale, sx, sy);
             gl.uniform1f(loc.lift, lift);
@@ -389,8 +410,9 @@ SOFTWARE.
         // Compile a small same-origin texture only when tab geometry or theme changes.
         function createLitTexture(layout, litItems, dark, compact, ready) {
           const { railW:w, railH:h, items, vertical } = layout;
+          const density = Math.min(2, Math.max(1, (typeof window !== 'undefined' && window.devicePixelRatio) || 1));
           const color = dark ? '#38c4ff' : getComputedStyle(litItems[0]).getPropertyValue('--fog-blue').trim() || '#08669f';
-          const svg = svgEl('svg', { width: Math.ceil(w*3), height: Math.ceil(h*3),
+          const svg = svgEl('svg', { width: Math.ceil(w * density), height: Math.ceil(h * density),
             viewBox: '0 0 ' + w + ' ' + h, color, fill:color });
           litItems.forEach((item, i) => {
             const { cx, cy } = items[i];
@@ -431,9 +453,15 @@ SOFTWARE.
           const bezel = opts.bezel ?? Math.round(Math.min(w, h) * 0.24);
           const thickness = opts.thickness ?? Math.round(Math.min(w, h) * 0.32);
           const ior = opts.ior ?? 1.50;
+          const includeLit = opts.includeLit !== false;
           const density = Math.min(Math.max(1, (typeof window !== 'undefined' && window.devicePixelRatio) || 1), 2);
-          const key = `${w}|${h}|${density.toFixed(2)}|${zoom.toFixed(3)}|${curlScale.toFixed(2)}|${bezel}|${thickness}|${ior.toFixed(2)}`;
-          if (bakeCache.has(key)) return bakeCache.get(key);
+          const key = `${w}|${h}|${density.toFixed(2)}|${zoom.toFixed(3)}|${curlScale.toFixed(2)}|${bezel}|${thickness}|${ior.toFixed(2)}|${includeLit ? 1 : 0}`;
+          if (bakeCache.has(key)) {
+            const hit = bakeCache.get(key);
+            bakeCache.delete(key);
+            bakeCache.set(key, hit);
+            return hit;
+          }
 
           const canvas = document.createElement('canvas');
           const ctx = canvas && typeof canvas.getContext === 'function'
@@ -454,16 +482,19 @@ SOFTWARE.
           const px1 = 1 / density;
           const rimShade = new Float32Array(cw * ch);
           const magnify = 1 - 1 / Math.max(0.5, zoom);
+          // Single-pass fused optical refraction (strictly monotonic inward meniscus + center magnification):
+          // Eliminates outer-edge clamp smear, double-pass resampling softening, and Gaussian edge blur bands.
+          const bevelDepth = Math.max(6, Math.min(bezel, r * 0.72));
+          const maxBevelPull = Math.min(bevelDepth * 0.36, thickness * 0.44);
 
           const bgDx = new Float32Array(cw * ch);
           const bgDy = new Float32Array(cw * ch);
           const rimA = new Float32Array(cw * ch);
           const insideA = new Float32Array(cw * ch);
-          const softZone = new Float32Array(cw * ch);
           let bgMax = 0.0001;
 
-          const iconDx = new Float32Array(cw * ch);
-          const iconDy = new Float32Array(cw * ch);
+          const iconDx = includeLit ? new Float32Array(cw * ch) : null;
+          const iconDy = includeLit ? new Float32Array(cw * ch) : null;
           let iconMax = 0.0001;
 
           for (let y = 0; y < ch; y++) {
@@ -495,24 +526,30 @@ SOFTWARE.
                 ny = Math.sign(py);
               }
 
-              // Native lens: half capsule / half elliptical normal. Project the
-              // outward ray back onto the capsule spine to exclude unlit glyphs.
-              const ex = px / (hw * hw), ey = py / (hh * hh);
+              // Smooth C1 inward convex meniscus refraction + center magnification in a single fused vector field.
+              // Pulling strictly inward (-nx, -ny) with slope |ds/dd| <= 0.72 guarantees zero OOB sampling,
+              // zero boundary stretch/blur, and zero folded edge ghosting along top/bottom lips.
+              const clampedD = Math.max(0, d);
+              const zFade = clamp(clampedD / Math.max(1, bevelDepth * 0.75), 0, 1);
+              const smoothZ = zFade * zFade * (3 - 2 * zFade);
+              const tBevel = clamp(1 - clampedD / bevelDepth, 0, 1);
+              const bevelShift = maxBevelPull * tBevel * tBevel;
+              const ex = px / (hw * hw);
+              const ey = py / (hh * hh);
               const el = Math.hypot(ex, ey) || 1;
-              const vx = nx + ex / el, vy = ny + ey / el;
-              const vl = Math.hypot(vx, vy) || 1;
-              const t = clamp(1 - d / 36, 0, 1);
-              const pull = 9 * (1 - Math.sqrt(1 - t * t)) / vl;
-              const ax = px + vx * pull, ay = py + vy * pull;
-              const spineX = clamp(ax, r - hw, hw - r);
-              const spineY = clamp(ay, r - hh, hh - r);
-              const bound = Math.min(1, (r - px1) / (Math.hypot(ax - spineX, ay - spineY) || 1));
-              bgDx[i] = (spineX + (ax - spineX) * bound - px);
-              bgDy[i] = (spineY + (ay - spineY) * bound - py);
+              const bendX = nx * 0.72 + (ex / el) * 0.28;
+              const bendY = ny * 0.72 + (ey / el) * 0.28;
+              const bendL = Math.hypot(bendX, bendY) || 1;
+              const rawDx = -px * magnify * smoothZ - (bendX / bendL) * bevelShift;
+              const rawDy = -py * magnify * smoothZ - (bendY / bendL) * bevelShift;
+              // Clamp source coordinate strictly inside [px1, w-px1] x [px1, h-px1]
+              const srcX = clamp(px + rawDx, -(hw - px1), hw - px1);
+              const srcY = clamp(py + rawDy, -(hh - px1), hh - px1);
+              bgDx[i] = srcX - px;
+              bgDy[i] = srcY - py;
               bgMax = Math.max(bgMax, Math.abs(bgDx[i]), Math.abs(bgDy[i]));
-              softZone[i] = 1 - Math.min(1, (Math.max(0, d) / bezel) ** 2);
 
-              if (curlScale > 0.01 && d >= 0 && d < CURL_REACH + 2) {
+              if (includeLit && curlScale > 0.01 && d >= 0 && d < CURL_REACH + 2) {
                 const [dx, dy] = curlRay(px, py, hw, hh, zoom, 6, curlScale);
                 iconDx[i] = dx;
                 iconDy[i] = dy;
@@ -545,42 +582,14 @@ SOFTWARE.
             return canvas.toDataURL('image/png');
           };
 
-          // Pass 1: achromatic center magnification map (strictly neutral 128 at outer boundary)
-          const reach = Math.max(w, h) / 2;
-          const zoomImg = ctx.createImageData(cw, ch);
-          for (let y = 0; y < ch; y++) {
-            for (let x = 0; x < cw; x++) {
-              const o = (y * cw + x) * 4;
-              const px = ((x + 0.5) * w) / cw - hw;
-              const py = ((y + 0.5) * h) / ch - hh;
-              const qx = Math.abs(px) - (hw - r);
-              const qy = Math.abs(py) - (hh - r);
-              const d = r - (Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0));
-              const zFade = clamp((d - bezel * 0.25) / Math.max(1, bezel * 0.55), 0, 1);
-              const smoothZ = zFade * zFade * (3 - 2 * zFade);
-              zoomImg.data[o] = Math.round(127.5 - (px / reach) * 127.5 * smoothZ);
-              zoomImg.data[o + 1] = Math.round(127.5 - (py / reach) * 127.5 * smoothZ);
-              zoomImg.data[o + 2] = 128;
-              zoomImg.data[o + 3] = 255;
-            }
-          }
-          ctx.putImageData(zoomImg, 0, 0);
-          const zoomMapUrl = canvas.toDataURL('image/png');
-
           const bgMapUrl = encodeField(bgDx, bgDy, bgMax);
-          const iconUrl = encodeField(iconDx, iconDy, iconMax);
+          const iconUrl = includeLit ? encodeField(iconDx, iconDy, iconMax) : '';
 
           const maskImg = ctx.createImageData(cw, ch);
           fillPixels(maskImg, 255, 255, 255, 0);
           for (let i = 0; i < cw * ch; i++) maskImg.data[i * 4 + 3] = Math.round(insideA[i] * 255);
           ctx.putImageData(maskImg, 0, 0);
           const maskUrl = canvas.toDataURL('image/png');
-
-          const softImg = ctx.createImageData(cw, ch);
-          fillPixels(softImg, 255, 255, 255, 0);
-          for (let i = 0; i < cw * ch; i++) softImg.data[i * 4 + 3] = Math.round(softZone[i] * 255);
-          ctx.putImageData(softImg, 0, 0);
-          const softUrl = canvas.toDataURL('image/png');
 
           const rimImg = ctx.createImageData(cw, ch);
           fillPixels(rimImg, 255, 255, 255, 0);
@@ -595,8 +604,8 @@ SOFTWARE.
 
           const area = { x: 0, y: 0, width: w, height: h };
 
-          // Filter 1: Live backdrop refraction strictly aligned to userSpaceOnUse [0..w, 0..h]
-          // Eliminates top-left transparent-margin (0,0,0,0) displacement glitches on Android WebView / Adreno GPUs!
+          // Filter 1: Crisp single-pass live backdrop refraction strictly aligned to userSpaceOnUse [0..w, 0..h]
+          // Zero Gaussian blur primitives so top/bottom overhanging edges stay razor-sharp with natural curved refraction.
           const bgId = `feng-lg-bg-${++filterCounter}`;
           const bgFilter = svgEl('filter', {
             id: bgId,
@@ -605,66 +614,58 @@ SOFTWARE.
             ...area,
             'color-interpolation-filters': 'sRGB'
           });
+          const bgScale = bgMax * 2;
           bgFilter.append(
-            svgEl('feImage', { href: zoomMapUrl, ...area, preserveAspectRatio: 'none', result: 'zoom-map' }),
+            svgEl('feImage', { href: bgMapUrl, ...area, preserveAspectRatio: 'none', result: 'refract-map' }),
             svgEl('feDisplacementMap', {
               in: 'SourceGraphic',
-              in2: 'zoom-map',
-              scale: (2 * reach * magnify).toFixed(3),
+              in2: 'refract-map',
+              scale: bgScale.toFixed(3),
               xChannelSelector: 'R',
               yChannelSelector: 'G',
-              result: 'magnified'
+              result: 'bent'
             }),
-            svgEl('feImage', { href: bgMapUrl, ...area, preserveAspectRatio: 'none', result: 'bevel-map' })
-          );
-          const bgScale = bgMax * 2;
-          // R/G encode the X/Y vector only. Displace the whole backdrop once.
-          bgFilter.append(
-            svgEl('feDisplacementMap', {
-              in: 'magnified', in2: 'bevel-map', scale: bgScale.toFixed(3),
-              xChannelSelector: 'R', yChannelSelector: 'G', result: 'bent'
-            }),
-            svgEl('feGaussianBlur', { in: 'bent', stdDeviation: '1.55', edgeMode: 'duplicate', result: 'bent-soft' }),
-            svgEl('feImage', { href: softUrl, ...area, preserveAspectRatio: 'none', result: 'rim-zone' }),
-            svgEl('feComposite', { in: 'bent-soft', in2: 'rim-zone', operator: 'in', result: 'rim-soft' }),
-            svgEl('feComposite', { in: 'bent', in2: 'rim-zone', operator: 'out', result: 'core' }),
-            svgEl('feComposite', { in: 'rim-soft', in2: 'core', operator: 'arithmetic', k2: 1, k3: 1, result: 'smoothed' }),
             svgEl('feImage', { href: maskUrl, ...area, preserveAspectRatio: 'none', result: 'shape' }),
-            svgEl('feComposite', { in: 'smoothed', in2: 'shape', operator: 'in' })
+            svgEl('feComposite', { in: 'bent', in2: 'shape', operator: 'in' })
           );
           defs.appendChild(bgFilter);
 
-          // Filter 2: Lit active blue icon/label layer curl with a shared alpha edge
-          const litId = `feng-lg-lit-${++filterCounter}`;
-          const litFilter = svgEl('filter', {
-            id: litId,
-            filterUnits: 'userSpaceOnUse',
-            primitiveUnits: 'userSpaceOnUse',
-            ...area,
-            'color-interpolation-filters': 'sRGB'
-          });
-          const litScale = (iconMax * 2).toFixed(3);
-          litFilter.append(
-            svgEl('feImage', { href: iconUrl, ...area, preserveAspectRatio: 'none', result: 'field' }),
-            svgEl('feDisplacementMap', { in: 'SourceGraphic', in2: 'field', scale: litScale,
-              xChannelSelector: 'R', yChannelSelector: 'G', result: 'curled' }),
-            svgEl('feGaussianBlur', { in: 'curled', stdDeviation: '0.28', result: 'curled-soft' }),
-            svgEl('feImage', { href: softUrl, ...area, preserveAspectRatio: 'none', result: 'lit-rim-zone' }),
-            svgEl('feComposite', { in: 'curled-soft', in2: 'lit-rim-zone', operator: 'in', result: 'lit-rim-soft' }),
-            svgEl('feComposite', { in: 'curled', in2: 'lit-rim-zone', operator: 'out', result: 'lit-core' }),
-            svgEl('feComposite', { in: 'lit-rim-soft', in2: 'lit-core', operator: 'arithmetic', k2: 1, k3: 1, result: 'lit-final' }),
-            svgEl('feImage', { href: maskUrl, ...area, preserveAspectRatio: 'none', result: 'lit-mask' }),
-            svgEl('feComposite', { in: 'lit-final', in2: 'lit-mask', operator: 'in' })
-          );
-          defs.appendChild(litFilter);
+          // Filter 2: Lit active blue icon/label layer curl (only baked when SVG fallback is needed)
+          let litId = '';
+          if (includeLit) {
+            litId = `feng-lg-lit-${++filterCounter}`;
+            const litFilter = svgEl('filter', {
+              id: litId,
+              filterUnits: 'userSpaceOnUse',
+              primitiveUnits: 'userSpaceOnUse',
+              ...area,
+              'color-interpolation-filters': 'sRGB'
+            });
+            const litScale = (iconMax * 2).toFixed(3);
+            litFilter.append(
+              svgEl('feImage', { href: iconUrl, ...area, preserveAspectRatio: 'none', result: 'field' }),
+              svgEl('feDisplacementMap', {
+                in: 'SourceGraphic',
+                in2: 'field',
+                scale: litScale,
+                xChannelSelector: 'R',
+                yChannelSelector: 'G',
+                result: 'curled'
+              }),
+              svgEl('feImage', { href: maskUrl, ...area, preserveAspectRatio: 'none', result: 'lit-mask' }),
+              svgEl('feComposite', { in: 'curled', in2: 'lit-mask', operator: 'in' })
+            );
+            defs.appendChild(litFilter);
+          }
 
+          evictOldestBake();
           const baked = {
             w,
             h,
             bgId,
             litId,
             bgFilter: `url(#${bgId})`,
-            litFilter: `url(#${litId})`,
+            litFilter: litId ? `url(#${litId})` : 'none',
             rimUrl: `url("${rimUrl}")`,
             maskUrl: `url("${maskUrl}")`
           };
@@ -895,7 +896,11 @@ SOFTWARE.
           const curlScale = isCompact ? 0.42 : 1.0;
 
           let layout = null;
+          let layoutDirty = true;
           let optics = null;
+          let filtersAttached = false;
+          let lastRestW = 0;
+          let lastRestH = 0;
           const detectActiveIndex = () => {
             const idx = buttons.findIndex((b) =>
               b.classList.contains('is-active-tab') || (isCompact && b.classList.contains('bg-white'))
@@ -990,24 +995,58 @@ SOFTWARE.
             });
           };
 
-          const applyEngineFilters = () => {
+          const ensureOpticsBaked = (requireLitFilter = false) => {
+            if (!layout || prefersReducedMotion()) return null;
+            const wantsLit = Boolean(requireLitFilter || !(litImage && warpGpu && !window.__fengForceDockLensFallback));
+            if (optics && optics.w === Math.max(24, Math.round(layout.liftedW)) &&
+                optics.h === Math.max(20, Math.round(layout.liftedH)) &&
+                (!wantsLit || optics.litId)) {
+              return optics;
+            }
+            optics = bakeLensOptics(layout.liftedW, layout.liftedH, {
+              zoom: zoomTarget,
+              curlScale,
+              bezel: Math.max(6, Math.round(Math.min(layout.liftedW, layout.liftedH) * (isCompact ? 0.22 : 0.24))),
+              thickness: Math.max(10, Math.round(Math.min(layout.liftedW, layout.liftedH) * (isCompact ? 0.28 : 0.32))),
+              ior: 1.50,
+              includeLit: wantsLit
+            });
+            const boxW = optics ? optics.w : layout.liftedW;
+            const boxH = optics ? optics.h : layout.liftedH;
+            [lensBackdrop, lensLitClip, lensRim].forEach((el) => {
+              el.style.width = `${boxW}px`;
+              el.style.height = `${boxH}px`;
+            });
+            if (optics) lensRim.style.backgroundImage = optics.rimUrl;
+            return optics;
+          };
+
+          const detachEngineFilters = () => {
+            if (!filtersAttached && !lensBackdrop.style.backdropFilter) return;
+            filtersAttached = false;
+            lensBackdrop.style.backdropFilter = 'none';
+            lensBackdrop.style.webkitBackdropFilter = 'none';
+            lensLitViewport.style.filter = 'none';
+          };
+
+          const applyEngineFilters = (requireLitFilter = false) => {
             const reduced = prefersReducedMotion();
             if (reduced) {
               rail.dataset.lensMode = 'reduced';
-              lensBackdrop.style.backdropFilter = '';
-              lensBackdrop.style.webkitBackdropFilter = '';
-              lensLitViewport.style.filter = '';
+              detachEngineFilters();
               lensLitClip.style.maskImage = '';
               lensLitClip.style.webkitMaskImage = '';
               return;
             }
+            ensureOpticsBaked(requireLitFilter);
             const useChromium = Boolean(optics && canRefractBackdrop());
             const tears = filtersTearWhileMoving();
             rail.dataset.lensMode = useChromium ? 'chromium-svg' : 'fallback';
+            filtersAttached = true;
             if (useChromium && optics) {
-              lensBackdrop.style.backdropFilter = `${optics.bgFilter} saturate(1.16) brightness(1.03)`;
+              lensBackdrop.style.backdropFilter = `${optics.bgFilter} saturate(1.14) brightness(1.02)`;
               lensBackdrop.style.webkitBackdropFilter = '';
-              lensLitViewport.style.filter = optics.litFilter;
+              lensLitViewport.style.filter = optics.litFilter || 'none';
               lensLitClip.style.maskImage = optics.maskUrl;
               lensLitClip.style.webkitMaskImage = optics.maskUrl;
               lensLitClip.style.maskSize = '100% 100%';
@@ -1015,14 +1054,15 @@ SOFTWARE.
             } else {
               lensBackdrop.style.backdropFilter = '';
               lensBackdrop.style.webkitBackdropFilter = '';
-              lensLitViewport.style.filter = (optics && !tears) ? optics.litFilter : 'none';
+              lensLitViewport.style.filter = (optics && !tears && optics.litFilter) ? optics.litFilter : 'none';
               lensLitClip.style.maskImage = '';
               lensLitClip.style.webkitMaskImage = '';
             }
           };
 
-          const measureLayout = () => {
+          const measureLayout = (force = false) => {
             if (destroyed || isCollapsedOrb()) return null;
+            if (!force && !layoutDirty && layout) return layout;
             const r = rail.getBoundingClientRect();
             if (!r || !r.width || !r.height) return null;
             const bLayerRect = baseLayer && baseLayer !== rail && typeof baseLayer.getBoundingClientRect === 'function'
@@ -1067,6 +1107,7 @@ SOFTWARE.
               maxAxis: vertical ? items[items.length - 1].cy : items[items.length - 1].cx,
               items
             };
+            layoutDirty = false;
 
             layout.centers = new Float32Array(8);
             for (let i = 0; i < 4; i++) {
@@ -1084,23 +1125,30 @@ SOFTWARE.
               el.style.height = `${it.h}px`;
             });
 
-            optics = prefersReducedMotion() ? null : bakeLensOptics(liftedW, liftedH, {
-              zoom: zoomTarget,
-              curlScale,
-              bezel: Math.max(6, Math.round(Math.min(liftedW, liftedH) * (isCompact ? 0.22 : 0.24))),
-              thickness: Math.max(10, Math.round(Math.min(liftedW, liftedH) * (isCompact ? 0.28 : 0.32))),
-              ior: 1.50
-            });
+            // Keep base resting pill dimensions synchronized once per layout pass; animate via transform only.
+            if (Math.abs(restW - lastRestW) > 0.25 || Math.abs(restH - lastRestH) > 0.25) {
+              lastRestW = restW;
+              lastRestH = restH;
+              restingPill.style.width = `${restW.toFixed(2)}px`;
+              restingPill.style.height = `${restH.toFixed(2)}px`;
+              restingPill.style.transformOrigin = '0 0';
+            }
 
-            const boxW = optics ? optics.w : liftedW;
-            const boxH = optics ? optics.h : liftedH;
-            [lensBackdrop, lensLitClip, lensRim].forEach((el) => {
-              el.style.width = `${boxW}px`;
-              el.style.height = `${boxH}px`;
-            });
-            if (optics) lensRim.style.backgroundImage = optics.rimUrl;
+            // Defer expensive PNG filter baking until first interaction unless the lens is already active.
+            if (pointerId != null || leaving || liftSpring.value > 0.01) {
+              ensureOpticsBaked(false);
+              applyEngineFilters(false);
+            } else {
+              const boxW = optics ? optics.w : liftedW;
+              const boxH = optics ? optics.h : liftedH;
+              [lensBackdrop, lensLitClip, lensRim].forEach((el) => {
+                el.style.width = `${boxW}px`;
+                el.style.height = `${boxH}px`;
+              });
+              rail.dataset.lensMode = prefersReducedMotion() ? 'reduced' : (canRefractBackdrop() ? 'chromium-svg' : 'fallback');
+              detachEngineFilters();
+            }
             syncThemeMode();
-            applyEngineFilters();
 
             if (pointerId == null && !leaving && liftSpring.value < 0.01) {
               activeIdx = getActiveIndex();
@@ -1198,10 +1246,10 @@ SOFTWARE.
             const curLeft = cx - curW * 0.5;
             const curTop = cy - curH * 0.5;
 
-            // Layer 2: Resting semi-transparent neutral pill (fades cleanly out when lifted)
-            restingPill.style.width = `${curW.toFixed(2)}px`;
-            restingPill.style.height = `${curH.toFixed(2)}px`;
-            restingPill.style.transform = `translate3d(${curLeft.toFixed(2)}px, ${curTop.toFixed(2)}px, 0)`;
+            // Layer 2: Resting semi-transparent neutral pill (transform-only sizing avoids per-frame layout thrash)
+            const pillScaleX = curW / Math.max(1, lastRestW || curW);
+            const pillScaleY = curH / Math.max(1, lastRestH || curH);
+            restingPill.style.transform = `translate3d(${curLeft.toFixed(2)}px, ${curTop.toFixed(2)}px, 0) scale(${pillScaleX.toFixed(4)}, ${pillScaleY.toFixed(4)})`;
             restingPill.style.opacity = (!collapsed && rest > 0.005) ? rest.toFixed(3) : '0';
 
             const lensVisible = !collapsed && !reduced && (lift > 0.01 || rest < 0.99);
@@ -1211,10 +1259,19 @@ SOFTWARE.
               lensBackdrop.style.opacity = '0';
               lensLitClip.style.opacity = '0';
               lensRim.style.opacity = '0';
+              lensBackdrop.style.visibility = 'hidden';
+              lensLitClip.style.visibility = 'hidden';
+              lensRim.style.visibility = 'hidden';
+              detachEngineFilters();
               lensLitClip.classList.remove('has-lens-warp');
               punchBaseCutout(0, 0, 0, 0, false);
               return;
             }
+
+            if (!filtersAttached || !optics) applyEngineFilters(false);
+            lensBackdrop.style.visibility = 'visible';
+            lensLitClip.style.visibility = 'visible';
+            lensRim.style.visibility = 'visible';
 
             const scaleX = curW / Math.max(1, boxW);
             const scaleY = curH / Math.max(1, boxH);
@@ -1245,6 +1302,7 @@ SOFTWARE.
             }
             lensLitClip.classList.toggle('has-lens-warp', warped);
             if (!warped) {
+              if (!optics || !optics.litId) applyEngineFilters(true);
               lensLitViewport.style.transform = `scale(${1 / scaleX}, ${1 / scaleY})`;
               lensLitTrack.style.transform = `translate3d(${boxW*.5 - cx}px, ${boxH*.5 - cy}px, 0)`;
               for (const item of litItems) item.style.transform = `scale(${zoom})`;
@@ -1438,7 +1496,7 @@ SOFTWARE.
               if (typeof syncNativeDockState === 'function') syncNativeDockState();
             }
 
-            if (!measureLayout() || !layout) return;
+            if (!measureLayout(true) || !layout) return;
 
             initialIdx = getActiveIndex();
             activeIdx = initialIdx;
@@ -1536,9 +1594,10 @@ SOFTWARE.
           const onResize = () => {
             cancelActive();
             layout = null;
+            layoutDirty = true;
             if (typeof requestAnimationFrame === 'function') {
               requestAnimationFrame(() => {
-                if (!destroyed && measureLayout()) render();
+                if (!destroyed && measureLayout(true)) render();
               });
             }
           };
@@ -1564,8 +1623,9 @@ SOFTWARE.
           let resizeObserver = null;
           if (typeof ResizeObserver === 'function') {
             resizeObserver = new ResizeObserver(() => {
+              layoutDirty = true;
               if (destroyed || pointerId != null || leaving) return;
-              if (measureLayout()) render();
+              if (measureLayout(true)) render();
             });
             try { resizeObserver.observe(rail); } catch {}
           }
@@ -1602,9 +1662,10 @@ SOFTWARE.
             rail,
             mode,
             syncSelection,
-            remeasure: () => {
+            remeasure: (force = false) => {
               syncThemeMode();
-              if (!destroyed && measureLayout()) render();
+              if (force) layoutDirty = true;
+              if (!destroyed && measureLayout(force)) render();
             },
             syncTheme: () => {
               syncThemeMode();
@@ -1679,7 +1740,7 @@ SOFTWARE.
           if (!railEl) return;
           const inst = railInstances.get(railEl);
           if (inst) {
-            inst.remeasure();
+            inst.remeasure(false);
             inst.syncSelection(activeVal);
           }
         }

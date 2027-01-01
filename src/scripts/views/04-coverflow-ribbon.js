@@ -1827,13 +1827,35 @@
             const dur = getTargetDur();
             setRibbonProgressUI(progRatio * dur, dur);
           };
+          const onScrubTouchMove = (e) => {
+            if (!cfState.ribbonInspectScrubbing || e.touches.length !== 1) return;
+            e.stopPropagation();
+            e.preventDefault();
+            updateScrub(e.touches[0].clientX);
+          };
+          const onScrubMouseMove = (e) => {
+            if (cfState.ribbonInspectScrubbing) updateScrub(e.clientX);
+          };
+          const detachScrubWindow = () => {
+            window.removeEventListener('touchmove', onScrubTouchMove);
+            window.removeEventListener('touchend', finishScrub);
+            window.removeEventListener('touchcancel', finishScrub);
+            window.removeEventListener('mousemove', onScrubMouseMove);
+            window.removeEventListener('mouseup', finishScrub);
+          };
           const startScrub = (clientX) => {
             cfState.ribbonInspectScrubbing = true;
             riProgWrap.classList.add('is-scrubbing');
+            window.addEventListener('touchmove', onScrubTouchMove, { passive: false });
+            window.addEventListener('touchend', finishScrub, { passive: true });
+            window.addEventListener('touchcancel', finishScrub, { passive: true });
+            window.addEventListener('mousemove', onScrubMouseMove);
+            window.addEventListener('mouseup', finishScrub);
             updateScrub(clientX);
             cfHaptic(5);
           };
           const finishScrub = async () => {
+            detachScrubWindow();
             if (!cfState.ribbonInspectScrubbing) return;
             cfState.ribbonInspectScrubbing = false;
             riProgWrap.classList.remove('is-scrubbing');
@@ -1857,24 +1879,12 @@
             e.preventDefault();
             startScrub(e.touches[0].clientX);
           }, { passive: false });
-          window.addEventListener('touchmove', (e) => {
-            if (!cfState.ribbonInspectScrubbing || e.touches.length !== 1) return;
-            e.stopPropagation();
-            e.preventDefault();
-            updateScrub(e.touches[0].clientX);
-          }, { passive: false });
-          window.addEventListener('touchend', finishScrub, { passive: true });
-          window.addEventListener('touchcancel', finishScrub, { passive: true });
           riProgWrap.addEventListener('mousedown', (e) => {
             if (e.button !== 0) return;
             e.stopPropagation();
             e.preventDefault();
             startScrub(e.clientX);
           });
-          window.addEventListener('mousemove', (e) => {
-            if (cfState.ribbonInspectScrubbing) updateScrub(e.clientX);
-          });
-          window.addEventListener('mouseup', finishScrub);
         }
 
         const riTiltEl = $('cf-ri-tilt');
@@ -2139,6 +2149,13 @@
           cycleCoverFlowCategoryTab();
         });
 
+        const cfFanArcSyncFns = [];
+        window.__fengSyncCoverFlowFanArcs = () => {
+          for (let i = 0; i < cfFanArcSyncFns.length; i++) {
+            try { cfFanArcSyncFns[i](); } catch {}
+          }
+        };
+
         // Left Inner Quarter-Circle Arc Slider -> Scrub current track audio playback progress (120Hz finger-locked + polar-annulus hit capture)
         const audioArcSvg = $('cf-fan-audio-arc-svg');
         const audioArcHit = $('cf-fan-audio-arc-hit');
@@ -2148,6 +2165,7 @@
           let audioArcDragging = false;
           let pendingAudioSeekSec = null;
           let lastAudioSeekTs = 0;
+          let leftArcBandBound = false;
           const isInLeftArcBand = (clientX, clientY) => {
             if (state.activeView !== 'library' || state.libViewMode !== 'coverflow') return false;
             if (isNowPlayingOpen() || hasOpenSheetOrModal()) return false;
@@ -2181,13 +2199,35 @@
               }
             }
           };
+          const onAudioArcTouchMove = (e) => {
+            if (!audioArcDragging || e.touches.length !== 1) return;
+            e.stopPropagation();
+            e.preventDefault();
+            applyAudioArc(e.touches[0].clientX, e.touches[0].clientY, false);
+          };
+          const onAudioArcMouseMove = (e) => {
+            if (audioArcDragging) applyAudioArc(e.clientX, e.clientY, false);
+          };
+          const detachAudioArcDrag = () => {
+            window.removeEventListener('touchmove', onAudioArcTouchMove, { capture: true });
+            window.removeEventListener('touchend', endAudioArc);
+            window.removeEventListener('touchcancel', endAudioArc);
+            window.removeEventListener('mousemove', onAudioArcMouseMove);
+            window.removeEventListener('mouseup', endAudioArc);
+          };
           const startAudioArc = (clientX, clientY) => {
             audioArcDragging = true;
             if (audioArcThumb) audioArcThumb.classList.add('is-dragging');
+            window.addEventListener('touchmove', onAudioArcTouchMove, { passive: false, capture: true });
+            window.addEventListener('touchend', endAudioArc, { passive: true });
+            window.addEventListener('touchcancel', endAudioArc, { passive: true });
+            window.addEventListener('mousemove', onAudioArcMouseMove);
+            window.addEventListener('mouseup', endAudioArc);
             cfHaptic(5);
             applyAudioArc(clientX, clientY, true);
           };
           const endAudioArc = () => {
+            detachAudioArcDrag();
             if (!audioArcDragging) return;
             audioArcDragging = false;
             if (audioArcThumb) audioArcThumb.classList.remove('is-dragging');
@@ -2197,6 +2237,25 @@
               pendingAudioSeekSec = null;
             }
           };
+          const onLeftArcBandTouchStart = (e) => {
+            if (audioArcDragging || e.touches.length !== 1) return;
+            if (e.target && e.target.closest && (e.target.closest('.cf-fan-item') || e.target.closest('.cf-fan-trigger'))) return;
+            if (isInLeftArcBand(e.touches[0].clientX, e.touches[0].clientY)) {
+              e.stopPropagation();
+              e.preventDefault();
+              startAudioArc(e.touches[0].clientX, e.touches[0].clientY);
+            }
+          };
+          cfFanArcSyncFns.push(() => {
+            const shouldBind = fanLeftEl.classList.contains('is-open');
+            if (shouldBind && !leftArcBandBound) {
+              leftArcBandBound = true;
+              window.addEventListener('touchstart', onLeftArcBandTouchStart, { passive: false, capture: true });
+            } else if (!shouldBind && leftArcBandBound) {
+              leftArcBandBound = false;
+              window.removeEventListener('touchstart', onLeftArcBandTouchStart, { capture: true });
+            }
+          });
           if (audioArcSvg) audioArcSvg.addEventListener('click', (e) => e.stopPropagation());
           audioArcHit.addEventListener('touchstart', (e) => {
             if (e.touches.length !== 1) return;
@@ -2210,27 +2269,6 @@
             e.preventDefault();
             startAudioArc(e.clientX, e.clientY);
           });
-          window.addEventListener('touchstart', (e) => {
-            if (audioArcDragging || e.touches.length !== 1) return;
-            if (e.target && e.target.closest && (e.target.closest('.cf-fan-item') || e.target.closest('.cf-fan-trigger'))) return;
-            if (isInLeftArcBand(e.touches[0].clientX, e.touches[0].clientY)) {
-              e.stopPropagation();
-              e.preventDefault();
-              startAudioArc(e.touches[0].clientX, e.touches[0].clientY);
-            }
-          }, { passive: false, capture: true });
-          window.addEventListener('touchmove', (e) => {
-            if (!audioArcDragging || e.touches.length !== 1) return;
-            e.stopPropagation();
-            e.preventDefault();
-            applyAudioArc(e.touches[0].clientX, e.touches[0].clientY, false);
-          }, { passive: false, capture: true });
-          window.addEventListener('touchend', endAudioArc, { passive: true });
-          window.addEventListener('touchcancel', endAudioArc, { passive: true });
-          window.addEventListener('mousemove', (e) => {
-            if (audioArcDragging) applyAudioArc(e.clientX, e.clientY, false);
-          });
-          window.addEventListener('mouseup', endAudioArc);
         }
 
         // Right Inner Quarter-Circle Arc Slider -> Dynamic Sliding-Window Library Scrubber (100-song anchor, adapts to library total!)
@@ -2244,6 +2282,7 @@
           let dragAnchorPos = 0;
           let dragStartT = 0;
           let dragWindowSpan = 100;
+          let rightArcBandBound = false;
           const isInRightArcBand = (clientX, clientY) => {
             if (state.activeView !== 'library' || state.libViewMode !== 'coverflow') return false;
             if (isNowPlayingOpen() || hasOpenSheetOrModal()) return false;
@@ -2287,6 +2326,22 @@
               });
             }
           };
+          const onLibArcTouchMove = (e) => {
+            if (!libArcDragging || e.touches.length !== 1) return;
+            e.stopPropagation();
+            e.preventDefault();
+            applyLibArc(e.touches[0].clientX, e.touches[0].clientY);
+          };
+          const onLibArcMouseMove = (e) => {
+            if (libArcDragging) applyLibArc(e.clientX, e.clientY);
+          };
+          const detachLibArcDrag = () => {
+            window.removeEventListener('touchmove', onLibArcTouchMove, { capture: true });
+            window.removeEventListener('touchend', endLibArc);
+            window.removeEventListener('touchcancel', endLibArc);
+            window.removeEventListener('mousemove', onLibArcMouseMove);
+            window.removeEventListener('mouseup', endLibArc);
+          };
           const startLibArc = (clientX, clientY) => {
             stopCoverFlowAnim();
             stopRibbonCruiseLoop();
@@ -2298,10 +2353,16 @@
             dragStartT = getRightArcT(clientX, clientY);
             dragWindowSpan = getCoverFlowArcWindowSpan(cfState.items.length);
             if (libArcThumb) libArcThumb.classList.add('is-dragging');
+            window.addEventListener('touchmove', onLibArcTouchMove, { passive: false, capture: true });
+            window.addEventListener('touchend', endLibArc, { passive: true });
+            window.addEventListener('touchcancel', endLibArc, { passive: true });
+            window.addEventListener('mousemove', onLibArcMouseMove);
+            window.addEventListener('mouseup', endLibArc);
             cfHaptic(5);
             applyLibArc(clientX, clientY);
           };
           const endLibArc = () => {
+            detachLibArcDrag();
             if (!libArcDragging) return;
             libArcDragging = false;
             cfState.libArcDragging = false;
@@ -2315,6 +2376,25 @@
             paintCoverFlow();
             animateCoverFlowTo(Math.round(cfState.pos));
           };
+          const onRightArcBandTouchStart = (e) => {
+            if (libArcDragging || e.touches.length !== 1) return;
+            if (e.target && e.target.closest && (e.target.closest('.cf-fan-item') || e.target.closest('.cf-fan-trigger'))) return;
+            if (isInRightArcBand(e.touches[0].clientX, e.touches[0].clientY)) {
+              e.stopPropagation();
+              e.preventDefault();
+              startLibArc(e.touches[0].clientX, e.touches[0].clientY);
+            }
+          };
+          cfFanArcSyncFns.push(() => {
+            const shouldBind = fanRightEl.classList.contains('is-open');
+            if (shouldBind && !rightArcBandBound) {
+              rightArcBandBound = true;
+              window.addEventListener('touchstart', onRightArcBandTouchStart, { passive: false, capture: true });
+            } else if (!shouldBind && rightArcBandBound) {
+              rightArcBandBound = false;
+              window.removeEventListener('touchstart', onRightArcBandTouchStart, { capture: true });
+            }
+          });
           if (libArcSvg) libArcSvg.addEventListener('click', (e) => e.stopPropagation());
           libArcHit.addEventListener('touchstart', (e) => {
             if (e.touches.length !== 1) return;
@@ -2328,27 +2408,6 @@
             e.preventDefault();
             startLibArc(e.clientX, e.clientY);
           });
-          window.addEventListener('touchstart', (e) => {
-            if (libArcDragging || e.touches.length !== 1) return;
-            if (e.target && e.target.closest && (e.target.closest('.cf-fan-item') || e.target.closest('.cf-fan-trigger'))) return;
-            if (isInRightArcBand(e.touches[0].clientX, e.touches[0].clientY)) {
-              e.stopPropagation();
-              e.preventDefault();
-              startLibArc(e.touches[0].clientX, e.touches[0].clientY);
-            }
-          }, { passive: false, capture: true });
-          window.addEventListener('touchmove', (e) => {
-            if (!libArcDragging || e.touches.length !== 1) return;
-            e.stopPropagation();
-            e.preventDefault();
-            applyLibArc(e.touches[0].clientX, e.touches[0].clientY);
-          }, { passive: false, capture: true });
-          window.addEventListener('touchend', endLibArc, { passive: true });
-          window.addEventListener('touchcancel', endLibArc, { passive: true });
-          window.addEventListener('mousemove', (e) => {
-            if (libArcDragging) applyLibArc(e.clientX, e.clientY);
-          });
-          window.addEventListener('mouseup', endLibArc);
         }
 
         const cfRootClickEl = $('lib-coverflow');
@@ -2559,16 +2618,37 @@
               });
             }
           };
+          const onStarTouchMove = (e) => {
+            if (!cfState.starDragging || e.touches.length !== 1) return;
+            e.preventDefault();
+            applyStarDrag(e.touches[0].clientX, e.touches[0].clientY, false);
+          };
+          const onStarMouseMove = (e) => {
+            if (cfState.starDragging) applyStarDrag(e.clientX, e.clientY, false);
+          };
+          const detachStarWindow = () => {
+            window.removeEventListener('touchmove', onStarTouchMove);
+            window.removeEventListener('touchend', endStarDrag);
+            window.removeEventListener('touchcancel', endStarDrag);
+            window.removeEventListener('mousemove', onStarMouseMove);
+            window.removeEventListener('mouseup', endStarDrag);
+          };
           const startStarDrag = (clientX, clientY) => {
             if (!cfState.items.length) return;
             cfState.starDragging = true;
             lastStarRatio = cfState.items.length > 1 ? cfClampPos(cfState.pos) / (cfState.items.length - 1) : 0;
             lastStarCardIdx = Math.round(cfState.pos);
             starHandle.classList.add('is-dragging');
+            window.addEventListener('touchmove', onStarTouchMove, { passive: false });
+            window.addEventListener('touchend', endStarDrag, { passive: true });
+            window.addEventListener('touchcancel', endStarDrag, { passive: true });
+            window.addEventListener('mousemove', onStarMouseMove);
+            window.addEventListener('mouseup', endStarDrag);
             cfHaptic(8);
             applyStarDrag(clientX, clientY, true);
           };
           const endStarDrag = () => {
+            detachStarWindow();
             if (!cfState.starDragging) return;
             cfState.starDragging = false;
             lastStarCardIdx = -1;
@@ -2587,23 +2667,12 @@
             e.preventDefault();
             startStarDrag(e.touches[0].clientX, e.touches[0].clientY);
           }, { passive: false });
-          window.addEventListener('touchmove', (e) => {
-            if (!cfState.starDragging || e.touches.length !== 1) return;
-            e.preventDefault();
-            applyStarDrag(e.touches[0].clientX, e.touches[0].clientY, false);
-          }, { passive: false });
-          window.addEventListener('touchend', endStarDrag, { passive: true });
-          window.addEventListener('touchcancel', endStarDrag, { passive: true });
           starHandle.addEventListener('mousedown', (e) => {
             if (e.button !== 0) return;
             e.stopPropagation();
             e.preventDefault();
             startStarDrag(e.clientX, e.clientY);
           });
-          window.addEventListener('mousemove', (e) => {
-            if (cfState.starDragging) applyStarDrag(e.clientX, e.clientY, false);
-          });
-          window.addEventListener('mouseup', endStarDrag);
         }
 
         // True Rotational Touch Scrubbing on Liquid Glass Click Wheel (no inner glowing dot)

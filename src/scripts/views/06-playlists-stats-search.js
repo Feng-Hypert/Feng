@@ -758,6 +758,15 @@
         if (el && el.textContent !== value) el.textContent = value;
       }
 
+      // Nights are named after the local date on which they start.
+      function statsNightKey(date) {
+        const hour = date.getHours();
+        if (hour >= 4 && hour < 20) return '';
+        const day = new Date(date);
+        if (hour < 4) day.setDate(day.getDate() - 1);
+        return toLocalDateKey(day.getTime());
+      }
+
       function applyStatsMidnightCompanion(nowDate = new Date()) {
         const view = $('view-stats');
         const subEl = $('stats-subtitle');
@@ -769,26 +778,8 @@
           subEl.textContent = '记录每一次律动';
           return false;
         }
-        // Tonight listening duration since 20:00 of the current night
-        const nightStart = new Date(nowDate.getFullYear(), nowDate.getMonth(), nowDate.getDate(), 20, 0, 0, 0);
-        if (hr < 4) nightStart.setDate(nightStart.getDate() - 1);
-        const startMs = nightStart.getTime();
-        const endMs = nowDate.getTime();
-        const rawHistory = (Array.isArray(state.stats.playHistory) && state.stats.playHistory.length)
-          ? state.stats.playHistory
-          : (state.stats.recentPlays || []);
-        const trackById = new Map((state.tracks || []).map((t) => [t.id, t]));
-        let tonightSec = 0;
-        for (const ev of rawHistory) {
-          if (!ev || ev.at < startMs || ev.at > endMs) continue;
-          const trk = trackById.get(ev.trackId);
-          const dur = Number(trk?.duration);
-          tonightSec += (Number.isFinite(dur) && dur > 20 && dur < 3600) ? dur : 210;
-        }
-        const dkToday = toLocalDateKey(endMs);
-        const recordedTodaySec = Number(state.stats.dailySeconds?.[dkToday] || 0);
-        if (hr < 4 && recordedTodaySec > tonightSec) tonightSec = recordedTodaySec;
-        const tonightMins = tonightSec > 0 ? Math.max(1, Math.round(tonightSec / 60)) : 0;
+        const tonightSec = Number(state.stats.nightSeconds?.[statsNightKey(nowDate)] || 0);
+        const tonightMins = Math.floor(tonightSec / 60);
         subEl.textContent = tonightMins > 0
           ? `✦ 深夜陪伴 · 今晚已听 ${tonightMins} 分钟`
           : '✦ 深夜陪伴 · 夜深听歌';
@@ -806,7 +797,9 @@
           let startTs = 0;
           let lastDx = 0;
 
+          const cancelTabSwipe = () => { active = false; axis = ''; lastDx = 0; };
           on(scrollEl, 'touchstart', (e) => {
+            cancelTabSwipe();
             if (!e.touches || e.touches.length !== 1) return;
             if (e.target && e.target.closest && e.target.closest('input, textarea, select')) return;
             active = true;
@@ -818,7 +811,7 @@
           }, { passive: true });
 
           on(scrollEl, 'touchmove', (e) => {
-            if (!active || !e.touches || e.touches.length !== 1) return;
+            if (!active || !e.touches || e.touches.length !== 1) return cancelTabSwipe();
             const dx = e.touches[0].clientX - startX;
             const dy = e.touches[0].clientY - startY;
             lastDx = dx;
@@ -855,7 +848,7 @@
             }
           };
           on(scrollEl, 'touchend', finishTabSwipe, { passive: true });
-          on(scrollEl, 'touchcancel', finishTabSwipe, { passive: true });
+          on(scrollEl, 'touchcancel', cancelTabSwipe, { passive: true });
         }
 
         // Unified Jelly Press + ~1s Replayable Motif Animation (Tap OR Long-Press >= 340ms)
@@ -866,27 +859,65 @@
         }
       }
 
-      const STAT_MOTIF_CLEANUP_MS = 1320;
+      const STAT_MOTIF_CLEANUP_MS = 1040;
       const _statMotifTimers = new WeakMap();
+      const _statActiveMotifCards = new Set();
+      const _statEntranceTimers = new Set();
+      let _statVisListenerBound = false;
+
+      function stopStatCardMotif(card) {
+        if (!card || !card.classList) return;
+        const prevTimer = _statMotifTimers.get(card);
+        if (prevTimer) {
+          clearTimeout(prevTimer);
+          _statMotifTimers.delete(card);
+        }
+        _statActiveMotifCards.delete(card);
+        card.classList.remove('is-motif-playing', 'is-jelly-pressing', 'is-jelly-pop');
+      }
+
+      function stopAllStatMotifAnimations() {
+        for (const tid of _statEntranceTimers) clearTimeout(tid);
+        _statEntranceTimers.clear();
+        for (const card of [..._statActiveMotifCards]) stopStatCardMotif(card);
+        if (typeof document !== 'undefined' && typeof document.querySelectorAll === 'function') {
+          document.querySelectorAll('#view-stats .stat-jelly-card').forEach((c) => {
+            stopStatCardMotif(c);
+            c.querySelector?.('.stat-motif-layer')?._resetDepth?.();
+          });
+        }
+      }
+
+      function ensureStatVisibilityStopBound() {
+        if (_statVisListenerBound || typeof document === 'undefined' || typeof document.addEventListener !== 'function') return;
+        _statVisListenerBound = true;
+        document.addEventListener('visibilitychange', () => {
+          if (document.hidden) stopAllStatMotifAnimations();
+        });
+      }
 
       function playStatCardMotif(card, opts = {}) {
         if (!card || !card.classList) return false;
         if (isReducedMotionPreferred()) return false;
+        if (typeof document !== 'undefined' && document.hidden) return false;
+        ensureStatVisibilityStopBound();
         const prevTimer = _statMotifTimers.get(card);
         if (prevTimer) clearTimeout(prevTimer);
         card.classList.remove('is-motif-playing');
         void card.offsetWidth;
         card.classList.add('is-motif-playing');
+        _statActiveMotifCards.add(card);
         const durationMs = Number(opts.cleanupMs) || STAT_MOTIF_CLEANUP_MS;
         const tid = setTimeout(() => {
           _statMotifTimers.delete(card);
+          _statActiveMotifCards.delete(card);
           card.classList.remove('is-motif-playing');
         }, durationMs);
         _statMotifTimers.set(card, tid);
         return true;
       }
 
-      // The observer tracks only four mounted cards. The current report is replaced on tab changes.
+      // The observer tracks mounted cards and immediately stops offscreen motif animations.
       let statMotifObserver;
       function bindStatDepth(card) {
         const art = card.querySelector?.('.stat-motif-layer');
@@ -896,7 +927,10 @@
             for (const entry of entries) {
               const visible = entry.isIntersecting && entry.intersectionRatio > 0;
               entry.target.classList.toggle('motif-visible', visible);
-              if (!visible) entry.target.querySelector('.stat-motif-layer')?._resetDepth?.();
+              if (!visible) {
+                stopStatCardMotif(entry.target);
+                entry.target.querySelector('.stat-motif-layer')?._resetDepth?.();
+              }
             }
           }, { threshold: [0, .001] });
           statMotifObserver.observe(card);
@@ -947,6 +981,7 @@
         let movedTooFar = false;
         let longPressTimer = 0;
         let longPressFired = false;
+        let suppressTapUntil = 0;
 
         const clearLongPress = () => {
           if (longPressTimer) {
@@ -976,11 +1011,12 @@
           card.classList.add('is-jelly-pressing');
           if (typeof triggerHaptic === 'function') triggerHaptic('light');
 
-          // Long-press (>= 340ms without drag) replays the ~1s signature card animation immediately
+          // Long-press (>= 340ms without drag) replays the ~1s signature card animation once and locks out tap on release
           longPressTimer = setTimeout(() => {
             longPressTimer = 0;
             if (movedTooFar || !card.classList.contains('is-jelly-pressing')) return;
             longPressFired = true;
+            suppressTapUntil = (typeof performance !== 'undefined' ? performance.now() : Date.now()) + 480;
             if (typeof triggerHaptic === 'function') triggerHaptic('medium');
             finishPressVisual(true);
             playStatCardMotif(card);
@@ -1000,9 +1036,10 @@
 
         on(card, 'pointerup', () => {
           clearLongPress();
+          const nowTs = typeof performance !== 'undefined' ? performance.now() : Date.now();
           const wasPressing = card.classList.contains('is-jelly-pressing');
           finishPressVisual(true);
-          if (wasPressing && !movedTooFar && !longPressFired) {
+          if (wasPressing && !movedTooFar && !longPressFired && nowTs >= suppressTapUntil) {
             playStatCardMotif(card);
           }
           longPressFired = false;
@@ -1048,6 +1085,8 @@
         const prevIdx = Math.max(0, STATS_TAB_ORDER.indexOf(prevTab));
         const nextIdx = Math.max(0, STATS_TAB_ORDER.indexOf(nextTab));
         const dir = nextIdx - prevIdx;
+        if (dir === 0 && !opts.force) return;
+        stopAllStatMotifAnimations();
         state.statsTab = nextTab;
         if (opts.fromUser && dir !== 0 && typeof triggerHaptic === 'function') {
           triggerHaptic('selection');
@@ -1082,7 +1121,7 @@
         applyStatsMidnightCompanion();
         const container = $('stats-panel-report');
         if (!container) return;
-        const shouldAnimate = opts.animate !== false;
+        const shouldAnimate = opts.animate === true;
         const isWeekly = period === 'weekly';
         const days = isWeekly ? 7 : 30;
         const now = new Date();
@@ -1280,10 +1319,45 @@
 
         const oldCard = container.querySelector('.stat-period-summary-card');
         if (oldCard) {
+          stopStatCardMotif(oldCard);
           statMotifObserver?.unobserve(oldCard);
           oldCard.querySelector('.stat-motif-layer')?._resetDepth?.();
         }
-        const sameArt = oldCard?.dataset?.period === period && oldCard.querySelector('.stat-motif-layer');
+        const oldPersonaCard = container.querySelector('.stat-persona-card');
+        if (oldPersonaCard) stopStatCardMotif(oldPersonaCard);
+        const celestialOverlayHtml = isWeekly
+          ? `<svg class="stat-moon-sheen-svg" viewBox="0 0 200 200" aria-hidden="true">
+               <path class="stat-moon-sheen-outer" pathLength="100" d="M 135 38 C 78 38, 44 74, 48 112 C 52 152, 102 174, 168 126" />
+               <path class="stat-moon-sheen-core" pathLength="100" d="M 135 38 C 78 38, 44 74, 48 112 C 52 152, 102 174, 168 126" />
+               <path class="stat-moon-sheen-inner" pathLength="100" d="M 132 42 C 94 54, 78 86, 89 116 C 100 142, 134 148, 164 127" />
+             </svg>
+             <svg class="stat-moon-stardust-svg" viewBox="0 0 200 200" aria-hidden="true">
+               <g class="stat-moon-arc-1">
+                 <path class="stat-moon-arc-trail" d="M 62 30 A 80 80 0 0 1 162 50" />
+                 <path class="stat-moon-star" d="M160 44 L162 49 L167 51 L162 53 L160 58 L158 53 L153 51 L158 49 Z" />
+                 <circle class="stat-moon-star" cx="134" cy="24" r="2.2" />
+                 <circle class="stat-moon-star" cx="94" cy="20" r="1.7" />
+                 <path class="stat-moon-star" d="M174 88 L175.6 92 L179.6 93.6 L175.6 95.2 L174 99.2 L172.4 95.2 L168.4 93.6 L172.4 92 Z" />
+                 <circle class="stat-moon-star" cx="164" cy="148" r="2.0" />
+               </g>
+               <g class="stat-moon-arc-2">
+                 <path class="stat-moon-arc-trail" d="M 148 166 A 84 84 0 0 1 36 142" />
+                 <path class="stat-moon-star" d="M40 138 L41.5 142 L45.5 143.5 L41.5 145 L40 149 L38.5 145 L34.5 143.5 L38.5 142 Z" />
+                 <circle class="stat-moon-star" cx="72" cy="176" r="1.9" />
+                 <circle class="stat-moon-star" cx="118" cy="178" r="1.6" />
+                 <circle class="stat-moon-star" cx="26" cy="96" r="1.8" />
+               </g>
+             </svg>`
+          : `<svg class="stat-sun-sheen-svg" viewBox="0 0 200 200" aria-hidden="true">
+               <circle class="stat-sun-sheen-ring" pathLength="100" cx="100" cy="100" r="68" />
+               <g class="stat-sun-stardust">
+                 <path class="stat-sun-star" d="M158 46 L160 51 L165 53 L160 55 L158 60 L156 55 L151 53 L156 51 Z" />
+                 <circle class="stat-sun-star" cx="100" cy="22" r="2.1" />
+                 <circle class="stat-sun-star" cx="174" cy="106" r="1.8" />
+                 <path class="stat-sun-star" d="M148 152 L149.5 156 L153.5 157.5 L149.5 159 L148 163 L146.5 159 L142.5 157.5 L146.5 156 Z" />
+                 <circle class="stat-sun-star" cx="46" cy="146" r="1.7" />
+               </g>
+             </svg>`;
         container.innerHTML = `
           <div data-period="${isWeekly ? 'weekly' : 'monthly'}" data-stat-jelly="${isWeekly ? 'weekly' : 'monthly'}" data-stat-motif="${isWeekly ? 'moon' : 'sun'}" tabindex="0" class="${cardAnimCls} stat-jelly-card stat-period-summary-card liquid-panel rounded-3xl p-4" style="--stat-delay:0ms;">
             <div class="stat-motif-layer stat-motif-celestial" aria-hidden="true">
@@ -1291,10 +1365,9 @@
               <div class="stat-celestial-rig">
                 <div class="stat-near">
                   ${celestialUri ? `<img class="stat-celestial-img" src="${celestialUri}" alt="" decoding="async" draggable="false" />` : ''}
-                  ${isWeekly ? `<span class="stat-orbit"><i></i></span>` : ''}
+                  ${celestialOverlayHtml}
                   <span class="stat-reflection"></span>
                 </div>
-                <span class="stat-dust"></span><span class="stat-dust stat-dust-far"></span>
               </div>
             </div>
             <div class="stat-overview-scrim" aria-hidden="true"></div>
@@ -1323,7 +1396,7 @@
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-stretch">
-            <div data-slot="${peakSlot}" class="${cardAnimCls} stat-persona-card liquid-panel rounded-3xl p-4 flex items-center gap-3.5" style="--stat-delay:70ms;">
+            <div data-slot="${peakSlot}" data-stat-jelly="persona" tabindex="0" class="${cardAnimCls} stat-jelly-card stat-persona-card liquid-panel rounded-3xl p-4 flex items-center gap-3.5" style="--stat-delay:70ms;">
               <div class="stat-persona-icon-box w-12 h-12 rounded-2xl shrink-0">
                 <span class="stat-persona-icon-float" aria-hidden="true">${personaIconSvg}</span>
               </div>
@@ -1412,20 +1485,20 @@
 
         const periodSummaryCard = container.querySelector('.stat-period-summary-card');
         if (periodSummaryCard) {
-          const art = periodSummaryCard.querySelector('.stat-motif-layer');
-          if (sameArt) {
-            art.replaceWith(sameArt);
-          } else if (!isWeekly && celestialUri) {
-            const sun = art.querySelector('.stat-celestial-img');
-            for (const layer of ['corona', 'ring']) {
-              const band = sun.cloneNode(false);
-              band.className = 'stat-sun-' + layer;
-              sun.after(band);
-            }
-          }
           bindStatMotifCardInteraction(periodSummaryCard);
           if (shouldAnimate) {
             requestAnimationFrame(() => playStatCardMotif(periodSummaryCard));
+          }
+        }
+        const personaCard = container.querySelector('.stat-persona-card');
+        if (personaCard) {
+          bindStatMotifCardInteraction(personaCard);
+          if (shouldAnimate) {
+            const ptid = setTimeout(() => {
+              _statEntranceTimers.delete(ptid);
+              if (state.statsTab === period) playStatCardMotif(personaCard);
+            }, 80);
+            _statEntranceTimers.add(ptid);
           }
         }
 
@@ -1617,6 +1690,11 @@
               imgEl.src = uri;
             }
           }
+          if (STAT_MOTIF_ASSETS.butterflyHero && typeof document !== 'undefined' && typeof document.querySelectorAll === 'function') {
+            document.querySelectorAll('#stats-panel-overview .stat-bf-sprite').forEach((imgEl) => {
+              if (!imgEl.getAttribute('src')) imgEl.src = STAT_MOTIF_ASSETS.butterflyHero;
+            });
+          }
         }
         const uniqueCard = document.querySelector('#stats-panel-overview .stat-overview-unique');
         const ratio = Math.max(0, Math.min(1, uniquePct / 100));
@@ -1625,6 +1703,7 @@
         }
         // Trigger ~1s staggered entrance motif animations across all 3 overview cards (repayable on tap / long-press)
         if (shouldAnimate && !isReducedMotionPreferred()) {
+          stopAllStatMotifAnimations();
           const ovCards = [
             document.querySelector('#stats-panel-overview .stat-overview-minutes'),
             document.querySelector('#stats-panel-overview .stat-overview-plays'),
@@ -1635,9 +1714,13 @@
             if (idx === 0) {
               requestAnimationFrame(() => playStatCardMotif(card));
             } else {
-              setTimeout(() => {
-                if (state.statsTab === 'overview' || !state.statsTab) playStatCardMotif(card);
-              }, idx * 90);
+              const tid = setTimeout(() => {
+                _statEntranceTimers.delete(tid);
+                if (state.activeView === 'stats' && (state.statsTab === 'overview' || !state.statsTab)) {
+                  playStatCardMotif(card);
+                }
+              }, idx * 70);
+              _statEntranceTimers.add(tid);
             }
           });
         }
@@ -1939,36 +2022,134 @@
         switchView('search');
       }
 
+      const SEARCH_PILL_INITIAL_LIMIT = 24;
+      const SEARCH_TRACK_BATCH_SIZE = 50;
+      let _searchIndexCache = { key: '', items: [] };
+      let _searchResultsState = { query: '', tracks: [], shownTracks: SEARCH_TRACK_BATCH_SIZE };
+      let _searchContainerDelegated = false;
+
+      function getSearchFlatIndex(scopedPl) {
+        const list = scopedPl ? getSortedPlaylistTracks(scopedPl) : getActiveLibraryTracks();
+        const len = list.length;
+        const first = len ? list[0] : null;
+        const last = len > 1 ? list[len - 1] : first;
+        const customMetaCount = state.customMeta ? Object.keys(state.customMeta).length : 0;
+        const key = `${scopedPl ? scopedPl.id : state.musicSource}|${len}|${first?.id || ''}|${last?.id || ''}|${customMetaCount}`;
+        if (_searchIndexCache.key === key) return _searchIndexCache.items;
+        const items = new Array(len);
+        for (let i = 0; i < len; i++) {
+          const disp = scopedPl ? list[i] : getTrackDisplay(list[i]);
+          items[i] = {
+            track: disp,
+            titleL: String(disp.title || '').toLowerCase(),
+            artistL: String(disp.artist || '').toLowerCase(),
+            albumL: String(disp.album || '').toLowerCase()
+          };
+        }
+        _searchIndexCache = { key, items };
+        return items;
+      }
+
+      function ensureSearchContainerDelegation(container) {
+        if (_searchContainerDelegated || !container) return;
+        _searchContainerDelegated = true;
+        on(container, 'click', (e) => {
+          const t = e.target;
+          if (!t || !t.closest) return;
+          const artToggle = t.closest('#btn-search-toggle-artists');
+          if (artToggle) {
+            state.searchExpandedArtists = !state.searchExpandedArtists;
+            renderSearchResults($('search-input')?.value ?? _searchResultsState.query);
+            return;
+          }
+          const albToggle = t.closest('#btn-search-toggle-albums');
+          if (albToggle) {
+            state.searchExpandedAlbums = !state.searchExpandedAlbums;
+            renderSearchResults($('search-input')?.value ?? _searchResultsState.query);
+            return;
+          }
+          const moreBtn = t.closest('#btn-search-load-more');
+          if (moreBtn) {
+            const listEl = $('search-matched-tracks-list');
+            const prev = _searchResultsState.shownTracks;
+            const total = _searchResultsState.tracks.length;
+            const next = Math.min(total, prev + SEARCH_TRACK_BATCH_SIZE);
+            if (listEl && next > prev) {
+              const fragHtml = _searchResultsState.tracks
+                .slice(prev, next)
+                .map((trk, i) => buildSongRowHtml(trk, prev + i + 1))
+                .join('');
+              const tmp = document.createElement('div');
+              tmp.innerHTML = fragHtml;
+              attachSongRowListeners(tmp);
+              const frag = document.createDocumentFragment();
+              while (tmp.firstChild) frag.appendChild(tmp.firstChild);
+              listEl.appendChild(frag);
+              _searchResultsState.shownTracks = next;
+              const rem = total - next;
+              if (rem > 0) {
+                moreBtn.textContent = `显示更多歌曲（剩余 ${rem} 首）`;
+              } else {
+                moreBtn.remove();
+              }
+            }
+            return;
+          }
+          const artBtn = t.closest('.search-artist-pill');
+          if (artBtn && artBtn.dataset.searchArtist) {
+            openGroupDetail('artist', artBtn.dataset.searchArtist);
+            return;
+          }
+          const albBtn = t.closest('.search-album-pill');
+          if (albBtn && albBtn.dataset.searchAlbum) {
+            openGroupDetail('album', albBtn.dataset.searchAlbum);
+          }
+        });
+      }
+
       function renderSearchResults(query) {
-        const q = (query || '').trim().toLowerCase();
-        $('btn-search-clear').classList.toggle('hidden', !q);
+        const rawQuery = query || '';
+        const q = rawQuery.trim().toLowerCase();
+        $('btn-search-clear')?.classList.toggle('hidden', !q);
         const container = $('search-results-container');
+        if (!container) return;
+        ensureSearchContainerDelegation(container);
         const scopedPl = state.searchScopePlaylistId
           ? findPlaylistById(state.searchScopePlaylistId)
           : null;
 
         if (!q) {
+          _searchResultsState = { query: '', tracks: [], shownTracks: SEARCH_TRACK_BATCH_SIZE };
           container.innerHTML = scopedPl
             ? `<div class="text-center text-xs text-white/45 py-16">输入关键词，仅检索歌单「${escapeHtml(scopedPl.name)}」内的歌曲</div>`
             : `<div class="text-center text-xs text-white/45 py-16">输入关键词，即时检索曲库中的歌曲、专辑或歌手</div>`;
           return;
         }
 
-        const all = scopedPl
-          ? getSortedPlaylistTracks(scopedPl)
-          : getActiveLibraryTracks().map(getTrackDisplay);
-        const matchedTracks = all.filter(
-          (t) => t.title.toLowerCase().includes(q) || t.artist.toLowerCase().includes(q) || t.album.toLowerCase().includes(q)
-        );
-        const matchedAlbums = [...new Set(all.filter((t) => t.album.toLowerCase().includes(q)).map((t) => t.album))];
-        const matchedArtists = [...new Set(all.filter((t) => t.artist.toLowerCase().includes(q)).map((t) => t.artist))];
+        const index = getSearchFlatIndex(scopedPl);
+        const matchedTracks = [];
+        const matchedAlbumSet = new Set();
+        const matchedArtistSet = new Set();
+        for (let i = 0; i < index.length; i++) {
+          const entry = index[i];
+          const hitAlbum = entry.albumL.includes(q);
+          const hitArtist = entry.artistL.includes(q);
+          if (hitAlbum && entry.track.album) matchedAlbumSet.add(entry.track.album);
+          if (hitArtist && entry.track.artist) matchedArtistSet.add(entry.track.artist);
+          if (hitAlbum || hitArtist || entry.titleL.includes(q)) {
+            matchedTracks.push(entry.track);
+          }
+        }
+        const matchedAlbums = Array.from(matchedAlbumSet);
+        const matchedArtists = Array.from(matchedArtistSet);
 
         if (!matchedTracks.length && !matchedAlbums.length && !matchedArtists.length) {
+          _searchResultsState = { query: rawQuery, tracks: [], shownTracks: SEARCH_TRACK_BATCH_SIZE };
           if (!scopedPl && hasOnlineSources() && typeof OnlineBridge.renderEmptySearchJump === 'function') {
-            OnlineBridge.renderEmptySearchJump(container, query);
+            OnlineBridge.renderEmptySearchJump(container, rawQuery);
             return;
           }
-          container.innerHTML = `<div class="text-center text-xs text-white/45 py-16">未找到与“${escapeHtml(query)}”相关的内容</div>`;
+          container.innerHTML = `<div class="text-center text-xs text-white/45 py-16">未找到与“${escapeHtml(rawQuery)}”相关的内容</div>`;
           return;
         }
 
@@ -1978,67 +2159,48 @@
           state.searchExpandedAlbums = false;
         }
 
+        const initialTrackCount = Math.min(matchedTracks.length, SEARCH_TRACK_BATCH_SIZE);
+        _searchResultsState = { query: rawQuery, tracks: matchedTracks, shownTracks: initialTrackCount };
+
         let html = '';
         if (matchedArtists.length) {
-          const expArt = state.searchExpandedArtists;
+          const expArt = Boolean(state.searchExpandedArtists);
+          const visibleArtists = expArt ? matchedArtists : matchedArtists.slice(0, SEARCH_PILL_INITIAL_LIMIT);
+          const hasMoreArtists = matchedArtists.length > SEARCH_PILL_INITIAL_LIMIT;
           html += `<div class="space-y-2">
             <div class="flex items-center justify-between gap-2">
               <div class="text-xs font-semibold text-white/60">相关歌手 (${matchedArtists.length})</div>
-              <button id="btn-search-toggle-artists" class="${expArt ? '' : 'hidden'} px-2 py-0.5 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-medium text-sky-300 flex items-center gap-0.5 transition">${expArt ? '收起 ▴' : '展开 ▾'}</button>
+              ${hasMoreArtists ? `<button id="btn-search-toggle-artists" class="px-2 py-0.5 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-medium text-sky-300 flex items-center gap-0.5 transition">${expArt ? '收起 ▴' : `展开全部 (${matchedArtists.length}) ▾`}</button>` : ''}
             </div>
-            <div id="search-artists-pills" class="flex flex-wrap gap-2 ${expArt ? '' : 'max-h-[76px] overflow-hidden'}">
-              ${matchedArtists.map((a) => `<button data-search-artist="${escapeHtml(a)}" class="search-artist-pill liquid-pill px-3.5 py-2 rounded-full text-xs font-medium text-white max-w-full truncate whitespace-nowrap">${escapeHtml(a)}</button>`).join('')}
+            <div id="search-artists-pills" class="flex flex-wrap gap-2">
+              ${visibleArtists.map((a) => `<button data-search-artist="${escapeHtml(a)}" class="search-artist-pill px-3.5 py-2 rounded-full text-xs font-medium text-white bg-white/10 hover:bg-white/20 border border-white/15 max-w-full truncate whitespace-nowrap transition">${escapeHtml(a)}</button>`).join('')}
             </div>
           </div>`;
         }
         if (matchedAlbums.length) {
-          const expAlb = state.searchExpandedAlbums;
+          const expAlb = Boolean(state.searchExpandedAlbums);
+          const visibleAlbums = expAlb ? matchedAlbums : matchedAlbums.slice(0, SEARCH_PILL_INITIAL_LIMIT);
+          const hasMoreAlbums = matchedAlbums.length > SEARCH_PILL_INITIAL_LIMIT;
           html += `<div class="space-y-2">
             <div class="flex items-center justify-between gap-2">
               <div class="text-xs font-semibold text-white/60">相关专辑 (${matchedAlbums.length})</div>
-              <button id="btn-search-toggle-albums" class="${expAlb ? '' : 'hidden'} px-2 py-0.5 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-medium text-sky-300 flex items-center gap-0.5 transition">${expAlb ? '收起 ▴' : '展开 ▾'}</button>
+              ${hasMoreAlbums ? `<button id="btn-search-toggle-albums" class="px-2 py-0.5 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-medium text-sky-300 flex items-center gap-0.5 transition">${expAlb ? '收起 ▴' : `展开全部 (${matchedAlbums.length}) ▾`}</button>` : ''}
             </div>
-            <div id="search-albums-pills" class="flex flex-wrap gap-2 ${expAlb ? '' : 'max-h-[76px] overflow-hidden'}">
-              ${matchedAlbums.map((al) => `<button data-search-album="${escapeHtml(al)}" class="search-album-pill liquid-pill px-3.5 py-2 rounded-full text-xs font-medium text-white max-w-full truncate whitespace-nowrap">${escapeHtml(al)}</button>`).join('')}
+            <div id="search-albums-pills" class="flex flex-wrap gap-2">
+              ${visibleAlbums.map((al) => `<button data-search-album="${escapeHtml(al)}" class="search-album-pill px-3.5 py-2 rounded-full text-xs font-medium text-white bg-white/10 hover:bg-white/20 border border-white/15 max-w-full truncate whitespace-nowrap transition">${escapeHtml(al)}</button>`).join('')}
             </div>
           </div>`;
         }
         if (matchedTracks.length) {
+          const remaining = matchedTracks.length - initialTrackCount;
           html += `<div class="space-y-2">
             <div class="text-xs font-semibold text-white/60">匹配歌曲 (${matchedTracks.length})</div>
-            <div class="space-y-2">${matchedTracks.map((t, i) => buildSongRowHtml(t, i + 1)).join('')}</div>
+            <div id="search-matched-tracks-list" class="space-y-2">${matchedTracks.slice(0, initialTrackCount).map((t, i) => buildSongRowHtml(t, i + 1)).join('')}</div>
+            ${remaining > 0 ? `<button id="btn-search-load-more" type="button" class="w-full py-2.5 rounded-2xl bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-medium text-sky-300 transition">显示更多歌曲（剩余 ${remaining} 首）</button>` : ''}
           </div>`;
         }
 
         container.innerHTML = html;
         attachSongRowListeners(container);
-        const artPills = $('search-artists-pills');
-        const artToggle = $('btn-search-toggle-artists');
-        if (artPills && artToggle) {
-          if (state.searchExpandedArtists || artPills.scrollHeight > artPills.clientHeight + 2) {
-            artToggle.classList.remove('hidden');
-          }
-          on(artToggle, 'click', () => {
-            state.searchExpandedArtists = !state.searchExpandedArtists;
-            renderSearchResults(query);
-          });
-        }
-        const albPills = $('search-albums-pills');
-        const albToggle = $('btn-search-toggle-albums');
-        if (albPills && albToggle) {
-          if (state.searchExpandedAlbums || albPills.scrollHeight > albPills.clientHeight + 2) {
-            albToggle.classList.remove('hidden');
-          }
-          on(albToggle, 'click', () => {
-            state.searchExpandedAlbums = !state.searchExpandedAlbums;
-            renderSearchResults(query);
-          });
-        }
-        container.querySelectorAll('.search-artist-pill').forEach((btn) => {
-          on(btn, 'click', () => openGroupDetail('artist', btn.dataset.searchArtist));
-        });
-        container.querySelectorAll('.search-album-pill').forEach((btn) => {
-          on(btn, 'click', () => openGroupDetail('album', btn.dataset.searchAlbum));
-        });
       }
 

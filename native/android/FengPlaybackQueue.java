@@ -24,7 +24,7 @@ final class FengPlaybackQueue {
     // Keep the large queue out of the preferences file rewritten at each position checkpoint.
     private static final String QUEUE_PREFS = "feng_playback_queue_v1";
     private static final String POSITION_PREFS = "feng_playback_position_v1";
-    private static final long INTERVAL_MS = 5000;
+    private static final long INTERVAL_MS = 30_000L;
     private static final int MAX_SAVED_CHARS = 500_000;
     private static final Pattern SAFE_ID = Pattern.compile("[\\p{L}\\p{M}\\p{N} _.:+()\\[\\]~!*,'&@#《》【】「」『』（）〈〉、·，。！？—-]{1,512}");
     private static final String[] SOURCE_FIELDS = {

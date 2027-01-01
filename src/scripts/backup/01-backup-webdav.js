@@ -466,7 +466,7 @@
             const stats = parsed.stats;
             if ('totalPlays' in stats) stats.totalPlays = count(stats.totalPlays, true);
             if ('totalSeconds' in stats) stats.totalSeconds = count(stats.totalSeconds);
-            for (const key of ['dailySeconds', 'trackPlays']) {
+            for (const key of ['dailySeconds', 'nightSeconds', 'trackPlays']) {
               if (!(key in stats)) continue;
               if (!isPlainRecord(stats[key])) throw new Error('备份统计明细无效');
               for (const [id, value] of Object.entries(stats[key])) {
@@ -631,6 +631,10 @@
               for (const [k, v] of Object.entries(inc.trackPlays || {})) {
                 mergedPlays[k] = Math.max(Number(mergedPlays[k] || 0), Number(v || 0));
               }
+              const mergedNights = { ...(state.stats.nightSeconds || {}) };
+              for (const [d, sec] of Object.entries(inc.nightSeconds || {})) {
+                mergedNights[d] = Math.max(Number(mergedNights[d] || 0), Number(sec || 0));
+              }
               const mergedDaily = { ...(state.stats.dailySeconds || {}) };
               for (const [d, sec] of Object.entries(inc.dailySeconds || {})) {
                 mergedDaily[d] = Math.max(Number(mergedDaily[d] || 0), Number(sec || 0));
@@ -653,11 +657,12 @@
                 totalPlays: Math.max(Number(state.stats.totalPlays || 0), Number(inc.totalPlays || 0)),
                 trackPlays: mergedPlays,
                 dailySeconds: mergedDaily,
+                nightSeconds: mergedNights,
                 playHistory: mergedHist.slice(0, 2000),
                 recentPlays: mergedHist.slice(0, 30)
               };
             } else {
-              nextStats = { ...state.stats, ...inc };
+              nextStats = { ...state.stats, nightSeconds: {}, ...inc };
             }
           }
 
