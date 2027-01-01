@@ -732,18 +732,33 @@
               const incCustoms = Array.isArray(parsed.audioFx.customPresets)
                 ? parsed.audioFx.customPresets.filter((p) => p && typeof p === 'object' && Array.isArray(p.gains) && p.gains.length === 5 && p.gains.every((v) => Number.isFinite(Number(v)))).map((p, idx) => ({ id: String(p.id || `eq_${idx}`), name: String(p.name || '自定义预设').slice(0, 32), gains: p.gains.map((v) => Math.max(-12, Math.min(12, Number(v)))) }))
                 : undefined;
+              const incPeq = Array.isArray(parsed.audioFx.peqBands)
+                ? parsed.audioFx.peqBands.filter((b) => b && typeof b === 'object' && Number.isFinite(Number(b.freq)) && Number.isFinite(Number(b.gain))).slice(0, 15).map((b, idx) => ({
+                    id: String(b.id || `peq_${idx + 1}`).slice(0, 32),
+                    enabled: b.enabled !== false,
+                    type: (b.type === 'LS' || b.type === 'HS') ? b.type : 'PK',
+                    freq: Math.max(20, Math.min(20000, Number(b.freq))),
+                    gain: Math.max(-24, Math.min(12, Number(b.gain))),
+                    q: Math.max(0.1, Math.min(20, Number(b.q) || 1))
+                  }))
+                : undefined;
               const nextFx = {
                 ...state.audioFx,
+                eqVersion: 2,
                 fadeEnabled: Boolean(parsed.audioFx.fadeEnabled),
                 fadeSecs: Number(parsed.audioFx.fadeSecs) > 0 ? Number(parsed.audioFx.fadeSecs) : state.audioFx.fadeSecs,
                 eqEnabled: Boolean(parsed.audioFx.eqEnabled),
                 eqPreset: parsed.audioFx.eqPreset || state.audioFx.eqPreset || 'flat',
+                eqPreampDb: Number.isFinite(Number(parsed.audioFx.eqPreampDb)) ? Math.max(-24, Math.min(0, Number(parsed.audioFx.eqPreampDb))) : (Number(state.audioFx?.eqPreampDb) || 0),
+                eqAutoHeadroom: Object.prototype.hasOwnProperty.call(parsed.audioFx, 'eqAutoHeadroom') ? (parsed.audioFx.eqAutoHeadroom !== false) : (state.audioFx?.eqAutoHeadroom !== false),
+                eqCorrectionEnabled: Object.prototype.hasOwnProperty.call(parsed.audioFx, 'eqCorrectionEnabled') ? (parsed.audioFx.eqCorrectionEnabled !== false) : (state.audioFx?.eqCorrectionEnabled !== false),
                 reverbPreset: REVERB_PRESETS[parsed.audioFx.reverbPreset] ? parsed.audioFx.reverbPreset : 'off',
                 loudnessEnabled: parsed.audioFx.loudnessEnabled !== false,
                 gaplessEnabled: parsed.audioFx.gaplessEnabled !== false,
                 eqGains: Array.isArray(parsed.audioFx.eqGains) && parsed.audioFx.eqGains.length === 5
                   ? parsed.audioFx.eqGains.map((v) => Math.max(-12, Math.min(12, Number(v) || 0)))
                   : [0, 0, 0, 0, 0],
+                ...(incPeq !== undefined ? { peqBands: incPeq } : {}),
                 ...(incCustoms !== undefined ? { customPresets: isMerge ? [...(state.audioFx?.customPresets || []), ...incCustoms] : incCustoms } : {})
               };
               if (hasOnlineSources() && typeof OnlineBridge.restoreAudioFxExtra === 'function') {

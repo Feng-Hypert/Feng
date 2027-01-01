@@ -2004,12 +2004,41 @@
             const nx = Math.max(0, Math.min(1, (clientX - rect.left - 14) / Math.max(1, rect.width - 28)));
             const ny = Math.max(0, Math.min(1, (clientY - rect.top - 14) / Math.max(1, rect.height - 28)));
             if (pickBand) {
-              let best = 0, bestD = 99;
-              bandNormXs.forEach((bx, idx) => {
-                const d = Math.abs(nx - bx);
-                if (d < bestD) { bestD = d; best = idx; }
-              });
-              eqDragBandIdx = best;
+              eqDragBandIdx = -1;
+              eqDragPeqIdx = -1;
+              // When Pro PEQ is expanded & has enabled nodes, prefer hitting a nearby PEQ node first
+              if (state.audioFx.eqProExpanded && state.audioFx.eqCorrectionEnabled !== false && Array.isArray(state.audioFx.peqBands) && state.audioFx.peqBands.length) {
+                let bestP = -1, bestDist = 0.085;
+                state.audioFx.peqBands.forEach((b, pIdx) => {
+                  if (!b || b.enabled === false) return;
+                  const bx = freqToEqNormX(b.freq);
+                  const by = 0.5 - Math.max(-12, Math.min(12, b.gain)) / 24;
+                  const d = Math.hypot(nx - bx, ny - by);
+                  if (d < bestDist) { bestDist = d; bestP = pIdx; }
+                });
+                if (bestP >= 0) eqDragPeqIdx = bestP;
+              }
+              if (eqDragPeqIdx < 0) {
+                let best = 0, bestD = 99;
+                bandNormXs.forEach((bx, idx) => {
+                  const d = Math.abs(nx - bx);
+                  if (d < bestD) { bestD = d; best = idx; }
+                });
+                eqDragBandIdx = best;
+              }
+            }
+            if (eqDragPeqIdx >= 0 && Array.isArray(state.audioFx.peqBands) && state.audioFx.peqBands[eqDragPeqIdx]) {
+              const targetFreq = eqNormXToFreq(nx);
+              const targetDb = Math.max(-12, Math.min(12, Math.round(((0.5 - ny) * 24) * 10) / 10));
+              state.audioFx.peqBands[eqDragPeqIdx].freq = targetFreq;
+              state.audioFx.peqBands[eqDragPeqIdx].gain = targetDb;
+              state.audioFx.eqPreset = 'custom';
+              state.audioFx.eqEnabled = true;
+              eqAbBypassActive = false;
+              ensureAudioContext();
+              applyEqNodeGains();
+              applyAudioFxUI();
+              return;
             }
             if (eqDragBandIdx < 0) return;
             const db = Math.round(((0.5 - ny) * 24) * 2) / 2;
@@ -2032,20 +2061,83 @@
             updateCanvasBand(e.clientX, e.clientY, true);
           });
           on(eqCanvas, 'pointermove', (e) => {
-            if (eqDragBandIdx >= 0) updateCanvasBand(e.clientX, e.clientY, false);
+            if (eqDragBandIdx >= 0 || eqDragPeqIdx >= 0) updateCanvasBand(e.clientX, e.clientY, false);
           });
           on(eqCanvas, 'pointerup', () => {
-            if (eqDragBandIdx >= 0) {
+            if (eqDragBandIdx >= 0 || eqDragPeqIdx >= 0) {
               eqDragBandIdx = -1;
+              eqDragPeqIdx = -1;
               drawEqResponseCurve();
               saveAppState();
             }
           });
           on(eqCanvas, 'pointercancel', () => {
             eqDragBandIdx = -1;
+            eqDragPeqIdx = -1;
             drawEqResponseCurve();
           });
         }
+        on('btn-eq-pro-toggle', async () => {
+          state.audioFx.eqProExpanded = !state.audioFx.eqProExpanded;
+          applyAudioFxUI();
+          await saveAppState();
+        });
+        on('eq-preamp-slider', 'input', (e) => {
+          const val = Math.round(Math.max(-24, Math.min(0, parseFloat(e.target.value) || 0)) * 2) / 2;
+          state.audioFx.eqPreampDb = val;
+          ensureAudioContext();
+          applyEqNodeGains();
+          applyAudioFxUI();
+        });
+        on('eq-preamp-slider', 'change', saveAppState);
+        on('btn-eq-auto-headroom', async () => {
+          state.audioFx.eqAutoHeadroom = state.audioFx.eqAutoHeadroom === false;
+          ensureAudioContext();
+          applyEqNodeGains();
+          applyAudioFxUI();
+          await saveAppState();
+          showToast(state.audioFx.eqAutoHeadroom ? '已开启自动防削顶余量' : '已关闭自动防削顶（请留意手动 Preamp）');
+        });
+        on('btn-eq-correction-toggle', async () => {
+          state.audioFx.eqCorrectionEnabled = state.audioFx.eqCorrectionEnabled === false;
+          ensureAudioContext();
+          applyEqNodeGains();
+          applyAudioFxUI();
+          await saveAppState();
+          showToast(state.audioFx.eqCorrectionEnabled ? '已启用专业 PEQ 校正层' : '已旁路 PEQ 校正层（保留五段调音）');
+        });
+        on('btn-eq-peq-add', async () => {
+          if (!Array.isArray(state.audioFx.peqBands)) state.audioFx.peqBands = [];
+          if (state.audioFx.peqBands.length >= MAX_PEQ_BANDS) {
+            showToast(`最多支持 ${MAX_PEQ_BANDS} 段专业 PEQ（含五段共 20 节）`);
+            return;
+          }
+          const defaults = [125, 500, 1000, 2500, 6000, 10000, 80, 320, 1600, 4200, 8000, 12000, 45, 700, 3000];
+          const nextFreq = defaults[state.audioFx.peqBands.length % defaults.length];
+          state.audioFx.peqBands.push({
+            id: `peq_${Date.now().toString(36)}_${state.audioFx.peqBands.length}`,
+            enabled: true,
+            type: 'PK',
+            freq: nextFreq,
+            gain: 0,
+            q: 1.41
+          });
+          state.audioFx.eqCorrectionEnabled = true;
+          state.audioFx.eqEnabled = true;
+          ensureAudioContext();
+          applyEqNodeGains();
+          applyAudioFxUI();
+          await saveAppState();
+        });
+        on('btn-eq-peq-clear', async () => {
+          state.audioFx.peqBands = [];
+          state.audioFx.eqPreampDb = 0;
+          ensureAudioContext();
+          applyEqNodeGains();
+          applyAudioFxUI();
+          await saveAppState();
+          showToast('已清空专业 PEQ 校正层并归零 Preamp');
+        });
         on('btn-eq-close', () => {
           closeEqStudioModal();
         });
@@ -2098,10 +2190,15 @@
           }
           if (!Array.isArray(state.audioFx.customPresets)) state.audioFx.customPresets = [];
           const id = `p_${Date.now().toString(36)}`;
+          const savedPeq = sanitizePeqBands(state.audioFx.peqBands);
           state.audioFx.customPresets.unshift({
             id,
             name,
-            gains: (state.audioFx.eqGains || [0, 0, 0, 0, 0]).map((g) => Math.max(-12, Math.min(12, Number(g) || 0)))
+            gains: (state.audioFx.eqGains || [0, 0, 0, 0, 0]).map((g) => Math.max(-12, Math.min(12, Number(g) || 0))),
+            ...(savedPeq.length ? { peqBands: savedPeq } : {}),
+            ...(Number(state.audioFx.eqPreampDb) ? { preampDb: Math.max(-24, Math.min(0, Number(state.audioFx.eqPreampDb))) } : {}),
+            autoHeadroom: state.audioFx.eqAutoHeadroom !== false,
+            correctionEnabled: state.audioFx.eqCorrectionEnabled !== false
           });
           state.audioFx.eqPreset = `user:${id}`;
           if (inp) inp.value = '';
@@ -2113,54 +2210,100 @@
         on('btn-eq-toggle-io', () => {
           $('eq-io-panel')?.classList.toggle('hidden');
         });
-        on('btn-eq-export-json', async () => {
-          const payload = JSON.stringify({
-            name: $('eq-current-preset-label')?.textContent || 'FENG EQ',
-            gains: (state.audioFx.eqGains || [0, 0, 0, 0, 0]).map((g) => Number(g) || 0)
-          });
-          const ta = $('eq-io-textarea');
-          if (ta) ta.value = payload;
-          try {
-            if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(payload);
-            showToast('已导出 EQ 预设 JSON 并复制到剪贴板');
-          } catch {
-            showToast('已导出 EQ 预设 JSON，请手动复制');
-          }
+        on('btn-eq-import-file', () => {
+          $('eq-io-file-input')?.click();
         });
-        on('btn-eq-import-json', async () => {
-          const raw = String($('eq-io-textarea')?.value || '').trim();
-          if (!raw) {
-            showToast('请先粘贴预设 JSON');
-            return;
-          }
+        on('eq-io-file-input', 'change', async (e) => {
+          const file = e.target?.files?.[0];
+          if (!file) return;
           try {
-            const parsed = JSON.parse(raw);
-            const gains = Array.isArray(parsed) ? parsed : parsed?.gains;
-            if (!Array.isArray(gains) || gains.length !== 5) {
-              showToast('导入失败：需要包含 5 个频段增益值');
+            const text = await file.text();
+            const ta = $('eq-io-textarea');
+            if (ta) ta.value = text;
+            const res = parseEqImportText(text);
+            if (!res.ok) {
+              showToast(res.error || '导入失败');
               return;
             }
-            const cleanGains = gains.map((v) => Number(v));
-            if (cleanGains.some((v) => !Number.isFinite(v) || v < -12 || v > 12)) {
-              showToast('导入失败：所有增益值必须在 -12 到 +12 dB 之间');
-              return;
-            }
-            const rounded = cleanGains.map((v) => Math.round(v * 2) / 2);
-            const name = String(parsed?.name || '导入预设').trim().slice(0, 24) || '导入预设';
+            const baseName = String(file.name || '').replace(/\.(txt|json)$/i, '').trim().slice(0, 24);
+            if (res.format === 'apo' && baseName) res.name = baseName;
             if (!Array.isArray(state.audioFx.customPresets)) state.audioFx.customPresets = [];
             const id = `p_${Date.now().toString(36)}`;
-            state.audioFx.customPresets.unshift({ id, name, gains: rounded });
-            state.audioFx.eqGains = [...rounded];
+            state.audioFx.customPresets.unshift({
+              id,
+              name: res.name,
+              gains: [...res.tone5Gains],
+              ...(res.peqBands.length ? { peqBands: sanitizePeqBands(res.peqBands) } : {}),
+              ...(res.preampDb ? { preampDb: res.preampDb } : {}),
+              autoHeadroom: res.autoHeadroom !== false,
+              correctionEnabled: res.correctionEnabled !== false
+            });
+            state.audioFx.eqGains = [...res.tone5Gains];
+            state.audioFx.peqBands = sanitizePeqBands(res.peqBands);
+            state.audioFx.eqPreampDb = res.preampDb;
+            state.audioFx.eqAutoHeadroom = res.autoHeadroom !== false;
+            state.audioFx.eqCorrectionEnabled = res.correctionEnabled !== false;
+            if (res.peqBands.length) state.audioFx.eqProExpanded = true;
             state.audioFx.eqPreset = `user:${id}`;
             state.audioFx.eqEnabled = true;
+            eqAbBypassActive = false;
             ensureAudioContext();
             applyEqNodeGains();
             applyAudioFxUI();
             await saveAppState();
-            showToast(`已导入预设「${name}」`);
+            const warnSuffix = res.warnings?.length ? `（${res.warnings[0]}）` : '';
+            showToast(`已导入「${res.name}」${res.peqBands.length ? ` · ${res.peqBands.length} 段 PEQ` : ''}${warnSuffix}`);
           } catch {
-            showToast('导入失败：JSON 格式无效');
+            showToast('读取 EQ 文件失败');
+          } finally {
+            if (e.target) e.target.value = '';
           }
+        });
+        on('btn-eq-export-json', async () => {
+          const obj = buildFengEqV2ExportObject(state.audioFx, $('eq-current-preset-label')?.textContent || 'FENG EQ');
+          const payload = JSON.stringify(obj, null, 2);
+          const ta = $('eq-io-textarea');
+          if (ta) ta.value = payload;
+          try {
+            if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(payload);
+            showToast('已导出 FENG EQ v2 JSON 并复制到剪贴板');
+          } catch {
+            showToast('已导出 FENG EQ v2 JSON，请手动复制');
+          }
+        });
+        on('btn-eq-import-json', async () => {
+          const raw = String($('eq-io-textarea')?.value || '').trim();
+          const res = parseEqImportText(raw);
+          if (!res.ok) {
+            showToast(res.error || '导入失败');
+            return;
+          }
+          if (!Array.isArray(state.audioFx.customPresets)) state.audioFx.customPresets = [];
+          const id = `p_${Date.now().toString(36)}`;
+          state.audioFx.customPresets.unshift({
+            id,
+            name: res.name,
+            gains: [...res.tone5Gains],
+            ...(res.peqBands.length ? { peqBands: sanitizePeqBands(res.peqBands) } : {}),
+            ...(res.preampDb ? { preampDb: res.preampDb } : {}),
+            autoHeadroom: res.autoHeadroom !== false,
+            correctionEnabled: res.correctionEnabled !== false
+          });
+          state.audioFx.eqGains = [...res.tone5Gains];
+          state.audioFx.peqBands = sanitizePeqBands(res.peqBands);
+          state.audioFx.eqPreampDb = res.preampDb;
+          state.audioFx.eqAutoHeadroom = res.autoHeadroom !== false;
+          state.audioFx.eqCorrectionEnabled = res.correctionEnabled !== false;
+          if (res.peqBands.length) state.audioFx.eqProExpanded = true;
+          state.audioFx.eqPreset = `user:${id}`;
+          state.audioFx.eqEnabled = true;
+          eqAbBypassActive = false;
+          ensureAudioContext();
+          applyEqNodeGains();
+          applyAudioFxUI();
+          await saveAppState();
+          const warnSuffix = res.warnings?.length ? `（${res.warnings[0]}）` : '';
+          showToast(`已导入「${res.name}」${res.peqBands.length ? ` · ${res.peqBands.length} 段 PEQ` : ''}${warnSuffix}`);
         });
         on('btn-fx-loudness-toggle', async () => {
           state.audioFx.loudnessEnabled = !state.audioFx.loudnessEnabled;

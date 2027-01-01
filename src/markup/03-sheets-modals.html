@@ -937,6 +937,42 @@
         <div class="flex items-center justify-between text-[10px] font-mono text-white/45 px-2 tabular-nums">
           <span>60Hz</span><span>230Hz</span><span>910Hz</span><span>3.6kHz</span><span>14kHz</span>
         </div>
+
+        <!-- Collapsible Pro PEQ v2 Console (Nested Inside Obsidian Curve Card) -->
+        <div class="pt-2 border-t border-white/[0.08] space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="text-[11px] font-semibold tracking-wider text-sky-200/90 uppercase">专业 PEQ</span>
+              <span id="eq-pro-badge" class="px-2 py-0.5 rounded-full bg-white/[0.07] border border-white/10 text-[10px] font-medium text-white/65 truncate">未叠加</span>
+            </div>
+            <button id="btn-eq-pro-toggle" class="px-2.5 py-1 rounded-full bg-white/[0.08] hover:bg-white/15 border border-white/10 text-[10px] font-semibold text-white/80 transition active:scale-95 shrink-0">展开 PEQ ▾</button>
+          </div>
+
+          <div id="eq-pro-panel" class="hidden space-y-3 pt-1">
+            <div class="rounded-2xl bg-white/[0.04] border border-white/[0.08] p-3 space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[11px] font-medium text-white/80">前置增益 (Preamp)</span>
+                <span id="eq-preamp-val" class="text-[11px] font-mono font-semibold text-emerald-200 tabular-nums">0.0 dB</span>
+              </div>
+              <input id="eq-preamp-slider" type="range" min="-24" max="0" step="0.5" value="0" class="w-full accent-sky-400" aria-label="前置增益 Preamp" />
+              <div class="flex items-center justify-between gap-2 pt-0.5 flex-wrap">
+                <button id="btn-eq-auto-headroom" class="px-2.5 py-1 rounded-full bg-emerald-300/20 border border-emerald-200/35 text-[10px] font-semibold text-emerald-100 transition active:scale-95">自动防削顶：开</button>
+                <button id="btn-eq-correction-toggle" class="px-2.5 py-1 rounded-full bg-sky-400/20 border border-sky-300/35 text-[10px] font-semibold text-sky-100 transition active:scale-95">PEQ 校正层：开</button>
+                <span id="eq-peq-budget-lbl" class="text-[10px] font-mono text-white/45 tabular-nums ml-auto">5+0 / 20 节</span>
+              </div>
+              <p id="eq-peq-backend-note" class="text-[10px] text-white/50 leading-relaxed"></p>
+            </div>
+
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[11px] font-semibold text-white/75">参数滤波频段（PK / LS / HS）</span>
+              <div class="flex items-center gap-1.5">
+                <button id="btn-eq-peq-add" class="px-2.5 py-1 rounded-full bg-sky-400/20 hover:bg-sky-400/30 border border-sky-300/35 text-[10px] font-semibold text-sky-100 transition active:scale-95">+ 添加频段</button>
+                <button id="btn-eq-peq-clear" class="px-2.5 py-1 rounded-full bg-white/[0.08] hover:bg-rose-500/25 border border-white/10 text-[10px] font-medium text-white/75 transition active:scale-95">清空 PEQ</button>
+              </div>
+            </div>
+            <div id="eq-peq-bands-list" class="space-y-1.5"></div>
+          </div>
+        </div>
       </div>
 
       <!-- 5-Band Pro Vertical Studio Console Faders -->
@@ -1101,10 +1137,14 @@
         </div>
         <div id="eq-custom-presets-list" class="space-y-1.5"></div>
         <div id="eq-io-panel" class="hidden pt-2 border-t border-white/10 space-y-2">
-          <textarea id="eq-io-textarea" rows="3" placeholder='粘贴预设 JSON，例如：{"name":"我的调音","gains":[2,1,0,1.5,2]}' class="w-full p-2.5 rounded-xl bg-black/55 border border-white/15 text-[11px] font-mono text-white/90 placeholder-white/35 outline-none focus:border-emerald-300/60"></textarea>
-          <div class="flex items-center justify-end gap-2">
-            <button id="btn-eq-export-json" class="px-3 py-1.5 rounded-xl bg-white/[0.08] hover:bg-white/15 border border-white/10 text-[11px] font-medium text-white/85">导出当前并复制</button>
-            <button id="btn-eq-import-json" class="px-3 py-1.5 rounded-xl bg-emerald-300/20 hover:bg-emerald-300/30 border border-emerald-200/35 text-[11px] font-semibold text-emerald-100">校验并导入</button>
+          <textarea id="eq-io-textarea" rows="4" placeholder="支持 FENG EQ v2 JSON、旧版 5 段 JSON，或 Equalizer APO / AutoEq 文本（如 Preamp: -4.2 dB / Filter 1: ON PK Fc 105 Hz Gain -2.3 dB Q 1.41）" class="w-full p-2.5 rounded-xl bg-black/55 border border-white/15 text-[11px] font-mono text-white/90 placeholder-white/35 outline-none focus:border-emerald-300/60"></textarea>
+          <input id="eq-io-file-input" type="file" accept=".txt,.json,text/plain,application/json" class="hidden" />
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <button id="btn-eq-import-file" class="px-3 py-1.5 rounded-xl bg-white/[0.08] hover:bg-white/15 border border-white/10 text-[11px] font-medium text-white/85">选择 APO/AutoEq 文件</button>
+            <div class="flex items-center gap-2 ml-auto">
+              <button id="btn-eq-export-json" class="px-3 py-1.5 rounded-xl bg-white/[0.08] hover:bg-white/15 border border-white/10 text-[11px] font-medium text-white/85">导出 FENG v2 JSON</button>
+              <button id="btn-eq-import-json" class="px-3 py-1.5 rounded-xl bg-emerald-300/20 hover:bg-emerald-300/30 border border-emerald-200/35 text-[11px] font-semibold text-emerald-100">校验并导入</button>
+            </div>
           </div>
         </div>
       </div>

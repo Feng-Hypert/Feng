@@ -787,6 +787,17 @@
             rate: nativeAudioState.playbackRate || 1,
             eqEnabled: Boolean(state.audioFx?.eqEnabled) && !eqAbBypassActive,
             eqGains: (state.audioFx?.eqGains || [0, 0, 0, 0, 0]).map((g) => Math.max(-12, Math.min(12, Number(g) || 0))),
+            peqBands: (state.audioFx?.eqCorrectionEnabled !== false && Array.isArray(state.audioFx?.peqBands))
+              ? state.audioFx.peqBands.filter((b) => b && b.enabled !== false).slice(0, 15).map((b) => ({
+                  type: String(b.type || 'PK'),
+                  freq: Math.max(20, Math.min(20000, Number(b.freq) || 1000)),
+                  gain: Math.max(-24, Math.min(12, Number(b.gain) || 0)),
+                  q: Math.max(0.1, Math.min(20, Number(b.q) || 1))
+                }))
+              : [],
+            eqPreampGain: (Boolean(state.audioFx?.eqEnabled) && !eqAbBypassActive && Number.isFinite(audioFxRuntime?.eqHeadroomGain))
+              ? Math.max(0.06, Math.min(1.0, audioFxRuntime.eqHeadroomGain))
+              : 1,
             reverbPreset: String(state.audioFx?.reverbPreset || 'off'),
             fadeEnabled: Boolean(state.audioFx?.fadeEnabled),
             fadeSecs: Number(state.audioFx?.fadeSecs) || 0,
@@ -868,11 +879,17 @@
         fortuneScopePlaylistId: null,
         consecutivePlayFailures: 0,
         audioFx: {
+          eqVersion: 2,
           fadeEnabled: false,
           fadeSecs: 2,
           eqEnabled: false,
           eqPreset: 'flat',
           eqGains: [0, 0, 0, 0, 0],
+          eqPreampDb: 0,
+          eqAutoHeadroom: true,
+          eqCorrectionEnabled: true,
+          eqProExpanded: false,
+          peqBands: [],
           reverbPreset: 'off',
           loudnessEnabled: true,
           gaplessEnabled: true

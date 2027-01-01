@@ -468,7 +468,7 @@ final class FengAudioEnginePlayer {
     private let timePitch = AVAudioUnitTimePitch()
     private let timePitchB = AVAudioUnitTimePitch()
     private let crossfadeMixer = AVAudioMixerNode()
-    private let eqNode = AVAudioUnitEQ(numberOfBands: 5)
+    private let eqNode = AVAudioUnitEQ(numberOfBands: 20)
     private let reverbNode = AVAudioUnitReverb()
     private var activeDeckIsB = false
     private var activePlayer: AVAudioPlayerNode { activeDeckIsB ? playerNodeB : playerNode }
@@ -635,6 +635,14 @@ final class FengAudioEnginePlayer {
             } else {
                 band.filterType = .parametric
             }
+        }
+        for i in 5..<20 {
+            let band = eqNode.bands[i]
+            band.filterType = .parametric
+            band.frequency = 1000
+            band.bandwidth = 1.0
+            band.gain = 0
+            band.bypass = true
         }
         eqNode.bypass = true
         reverbNode.wetDryMix = 0
@@ -1087,19 +1095,50 @@ final class FengAudioEnginePlayer {
         timePitchB.rate = currentRate
     }
 
-    func applyFx(eqEnabled: Bool, eqGains: [Float], loudnessGain: Float, fadeFactor: Float, rampSec: Double, reverbPreset: String = "off", fadeEnabled: Bool = false, fadeSecs: Double = 0.0) {
+    func applyFx(eqEnabled: Bool, eqGains: [Float], loudnessGain: Float, fadeFactor: Float, rampSec: Double, reverbPreset: String = "off", fadeEnabled: Bool = false, fadeSecs: Double = 0.0, peqBands: [[String: Any]] = [], eqPreampGain: Float = 1.0) {
         setupEngineIfNeeded()
         eqNode.bypass = !eqEnabled
         for i in 0..<min(5, eqGains.count) {
             let g = eqGains[i].isFinite ? eqGains[i] : 0.0
             eqNode.bands[i].gain = eqEnabled ? max(-12.0, min(12.0, g)) : 0.0
+            eqNode.bands[i].bypass = !eqEnabled
+        }
+        let maxFreq = Float(min(20000.0, max(8000.0, sampleRate * 0.45)))
+        for idx in 0..<15 {
+            let band = eqNode.bands[5 + idx]
+            if eqEnabled && idx < peqBands.count {
+                let item = peqBands[idx]
+                let tStr = ((item["type"] as? String) ?? "PK").uppercased()
+                let rawFreq = (item["freq"] as? NSNumber)?.doubleValue ?? 1000.0
+                let rawGain = (item["gain"] as? NSNumber)?.doubleValue ?? 0.0
+                let rawQ = (item["q"] as? NSNumber)?.doubleValue ?? 1.0
+                let safeFreq = Float(max(20.0, min(Double(maxFreq), rawFreq.isFinite ? rawFreq : 1000.0)))
+                let safeGain = Float(max(-24.0, min(12.0, rawGain.isFinite ? rawGain : 0.0)))
+                let safeQ = max(0.1, min(20.0, rawQ.isFinite ? rawQ : 1.0))
+                let bwOct = Float(max(0.05, min(5.0, (2.0 / log(2.0)) * asinh(1.0 / (2.0 * safeQ)))))
+                if tStr == "LS" {
+                    band.filterType = .lowShelf
+                } else if tStr == "HS" {
+                    band.filterType = .highShelf
+                } else {
+                    band.filterType = .parametric
+                }
+                band.frequency = safeFreq
+                band.bandwidth = bwOct
+                band.gain = safeGain
+                band.bypass = abs(safeGain) < 0.001
+            } else {
+                band.gain = 0.0
+                band.bypass = true
+            }
         }
         applySpatialReverb(reverbPreset)
         crossfadeEnabled = fadeEnabled
         crossfadeSecs = fadeSecs.isFinite ? max(0.0, min(8.0, fadeSecs)) : 0.0
         let safeLoud = loudnessGain.isFinite ? max(0.0, min(2.0, loudnessGain)) : 1.0
         let safeFade = fadeFactor.isFinite ? max(0.0, min(1.0, fadeFactor)) : 1.0
-        let newVol = max(0.0, min(2.0, safeLoud * safeFade))
+        let safePreamp = (eqEnabled && eqPreampGain.isFinite) ? max(0.06, min(1.0, eqPreampGain)) : 1.0
+        let newVol = max(0.0, min(2.0, safeLoud * safeFade * safePreamp))
         targetVolume = newVol
         rampTimer?.invalidate()
         rampTimer = nil
@@ -1195,6 +1234,8 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
     private var useEnginePlayer = false
     private var fxEqEnabled = false
     private var fxEqGains: [Float] = [0, 0, 0, 0, 0]
+    private var fxPeqBands: [[String: Any]] = []
+    private var fxEqPreampGain: Float = 1.0
     private var fxReverbPreset: String = "off"
     private var fxFadeEnabled = false
     private var fxFadeSecs: Double = 0.0
@@ -3289,6 +3330,12 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
                 return v.isFinite ? max(-12.0, min(12.0, v)) : 0.0
             }
         }
+        if let peq = body["peqBands"] as? [[String: Any]] {
+            fxPeqBands = Array(peq.prefix(15))
+        }
+        if body["eqPreampGain"] != nil {
+            fxEqPreampGain = Float(finiteDouble(body["eqPreampGain"], fallback: 1.0, min: 0.06, max: 1.0))
+        }
         if let rev = body["reverbPreset"] as? String { fxReverbPreset = rev }
         if let fOn = body["fadeEnabled"] as? Bool { fxFadeEnabled = fOn }
         if body["fadeSecs"] != nil { fxFadeSecs = finiteDouble(body["fadeSecs"], fallback: fxFadeSecs, min: 0.0, max: 8.0) }
@@ -3380,7 +3427,9 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
                 rampSec: 0.04,
                 reverbPreset: fxReverbPreset,
                 fadeEnabled: fxFadeEnabled,
-                fadeSecs: fxFadeSecs
+                fadeSecs: fxFadeSecs,
+                peqBands: fxPeqBands,
+                eqPreampGain: fxEqPreampGain
             )
             if !enginePlayer.currentAudioSpec.isEmpty {
                 var specPayload = enginePlayer.currentAudioSpec
@@ -4082,6 +4131,12 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
                     return v.isFinite ? max(-12.0, min(12.0, v)) : 0.0
                 }
             }
+            if let peq = body["peqBands"] as? [[String: Any]] {
+                fxPeqBands = Array(peq.prefix(15))
+            }
+            if body["eqPreampGain"] != nil {
+                fxEqPreampGain = Float(finiteDouble(body["eqPreampGain"], fallback: 1.0, min: 0.06, max: 1.0))
+            }
             if let rev = body["reverbPreset"] as? String { fxReverbPreset = rev }
             let prevFadeOn = fxFadeEnabled
             let prevFadeSecs = fxFadeSecs
@@ -4104,7 +4159,9 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
                     rampSec: ramp,
                     reverbPreset: fxReverbPreset,
                     fadeEnabled: fxFadeEnabled,
-                    fadeSecs: fxFadeSecs
+                    fadeSecs: fxFadeSecs,
+                    peqBands: fxPeqBands,
+                    eqPreampGain: fxEqPreampGain
                 )
                 if (prevFadeOn != fxFadeEnabled || abs(prevFadeSecs - fxFadeSecs) > 0.05 || prevGapless != gaplessEnabled),
                    let next = nextUpPayload,
