@@ -152,7 +152,7 @@ final class FengUsbAudio {
     private volatile int cachedDacProfileCount = -1;
     private FengUsbDescriptorParser.ParsedDevice cachedRatesDevice = null;
     private int[] cachedRatesProbed = null;
-    private int[] cachedSupportedRates = new int[0];
+    private List<Integer> cachedSupportedRates = new ArrayList<>();
     private volatile long telBufferMs;
     private volatile long telMinBufferMs = -1;
     private volatile long telIsoPackets;
@@ -1833,15 +1833,18 @@ final class FengUsbAudio {
         JSONArray ratesArr = new JSONArray();
         if (parsedDevice != null) {
             if (parsedDevice != cachedRatesDevice || probedUac2Rates != cachedRatesProbed) {
-                cachedSupportedRates = parsedDevice.allSupportedRates(probedUac2Rates);
+                List<Integer> rates = parsedDevice.allSupportedRates(probedUac2Rates);
+                cachedSupportedRates = rates != null ? rates : new ArrayList<>();
                 cachedRatesDevice = parsedDevice;
                 cachedRatesProbed = probedUac2Rates;
             }
-            for (int r : cachedSupportedRates) ratesArr.put(r);
+            for (Integer r : cachedSupportedRates) {
+                if (r != null) ratesArr.put(r.intValue());
+            }
         } else {
             cachedRatesDevice = null;
             cachedRatesProbed = null;
-            cachedSupportedRates = new int[0];
+            cachedSupportedRates = new ArrayList<>();
         }
 
         JSONObject obj = new JSONObject();

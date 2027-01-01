@@ -1507,7 +1507,7 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
         flushPendingOpenNowPlaying()
         // Immediately sync latest native playback position back to WebKit on foreground return
         if useEnginePlayer {
-            let cur = enginePlayer.currentTime()
+            let cur = enginePlayer.currentTime
             if cur.isFinite {
                 sendEvent("timeupdate", extra: ["currentTime": cur, "duration": currentDuration])
             }
