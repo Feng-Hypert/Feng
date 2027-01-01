@@ -66,11 +66,14 @@
           );
         }
 
-        // Feature #7: Web Crypto AES-256-GCM + PBKDF2-SHA256 optional backup encryption
+        // Feature #7: Web Crypto AES-256-GCM + PBKDF2-SHA256 optional backup encryption (chunked base64 + compact JSON; A-2.21)
         function bytesToB64(u8) {
-          let bin = '';
-          for (let i = 0; i < u8.length; i++) bin += String.fromCharCode(u8[i]);
-          return btoa(bin);
+          const CHUNK = 8192;
+          const parts = [];
+          for (let i = 0; i < u8.length; i += CHUNK) {
+            parts.push(String.fromCharCode.apply(null, u8.subarray(i, Math.min(u8.length, i + CHUNK))));
+          }
+          return btoa(parts.join(''));
         }
         function b64ToBytes(b64) {
           const bin = atob(String(b64 || ''));
@@ -92,7 +95,7 @@
         }
         async function serializeMaybeEncryptedBackup(obj) {
           const pass = String($('bk-encrypt-pass')?.value || '').trim();
-          const plainStr = JSON.stringify(obj, null, 2);
+          const plainStr = JSON.stringify(obj);
           if (!pass) return plainStr;
           const salt = window.crypto.getRandomValues(new Uint8Array(16));
           const iv = window.crypto.getRandomValues(new Uint8Array(12));
@@ -106,7 +109,7 @@
             salt: bytesToB64(salt),
             iv: bytesToB64(iv),
             ciphertext: bytesToB64(new Uint8Array(cipherBuf))
-          }, null, 2);
+          });
         }
         async function parseMaybeEncryptedBackup(rawText) {
           const obj = JSON.parse(rawText);
@@ -136,9 +139,7 @@
         function encodeBasicAuth(user, pass) {
           const raw = `${user || ''}:${pass || ''}`;
           const bytes = new TextEncoder().encode(raw);
-          let bin = '';
-          for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
-          return 'Basic ' + btoa(bin);
+          return 'Basic ' + bytesToB64(bytes);
         }
 
         function normalizeDirUrl(rawUrl) {
@@ -725,23 +726,31 @@
 
           let nextAudioFx = undefined;
           if (parsed.audioFx && typeof parsed.audioFx === 'object') {
-            const nextFx = {
-              ...state.audioFx,
-              fadeEnabled: Boolean(parsed.audioFx.fadeEnabled),
-              fadeSecs: Number(parsed.audioFx.fadeSecs) > 0 ? Number(parsed.audioFx.fadeSecs) : state.audioFx.fadeSecs,
-              eqEnabled: Boolean(parsed.audioFx.eqEnabled),
-              eqPreset: parsed.audioFx.eqPreset || state.audioFx.eqPreset || 'flat',
-              reverbPreset: REVERB_PRESETS[parsed.audioFx.reverbPreset] ? parsed.audioFx.reverbPreset : 'off',
-              loudnessEnabled: parsed.audioFx.loudnessEnabled !== false,
-              gaplessEnabled: parsed.audioFx.gaplessEnabled !== false,
-              eqGains: Array.isArray(parsed.audioFx.eqGains) && parsed.audioFx.eqGains.length === 5
-                ? parsed.audioFx.eqGains.map((v) => Math.max(-12, Math.min(12, Number(v) || 0)))
-                : [0, 0, 0, 0, 0]
-            };
-            if (hasOnlineSources() && typeof OnlineBridge.restoreAudioFxExtra === 'function') {
-              OnlineBridge.restoreAudioFxExtra(nextFx, parsed.audioFx);
+            if (typeof normalizeAudioFxState === 'function') {
+              nextAudioFx = normalizeAudioFxState(parsed.audioFx, state.audioFx, isMerge);
+            } else {
+              const incCustoms = Array.isArray(parsed.audioFx.customPresets)
+                ? parsed.audioFx.customPresets.filter((p) => p && typeof p === 'object' && Array.isArray(p.gains) && p.gains.length === 5 && p.gains.every((v) => Number.isFinite(Number(v)))).map((p, idx) => ({ id: String(p.id || `eq_${idx}`), name: String(p.name || '自定义预设').slice(0, 32), gains: p.gains.map((v) => Math.max(-12, Math.min(12, Number(v)))) }))
+                : undefined;
+              const nextFx = {
+                ...state.audioFx,
+                fadeEnabled: Boolean(parsed.audioFx.fadeEnabled),
+                fadeSecs: Number(parsed.audioFx.fadeSecs) > 0 ? Number(parsed.audioFx.fadeSecs) : state.audioFx.fadeSecs,
+                eqEnabled: Boolean(parsed.audioFx.eqEnabled),
+                eqPreset: parsed.audioFx.eqPreset || state.audioFx.eqPreset || 'flat',
+                reverbPreset: REVERB_PRESETS[parsed.audioFx.reverbPreset] ? parsed.audioFx.reverbPreset : 'off',
+                loudnessEnabled: parsed.audioFx.loudnessEnabled !== false,
+                gaplessEnabled: parsed.audioFx.gaplessEnabled !== false,
+                eqGains: Array.isArray(parsed.audioFx.eqGains) && parsed.audioFx.eqGains.length === 5
+                  ? parsed.audioFx.eqGains.map((v) => Math.max(-12, Math.min(12, Number(v) || 0)))
+                  : [0, 0, 0, 0, 0],
+                ...(incCustoms !== undefined ? { customPresets: isMerge ? [...(state.audioFx?.customPresets || []), ...incCustoms] : incCustoms } : {})
+              };
+              if (hasOnlineSources() && typeof OnlineBridge.restoreAudioFxExtra === 'function') {
+                OnlineBridge.restoreAudioFxExtra(nextFx, parsed.audioFx);
+              }
+              nextAudioFx = nextFx;
             }
-            nextAudioFx = nextFx;
           }
           const nextTrackLoudness = parsed.trackLoudness && typeof parsed.trackLoudness === 'object'
             ? (isMerge ? { ...state.trackLoudness, ...remapRecordMap(parsed.trackLoudness) } : remapRecordMap(parsed.trackLoudness))
@@ -897,7 +906,8 @@
             : [];
           const usedBatch = typeof dbPutBatch === 'function';
           try {
-            const kvRecords = [...wallpaperKvRecords, buildAppStatePayload(), ...extraKvRecords];
+            const splitRecords = typeof buildAppStateKvRecords === 'function' ? buildAppStateKvRecords(state, { includeLegacy: false }) : [];
+            const kvRecords = [...wallpaperKvRecords, buildAppStatePayload(), ...splitRecords, ...extraKvRecords];
             persisted = usedBatch
               ? await dbPutBatch('kv', kvRecords)
               : await saveAppState(true);

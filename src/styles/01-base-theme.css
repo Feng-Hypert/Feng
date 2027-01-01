@@ -850,7 +850,7 @@
       border-radius: 999px;
       pointer-events: none;
       opacity: 0;
-      will-change: transform, width, opacity;
+      will-change: transform, opacity;
     }
     /* Pure crystal-clear liquid glass droplet (zero chromatic dispersion or outer halo) */
     .glass-selector-lens::before {
@@ -1018,7 +1018,7 @@
       box-shadow:
         inset 0 1px 0.6px rgba(255, 255, 255, 0.36),
         0 3px 10px rgba(0, 0, 0, 0.18);
-      will-change: transform, width, height, opacity;
+      will-change: transform, opacity;
     }
     #bottom-tab-dock-pill.dock-lens-light > .dock-resting-pill {
       background: var(--fog-selected);
@@ -1305,7 +1305,7 @@
       box-shadow:
         inset 0 1px 0.6px rgba(255, 255, 255, 0.34),
         0 2px 8px rgba(0, 0, 0, 0.16);
-      will-change: transform, width, height, opacity;
+      will-change: transform, opacity;
     }
     .dock-compact-rail.dock-lens-light > .dock-resting-pill {
       background: var(--fog-selected);
@@ -4699,11 +4699,11 @@
     @keyframes statCardRise {
       from {
         opacity: 0;
-        transform: translate3d(0, 14px, 0) scale(0.985);
+        transform: translate3d(0, 10px, 0);
       }
       to {
         opacity: 1;
-        transform: translate3d(0, 0, 0) scale(1);
+        transform: translate3d(0, 0, 0);
       }
     }
     @keyframes statRowSlide {
@@ -4783,17 +4783,16 @@
       animation: statsSlideInLeft 250ms cubic-bezier(0.2, 0, 0, 1) both;
     }
 
-    /* Top 3 Bento Jelly Cards */
+    /* Top 3 Bento Jelly Cards — keep right-side motif artwork rock-steady during touch/scroll */
     .stat-jelly-card {
       transform-origin: center center;
       cursor: pointer;
       user-select: none;
       -webkit-user-select: none;
-      transition: transform 140ms cubic-bezier(0.2, 0, 0, 1), border-color 180ms ease-out;
+      transition: border-color 180ms ease-out, box-shadow 180ms ease-out;
     }
-    .stat-jelly-card.is-jelly-pressing .stat-motif-layer { opacity: .84; }
-    .stat-jelly-card.is-jelly-pop .stat-motif-layer {
-      animation: statJellyPop 460ms cubic-bezier(0.22, 1, 0.36, 1);
+    .stat-jelly-card.is-jelly-pressing {
+      border-color: rgba(232, 246, 255, 0.72);
     }
 
     /* Progress Bar & Chart Bar Growth */
@@ -5101,22 +5100,17 @@
     }
     .stat-light-beam {
       position: absolute;
-      inset: -22% -16% -12% -12%;
+      inset: 0;
       background:
-        linear-gradient(128deg, transparent 36%, rgba(209, 238, 255, 0.28) 50%, transparent 64%),
-        radial-gradient(ellipse 62% 56% at 84% 18%, rgba(226, 245, 255, 0.44) 0%, rgba(169, 207, 229, 0.20) 42%, rgba(128, 181, 213, 0.04) 66%, transparent 86%);
-      transform: rotate(-14deg);
-      transform-origin: top right;
-      opacity: 0.56;
+        radial-gradient(ellipse 68% 72% at 86% 18%, rgba(226, 245, 255, 0.42) 0%, rgba(169, 207, 229, 0.18) 42%, rgba(128, 181, 213, 0.04) 68%, transparent 88%),
+        radial-gradient(ellipse 52% 48% at 64% 36%, rgba(209, 238, 255, 0.16) 0%, rgba(169, 207, 229, 0.05) 54%, transparent 82%);
+      opacity: 0.62;
     }
     .stat-light-haze {
       position: absolute;
-      top: -8%;
-      right: -6%;
-      width: 68%;
-      height: 92%;
+      inset: 0;
       background:
-        linear-gradient(224deg, rgba(214, 238, 252, 0.26) 0%, rgba(169, 207, 229, 0.10) 42%, transparent 76%);
+        linear-gradient(224deg, rgba(214, 238, 252, 0.22) 0%, rgba(169, 207, 229, 0.08) 38%, transparent 68%);
     }
     /* Replaced static baked flock with 5 live articulated butterfly sprites; keep element mounted & hidden for asset contract */
     .stat-bf-field-img {
@@ -5260,12 +5254,10 @@
     }
     /* Strictly one-shot (~1000ms) motif choreographies triggered ONLY via .is-motif-playing (no continuous loops). */
     .stat-motif-layer {
-      --depth-x: 0px;
-      --depth-y: 0px;
       --glint: .65;
     }
-    html.light-theme .stat-motif-layer { --glint: .45; }
-    .stat-near, .stat-wing, .stat-reflection,
+    html.light-theme .stat-motif-layer { --glint: .55; }
+    .stat-near, .stat-wing, .stat-reflection, .stat-sun-corona, .stat-sun-ring,
     .stat-moon-sheen-svg, .stat-moon-stardust-svg, .stat-sun-sheen-svg {
       position: absolute;
       inset: 0;
@@ -5273,40 +5265,11 @@
       height: 100%;
       pointer-events: none;
     }
-    .stat-near, .stat-bf-hero-wrap, .stat-bf-accent-wrap, .stat-bf-swarm, .stat-light-beam,
-    .stat-celestial-aura, .stat-reflection {
-      translate: var(--depth-x) var(--depth-y);
-      transition: translate .36s cubic-bezier(.2,.7,.3,1);
-    }
-    .stat-bf-far-2, .stat-bf-far-3, .stat-celestial-aura, .stat-light-beam, .stat-reflection {
-      translate: calc(var(--depth-x) * .34) calc(var(--depth-y) * .34);
+    @supports not ((mask-image: none) or (-webkit-mask-image: none)) {
+      .stat-sun-corona, .stat-sun-ring { display: none; }
     }
     .stat-reflection {
-      background: radial-gradient(ellipse 34% 22% at 44% 33%, rgba(226, 247, 255, 0.56), transparent);
-      opacity: 0;
-    }
-    .stat-motif-hourglass .stat-reflection {
-      background: linear-gradient(115deg, transparent 34%, rgba(221, 244, 255, 0.44) 47%, transparent 56%);
-      clip-path: ellipse(22% 36% at 50% 50%);
-    }
-    .stat-jelly-card.is-motif-playing .stat-reflection {
-      animation: statGleamOnce 960ms ease-in-out 1 both;
-    }
-    @keyframes statGleamOnce {
-      0% { transform: translate3d(-12%, 4%, 0); opacity: 0; }
-      38% { transform: translate3d(2%, -1%, 0); opacity: var(--glint); }
-      100% { transform: translate3d(12%, -4%, 0); opacity: 0; }
-    }
-    .stat-jelly-card.is-motif-playing .stat-motif-layer::after {
-      content: "";
-      position: absolute;
-      inset: 0;
-      background: radial-gradient(ellipse 42% 62% at 84% 42%, rgba(208, 239, 255, 0.28), transparent);
-      animation: statGlimmer 960ms ease-in-out 1 both;
-    }
-    @keyframes statGlimmer {
-      0%, 100% { opacity: 0; transform: translateX(0); }
-      42% { opacity: var(--glint); transform: translateX(-4%); }
+      display: none;
     }
 
     /* P0-5: All 5 blue butterflies use articulated left/right wing clip-paths at roots (32%,57%) and (39%,64%).
@@ -5415,8 +5378,8 @@
       46% { transform: translate3d(-3px, -3.5px, 0) scaleX(-1) rotate(12deg); }
     }
     @keyframes statShaftOnce {
-      0%, 100% { transform: rotate(-16deg) translateX(0); opacity: 0.56; }
-      45% { transform: rotate(-13deg) translateX(4%); opacity: 0.88; }
+      0%, 100% { opacity: 0.62; }
+      45% { opacity: 0.92; }
     }
 
     /* Card 3.2 Compass: one-shot ~980ms damped magnetic needle settle on .is-motif-playing, dial fixed. */
@@ -5454,7 +5417,6 @@
     }
     .stat-hg-grain-2 { left: 2.7px; }
     .stat-hg-grain-3 { left: 1.5px; }
-    html.light-theme .stat-hg-grain { background: #1e73a6; }
     .stat-overview-unique.is-motif-playing .stat-hg-grain-1 {
       animation: statSandOnce 760ms 0ms cubic-bezier(.42, 0, .8, .66) 1 both;
     }
@@ -5498,16 +5460,6 @@
       stroke-dashoffset: 24;
       filter: blur(0.8px);
     }
-    html.light-theme .stat-moon-sheen-outer {
-      stroke: rgba(24, 134, 204, 0.52);
-    }
-    html.light-theme .stat-moon-sheen-core {
-      stroke: rgba(255, 255, 255, 0.98);
-      filter: drop-shadow(0 0 5px rgba(14, 116, 184, 0.58));
-    }
-    html.light-theme .stat-moon-sheen-inner {
-      stroke: rgba(255, 255, 255, 0.90);
-    }
     .stat-moon-arc-1,
     .stat-moon-arc-2 {
       transform-origin: 100px 100px;
@@ -5522,13 +5474,6 @@
     .stat-moon-star {
       fill: #f0faff;
       filter: drop-shadow(0 0 3px rgba(165, 226, 255, 0.88));
-    }
-    html.light-theme .stat-moon-arc-trail {
-      stroke: rgba(20, 110, 172, 0.46);
-    }
-    html.light-theme .stat-moon-star {
-      fill: #ffffff;
-      filter: drop-shadow(0 0 3px rgba(14, 110, 178, 0.65));
     }
     .stat-period-summary-card[data-period="weekly"].is-motif-playing .stat-moon-sheen-outer,
     .stat-period-summary-card[data-period="weekly"].is-motif-playing .stat-moon-sheen-core {
@@ -5568,7 +5513,32 @@
       100% { transform: rotate(-22deg) scale(0.98); opacity: 0; }
     }
 
-    /* Monthly Sun: Sun artwork stays stable; warm golden halo rim & stardust arc shimmer once within <= 1000ms. */
+    /* Monthly Sun: center rose-window stays rock-solid; outer ray corona & outer engraved ring advance
+       cumulatively via --sun-corona-deg / --sun-ring-deg (+45deg / -45deg per trigger) with a 980ms ease-out
+       transition so the animation settles smoothly and NEVER snaps back when .is-motif-playing clears. */
+    @supports ((mask-image: none) or (-webkit-mask-image: none)) {
+      .stat-period-summary-card[data-period="monthly"] .stat-celestial-img {
+        clip-path: circle(19.3%);
+      }
+      .stat-sun-corona {
+        --band: radial-gradient(closest-side, transparent 37.6%, #000 38.6% 82.4%, transparent 83.2%);
+        -webkit-mask-image: var(--band);
+        mask-image: var(--band);
+        object-fit: contain;
+        transform-origin: 50% 50%;
+        transform: rotate(var(--sun-corona-deg, 0deg));
+        transition: transform 980ms cubic-bezier(0.22, 0.72, 0.24, 1);
+      }
+      .stat-sun-ring {
+        --band: radial-gradient(closest-side, transparent 82.3%, #000 83.1%);
+        -webkit-mask-image: var(--band);
+        mask-image: var(--band);
+        object-fit: contain;
+        transform-origin: 50% 50%;
+        transform: rotate(var(--sun-ring-deg, 0deg));
+        transition: transform 980ms cubic-bezier(0.22, 0.72, 0.24, 1);
+      }
+    }
     .stat-sun-sheen-ring {
       fill: none;
       stroke: rgba(254, 240, 199, 0.88);
@@ -5588,10 +5558,10 @@
       filter: drop-shadow(0 0 3px rgba(245, 158, 11, 0.75));
     }
     html.light-theme .stat-sun-sheen-ring {
-      stroke: rgba(180, 122, 24, 0.72);
+      stroke: rgba(254, 243, 199, 0.92);
     }
     html.light-theme .stat-sun-star {
-      fill: #b45309;
+      fill: #fef3c7;
     }
     .stat-period-summary-card[data-period="monthly"].is-motif-playing .stat-sun-sheen-ring {
       animation: statMoonSheenSweep 940ms 0ms cubic-bezier(0.24, 0.12, 0.24, 1) 1 both;
@@ -5802,6 +5772,17 @@
     }
 
     body.is-np-open .stat-persona-icon-float,
+    /* Global pause of running CSS animations when document is backgrounded/hidden (A-2.12) */
+    body.is-doc-hidden *,
+    body.is-doc-hidden *::before,
+    body.is-doc-hidden *::after {
+      animation-play-state: paused !important;
+    }
+    /* Release GPU backdrop-filter layer when modal backdrop is hidden */
+    #modal-backdrop.pointer-events-none {
+      backdrop-filter: none !important;
+      -webkit-backdrop-filter: none !important;
+    }
     body.is-doc-hidden .stat-persona-icon-float,
     :is(body.is-np-open, body.is-doc-hidden, #view-stats.hidden, #stats-panel-report.hidden,
         #stats-panel-overview.hidden, .stat-jelly-card:not(.motif-visible)) .stat-motif-layer,
@@ -5819,7 +5800,8 @@
         translate: none !important;
       }
       .stat-hg-stream, .stat-reflection, .stat-moon-sheen-svg, .stat-moon-stardust-svg,
-      .stat-sun-sheen-svg, .stat-motif-layer::after { display: none; }
+      .stat-sun-corona, .stat-sun-ring, .stat-sun-sheen-svg, .stat-motif-layer::after { display: none; }
+      .stat-period-summary-card[data-period="monthly"] .stat-celestial-img { clip-path: none !important; }
       .stat-jelly-card.is-jelly-pressing .stat-motif-layer { opacity: 1; }
       .settings-subpage-enter,
       .settings-subpage-back,
@@ -5922,15 +5904,32 @@
       html.light-theme .lib-logo-pixel-img { opacity: 0; }
     }
     html.light-theme body.has-custom-home-bg #view-library {
-      background: linear-gradient(to bottom, rgba(222,233,244,.82), rgba(222,233,244,.73) calc(var(--safe-top) + 86px), transparent calc(var(--safe-top) + 178px));
+      background: none;
+    }
+    html.light-theme body.has-custom-home-bg #btn-lib-logo-cycle .lib-logo-classic,
+    html.light-theme body.has-custom-home-bg #btn-lib-logo-cycle .lib-logo-serif-word {
+      color: #ffffff !important;
+      text-shadow: 0 1px 10px rgba(0, 0, 0, 0.48);
+    }
+    html.light-theme body.has-custom-home-bg .lib-logo-serif-halo {
+      visibility: visible;
+    }
+    html.light-theme body.has-custom-home-bg .lib-logo-pixel-img {
+      filter: drop-shadow(0 2px 10px rgba(0, 0, 0, 0.48));
+    }
+    @supports ((mask-image: none) or (-webkit-mask-image: none)) {
+      html.light-theme body.has-custom-home-bg .lib-logo-pixel-gothic::before {
+        background: #ffffff;
+        filter: drop-shadow(0 2px 10px rgba(0, 0, 0, 0.48));
+      }
     }
     html.light-theme body.has-custom-home-bg #library-subtitle,
     html.light-theme body.has-custom-home-bg #library-subtitle > div {
-      color: var(--fog-ink) !important;
-      text-shadow: none;
+      color: rgba(255, 255, 255, 0.90) !important;
+      text-shadow: 0 1px 8px rgba(0, 0, 0, 0.52);
     }
     html.light-theme body.has-custom-home-bg .full-bleed-bg > .bg-gradient-to-b {
-      background: linear-gradient(180deg, rgba(255, 255, 255, 0.10) 0%, transparent 50%, rgba(15, 23, 42, 0.14) 100%) !important;
+      background: linear-gradient(180deg, rgba(15, 23, 42, 0.22) 0%, transparent 32%, rgba(15, 23, 42, 0.14) 100%) !important;
     }
 
     /* Light-mode frosted liquid glass surfaces (generic panels, cards, pills, sheets, mini-player, top orbs) */
@@ -6214,6 +6213,66 @@
       background: linear-gradient(180deg, rgba(15, 23, 42, 0.44) 0%, rgba(15, 23, 42, 0.16) 72%, transparent 100%);
     }
 
+    /* Preserve dark atmospheric Roaming Bento / OLED / Discover Hero cards in Light theme */
+    html.light-theme #main-workspace :is(.roam-bento-main, .roam-bento-sub, .roam-c3-console, .roam-radio-hero, .roam-daily-hero, .roam-spine-front, .roam-spine-tab-item) .text-white {
+      color: #ffffff !important;
+    }
+    html.light-theme #main-workspace :is(.roam-bento-main, .roam-bento-sub, .roam-c3-console, .roam-radio-hero, .roam-daily-hero, .roam-spine-front, .roam-spine-tab-item) :is(.text-white\/95, .text-white\/90, .text-white\/85, .text-white\/80) {
+      color: rgba(255, 255, 255, 0.92) !important;
+    }
+    html.light-theme #main-workspace :is(.roam-bento-main, .roam-bento-sub, .roam-c3-console, .roam-radio-hero, .roam-daily-hero, .roam-spine-front, .roam-spine-tab-item) :is(.text-white\/75, .text-white\/70, .text-white\/65, .text-white\/60) {
+      color: rgba(255, 255, 255, 0.80) !important;
+    }
+    html.light-theme #main-workspace :is(.roam-bento-main, .roam-bento-sub, .roam-c3-console, .roam-radio-hero, .roam-daily-hero, .roam-spine-front, .roam-spine-tab-item) :is(.text-white\/55, .text-white\/50, .text-white\/45, .text-white\/40) {
+      color: rgba(255, 255, 255, 0.68) !important;
+    }
+    html.light-theme #main-workspace :is(.roam-bento-main, .roam-bento-sub, .roam-c3-console, .roam-radio-hero, .roam-daily-hero, .roam-spine-front) .text-sky-200,
+    html.light-theme #main-workspace :is(.roam-bento-main, .roam-bento-sub, .roam-c3-console, .roam-radio-hero, .roam-daily-hero, .roam-spine-front) .text-sky-200\/80 {
+      color: #bae6fd !important;
+    }
+    html.light-theme #main-workspace :is(.roam-bento-main, .roam-bento-sub, .roam-c3-console, .roam-radio-hero, .roam-daily-hero, .roam-spine-front) .text-amber-200 {
+      color: #fde68a !important;
+    }
+    html.light-theme #main-workspace :is(.roam-bento-main, .roam-bento-sub, .roam-c3-console, .roam-radio-hero, .roam-daily-hero, .roam-spine-front) .text-rose-200 {
+      color: #fecdd3 !important;
+    }
+    html.light-theme #main-workspace :is(.roam-bento-main, .roam-bento-sub, .roam-c3-console, .roam-radio-hero, .roam-daily-hero, .roam-spine-front) .text-teal-200 {
+      color: #99f6e4 !important;
+    }
+    html.light-theme #main-workspace :is(.roam-radio-hero, .roam-daily-hero, .roam-spine-front) :is(.bg-white\/\[0\.10\], .bg-white\/\[0\.08\]) {
+      background-color: rgba(255, 255, 255, 0.14) !important;
+    }
+    html.light-theme #main-workspace :is(.roam-radio-hero, .roam-daily-hero, .roam-spine-front) :is(.border-white\/\[0\.18\], .border-white\/\[0\.14\]) {
+      border-color: rgba(255, 255, 255, 0.24) !important;
+    }
+    /* Crisp wallpaper-exposed section headers & badges in Playlists / Roaming Hub when custom wallpaper is active */
+    html.light-theme body.has-custom-home-bg #playlists-kg-discover-pin > div:first-child .text-white,
+    html.light-theme body.has-custom-home-bg #playlists-kg-discover-pin > div:first-child #btn-kg-pin-open-hub {
+      color: #ffffff !important;
+      text-shadow: 0 1px 10px rgba(0, 0, 0, 0.56);
+    }
+    html.light-theme body.has-custom-home-bg #playlists-kg-discover-pin #kg-pin-live-badge {
+      background-color: rgba(15, 30, 52, 0.52) !important;
+      border-color: rgba(186, 230, 253, 0.44) !important;
+      color: #e0f2fe !important;
+      text-shadow: none;
+    }
+    html.light-theme body.has-custom-home-bg #playlists-kg-discover-pin.is-live #kg-pin-live-badge {
+      background-color: rgba(88, 18, 36, 0.58) !important;
+      border-color: rgba(254, 205, 211, 0.48) !important;
+      color: #ffe4e6 !important;
+    }
+    html.light-theme body.has-custom-home-bg #playlists-kg-discover-pin > div:last-child,
+    html.light-theme body.has-custom-home-bg #playlists-kg-discover-pin > div:last-child span,
+    html.light-theme body.has-custom-home-bg #kg-disc-pane-radio > div:nth-child(2) span {
+      color: rgba(255, 255, 255, 0.88) !important;
+      text-shadow: 0 1px 8px rgba(0, 0, 0, 0.55);
+    }
+    html.light-theme body.has-custom-home-bg #kg-disc-tabs {
+      background: rgba(226, 236, 246, 0.84);
+      border-color: rgba(255, 255, 255, 0.55);
+    }
+
     /* Preserve dark atmospheric Persona Card & Fav Artist Hero Card text legibility in Light theme */
     html.light-theme #main-workspace .stat-persona-card .text-white,
     html.light-theme #main-workspace .stat-fav-artist-card.has-hero-cover .text-white {
@@ -6229,9 +6288,17 @@
     html.light-theme #main-workspace .stat-persona-card .text-white\/70,
     html.light-theme #main-workspace .stat-persona-card .text-white\/65,
     html.light-theme #main-workspace .stat-persona-card .text-white\/55,
+    html.light-theme #main-workspace .stat-fav-artist-card.has-hero-cover .text-white\/75,
     html.light-theme #main-workspace .stat-fav-artist-card.has-hero-cover .text-white\/70,
-    html.light-theme #main-workspace .stat-fav-artist-card.has-hero-cover .text-white\/55 {
-      color: rgba(255, 255, 255, 0.78) !important;
+    html.light-theme #main-workspace .stat-fav-artist-card.has-hero-cover .text-white\/65,
+    html.light-theme #main-workspace .stat-fav-artist-card.has-hero-cover .text-white\/60,
+    html.light-theme #main-workspace .stat-fav-artist-card.has-hero-cover .text-white\/55,
+    html.light-theme #main-workspace .stat-fav-artist-card.has-hero-cover .text-white\/50 {
+      color: rgba(255, 255, 255, 0.80) !important;
+    }
+    html.light-theme #main-workspace .stat-fav-artist-card.has-hero-cover .text-sky-200,
+    html.light-theme #main-workspace .stat-fav-artist-card.has-hero-cover .text-sky-300 {
+      color: #bae6fd !important;
     }
     html.light-theme #main-workspace .stat-persona-card .bg-white\/10,
     html.light-theme #main-workspace .stat-persona-card .bg-white\/15 {
@@ -6248,55 +6315,57 @@
       color: rgba(255, 255, 255, 0.74) !important;
     }
 
-    /* Light-theme opaque surfaces for all 6 main Listening Stats cards (alpha = 1, zero wallpaper bleed) */
+    /* Light-theme opaque luminous FENG sky-blue surfaces for all 6 main Listening Stats cards
+       (alpha = 1, zero wallpaper bleed, crisp contrast so silver/crystal motifs & numbers pop unmistakably) */
     html.light-theme .stat-overview-card {
-      background-color: #c7e0f2;
+      background-color: #3f84bd;
       background:
-        radial-gradient(ellipse 90% 84% at 94% 6%, rgba(242, 250, 255, 0.72) 0%, rgba(212, 234, 248, 0.34) 46%, transparent 76%),
-        linear-gradient(146deg, #dceef9 0%, #c8e2f3 52%, #b5d6ec 100%);
-      border: 0.75px solid rgba(108, 168, 206, 0.42);
-      border-top-color: rgba(255, 255, 255, 0.88);
+        radial-gradient(ellipse 90% 84% at 94% 6%, rgba(218, 243, 255, 0.44) 0%, rgba(132, 202, 245, 0.22) 46%, transparent 76%),
+        linear-gradient(146deg, #5ca1d8 0%, #3f84bd 52%, #2e6ca3 100%);
+      border: 0.75px solid rgba(196, 232, 255, 0.56);
+      border-top-color: rgba(242, 250, 255, 0.84);
       box-shadow:
-        0 8px 22px rgba(24, 68, 104, 0.10),
-        inset 0 1px 0 rgba(255, 255, 255, 0.82);
+        0 10px 26px rgba(18, 62, 104, 0.22),
+        inset 0 1px 0 rgba(255, 255, 255, 0.56),
+        inset 0 -1px 0 rgba(20, 66, 110, 0.22);
     }
     html.light-theme .stat-overview-scrim {
       background: linear-gradient(
         96deg,
-        rgba(244, 250, 255, 0.42) 0%,
-        rgba(232, 244, 252, 0.16) 46%,
+        rgba(14, 52, 90, 0.26) 0%,
+        rgba(18, 60, 102, 0.10) 46%,
         transparent 74%
       );
     }
     html.light-theme #stats-panel-overview .stat-aurora-num {
-      background: linear-gradient(112deg, #0b243b 0%, #153c5e 66%, #1f547e 100%);
+      background: linear-gradient(112deg, #ffffff 0%, #eef8ff 64%, #d7effe 100%);
       -webkit-background-clip: text;
       background-clip: text;
       color: transparent;
-      filter: none;
+      filter: drop-shadow(0 1px 3px rgba(12, 42, 74, 0.26));
     }
     html.light-theme #stats-panel-overview .stat-ov-label {
-      color: rgba(20, 52, 80, 0.82);
-      text-shadow: none;
+      color: rgba(240, 249, 255, 0.92);
+      text-shadow: 0 1px 3px rgba(12, 42, 74, 0.26);
     }
     html.light-theme #stats-panel-overview .stat-ov-unit {
-      color: rgba(24, 58, 88, 0.78);
-      text-shadow: none;
+      color: rgba(232, 246, 255, 0.88);
+      text-shadow: 0 1px 3px rgba(12, 42, 74, 0.24);
     }
     html.light-theme #stats-panel-overview .stat-ov-sub {
-      color: rgba(34, 72, 104, 0.72);
-      text-shadow: none;
+      color: rgba(224, 243, 255, 0.82);
+      text-shadow: 0 1px 2px rgba(12, 42, 74, 0.22);
     }
     html.light-theme #stats-panel-overview #stat-unique-pct {
-      color: rgba(16, 56, 88, 0.88);
-      text-shadow: none;
+      color: rgba(240, 249, 255, 0.94);
+      text-shadow: 0 1px 2px rgba(12, 42, 74, 0.24);
     }
     html.light-theme #stats-panel-overview .stat-ov-track-bg {
-      background-color: rgba(20, 62, 96, 0.14) !important;
+      background-color: rgba(255, 255, 255, 0.24) !important;
     }
     html.light-theme #stats-panel-overview #stat-unique-bar {
-      background: linear-gradient(90deg, #3898d4 0%, #0284c7 100%);
-      box-shadow: 0 0 6px rgba(14, 165, 233, 0.28);
+      background: linear-gradient(90deg, #e0f2fe 0%, #ffffff 100%);
+      box-shadow: 0 0 8px rgba(224, 242, 254, 0.52);
     }
     html.light-theme .stat-wing,
     html.light-theme .stat-bf-hero-img,
@@ -6304,69 +6373,110 @@
     html.light-theme .stat-compass-rig,
     html.light-theme .stat-hourglass-rig,
     html.light-theme .stat-celestial-rig {
-      filter: brightness(0.86) contrast(1.18) saturate(1.18);
+      filter: brightness(1.04) contrast(1.12) saturate(1.14) drop-shadow(0 2px 8px rgba(12, 46, 82, 0.20));
     }
     html.light-theme .stat-period-summary-card[data-period="monthly"] .stat-celestial-rig {
-      filter: brightness(0.76) contrast(1.26) saturate(1.24) drop-shadow(0 2px 8px rgba(102, 74, 24, 0.22));
+      filter: brightness(1.04) contrast(1.14) saturate(1.18) drop-shadow(0 2px 8px rgba(26, 48, 76, 0.24));
+    }
+    html.light-theme .stat-hg-grain {
+      background: #e0f6ff;
+    }
+    html.light-theme .stat-moon-sheen-outer {
+      stroke: rgba(186, 232, 255, 0.78);
+    }
+    html.light-theme .stat-moon-sheen-core {
+      stroke: #ffffff;
+      filter: drop-shadow(0 0 5px rgba(186, 232, 255, 0.92));
+    }
+    html.light-theme .stat-moon-arc-trail {
+      stroke: rgba(224, 246, 255, 0.68);
+    }
+    html.light-theme .stat-moon-star {
+      fill: #ffffff;
+      filter: drop-shadow(0 0 3px rgba(186, 232, 255, 0.92));
     }
     html.light-theme .stat-period-summary-card {
-      background-color: #c7e0f2;
+      background-color: #3f84bd;
       background:
-        radial-gradient(ellipse 84% 78% at 92% 10%, rgba(242, 250, 255, 0.72) 0%, rgba(212, 234, 248, 0.34) 46%, transparent 76%),
-        linear-gradient(148deg, #dceef9 0%, #c8e2f3 52%, #b5d6ec 100%);
-      border-color: rgba(108, 168, 206, 0.42);
-      border-top-color: rgba(255, 255, 255, 0.88);
-      box-shadow: 0 8px 22px rgba(24, 68, 104, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.82);
+        radial-gradient(ellipse 88% 82% at 92% 10%, rgba(218, 243, 255, 0.44) 0%, rgba(132, 202, 245, 0.20) 46%, transparent 76%),
+        linear-gradient(148deg, #5ca1d8 0%, #3f84bd 52%, #2e6ca3 100%);
+      border-color: rgba(196, 232, 255, 0.56);
+      border-top-color: rgba(242, 250, 255, 0.84);
+      box-shadow: 0 10px 26px rgba(18, 62, 104, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.56);
       text-shadow: none;
     }
     html.light-theme .stat-period-summary-card[data-period="monthly"] {
-      background-color: #ccdfee;
+      background-color: #487eb0;
       background:
-        radial-gradient(ellipse 84% 78% at 92% 10%, rgba(252, 245, 224, 0.68) 0%, rgba(218, 236, 249, 0.34) 48%, transparent 78%),
-        linear-gradient(148deg, #e2eef7 0%, #cee2f0 52%, #bdd6e8 100%);
-      border-color: rgba(148, 178, 204, 0.44);
+        radial-gradient(ellipse 88% 82% at 92% 10%, rgba(254, 242, 206, 0.42) 0%, rgba(154, 208, 242, 0.20) 48%, transparent 78%),
+        linear-gradient(148deg, #6499c9 0%, #487eb0 52%, #356797 100%);
+      border-color: rgba(232, 236, 218, 0.56);
+      border-top-color: rgba(252, 248, 236, 0.82);
     }
     html.light-theme .stat-fav-artist-card:not(.has-hero-cover) {
-      background-color: #d9e6f2;
-      background: linear-gradient(155deg, #e6f0f8 0%, #d4e3f0 100%);
-      border-color: rgba(38, 56, 77, 0.12);
-      border-top-color: rgba(255, 255, 255, 0.88);
-      box-shadow: var(--fog-shadow);
+      background-color: #d6e6f5;
+      background: linear-gradient(155deg, #e7f2fc 0%, #d2e4f4 100%);
+      border-color: rgba(56, 122, 174, 0.28);
+      border-top-color: rgba(255, 255, 255, 0.90);
+      box-shadow: 0 8px 20px rgba(24, 62, 98, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.84);
     }
     html.light-theme .stat-fav-artist-card.has-hero-cover {
       background-color: #162030;
       background: linear-gradient(146deg, #212e42 0%, #172131 54%, #121a28 100%);
-      border-color: rgba(198, 227, 243, 0.28);
+      border-color: rgba(198, 227, 243, 0.36);
     }
-    html.light-theme .stat-period-badge {
-      background: rgba(20, 92, 138, 0.11);
-      border-color: rgba(20, 92, 138, 0.24);
-      color: #0f3a5c;
+    html.light-theme #main-workspace .stat-period-summary-card .stat-period-badge {
+      background: rgba(255, 255, 255, 0.20);
+      border-color: rgba(255, 255, 255, 0.46);
+      color: #ffffff !important;
     }
-    html.light-theme .stat-period-summary-card[data-period="monthly"] .stat-period-badge {
-      background: rgba(146, 104, 34, 0.12);
-      border-color: rgba(146, 104, 34, 0.26);
-      color: #6b4914;
+    html.light-theme #main-workspace .stat-period-summary-card[data-period="monthly"] .stat-period-badge {
+      background: rgba(254, 243, 199, 0.22);
+      border-color: rgba(254, 243, 199, 0.48);
+      color: #fffbeb !important;
     }
-    html.light-theme .stat-period-title {
-      color: #0b243b !important;
-      text-shadow: none;
+    html.light-theme #main-workspace .stat-period-summary-card .stat-period-title {
+      color: #ffffff !important;
+      text-shadow: 0 1px 4px rgba(12, 42, 74, 0.28);
     }
-    html.light-theme .stat-period-range,
-    html.light-theme .stat-period-kpi-lbl,
-    html.light-theme .stat-period-kpi-u {
-      color: rgba(24, 58, 88, 0.74) !important;
+    html.light-theme #main-workspace .stat-period-summary-card .stat-period-range,
+    html.light-theme #main-workspace .stat-period-summary-card .stat-period-kpi-lbl,
+    html.light-theme #main-workspace .stat-period-summary-card .stat-period-kpi-u {
+      color: rgba(236, 247, 255, 0.88) !important;
     }
-    html.light-theme .stat-period-plays-val,
-    html.light-theme .stat-period-mins-val,
-    html.light-theme .stat-period-days-val {
-      color: #0d2c48 !important;
+    html.light-theme #main-workspace .stat-period-summary-card .stat-period-plays-val,
+    html.light-theme #main-workspace .stat-period-summary-card .stat-period-mins-val,
+    html.light-theme #main-workspace .stat-period-summary-card .stat-period-days-val {
+      color: #ffffff !important;
+      text-shadow: 0 1px 3px rgba(12, 42, 74, 0.22);
     }
     html.light-theme .stat-period-kpis {
-      border-top-color: rgba(20, 62, 96, 0.14);
+      border-top-color: rgba(255, 255, 255, 0.24);
     }
     html.light-theme .stat-period-kpi + .stat-period-kpi {
-      border-left-color: rgba(20, 62, 96, 0.14);
+      border-left-color: rgba(255, 255, 255, 0.24);
+    }
+    html.light-theme .stat-rank-badge-1 {
+      background-color: rgba(245, 158, 11, 0.20) !important;
+      color: #92400e !important;
+      border-color: rgba(217, 119, 6, 0.42) !important;
+    }
+    html.light-theme .stat-rank-badge-2 {
+      background-color: rgba(71, 85, 105, 0.16) !important;
+      color: #334155 !important;
+      border-color: rgba(71, 85, 105, 0.34) !important;
+    }
+    html.light-theme .stat-rank-badge-3 {
+      background-color: rgba(234, 88, 12, 0.17) !important;
+      color: #9a3412 !important;
+      border-color: rgba(234, 88, 12, 0.38) !important;
+    }
+    html.light-theme .stat-bar-col.is-bar-selected {
+      background-color: rgba(14, 165, 233, 0.12);
+    }
+    html.light-theme .stat-bar-col.is-bar-selected .stat-bar-val,
+    html.light-theme .stat-bar-col.is-bar-selected .stat-bar-lbl {
+      color: #0369a1 !important;
     }
     html.light-theme .stat-day-detail-drawer {
       background: rgba(244, 250, 255, 0.78);

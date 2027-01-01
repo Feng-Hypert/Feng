@@ -3,13 +3,28 @@
 // Never intercepts audio streams, Range requests, WebDAV, third-party APIs, or sibling site pages.
 const SCOPE = self.registration.scope;
 const CACHE_PREFIX = 'feng-music-public:' + encodeURIComponent(SCOPE) + ':';
-const CACHE_NAME = CACHE_PREFIX + 'v4';
+const CACHE_NAME = CACHE_PREFIX + 'v5';
 const LEGACY_CACHES = new Set(['feng-music-v1']);
 const RADIO_NETWORK_TIMEOUT_MS = 1500;
 
 const RADIO_URL = new URL('radio.html', SCOPE).href;
 const STATIC_URLS = new Set(
-  ['app.css', 'manifest.json', 'icon-512.png'].map((name) => new URL(name, SCOPE).href)
+  [
+    'app.css',
+    'manifest.json',
+    'icon-512.png',
+    'assets/logo-pixel-gothic.png',
+    'assets/cf-wheel-soundwave.webp',
+    'assets/cf-wheel-blackhole.webp',
+    'assets/cf-wheel-stardust.webp',
+    'assets/stat-butterflyField.webp',
+    'assets/stat-butterflyHero.webp',
+    'assets/stat-compassDial.webp',
+    'assets/stat-compassNeedle.webp',
+    'assets/stat-hourglass.webp',
+    'assets/stat-medievalMoon.webp',
+    'assets/stat-medievalSun.webp'
+  ].map((name) => new URL(name, SCOPE).href)
 );
 const PRECACHE_URLS = [RADIO_URL, ...STATIC_URLS];
 

@@ -145,39 +145,83 @@
         }
       };
 
-      // §13 Android Home Screen Widget sync & command bridge (full sync on track/state change; 1s partial progress updates)
+      // O(1) track lookup cache (auto-invalidates when state.tracks mutates)
+      let _trackByIdCache = new Map();
+      let _trackByIdLen = -1;
+      let _trackByIdFirst = null;
+      let _trackByIdLast = null;
+      function getTrackById(id) {
+        if (!id) return null;
+        const arr = state.tracks;
+        const len = arr.length;
+        const first = len ? arr[0] : null;
+        const last = len ? arr[len - 1] : null;
+        if (len !== _trackByIdLen || first !== _trackByIdFirst || last !== _trackByIdLast) {
+          _trackByIdCache = new Map();
+          for (let i = 0; i < len; i++) {
+            const t = arr[i];
+            if (t && t.id) _trackByIdCache.set(t.id, t);
+          }
+          _trackByIdLen = len;
+          _trackByIdFirst = first;
+          _trackByIdLast = last;
+        }
+        const hit = _trackByIdCache.get(id);
+        if (hit) return hit;
+        for (let i = 0; i < len; i++) {
+          if (arr[i] && arr[i].id === id) {
+            _trackByIdCache.set(id, arr[i]);
+            return arr[i];
+          }
+        }
+        return null;
+      }
+
+      // §13 Android Home Screen Widget sync & command bridge (hoisted throttle + content coverKey + skip redundant native progressOnly)
       let lastAndroidWidgetMetaSig = '';
       let lastAndroidWidgetSecBucket = -1;
       let lastAndroidWidgetCoverKey = '';
+      let lastAndroidWidgetFastKey = '';
       function syncAndroidWidgetState(force = false) {
         if (!hasAndroidFolderBridge() || androidPlaybackInitializing || isUnlistedAndroidSession()) return;
-        const rawTrack = state.currentTrackId
-          ? state.tracks.find((t) => t.id === state.currentTrackId)
-          : null;
+        const curTid = state.currentTrackId || '';
+        const isPlayingFast = Boolean(curTid && audio && !audio.paused && !audio.ended);
+        const elapsed = Number.isFinite(audio?.currentTime) ? Math.max(0, audio.currentTime) : 0;
+        const audioDur = Number.isFinite(audio?.duration) && audio.duration > 0 ? audio.duration : 0;
+        const secBucketFast = audioDur > 1 ? Math.floor(elapsed) : 0;
+        const fastKey = `${curTid}|${isPlayingFast ? 1 : 0}|${audioDur > 1 ? 1 : 0}`;
+        if (!force && fastKey === lastAndroidWidgetFastKey) {
+          if (hasAndroidPlaybackService() && nativeAudioState.active) return;
+          if (secBucketFast === lastAndroidWidgetSecBucket) return;
+        }
+        const rawTrack = curTid ? getTrackById(curTid) : null;
         const disp = rawTrack ? getTrackDisplay(rawTrack) : null;
         const title = disp ? String(disp.title || 'FENG MUSIC') : '';
         const artist = disp ? String(disp.artist || '') : '';
         const album = disp ? String(disp.album || '') : '';
         const qualityBadge = rawTrack ? getTrackQualityBadge(rawTrack) : 'LOSSLESS';
         const isPlaying = Boolean(disp && audio && !audio.paused && !audio.ended);
-        const elapsed = Number.isFinite(audio?.currentTime) ? Math.max(0, audio.currentTime) : 0;
-        const duration = Number.isFinite(audio?.duration) && audio.duration > 0 ? audio.duration : (Number(disp?.duration) || 0);
+        const duration = audioDur > 0 ? audioDur : (Number(disp?.duration) || 0);
         const rawCover = disp ? String(disp.cover || '') : '';
         const cover = rawCover.startsWith('data:image/') ? rawCover : null;
         const coverSig = cover ? `${cover.length}:${cover.slice(0, 48)}:${cover.slice(-32)}` : '';
-        const coverKey = `${disp ? disp.id : ''}|${coverSig}`;
-        const coverChanged = force || coverKey !== lastAndroidWidgetCoverKey;
+        const coverKey = coverSig;
+        const coverChanged = force || (Boolean(coverKey) && coverKey !== lastAndroidWidgetCoverKey) || (!coverKey && Boolean(lastAndroidWidgetCoverKey));
         const hasDur = duration > 1 ? 1 : 0;
         const metaSig = `${disp ? disp.id : ''}|${title}|${artist}|${album}|${qualityBadge}|${isPlaying ? 1 : 0}|${coverSig}|${hasDur}`;
         const secBucket = duration > 1 ? Math.floor(elapsed) : 0;
         const metaChanged = force || metaSig !== lastAndroidWidgetMetaSig;
-        if (!metaChanged && secBucket === lastAndroidWidgetSecBucket) return;
+        lastAndroidWidgetFastKey = `${curTid}|${isPlaying ? 1 : 0}|${hasDur}`;
+        if (!metaChanged) {
+          if (hasAndroidPlaybackService() && nativeAudioState.active) return;
+          if (secBucket === lastAndroidWidgetSecBucket) return;
+        }
         lastAndroidWidgetMetaSig = metaSig;
         lastAndroidWidgetSecBucket = secBucket;
         if (coverChanged) lastAndroidWidgetCoverKey = coverKey;
         const payload = {
           action: 'widgetSync',
-          trackId: state.currentTrackId || '',
+          trackId: curTid,
           title,
           artist,
           album,
@@ -264,7 +308,11 @@
         const isWindowed = seq.length > maxWindow;
         const curIdx = isWindowed ? Math.max(0, seq.indexOf(state.currentTrackId)) : -1;
         let windowAnchor = -1;
-        const baseSig = JSON.stringify([state.queue, order, state.playMode, stopAfterTrack, noWrap]);
+        const qLen = state.queue.length;
+        const qRev = Number(state.queueRevision) || 1;
+        const qEnds = qLen ? `${state.queue[0]}:${state.queue[qLen - 1]}` : '';
+        const ordSig = order ? `${order.length}:${order[0] || ''}:${order[order.length - 1] || ''}:${state.shuffleBag?.[0] || ''}:${state.shuffleBag?.length || 0}` : '';
+        const baseSig = `${qRev}|${qLen}|${qEnds}|${ordSig}|${state.playMode}|${stopAfterTrack ? 1 : 0}|${noWrap ? 1 : 0}`;
         if (isWindowed) {
           const prevBase = lastAndroidQueue ? lastAndroidQueue.split('::WIN::')[0] : '';
           let needSlide = prevBase !== baseSig || lastAndroidWindowCenter < 0 || lastAndroidWindowCenter >= seq.length;
@@ -277,9 +325,8 @@
         }
         const signature = isWindowed ? `${baseSig}::WIN::${windowAnchor}` : baseSig;
         if (signature === lastAndroidQueue) return;
-        const byId = new Map(state.tracks.map(raw => [raw.id, raw]));
         const buildItem = (trackId) => {
-          const raw = byId.get(trackId);
+          const raw = getTrackById(trackId);
           // Provider-specific streams continue through load/setNextUp, which
           // resolve only the current track and its successor using the active account.
           if (!raw || isCloudSourceTrack(raw)) return null;
@@ -625,7 +672,7 @@
         }
       }
 
-      function showTrackMetadata(rawTrack) {
+      function showTrackMetadata(rawTrack, { skipNativeLyricPush = false } = {}) {
         const trackId = rawTrack.id;
         const track = getTrackDisplay(rawTrack);
 
@@ -639,14 +686,19 @@
         $('np-cover-img-vinyl').src = track.cover;
         $('np-cover-img-disc').src = track.cover;
         syncAmbientCoverGlow(track.cover);
-        if (typeof syncMotionPosterForTrack === 'function') syncMotionPosterForTrack(rawTrack, track);
+        if (
+          typeof syncMotionPosterForTrack === 'function' &&
+          ((typeof isNowPlayingOpen === 'function' && isNowPlayingOpen()) || (state.libViewMode === 'coverflow' && state.diy?.cfLiveMotionCover !== false))
+        ) {
+          syncMotionPosterForTrack(rawTrack, track);
+        }
 
         updateAuroraColorsFromCover(track.cover);
 
         const offset = state.lyricOffsets[trackId] || 0;
         syncLyricOffsetSliderUI(offset);
         state.parsedLyrics = parseLrcText(track.lrc, track.tlyric, track.romalrc, track.ylrc);
-        renderLyricsList();
+        renderLyricsList(skipNativeLyricPush);
         return track;
       }
 
@@ -693,7 +745,10 @@
         }
         const valid = new Set(state.tracks.map(t => t.id));
         const ids = Array.isArray(snapshot.queue) ? [...new Set(snapshot.queue.filter(id => valid.has(id)))] : [];
-        if (ids.includes(snapshot.trackId)) state.queue = ids;
+        if (ids.includes(snapshot.trackId)) {
+          state.queue = ids;
+          if (typeof markQueueMutated === 'function') markQueueMutated();
+        }
         if (state.playMode === 'shuffle' && Array.isArray(snapshot.order)) {
           const members = new Set(state.queue);
           const order = [...new Set(snapshot.order.filter(id => members.has(id)))];
@@ -858,13 +913,15 @@
         cancelRelinkIntent();
         // Keep the last committed track, its clock and its object URL together until
         // the replacement is ready. A superseded request may never publish metadata.
-        const commitSelection = (objectUrl = null) => {
+        const commitSelection = (objectUrl = null, skipNativeLyricPush = false) => {
           if (!state.queue.length) {
             state.queue = getSortedTracks().map((t) => t.id);
             state.queueContext = { type: 'library', id: '', label: '全部曲库' };
+            if (typeof markQueueMutated === 'function') markQueueMutated();
           } else if (!state.queue.includes(trackId)) {
             const curIdx = state.queue.indexOf(state.currentTrackId);
             state.queue.splice(curIdx >= 0 ? curIdx + 1 : 0, 0, trackId);
+            if (typeof markQueueMutated === 'function') markQueueMutated();
           }
 
           nativeAudioState.unlistedId = '';
@@ -874,7 +931,7 @@
             try { URL.revokeObjectURL(state.activeObjectUrl); } catch {}
           }
           state.activeObjectUrl = objectUrl;
-          return showTrackMetadata(rawTrack);
+          return showTrackMetadata(rawTrack, { skipNativeLyricPush });
         };
         const restorePreviousGain = () => {
           if (audioFxRuntime.pendingManualFade) {
@@ -960,7 +1017,8 @@
           if (objectUrl) URL.revokeObjectURL(objectUrl);
           return;
         }
-        const track = commitSelection(objectUrl);
+        const useNativeBridge = hasNativeAudioBridge() && Boolean(nativeRawUrl);
+        const track = commitSelection(objectUrl, useNativeBridge);
         audio.onloadedmetadata = async () => {
           if (mySeq !== loadSeq) return;
           // Android already applied the requested rate and initial seek at
@@ -985,7 +1043,6 @@
           syncMediaSessionHandlers();
         };
 
-        const useNativeBridge = hasNativeAudioBridge() && Boolean(nativeRawUrl);
         if (useNativeBridge) {
           audio.playbackRate = state.playbackRate || 1;
           audio.loadNative(nativeRawUrl, track, autoPlay, resumeTime, restoreOnly);
@@ -1283,6 +1340,7 @@
 
       function setPlaybackQueue(ids, context = null, options = {}) {
         playbackQueueEpoch++;
+        if (typeof markQueueMutated === 'function') markQueueMutated();
         const cleanIds = [...new Set((ids || []).filter(Boolean))];
         // Selecting a row of the same playlist should not start a new shuffle cycle.
         if (options.currentId && !options.startShuffled && !options.playMode &&
@@ -1349,6 +1407,7 @@
         if (!state.queue.length || ctxType === 'library') {
           state.queue = sortedIds;
           state.queueContext = { type: 'library', id: '', label: '全部曲库' };
+          if (typeof markQueueMutated === 'function') markQueueMutated();
           if (state.playMode === 'shuffle') {
             syncShuffleBag(state.currentTrackId);
           }
@@ -1356,6 +1415,7 @@
           // User is playing a playlist / album / artist / cloud queue: preserve it!
           const validSet = new Set(state.tracks.map((t) => t.id));
           state.queue = state.queue.filter((id) => validSet.has(id));
+          if (typeof markQueueMutated === 'function') markQueueMutated();
           if (state.playMode === 'shuffle') {
             syncShuffleBag(state.currentTrackId);
           }

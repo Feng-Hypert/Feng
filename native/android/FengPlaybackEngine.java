@@ -61,6 +61,10 @@ final class FengPlaybackEngine extends android.content.ContextWrapper {
     private volatile boolean destroyedFlag;
     private final ExecutorService coverExecutor = Executors.newSingleThreadExecutor();
     private final ExecutorService gaplessExecutor = Executors.newSingleThreadExecutor();
+    // Serial lifecycle executor keeps MediaPlayer stop/release/setDataSource off UI thread & audioLock (A-2.27)
+    private final ExecutorService playerLifecycleExecutor = Executors.newSingleThreadExecutor();
+    private volatile boolean nextArmPending = false;
+    private static final double NEXT_PREARM_WINDOW_SEC = 22.0;
     // Native Android MediaPlayer + 5-Band Hardware Equalizer + PresetReverb + Overlapping Crossfade / Gapless + AudioFocus
     private final Object audioLock = new Object();
     private volatile MediaPlayer activePlayer = null;
@@ -382,6 +386,7 @@ final class FengPlaybackEngine extends android.content.ContextWrapper {
         audioTimerHandler.removeCallbacksAndMessages(null);
         coverExecutor.shutdownNow();
         gaplessExecutor.shutdownNow();
+        playerLifecycleExecutor.shutdownNow();
         getSharedPreferences(MainActivity.WIDGET_PREF_NAME, MODE_PRIVATE)
             .edit().putBoolean("w_playing", false).apply();
         FengWidgetProvider.refreshAll(getApplicationContext());
@@ -881,6 +886,11 @@ final class FengPlaybackEngine extends android.content.ContextWrapper {
                 boolean hasClient = (client.get() != null);
                 boolean screenOn = isScreenInteractive();
                 if (playingNow) {
+                    if (nextArmPending && !nextGaplessArmed && !nextCrossfadeReady && nextUpSpec != null
+                        && durSec > 0.0 && (durSec - curSec) <= NEXT_PREARM_WINDOW_SEC) {
+                        nextArmPending = false;
+                        armNextGaplessIfPossible();
+                    }
                     if (!crossfadeInProgress && fxFadeEnabled && fxFadeSecs >= 0.5 && nextCrossfadeReady && nextGaplessPlayer != null && nextUpSpec != null
                         && durSec > fxFadeSecs * 2.0 + 1.5 && (durSec - curSec) <= fxFadeSecs && (durSec - curSec) > 0.12) {
                         beginNativeCrossfade(Math.max(0.35, Math.min(fxFadeSecs, durSec - curSec)));
@@ -935,19 +945,39 @@ final class FengPlaybackEngine extends android.content.ContextWrapper {
         }
     }
 
+    private void releasePlayerAsync(MediaPlayer mp, boolean callStop) {
+        if (mp == null) return;
+        try {
+            playerLifecycleExecutor.execute(() -> {
+                if (callStop) {
+                    try { mp.stop(); } catch (Exception ignored) {}
+                }
+                try { mp.release(); } catch (Exception ignored) {}
+            });
+        } catch (Throwable ignored) {
+            if (callStop) {
+                try { mp.stop(); } catch (Exception e2) {}
+            }
+            try { mp.release(); } catch (Exception e2) {}
+        }
+    }
+
     private void releaseNextGaplessPlayer() {
         nextArmGeneration++;
+        nextArmPending = false;
+        MediaPlayer toRelease = null;
         synchronized (audioLock) {
             if (nextGaplessPlayer != null) {
                 try {
                     if (activePlayer != null) activePlayer.setNextMediaPlayer(null);
                 } catch (Exception ignored) {}
-                try { nextGaplessPlayer.release(); } catch (Exception ignored) {}
+                toRelease = nextGaplessPlayer;
                 nextGaplessPlayer = null;
                 nextGaplessArmed = false;
                 nextCrossfadeReady = false;
             }
         }
+        releasePlayerAsync(toRelease, false);
     }
 
     private void cancelPrepareTimeout() {
@@ -967,14 +997,15 @@ final class FengPlaybackEngine extends android.content.ContextWrapper {
         }
         releaseHwEqualizer();
         releaseHwReverb();
+        MediaPlayer toRelease = null;
         synchronized (audioLock) {
             if (activePlayer != null) {
                 try { activePlayer.setNextMediaPlayer(null); } catch (Exception ignored) {}
-                try { activePlayer.stop(); } catch (Exception ignored) {}
-                try { activePlayer.release(); } catch (Exception ignored) {}
+                toRelease = activePlayer;
                 activePlayer = null;
             }
         }
+        releasePlayerAsync(toRelease, true);
         nativeAudioPrepared = false;
         nativeAudioPlaying = false;
         pendingSeekMs = -1;
@@ -1081,6 +1112,19 @@ final class FengPlaybackEngine extends android.content.ContextWrapper {
         if (!forTid.isEmpty() && !nativeCurrentTrackId.isEmpty() && !forTid.equals(nativeCurrentTrackId)) return;
         // Gapless / Crossfade pre-arm works on local files
         if (nextUrl.startsWith("http://") || nextUrl.startsWith("https://")) return;
+        // Defer preparing second MediaPlayer until within ~22s of track end to avoid holding double mediaserver buffers (A-2.27)
+        double curPos = 0.0;
+        double durSec = nativeCurrentDurationSec;
+        synchronized (audioLock) {
+            if (activePlayer != null && nativeAudioPrepared) {
+                curPos = position();
+            }
+        }
+        if (durSec > NEXT_PREARM_WINDOW_SEC + 2.0 && (durSec - curPos) > NEXT_PREARM_WINDOW_SEC) {
+            nextArmPending = true;
+            return;
+        }
+        nextArmPending = false;
         final int myGen = audioLoadGeneration;
         gaplessExecutor.execute(() -> {
             if (destroyedFlag || myGen != audioLoadGeneration) return;
@@ -1414,20 +1458,43 @@ final class FengPlaybackEngine extends android.content.ContextWrapper {
                 runOnUiThread(() -> handleNativeAudioError(myGen, "音频播放失败 (" + what + "/" + extra + ")"));
                 return true;
             });
-            setMediaPlayerDataSource(mp, effectiveUrl);
-            synchronized (audioLock) {
-                activePlayer = mp;
-            }
             queue.checkpoint(nativeCurrentTrackId, nativePendingResumeMs / 1000.0, nativeCurrentDurationSec, nativePlaybackRate);
-            mp.prepareAsync();
             prepareTimeout = () -> {
                 if (!destroyedFlag && myGen == audioLoadGeneration && !nativeAudioPrepared) {
                     handleNativeAudioError(myGen, "音频加载超时");
                 }
             };
             audioTimerHandler.postDelayed(prepareTimeout, 60_000L);
+            playerLifecycleExecutor.execute(() -> {
+                if (destroyedFlag || myGen != audioLoadGeneration) {
+                    try { mp.release(); } catch (Exception ignored) {}
+                    return;
+                }
+                try {
+                    setMediaPlayerDataSource(mp, effectiveUrl);
+                    boolean attached = false;
+                    synchronized (audioLock) {
+                        if (!destroyedFlag && myGen == audioLoadGeneration) {
+                            activePlayer = mp;
+                            attached = true;
+                        }
+                    }
+                    if (!attached) {
+                        try { mp.release(); } catch (Exception ignored) {}
+                        return;
+                    }
+                    mp.prepareAsync();
+                } catch (Exception e) {
+                    try { mp.release(); } catch (Exception ignored) {}
+                    runOnUiThread(() -> {
+                        if (!destroyedFlag && myGen == audioLoadGeneration) {
+                            handleNativeAudioError(myGen, e.getMessage());
+                        }
+                    });
+                }
+            });
         } catch (Exception e) {
-            try { mp.release(); } catch (Exception ignored) {}
+            releasePlayerAsync(mp, false);
             handleNativeAudioError(myGen, e.getMessage());
         }
     }

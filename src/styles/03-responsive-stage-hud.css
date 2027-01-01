@@ -431,15 +431,6 @@
         width: 17px !important;
         height: 17px !important;
       }
-      .np-tr-fan .np-fan-item {
-        width: 30px !important;
-        height: 30px !important;
-        margin: -15px 0 0 -15px !important;
-      }
-      #btn-np-tr-sleep { --fan-y: 42px !important; }
-      #btn-np-tr-rate { --fan-y: 80px !important; }
-      #btn-np-tr-visual { --fan-y: 118px !important; }
-      #btn-np-tr-eq { --fan-y: 156px !important; }
       #np-panel-cover {
         flex-direction: row !important;
         align-items: center !important;
@@ -977,11 +968,6 @@
     }
     .np-radial-fan.is-open .np-fan-item:active {
       transform: translate3d(var(--fan-x, 0px), var(--fan-y, 0px), 0) scale(0.88);
-    }
-    .np-tr-fan .np-fan-item {
-      width: 34px;
-      height: 34px;
-      margin: -17px 0 0 -17px;
     }
     .np-fan-item-primary {
       color: var(--np-top-ink, #ffffff);

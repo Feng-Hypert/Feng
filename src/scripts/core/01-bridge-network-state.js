@@ -249,6 +249,8 @@
               let onAbort = null;
               try {
                 const nativePromise = capHttp.request(reqOpts);
+                // Prevent late native rejections after timeout/abort from turning into unhandledrejection (A-2.24)
+                nativePromise.catch(() => {});
                 const guardPromise = new Promise((_, reject) => {
                   timerId = setTimeout(() => {
                     const te = new Error('网络请求超时');
@@ -428,6 +430,12 @@
         }
         if (typeof payload.duration === 'number' && Number.isFinite(payload.duration) && payload.duration > 0) {
           nativeAudioState.duration = payload.duration;
+        }
+        if (typeof payload.engineMode === 'string' && payload.engineMode) {
+          nativeAudioState.engineMode = payload.engineMode;
+        }
+        if (typeof payload.usbExclusive === 'boolean') {
+          nativeAudioState.usbExclusive = payload.usbExclusive;
         }
         if (type === 'play' || type === 'playing') {
           nativeAudioState.silentRestore = false;
@@ -849,6 +857,7 @@
       const state = {
         tracks: [],
         queue: [],
+        queueRevision: 1,
         queueContext: { type: 'library', id: '', label: '全部曲库' },
         currentTrackId: null,
         isPlaying: false,

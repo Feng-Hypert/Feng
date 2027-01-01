@@ -905,6 +905,12 @@
         if (prevTimer) clearTimeout(prevTimer);
         card.classList.remove('is-motif-playing');
         void card.offsetWidth;
+        if (card.dataset && card.dataset.period === 'monthly') {
+          const nextStep = (Number(card.dataset.sunSpinStep) || 0) + 1;
+          card.dataset.sunSpinStep = String(nextStep);
+          card.style.setProperty('--sun-corona-deg', `${nextStep * 45}deg`);
+          card.style.setProperty('--sun-ring-deg', `${-nextStep * 45}deg`);
+        }
         card.classList.add('is-motif-playing');
         _statActiveMotifCards.add(card);
         const durationMs = Number(opts.cleanupMs) || STAT_MOTIF_CLEANUP_MS;
@@ -918,6 +924,8 @@
       }
 
       // The observer tracks mounted cards and immediately stops offscreen motif animations.
+      // Pointer-driven parallax displacement is intentionally disabled so right-side motif artwork
+      // never shifts or wobbles while scrolling, swiping tabs, or touching cards on mobile.
       let statMotifObserver;
       function bindStatDepth(card) {
         const art = card.querySelector?.('.stat-motif-layer');
@@ -929,7 +937,6 @@
               entry.target.classList.toggle('motif-visible', visible);
               if (!visible) {
                 stopStatCardMotif(entry.target);
-                entry.target.querySelector('.stat-motif-layer')?._resetDepth?.();
               }
             }
           }, { threshold: [0, .001] });
@@ -937,39 +944,7 @@
         } else {
           card.classList.add('motif-visible');
         }
-
-        // Read geometry on entry only. Scroll and tab swipes keep normal browser ownership.
-        let rect, frame = 0, x = 0, y = 0;
-        const apply = () => {
-          frame = 0;
-          art.style.setProperty('--depth-x', x.toFixed(2) + 'px');
-          art.style.setProperty('--depth-y', y.toFixed(2) + 'px');
-        };
-        const move = e => {
-          if (!rect || isReducedMotionPreferred()) return;
-          x = Math.max(-5, Math.min(5, ((e.clientX - rect.left) / rect.width - .5) * 10));
-          y = Math.max(-4, Math.min(4, ((e.clientY - rect.top) / rect.height - .5) * 8));
-          if (!frame) frame = requestAnimationFrame(apply);
-        };
-        const enter = e => {
-          if (isReducedMotionPreferred() || e.isPrimary === false || !card.classList.contains("motif-visible")) return;
-          rect = card.getBoundingClientRect();
-          move(e);
-        };
-        const reset = () => {
-          if (!rect) return;
-          rect = null;
-          if (frame) cancelAnimationFrame(frame);
-          x = y = 0;
-          apply();
-        };
-        art._resetDepth = reset;
-        on(card, 'pointerenter', enter);
-        on(card, 'pointerdown', enter);
-        on(card, 'pointermove', move);
-        on(card, 'pointerleave', reset);
-        on(card, 'pointercancel', reset);
-        on(card, 'pointerup', e => { if (e.pointerType !== 'mouse') reset(); });
+        art._resetDepth = () => {};
       }
 
       function bindStatMotifCardInteraction(card) {
@@ -1358,15 +1333,21 @@
                  <circle class="stat-sun-star" cx="46" cy="146" r="1.7" />
                </g>
              </svg>`;
+        const celestialLayersHtml = celestialUri
+          ? (isWeekly
+            ? `<img class="stat-celestial-img" src="${celestialUri}" alt="" decoding="async" draggable="false" />`
+            : `<img class="stat-celestial-img" src="${celestialUri}" alt="" decoding="async" draggable="false" />
+               <img class="stat-sun-corona" src="${celestialUri}" alt="" decoding="async" draggable="false" />
+               <img class="stat-sun-ring" src="${celestialUri}" alt="" decoding="async" draggable="false" />`)
+          : '';
         container.innerHTML = `
           <div data-period="${isWeekly ? 'weekly' : 'monthly'}" data-stat-jelly="${isWeekly ? 'weekly' : 'monthly'}" data-stat-motif="${isWeekly ? 'moon' : 'sun'}" tabindex="0" class="${cardAnimCls} stat-jelly-card stat-period-summary-card liquid-panel rounded-3xl p-4" style="--stat-delay:0ms;">
             <div class="stat-motif-layer stat-motif-celestial" aria-hidden="true">
               <div class="stat-celestial-aura"></div>
               <div class="stat-celestial-rig">
                 <div class="stat-near">
-                  ${celestialUri ? `<img class="stat-celestial-img" src="${celestialUri}" alt="" decoding="async" draggable="false" />` : ''}
+                  ${celestialLayersHtml}
                   ${celestialOverlayHtml}
-                  <span class="stat-reflection"></span>
                 </div>
               </div>
             </div>
@@ -1487,7 +1468,13 @@
         if (periodSummaryCard) {
           bindStatMotifCardInteraction(periodSummaryCard);
           if (shouldAnimate) {
-            requestAnimationFrame(() => playStatCardMotif(periodSummaryCard));
+            requestAnimationFrame(() => {
+              requestAnimationFrame(() => {
+                if (state.statsTab === period && periodSummaryCard.isConnected) {
+                  playStatCardMotif(periodSummaryCard);
+                }
+              });
+            });
           }
         }
         const personaCard = container.querySelector('.stat-persona-card');
@@ -1749,11 +1736,11 @@
               const pct = played ? Math.max(8, Math.round((item.count / maxCount) * 100)) : 0;
               const rankBadge =
                 played && idx === 0
-                  ? 'bg-amber-400/25 text-amber-300 border border-amber-300/35'
+                  ? 'stat-rank-badge-1 bg-amber-400/25 text-amber-300 border border-amber-300/35'
                   : played && idx === 1
-                  ? 'bg-slate-300/20 text-slate-200 border border-slate-300/30'
+                  ? 'stat-rank-badge-2 bg-slate-300/20 text-slate-200 border border-slate-300/30'
                   : played && idx === 2
-                  ? 'bg-orange-400/20 text-orange-300 border border-orange-300/30'
+                  ? 'stat-rank-badge-3 bg-orange-400/20 text-orange-300 border border-orange-300/30'
                   : 'text-white/50';
               const rowStagger = animateRows && idx < 12;
               return `

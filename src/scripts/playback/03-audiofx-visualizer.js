@@ -8,9 +8,14 @@
       let eqNodes = [];
       let masterGainNode = null;
       let reverbNode = null;
+      let reverbSourceNode = null;
       let reverbDryGain = null;
       let reverbWetGain = null;
+      let reverbConnected = false;
       let currentWebReverbPreset = 'off';
+      let audioCtxSuspendTimer = null;
+      const REVERB_IR_CACHE_MAX = 4;
+      const reverbIrCache = new Map();
 
       const REVERB_PRESETS = {
         off: { label: '关闭', wet: 0, dry: 1.0, sec: 0, decay: 1, lp: 18000 },
@@ -53,12 +58,214 @@
         loudnessGain: 1,
         crossFadeFactor: 1,
         sleepFadeFactor: 1,
+        eqHeadroomGain: 1,
         fadeOutTriggered: false,
         pendingManualFade: false,
         loudnessTrackId: null,
         loudnessSumSq: 0,
         loudnessSamples: 0
       };
+
+      function sanitizeCustomEqPresets(rawList) {
+        if (!Array.isArray(rawList)) return [];
+        const out = [];
+        const seenIds = new Set();
+        for (let i = 0; i < rawList.length; i++) {
+          const item = rawList[i];
+          if (!item || typeof item !== 'object') continue;
+          if (!Array.isArray(item.gains) || item.gains.length !== 5) continue;
+          const gains = item.gains.map((v) => Number(v));
+          if (!gains.every((v) => Number.isFinite(v) && v >= -12 && v <= 12)) continue;
+          let id = String(item.id || `eq_${Date.now()}_${i}`).trim().slice(0, 64);
+          if (!id || seenIds.has(id)) id = `${id || 'eq'}_${i}`;
+          seenIds.add(id);
+          const name = String(item.name || '自定义预设').trim().slice(0, 32) || '自定义预设';
+          out.push({ id, name, gains });
+        }
+        return out;
+      }
+
+      function normalizeAudioFxState(incoming, fallback = state.audioFx, isMerge = false) {
+        const base = fallback && typeof fallback === 'object' ? fallback : {};
+        const inc = incoming && typeof incoming === 'object' ? incoming : {};
+        const baseCustoms = sanitizeCustomEqPresets(base.customPresets);
+        const incHasCustoms = Object.prototype.hasOwnProperty.call(inc, 'customPresets');
+        const incCustoms = incHasCustoms ? sanitizeCustomEqPresets(inc.customPresets) : [];
+        let mergedCustoms;
+        let presetId = inc.eqPreset || base.eqPreset || 'flat';
+
+        if (!incHasCustoms) {
+          mergedCustoms = baseCustoms;
+        } else if (!isMerge) {
+          mergedCustoms = incCustoms;
+        } else {
+          mergedCustoms = [...baseCustoms];
+          const byId = new Map(mergedCustoms.map((p) => [p.id, p]));
+          const gainsSig = (arr) => arr.map((g) => Number(g).toFixed(2)).join(',');
+          for (const cp of incCustoms) {
+            const existing = byId.get(cp.id);
+            if (!existing) {
+              mergedCustoms.push(cp);
+              byId.set(cp.id, cp);
+            } else if (gainsSig(existing.gains) === gainsSig(cp.gains) && existing.name === cp.name) {
+              continue;
+            } else {
+              let nextId = `${cp.id}_imp`;
+              let idx = 2;
+              while (byId.has(nextId)) nextId = `${cp.id}_imp${idx++}`;
+              const renamed = { id: nextId, name: cp.name, gains: [...cp.gains] };
+              mergedCustoms.push(renamed);
+              byId.set(nextId, renamed);
+              if (presetId === `user:${cp.id}`) presetId = `user:${nextId}`;
+            }
+          }
+        }
+
+        const eqGains = Array.isArray(inc.eqGains) && inc.eqGains.length === 5 && inc.eqGains.every((v) => Number.isFinite(Number(v)))
+          ? inc.eqGains.map((v) => Math.max(-12, Math.min(12, Number(v))))
+          : (Array.isArray(base.eqGains) && base.eqGains.length === 5 ? [...base.eqGains] : [0, 0, 0, 0, 0]);
+
+        if (String(presetId || '').startsWith('user:')) {
+          const cid = presetId.slice(5);
+          if (!mergedCustoms.some((p) => p.id === cid)) {
+            if (eqGains.some((g) => Math.abs(g) > 1e-4)) {
+              const recId = cid || `recovered_${Date.now()}`;
+              mergedCustoms = [...mergedCustoms, { id: recId, name: '由当前参数恢复', gains: [...eqGains] }];
+              presetId = `user:${recId}`;
+            } else {
+              presetId = 'custom';
+            }
+          }
+        }
+
+        const nextFx = {
+          ...base,
+          fadeEnabled: Object.prototype.hasOwnProperty.call(inc, 'fadeEnabled') ? Boolean(inc.fadeEnabled) : Boolean(base.fadeEnabled),
+          fadeSecs: Number(inc.fadeSecs) > 0 ? Math.min(8, Number(inc.fadeSecs)) : (Number(base.fadeSecs) > 0 ? Number(base.fadeSecs) : 2),
+          eqEnabled: Object.prototype.hasOwnProperty.call(inc, 'eqEnabled') ? Boolean(inc.eqEnabled) : Boolean(base.eqEnabled),
+          eqPreset: presetId,
+          reverbPreset: REVERB_PRESETS[inc.reverbPreset] ? inc.reverbPreset : (REVERB_PRESETS[base.reverbPreset] ? base.reverbPreset : 'off'),
+          loudnessEnabled: Object.prototype.hasOwnProperty.call(inc, 'loudnessEnabled') ? (inc.loudnessEnabled !== false) : (base.loudnessEnabled !== false),
+          gaplessEnabled: Object.prototype.hasOwnProperty.call(inc, 'gaplessEnabled') ? (inc.gaplessEnabled !== false) : (base.gaplessEnabled !== false),
+          eqGains,
+          customPresets: mergedCustoms
+        };
+        if (typeof hasOnlineSources === 'function' && hasOnlineSources() && typeof OnlineBridge !== 'undefined' && typeof OnlineBridge.restoreAudioFxExtra === 'function') {
+          OnlineBridge.restoreAudioFxExtra(nextFx, inc);
+        }
+        return nextFx;
+      }
+
+      // Compute exact cascaded RBJ 2nd-order biquad magnitude response peak across 20 Hz - 20 kHz
+      function computeEqCascadePeakDb(gains, sampleRate = 48000) {
+        const gArr = Array.isArray(gains) && gains.length === 5
+          ? gains.map((v) => Math.max(-12, Math.min(12, Number(v) || 0)))
+          : [0, 0, 0, 0, 0];
+        if (gArr.every((g) => Math.abs(g) < 1e-4)) return { peakDb: 0, headroomDb: 0 };
+        const fs = Math.max(22050, Number(sampleRate) || 48000);
+        const sections = [];
+        for (let i = 0; i < 5; i++) {
+          const dB = gArr[i];
+          if (Math.abs(dB) < 1e-4) continue;
+          const cfg = EQ_BAND_CONFIG[i];
+          const fc = Math.min(fs * 0.45, cfg.freq);
+          const A = Math.pow(10, dB / 40);
+          const w0 = (2 * Math.PI * fc) / fs;
+          const cosW0 = Math.cos(w0);
+          const sinW0 = Math.sin(w0);
+          let b0, b1, b2, a0, a1, a2;
+          if (cfg.type === 'lowshelf') {
+            const alpha = (sinW0 / 2) * Math.sqrt(2);
+            const twoSqrtAAlpha = 2 * Math.sqrt(A) * alpha;
+            b0 = A * ((A + 1) - (A - 1) * cosW0 + twoSqrtAAlpha);
+            b1 = 2 * A * ((A - 1) - (A + 1) * cosW0);
+            b2 = A * ((A + 1) - (A - 1) * cosW0 - twoSqrtAAlpha);
+            a0 = (A + 1) + (A - 1) * cosW0 + twoSqrtAAlpha;
+            a1 = -2 * ((A - 1) + (A + 1) * cosW0);
+            a2 = (A + 1) + (A - 1) * cosW0 - twoSqrtAAlpha;
+          } else if (cfg.type === 'highshelf') {
+            const alpha = (sinW0 / 2) * Math.sqrt(2);
+            const twoSqrtAAlpha = 2 * Math.sqrt(A) * alpha;
+            b0 = A * ((A + 1) + (A - 1) * cosW0 + twoSqrtAAlpha);
+            b1 = -2 * A * ((A - 1) + (A + 1) * cosW0);
+            b2 = A * ((A + 1) + (A - 1) * cosW0 - twoSqrtAAlpha);
+            a0 = (A + 1) - (A - 1) * cosW0 + twoSqrtAAlpha;
+            a1 = 2 * ((A - 1) - (A + 1) * cosW0);
+            a2 = (A + 1) - (A - 1) * cosW0 - twoSqrtAAlpha;
+          } else {
+            const Q = Math.max(0.1, Number(cfg.q) || 1);
+            const alpha = sinW0 / (2 * Q);
+            b0 = 1 + alpha * A;
+            b1 = -2 * cosW0;
+            b2 = 1 - alpha * A;
+            a0 = 1 + alpha / A;
+            a1 = -2 * cosW0;
+            a2 = 1 - alpha / A;
+          }
+          sections.push([b0 / a0, b1 / a0, b2 / a0, a1 / a0, a2 / a0]);
+        }
+        let maxDb = -Infinity;
+        const nPts = 64;
+        const fMin = 20;
+        const fMax = Math.min(20000, fs * 0.45);
+        const ratio = fMax / fMin;
+        for (let k = 0; k < nPts; k++) {
+          const f = fMin * Math.pow(ratio, k / (nPts - 1));
+          const w = (2 * Math.PI * f) / fs;
+          const cosW = Math.cos(w);
+          const sinW = Math.sin(w);
+          const cos2W = 2 * cosW * cosW - 1;
+          const sin2W = 2 * sinW * cosW;
+          let magSqTotal = 1;
+          for (let s = 0; s < sections.length; s++) {
+            const [b0, b1, b2, a1, a2] = sections[s];
+            const nr = b0 + b1 * cosW + b2 * cos2W;
+            const ni = -(b1 * sinW + b2 * sin2W);
+            const dr = 1 + a1 * cosW + a2 * cos2W;
+            const di = -(a1 * sinW + a2 * sin2W);
+            const denom = dr * dr + di * di;
+            if (denom > 1e-18) magSqTotal *= (nr * nr + ni * ni) / denom;
+          }
+          const db = 10 * Math.log10(Math.max(1e-12, magSqTotal));
+          if (db > maxDb) maxDb = db;
+        }
+        const peakDb = Number.isFinite(maxDb) ? maxDb : 0;
+        return { peakDb, headroomDb: peakDb > 0 ? peakDb : 0 };
+      }
+
+      function getEqRuntimeStatus() {
+        const fx = state.audioFx || {};
+        if (!fx.eqEnabled) {
+          return { applied: false, approximate: false, label: '已关闭', detail: '' };
+        }
+        if (eqAbBypassActive) {
+          return { applied: false, approximate: false, label: '仅旁路 EQ', detail: 'A/B 原声直通中（仅旁路 EQ，保留混响与响度）' };
+        }
+        const usbActive = Boolean(
+          nativeAudioState.usbExclusive ||
+          (typeof UsbExclusiveUI !== 'undefined' && UsbExclusiveUI && typeof UsbExclusiveUI.getLastStatus === 'function' && UsbExclusiveUI.getLastStatus()?.active)
+        );
+        if (usbActive) {
+          return { applied: false, approximate: false, label: 'USB 独占 · 已旁路', detail: 'USB 独占直出中，数字 EQ 自动旁路以保持原输出' };
+        }
+        if (hasAndroidAudioBridge()) {
+          return { applied: true, approximate: true, label: 'Android · 频段近似', detail: 'Android 系统 Equalizer 按设备硬件频段近似映射' };
+        }
+        if (typeof hasIosAudioBridge === 'function' && hasIosAudioBridge()) {
+          const curTrack = Array.isArray(state.tracks) ? state.tracks.find((t) => t.id === state.currentTrackId) : null;
+          const em = String(nativeAudioState.engineMode || '').toLowerCase();
+          const isRemoteStream = em === 'avplayer' ||
+            (em !== 'engine' && em !== 'avaudioengine' && Boolean(curTrack && (curTrack.isRemote || (typeof isCloudSourceTrack === 'function' && isCloudSourceTrack(curTrack)))));
+          if (isRemoteStream) {
+            return { applied: false, approximate: false, label: 'iOS 流媒体 · 仅编辑', detail: 'iOS 在线流走 AVPlayer，当前 EQ 仅编辑与保存' };
+          }
+          return { applied: true, approximate: false, label: 'iOS 本地 · 已生效', detail: '' };
+        }
+        if (typeof activeWebAudioEl !== 'undefined' && typeof streamAudio !== 'undefined' && activeWebAudioEl === streamAudio) {
+          return { applied: false, approximate: false, label: '跨源流 · 已旁路', detail: '跨源音频直出（CORS），EQ 暂不作用于此流' };
+        }
+        return { applied: true, approximate: false, label: 'Web · 已生效', detail: '' };
+      }
 
       function syncNativeAudioFxToIos(rampSec = 0.08) {
         if (!hasNativeAudioBridge()) return;
@@ -87,7 +294,9 @@
         if (!masterGainNode || !audioCtx) return;
         rawAudio.volume = 1;
         const fade = Math.min(audioFxRuntime.crossFadeFactor, audioFxRuntime.sleepFadeFactor);
-        const target = Math.max(0, Math.min(2.0, audioFxRuntime.loudnessGain * fade));
+        const loud = state.audioFx?.loudnessEnabled ? (audioFxRuntime.loudnessGain || 1) : 1;
+        const headroom = (state.audioFx?.eqEnabled && !eqAbBypassActive) ? (audioFxRuntime.eqHeadroomGain || 1) : 1;
+        const target = Math.max(0, Math.min(2.0, loud * fade * headroom));
         const now = audioCtx.currentTime;
         try {
           masterGainNode.gain.cancelScheduledValues(now);
@@ -105,15 +314,105 @@
       let eqAbBypassActive = false;
 
       function applyEqNodeGains() {
-        if (hasNativeAudioBridge()) {
-          syncNativeAudioFxToIos(0.06);
-        }
-        if (!eqNodes.length) return;
         const enabled = Boolean(state.audioFx.eqEnabled) && !eqAbBypassActive;
         const gains = state.audioFx.eqGains || [0, 0, 0, 0, 0];
+        const sr = audioCtx ? (audioCtx.sampleRate || 48000) : 48000;
+        const { headroomDb } = enabled ? computeEqCascadePeakDb(gains, sr) : { headroomDb: 0 };
+        audioFxRuntime.eqHeadroomGain = headroomDb > 0.25 ? Math.pow(10, -Math.min(18, headroomDb) / 20) : 1;
+        if (hasNativeAudioBridge()) {
+          syncNativeAudioFxToIos(0.06);
+          return;
+        }
+        if (enabled && !audioCtx) ensureAudioContext();
+        if (!eqNodes.length) return;
+        const now = audioCtx ? audioCtx.currentTime : 0;
         eqNodes.forEach((node, i) => {
-          node.gain.value = enabled ? Math.max(-12, Math.min(12, Number(gains[i]) || 0)) : 0;
+          const val = enabled ? Math.max(-12, Math.min(12, Number(gains[i]) || 0)) : 0;
+          try {
+            node.gain.cancelScheduledValues(now);
+            node.gain.setTargetAtTime(val, now, 0.015);
+          } catch {
+            node.gain.value = val;
+          }
         });
+        applyMasterGain(0.04);
+      }
+
+      function getCachedImpulseResponse(ctx, presetKey, cfg) {
+        const sr = ctx.sampleRate || 44100;
+        const cacheKey = `${sr}:${presetKey}`;
+        if (reverbIrCache.has(cacheKey)) {
+          const hit = reverbIrCache.get(cacheKey);
+          reverbIrCache.delete(cacheKey);
+          reverbIrCache.set(cacheKey, hit);
+          return hit;
+        }
+        const buf = createSyntheticImpulseResponse(ctx, cfg.sec, cfg.decay, cfg.lp);
+        reverbIrCache.set(cacheKey, buf);
+        while (reverbIrCache.size > REVERB_IR_CACHE_MAX) {
+          const oldestKey = reverbIrCache.keys().next().value;
+          reverbIrCache.delete(oldestKey);
+        }
+        return buf;
+      }
+
+      function applySpatialReverb() {
+        const presetKey = REVERB_PRESETS[state.audioFx?.reverbPreset] ? state.audioFx.reverbPreset : 'off';
+        if (hasNativeAudioBridge()) {
+          syncNativeAudioFxToIos(0.06);
+          return;
+        }
+        if (presetKey !== 'off' && !audioCtx) ensureAudioContext();
+        if (!audioCtx || !reverbNode || !reverbDryGain || !reverbWetGain || !reverbSourceNode) return;
+        const cfg = REVERB_PRESETS[presetKey] || REVERB_PRESETS.off;
+        const now = audioCtx.currentTime;
+        if (presetKey === 'off') {
+          try {
+            reverbDryGain.gain.cancelScheduledValues(now);
+            reverbWetGain.gain.cancelScheduledValues(now);
+            reverbDryGain.gain.setTargetAtTime(1.0, now, 0.02);
+            reverbWetGain.gain.setTargetAtTime(0, now, 0.02);
+          } catch {
+            reverbDryGain.gain.value = 1.0;
+            reverbWetGain.gain.value = 0;
+          }
+          if (reverbConnected) {
+            try { reverbSourceNode.disconnect(reverbNode); } catch {}
+            try { reverbNode.disconnect(); } catch {}
+            try { reverbNode.buffer = null; } catch {}
+            reverbConnected = false;
+          }
+          currentWebReverbPreset = 'off';
+          return;
+        }
+        if (!reverbConnected) {
+          try {
+            reverbSourceNode.connect(reverbNode);
+            reverbNode.connect(reverbWetGain);
+            reverbConnected = true;
+          } catch {}
+        }
+        if (currentWebReverbPreset !== presetKey || !reverbNode.buffer) {
+          try {
+            reverbNode.buffer = getCachedImpulseResponse(audioCtx, presetKey, cfg);
+          } catch {}
+        }
+        currentWebReverbPreset = presetKey;
+        try {
+          reverbDryGain.gain.cancelScheduledValues(now);
+          reverbWetGain.gain.cancelScheduledValues(now);
+          reverbDryGain.gain.setTargetAtTime(cfg.dry, now, 0.03);
+          reverbWetGain.gain.setTargetAtTime(cfg.wet, now, 0.03);
+        } catch {
+          reverbDryGain.gain.value = cfg.dry;
+          reverbWetGain.gain.value = cfg.wet;
+        }
+      }
+
+      function resetLoudnessAccumulator(trackId) {
+        audioFxRuntime.loudnessTrackId = trackId || null;
+        audioFxRuntime.loudnessSumSq = 0;
+        audioFxRuntime.loudnessSamples = 0;
       }
 
       function createSyntheticImpulseResponse(ctx, durationSec, decay, lpFreq) {
@@ -139,40 +438,11 @@
         return impulse;
       }
 
-      function applySpatialReverb() {
-        const presetKey = REVERB_PRESETS[state.audioFx?.reverbPreset] ? state.audioFx.reverbPreset : 'off';
-        if (hasNativeAudioBridge()) {
-          syncNativeAudioFxToIos(0.06);
-        }
-        if (!audioCtx || !reverbNode || !reverbDryGain || !reverbWetGain) return;
-        const cfg = REVERB_PRESETS[presetKey] || REVERB_PRESETS.off;
-        const now = audioCtx.currentTime;
-        if (presetKey !== 'off' && currentWebReverbPreset !== presetKey) {
-          try {
-            reverbNode.buffer = createSyntheticImpulseResponse(audioCtx, cfg.sec, cfg.decay, cfg.lp);
-          } catch {}
-        }
-        currentWebReverbPreset = presetKey;
-        try {
-          reverbDryGain.gain.cancelScheduledValues(now);
-          reverbWetGain.gain.cancelScheduledValues(now);
-          reverbDryGain.gain.setTargetAtTime(cfg.dry, now, 0.03);
-          reverbWetGain.gain.setTargetAtTime(cfg.wet, now, 0.03);
-        } catch {
-          reverbDryGain.gain.value = cfg.dry;
-          reverbWetGain.gain.value = cfg.wet;
-        }
-      }
-
-      function resetLoudnessAccumulator(trackId) {
-        audioFxRuntime.loudnessTrackId = trackId || null;
-        audioFxRuntime.loudnessSumSq = 0;
-        audioFxRuntime.loudnessSamples = 0;
-      }
-
       function sampleTrackLoudness(cur, dur) {
+        if (!state.audioFx?.loudnessEnabled) return;
         if (hasNativeAudioBridge() || !analyserNode || !timeDomainData || !state.isPlaying) return;
         if (!state.currentTrackId || audioFxRuntime.loudnessTrackId !== state.currentTrackId) return;
+        if (state.trackLoudness && Number.isFinite(state.trackLoudness[state.currentTrackId])) return;
         if (!Number.isFinite(dur) || dur < 16 || cur < 5 || cur > dur - 5) return;
         analyserNode.getByteTimeDomainData(timeDomainData);
         let sum = 0;
@@ -244,10 +514,8 @@
           btn.classList.toggle('text-white/75', !active);
         });
         const gains = fx.eqGains || [0, 0, 0, 0, 0];
-        let maxBoost = 0;
         for (let i = 0; i < 5; i++) {
           const val = Math.max(-12, Math.min(12, Number(gains[i]) || 0));
-          if (val > maxBoost) maxBoost = val;
           const sl = $(`eq-slider-${i}`);
           const fill = $(`eq-fill-${i}`);
           const thumb = $(`eq-thumb-${i}`);
@@ -267,16 +535,20 @@
             }
           }
         }
+        const sr = audioCtx ? (audioCtx.sampleRate || 48000) : 48000;
+        const { peakDb, headroomDb } = computeEqCascadePeakDb(gains, sr);
         const headroomEl = $('eq-headroom-val');
         if (headroomEl) {
-          headroomEl.textContent = `PEAK ${maxBoost > 0 ? '+' : ''}${maxBoost.toFixed(1)} dB`;
+          headroomEl.textContent = headroomDb > 0.05
+            ? `PEAK ${peakDb > 0 ? '+' : ''}${peakDb.toFixed(1)} dB · −${headroomDb.toFixed(1)}`
+            : `PEAK ${peakDb > 0 ? '+' : ''}${peakDb.toFixed(1)} dB`;
         }
         const abBtn = $('btn-eq-ab-compare');
         if (abBtn) {
           abBtn.classList.toggle('bg-amber-400/25', eqAbBypassActive);
           abBtn.classList.toggle('border-amber-300/50', eqAbBypassActive);
           abBtn.classList.toggle('text-amber-200', eqAbBypassActive);
-          abBtn.textContent = eqAbBypassActive ? '原声直通' : 'A/B 对比';
+          abBtn.textContent = eqAbBypassActive ? '仅旁路 EQ' : 'A/B 对比';
         }
 
         const loudBtn = $('btn-fx-loudness-toggle');
@@ -343,8 +615,22 @@
         }
         const eqPresetLbl = $('eq-current-preset-label');
         if (eqPresetLbl) eqPresetLbl.textContent = fx.eqEnabled ? activeLabel : `${activeLabel}（未启用）`;
+        const eqRuntime = getEqRuntimeStatus();
         const eqMasterLbl = $('eq-master-status-lbl');
-        if (eqMasterLbl) eqMasterLbl.textContent = fx.eqEnabled ? '已开启' : '已关闭';
+        if (eqMasterLbl) {
+          eqMasterLbl.textContent = eqRuntime.label;
+          eqMasterLbl.classList.toggle('text-emerald-200/80', eqRuntime.applied && !eqRuntime.approximate);
+          eqMasterLbl.classList.toggle('text-amber-300/90', !eqRuntime.applied && fx.eqEnabled || eqRuntime.approximate);
+          eqMasterLbl.classList.toggle('text-white/50', !fx.eqEnabled);
+        }
+        if (eqViewNotice) {
+          if (eqRuntime.detail) {
+            eqViewNotice.textContent = eqRuntime.detail;
+            eqViewNotice.classList.remove('hidden');
+          } else {
+            eqViewNotice.classList.add('hidden');
+          }
+        }
         renderCustomEqPresets();
         drawEqResponseCurve();
       }
@@ -354,22 +640,18 @@
       let eqHoloPhase = 0;
       const EQ_BAND_NORM_XS = [0.08, 0.29, 0.50, 0.71, 0.92];
 
-      // Exact Fritsch-Carlson monotonic cubic Hermite spline:
-      // Guaranteed to pass PIXEL-FOR-PIXEL through all 5 (EQ_BAND_NORM_XS[i], gains[i]) nodes with zero overshoot!
-      function evalEqCurveAtNormX(t, gains) {
+      function computeEqSplineTangents(gains) {
         const xs = EQ_BAND_NORM_XS;
         const ys = gains;
-        if (t <= xs[0]) return ys[0];
-        if (t >= xs[4]) return ys[4];
-
-        const d = [];
-        for (let i = 0; i < 4; i++) {
-          d.push((ys[i + 1] - ys[i]) / (xs[i + 1] - xs[i]));
-        }
+        const d = [
+          (ys[1] - ys[0]) / (xs[1] - xs[0]),
+          (ys[2] - ys[1]) / (xs[2] - xs[1]),
+          (ys[3] - ys[2]) / (xs[3] - xs[2]),
+          (ys[4] - ys[3]) / (xs[4] - xs[3])
+        ];
         const m = [d[0], 0, 0, 0, d[3]];
         for (let i = 1; i < 4; i++) {
-          if (d[i - 1] * d[i] <= 0) m[i] = 0;
-          else m[i] = (d[i - 1] + d[i]) * 0.5;
+          m[i] = d[i - 1] * d[i] <= 0 ? 0 : (d[i - 1] + d[i]) * 0.5;
         }
         for (let i = 0; i < 4; i++) {
           if (Math.abs(d[i]) < 1e-6) {
@@ -386,7 +668,16 @@
             }
           }
         }
+        return m;
+      }
 
+      // Exact Fritsch-Carlson monotonic cubic Hermite spline (accepts precomputed tangents m)
+      function evalEqCurveAtNormX(t, gains, precomputedM = null) {
+        const xs = EQ_BAND_NORM_XS;
+        const ys = gains;
+        if (t <= xs[0]) return ys[0];
+        if (t >= xs[4]) return ys[4];
+        const m = precomputedM || computeEqSplineTangents(ys);
         let seg = 0;
         for (let i = 0; i < 4; i++) {
           if (t >= xs[i] && t <= xs[i + 1]) {
@@ -496,6 +787,8 @@
 
         const rawGains = (state.audioFx.eqGains || [0, 0, 0, 0, 0]).map((g) => Math.max(-12, Math.min(12, Number(g) || 0)));
         const effGains = activeEq ? rawGains : [0, 0, 0, 0, 0];
+        const rawTangents = computeEqSplineTangents(rawGains);
+        const effTangents = activeEq ? rawTangents : [0, 0, 0, 0, 0];
 
         // 1. Staggered Hexagonal (Honeycomb) Dot-Matrix Ribbon Hugging the EQ Curve, with Crisp ♪ Inside Each Dot
         const cols = 27;
@@ -515,7 +808,7 @@
             const px = padX + rowOffsetX + c * cellW;
             const nx = Math.max(0, Math.min(1, (px - padX) / Math.max(1, plotW)));
 
-            const curveDb = evalEqCurveAtNormX(nx, effGains);
+            const curveDb = evalEqCurveAtNormX(nx, effGains, effTangents);
             const curveY = midY - (curveDb / 12) * (plotH / 2);
 
             // Smooth Gaussian ribbon tightly hugging the EQ curve (large circles on curve -> tapering cleanly to pinpoints)
@@ -564,7 +857,7 @@
         const steps = 120;
         for (let s = 0; s <= steps; s++) {
           const t = s / steps;
-          const db = evalEqCurveAtNormX(t, rawGains);
+          const db = evalEqCurveAtNormX(t, rawGains, rawTangents);
           const x = padX + t * plotW;
           const y = midY - (db / 12) * (plotH / 2);
           if (s === 0) ctx.moveTo(x, y);
@@ -589,7 +882,7 @@
             ctx.beginPath();
             for (let cs = 0; cs <= 32; cs++) {
               const t = crestStart + (cs / 32) * (crestEnd - crestStart);
-              const db = evalEqCurveAtNormX(t, rawGains);
+              const db = evalEqCurveAtNormX(t, rawGains, rawTangents);
               const cx = padX + t * plotW;
               const cy = midY - (db / 12) * (plotH / 2);
               if (cs === 0) ctx.moveTo(cx, cy);
@@ -628,15 +921,39 @@
         ctx.restore();
       }
 
+      let _eqCurveLastDrawAt = 0;
+      function stopEqCurveLoop() {
+        if (eqCurveRafId) {
+          cancelAnimationFrame(eqCurveRafId);
+          eqCurveRafId = null;
+        }
+      }
+
       function startEqCurveLoop() {
-        if (eqCurveRafId || document.hidden) return;
-        const loop = () => {
-          const modal = $('eq-fullscreen-modal');
-          if (document.hidden || !modal || modal.classList.contains('translate-y-full')) {
+        const modal = $('eq-fullscreen-modal');
+        if (document.hidden || !modal || modal.classList.contains('translate-y-full')) {
+          stopEqCurveLoop();
+          return;
+        }
+        const activeEq = Boolean(state.audioFx?.eqEnabled) && !eqAbBypassActive;
+        // When paused or EQ bypassed, paint one crisp static frame and stop looping (A-2.12)
+        if (!state.isPlaying || !activeEq) {
+          stopEqCurveLoop();
+          drawEqResponseCurve();
+          return;
+        }
+        if (eqCurveRafId) return;
+        const loop = (ts) => {
+          const m = $('eq-fullscreen-modal');
+          const eqOn = Boolean(state.audioFx?.eqEnabled) && !eqAbBypassActive;
+          if (document.hidden || !m || m.classList.contains('translate-y-full') || !state.isPlaying || !eqOn) {
             eqCurveRafId = null;
             return;
           }
-          drawEqResponseCurve();
+          if (!ts || ts - _eqCurveLastDrawAt >= 33) {
+            _eqCurveLastDrawAt = ts || performance.now();
+            drawEqResponseCurve();
+          }
           eqCurveRafId = requestAnimationFrame(loop);
         };
         eqCurveRafId = requestAnimationFrame(loop);
@@ -701,12 +1018,44 @@
         });
       }
 
-      function ensureAudioContext() {
+      function needsWebAudioGraph() {
+        if (hasNativeAudioBridge()) return false;
+        const fx = state.audioFx || {};
+        const eqOn = Boolean(fx.eqEnabled) && !eqAbBypassActive;
+        const revOn = Boolean(fx.reverbPreset && fx.reverbPreset !== 'off' && REVERB_PRESETS[fx.reverbPreset]);
+        const loudOn = Boolean(fx.loudnessEnabled);
+        const fadeOn = Boolean(fx.fadeEnabled && Number(fx.fadeSecs) > 0);
+        const waveOn = (state.diy?.waveStyle || 'bars') !== 'off';
+        return eqOn || revOn || loudOn || fadeOn || waveOn;
+      }
+
+      function cancelAudioContextSuspend() {
+        if (audioCtxSuspendTimer) {
+          clearTimeout(audioCtxSuspendTimer);
+          audioCtxSuspendTimer = null;
+        }
+      }
+
+      function scheduleAudioContextSuspend(delayMs = 3000) {
+        cancelAudioContextSuspend();
+        if (hasNativeAudioBridge() || !audioCtx || state.isPlaying) return;
+        audioCtxSuspendTimer = setTimeout(() => {
+          audioCtxSuspendTimer = null;
+          if (!state.isPlaying && audioCtx && audioCtx.state === 'running') {
+            audioCtx.suspend().catch(() => {});
+          }
+        }, Math.max(250, delayMs));
+      }
+
+      function ensureAudioContext(forceCreate = false) {
+        if (hasNativeAudioBridge()) return null;
+        cancelAudioContextSuspend();
+        if (!audioCtx && !forceCreate && !needsWebAudioGraph()) return null;
         if (!audioCtx) {
           const Ctx = window.AudioContext || window.webkitAudioContext;
           if (Ctx) audioCtx = new Ctx();
         }
-        if (audioCtx && audioCtx.state === 'suspended') {
+        if (audioCtx && audioCtx.state === 'suspended' && (state.isPlaying || forceCreate)) {
           audioCtx.resume().catch(() => {});
         }
         if (audioCtx && !audioCtx.__fengStateGuardAttached) {
@@ -722,7 +1071,7 @@
             }
           });
         }
-        if (audioCtx && !analyserNode && !hasNativeAudioBridge()) {
+        if (audioCtx && !analyserNode) {
           try {
             rawAudio.volume = 1;
             const srcNode = audioCtx.createMediaElementSource(rawAudio);
@@ -746,16 +1095,16 @@
               prev.connect(f);
               prev = f;
             }
+            reverbSourceNode = prev;
             reverbDryGain = audioCtx.createGain();
             reverbDryGain.gain.value = 1;
             reverbWetGain = audioCtx.createGain();
             reverbWetGain.gain.value = 0;
             reverbNode = audioCtx.createConvolver();
             reverbNode.normalize = true;
+            reverbConnected = false;
             prev.connect(reverbDryGain);
             reverbDryGain.connect(analyserNode);
-            prev.connect(reverbNode);
-            reverbNode.connect(reverbWetGain);
             reverbWetGain.connect(analyserNode);
             analyserNode.connect(masterGainNode);
             masterGainNode.connect(audioCtx.destination);
@@ -764,6 +1113,7 @@
             applyMasterGain(0.01);
           } catch {}
         }
+        return audioCtx;
       }
 
       let _rhythmWaveRaf = 0;

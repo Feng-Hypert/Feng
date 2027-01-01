@@ -397,10 +397,10 @@ struct AlbumAdaptiveLiquidBackground: View {
                         .resizable()
                         .aspectRatio(contentMode: .fill)
                         .frame(width: geo.size.width, height: geo.size.height)
-                        .blur(radius: 30)
-                        .scaleEffect(1.32)
-                        .saturation(1.35)
-                        .opacity(0.68)
+                        .blur(radius: 18)
+                        .scaleEffect(1.24)
+                        .saturation(1.28)
+                        .opacity(0.66)
 
                     LinearGradient(
                         colors: [Color.black.opacity(0.24), Color.black.opacity(0.46)],
@@ -419,7 +419,7 @@ struct AlbumAdaptiveLiquidBackground: View {
                         )
                         .frame(width: geo.size.width * 0.85, height: geo.size.width * 0.85)
                         .offset(x: geo.size.width * 0.32, y: -geo.size.height * 0.42)
-                        .blur(radius: 22)
+                        .blur(radius: 14)
                 }
 
                 // Top-left diagonal optical lens sheen

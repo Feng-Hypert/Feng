@@ -1756,7 +1756,8 @@
             }
             if (now - lastStatSaveTick >= 15000) {
               lastStatSaveTick = now;
-              saveAppState();
+              if (typeof savePlaybackCheckpoint === 'function') savePlaybackCheckpoint(true);
+              else saveAppState();
             }
           }
         });
@@ -1783,11 +1784,14 @@
 
         audio.addEventListener('play', () => {
           state.isPlaying = true;
+          if (typeof cancelAudioContextSuspend === 'function') cancelAudioContextSuspend();
+          if (!hasNativeAudioBridge() && typeof ensureAudioContext === 'function') ensureAudioContext();
           if (audioFxRuntime.sleepFadeFactor < 1 && !state.sleepTimerEnd) {
             audioFxRuntime.sleepFadeFactor = 1;
             applyMasterGain(0.15);
           }
           updatePlayStateUI();
+          if (typeof startEqCurveLoop === 'function') startEqCurveLoop();
           if (!hasNativeAudioBridge() && !nativeAudioState.active && 'mediaSession' in navigator) {
             try { navigator.mediaSession.playbackState = 'playing'; } catch {}
             syncMediaSessionHandlers();
@@ -1799,7 +1803,9 @@
             state.consecutivePlayFailures = 0;
           }
           state.isPlaying = true;
+          if (typeof cancelAudioContextSuspend === 'function') cancelAudioContextSuspend();
           updatePlayStateUI();
+          if (typeof startEqCurveLoop === 'function') startEqCurveLoop();
           if (!hasNativeAudioBridge() && !nativeAudioState.active && 'mediaSession' in navigator) {
             try { navigator.mediaSession.playbackState = 'playing'; } catch {}
             syncMediaSessionHandlers();
@@ -1808,6 +1814,9 @@
         });
         audio.addEventListener('pause', () => {
           state.isPlaying = false;
+          if (typeof scheduleAudioContextSuspend === 'function') scheduleAudioContextSuspend(3000);
+          if (typeof stopEqCurveLoop === 'function') stopEqCurveLoop();
+          if (typeof savePlaybackCheckpoint === 'function' && state.currentTrackId) savePlaybackCheckpoint(true);
           updatePlayStateUI();
           if (!hasNativeAudioBridge() && !nativeAudioState.active && 'mediaSession' in navigator) {
             try { navigator.mediaSession.playbackState = 'paused'; } catch {}
@@ -1816,6 +1825,8 @@
         });
         audio.addEventListener('ended', () => {
           state.isPlaying = false;
+          if (typeof scheduleAudioContextSuspend === 'function') scheduleAudioContextSuspend(3000);
+          if (typeof stopEqCurveLoop === 'function') stopEqCurveLoop();
           updatePlayStateUI();
           syncAndroidWidgetState();
         });
@@ -2342,7 +2353,10 @@
           };
           const saved = await commitLibraryChange(tx => {
             const customMeta = { ...state.customMeta, [tid]: newMeta };
-            tx.objectStore('kv').put(buildAppStatePayload({ ...state, customMeta }));
+            const nextModel = { ...state, customMeta };
+            const kvStore = tx.objectStore('kv');
+            kvStore.put(buildAppStatePayload(nextModel));
+            if (typeof writeAppStateToStore === 'function') writeAppStateToStore(kvStore, nextModel);
           }, () => { state.customMeta[tid] = newMeta; });
           if (!saved) return showToast('歌曲信息未保存，请检查存储空间后重试');
           closeAllBottomSheets();
@@ -2365,7 +2379,10 @@
               tx.objectStore('tracks').put(toStorableTrackRecord({ ...rawTrk, lrc: newLrc }));
             }
             const customLyrics = { ...state.customLyrics, [tid]: newLrc };
-            tx.objectStore('kv').put(buildAppStatePayload({ ...state, customLyrics }));
+            const nextModel = { ...state, customLyrics };
+            const kvStore = tx.objectStore('kv');
+            kvStore.put(buildAppStatePayload(nextModel));
+            if (typeof writeAppStateToStore === 'function') writeAppStateToStore(kvStore, nextModel);
           }, () => {
             state.customLyrics[tid] = newLrc;
             if (rawTrk) rawTrk.lrc = newLrc;

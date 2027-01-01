@@ -18,6 +18,9 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
+import android.os.Process;
+import android.os.SystemClock;
+import android.provider.DocumentsContract;
 import android.provider.MediaStore;
 import android.provider.OpenableColumns;
 import android.provider.Settings;
@@ -25,6 +28,7 @@ import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyProperties;
 import android.util.Base64;
 import java.security.KeyStore;
+import java.security.MessageDigest;
 import javax.crypto.Cipher;
 import javax.crypto.KeyGenerator;
 import javax.crypto.SecretKey;
@@ -62,7 +66,9 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.Executors;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -468,6 +474,7 @@ public class MainActivity extends BridgeActivity {
             final WebView wv = getBridge().getWebView();
             wv.post(() -> {
                 if (!destroyedFlag && wv.isAttachedToWindow()) {
+                    isTrustedWebViewOriginOnUiThread();
                     wv.evaluateJavascript("window.__fengAppForegroundResume && window.__fengAppForegroundResume()", null);
                 }
             });
@@ -537,17 +544,41 @@ public class MainActivity extends BridgeActivity {
         return allowedScheme && "localhost".equals(host) && (port == 443 || port == 80 || port < 0);
     }
 
+    private static final long TRUSTED_ORIGIN_CACHE_TTL_MS = 3000L;
+    private volatile Boolean cachedTrustedOrigin = null;
+    private volatile long cachedTrustedOriginAtMs = 0L;
+
     private boolean isTrustedWebViewOriginOnUiThread() {
-        if (destroyedFlag || isDestroyed() || getBridge() == null) return false;
+        if (destroyedFlag || isDestroyed() || getBridge() == null) {
+            cachedTrustedOrigin = Boolean.FALSE;
+            cachedTrustedOriginAtMs = SystemClock.uptimeMillis();
+            return false;
+        }
         WebView wv = getBridge().getWebView();
-        if (wv == null) return false;
-        return isTrustedOriginUrl(wv.getUrl(), getBridge().getLocalUrl());
+        if (wv == null) {
+            cachedTrustedOrigin = Boolean.FALSE;
+            cachedTrustedOriginAtMs = SystemClock.uptimeMillis();
+            return false;
+        }
+        boolean ok = isTrustedOriginUrl(wv.getUrl(), getBridge().getLocalUrl());
+        cachedTrustedOrigin = ok ? Boolean.TRUE : Boolean.FALSE;
+        cachedTrustedOriginAtMs = SystemClock.uptimeMillis();
+        return ok;
     }
 
     private boolean isTrustedBridgeCaller() {
         if (destroyedFlag || isDestroyed()) return false;
         if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
             return isTrustedWebViewOriginOnUiThread();
+        }
+        // Fast non-blocking cached origin check avoids 1.5s UI-thread CountDownLatch stall on every bridge call (A-2.25/A-2.27)
+        Boolean cached = cachedTrustedOrigin;
+        long ageMs = SystemClock.uptimeMillis() - cachedTrustedOriginAtMs;
+        if (cached != null && ageMs >= 0L && ageMs < TRUSTED_ORIGIN_CACHE_TTL_MS) {
+            return cached.booleanValue();
+        }
+        if (cached != null && cached.booleanValue() && ageMs >= TRUSTED_ORIGIN_CACHE_TTL_MS) {
+            // Re-verify synchronously if stale so navigated-away untrusted origins are always rejected
         }
         final java.util.concurrent.atomic.AtomicBoolean trusted = new java.util.concurrent.atomic.AtomicBoolean(false);
         final java.util.concurrent.CountDownLatch latch = new java.util.concurrent.CountDownLatch(1);
@@ -787,18 +818,28 @@ public class MainActivity extends BridgeActivity {
     private static final String SECRET_KEY_ALIAS = "feng_music_secret_aes_v1";
     private static final String SECRET_PREFS_NAME = "feng_secure_secrets_v1";
     private final Object secretKeyLock = new Object();
+    private volatile SecretKey cachedSecretKey = null;
 
     private SecretKey getOrCreateSecretKeyLocked(boolean forceRegenerate) throws Exception {
+        if (!forceRegenerate && cachedSecretKey != null) {
+            return cachedSecretKey;
+        }
         KeyStore ks = KeyStore.getInstance("AndroidKeyStore");
         ks.load(null);
-        if (forceRegenerate && ks.containsAlias(SECRET_KEY_ALIAS)) {
-            ks.deleteEntry(SECRET_KEY_ALIAS);
+        if (forceRegenerate) {
+            cachedSecretKey = null;
+            if (ks.containsAlias(SECRET_KEY_ALIAS)) {
+                ks.deleteEntry(SECRET_KEY_ALIAS);
+            }
         }
         if (!forceRegenerate && ks.containsAlias(SECRET_KEY_ALIAS)) {
             KeyStore.Entry entry = ks.getEntry(SECRET_KEY_ALIAS, null);
             if (entry instanceof KeyStore.SecretKeyEntry) {
                 SecretKey existing = ((KeyStore.SecretKeyEntry) entry).getSecretKey();
-                if (existing != null) return existing;
+                if (existing != null) {
+                    cachedSecretKey = existing;
+                    return existing;
+                }
             }
         }
         KeyGenerator kg = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore");
@@ -810,7 +851,9 @@ public class MainActivity extends BridgeActivity {
             .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
             .setKeySize(256)
             .build());
-        return kg.generateKey();
+        SecretKey created = kg.generateKey();
+        cachedSecretKey = created;
+        return created;
     }
 
     private byte[] encryptSecretWithKeyLocked(String key, String value, SecretKey secretKey) throws Exception {
@@ -1067,7 +1110,62 @@ public class MainActivity extends BridgeActivity {
         pushBoundFolders();
     }
 
+    private static final int SCAN_DISPATCH_BATCH_SIZE = 200;
+    private final AtomicInteger folderScanGeneration = new AtomicInteger(0);
+    private final ConcurrentHashMap<String, String> scannedFileSignatureCache = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<String, String> coverHashCache = new ConcurrentHashMap<>();
+
+    private void dispatchScannedTargetsBatched(List<AudioTarget> targets, String folderName, boolean silent, int scanGen) {
+        int total = targets.size();
+        if (total == 0) {
+            try {
+                JSONObject payload = new JSONObject();
+                payload.put("cancelled", false);
+                payload.put("silent", silent);
+                payload.put("folderName", folderName);
+                payload.put("error", "");
+                payload.put("files", new JSONArray());
+                dispatchJsonToWeb("__fengPickedFolderFiles", payload);
+            } catch (Exception ignored) {
+            }
+            return;
+        }
+        for (int start = 0; start < total; start += SCAN_DISPATCH_BATCH_SIZE) {
+            if (destroyedFlag || scanGen != folderScanGeneration.get()) return;
+            int end = Math.min(total, start + SCAN_DISPATCH_BATCH_SIZE);
+            JSONArray filesArr = new JSONArray();
+            for (int i = start; i < end; i++) {
+                AudioTarget t = targets.get(i);
+                try {
+                    JSONObject f = new JSONObject();
+                    f.put("name", t.name);
+                    f.put("uri", t.uriStr);
+                    f.put("relKey", t.relKey);
+                    f.put("lrc", t.lrc);
+                    f.put("title", t.title);
+                    f.put("artist", t.artist);
+                    f.put("album", t.album);
+                    f.put("year", t.year);
+                    f.put("cover", "");
+                    filesArr.put(f);
+                } catch (Exception ignored) {
+                }
+            }
+            try {
+                JSONObject payload = new JSONObject();
+                payload.put("cancelled", false);
+                payload.put("silent", silent || start > 0);
+                payload.put("folderName", folderName);
+                payload.put("error", "");
+                payload.put("files", filesArr);
+                dispatchJsonToWeb("__fengPickedFolderFiles", payload);
+            } catch (Exception ignored) {
+            }
+        }
+    }
+
     private void enumerateSafTree(Uri treeUri, String folderName, boolean silent) {
+        final int myScanGen = folderScanGeneration.incrementAndGet();
         DocumentFile rootDoc = DocumentFile.fromTreeUri(this, treeUri);
         if (rootDoc == null || !rootDoc.canRead()) {
             try {
@@ -1084,8 +1182,24 @@ public class MainActivity extends BridgeActivity {
         }
 
         List<AudioTarget> targets = new ArrayList<>();
+        List<AudioTarget> changedTargets = new ArrayList<>();
         Map<String, String> globalLrcMap = new HashMap<>();
-        walkDocumentDir(rootDoc, folderName, "", 0, targets, globalLrcMap);
+        boolean walkedFast = false;
+        try {
+            String rootDocId = DocumentsContract.getTreeDocumentId(treeUri);
+            if (rootDocId != null && !rootDocId.isEmpty()) {
+                walkedFast = walkDocumentTreeFast(treeUri, rootDocId, folderName, "", 0, myScanGen, targets, changedTargets, globalLrcMap);
+            }
+        } catch (Throwable ignored) {
+            walkedFast = false;
+        }
+        if (!walkedFast) {
+            targets.clear();
+            changedTargets.clear();
+            walkDocumentDir(rootDoc, folderName, "", 0, targets, globalLrcMap);
+            changedTargets.addAll(targets);
+        }
+        if (destroyedFlag || myScanGen != folderScanGeneration.get()) return;
         if (!globalLrcMap.isEmpty()) {
             for (int i = 0; i < targets.size(); i++) {
                 AudioTarget t = targets.get(i);
@@ -1099,38 +1213,93 @@ public class MainActivity extends BridgeActivity {
             }
         }
 
-        JSONArray filesArr = new JSONArray();
-        for (AudioTarget t : targets) {
-            try {
-                JSONObject f = new JSONObject();
-                f.put("name", t.name);
-                f.put("uri", t.uriStr);
-                f.put("relKey", t.relKey);
-                f.put("lrc", t.lrc);
-                f.put("title", t.title);
-                f.put("artist", t.artist);
-                f.put("album", t.album);
-                f.put("year", t.year);
-                f.put("cover", "");
-                filesArr.put(f);
-            } catch (Exception ignored) {
+        dispatchScannedTargetsBatched(targets, folderName, silent, myScanGen);
+
+        List<AudioTarget> toPatch = changedTargets.isEmpty() ? targets : changedTargets;
+        if (!toPatch.isEmpty() && myScanGen == folderScanGeneration.get()) {
+            final List<AudioTarget> patchList = new ArrayList<>(toPatch);
+            coverExecutor.execute(() -> patchMetadataAndCovers(patchList, myScanGen));
+        }
+    }
+
+    // Single-IPC-per-directory DocumentsContract query (replaces N+1 DocumentFile Binder roundtrips; A-2.26)
+    private boolean walkDocumentTreeFast(
+        Uri treeUri,
+        String parentDocId,
+        String folderName,
+        String relPrefix,
+        int depth,
+        int scanGen,
+        List<AudioTarget> out,
+        List<AudioTarget> changedOut,
+        Map<String, String> globalLrcMap
+    ) {
+        if (destroyedFlag || depth > MAX_DEPTH || scanGen != folderScanGeneration.get()) return true;
+        Uri childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parentDocId);
+        String[] projection = new String[]{
+            DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+            DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+            DocumentsContract.Document.COLUMN_MIME_TYPE,
+            DocumentsContract.Document.COLUMN_SIZE,
+            DocumentsContract.Document.COLUMN_LAST_MODIFIED
+        };
+        Map<String, String> lrcMap = new HashMap<>();
+        List<String[]> audioEntries = new ArrayList<>(); // [docId, name, sig]
+        List<String[]> subDirEntries = new ArrayList<>(); // [docId, name]
+
+        try (Cursor c = getContentResolver().query(childrenUri, projection, null, null, null)) {
+            if (c == null) return false;
+            while (c.moveToNext()) {
+                if (destroyedFlag || scanGen != folderScanGeneration.get()) return true;
+                String docId = c.getString(0);
+                String name = c.getString(1);
+                String mime = c.getString(2);
+                long size = c.isNull(3) ? -1L : c.getLong(3);
+                long mtime = c.isNull(4) ? -1L : c.getLong(4);
+                if (docId == null || name == null || name.isEmpty() || name.startsWith(".")) continue;
+                if (DocumentsContract.Document.MIME_TYPE_DIR.equals(mime)) {
+                    subDirEntries.add(new String[]{docId, name});
+                } else {
+                    String ext = getFileExt(name);
+                    if ("lrc".equals(ext)) {
+                        String base = stripExt(name).trim().toLowerCase(Locale.ROOT);
+                        Uri lrcUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, docId);
+                        String lrcText = readSmallTextUri(lrcUri, MAX_LRC_BYTES);
+                        if (!lrcText.isEmpty()) {
+                            lrcMap.put(base, lrcText);
+                            if (!globalLrcMap.containsKey(base)) globalLrcMap.put(base, lrcText);
+                        }
+                    } else if (AUDIO_EXTS.contains(ext)) {
+                        audioEntries.add(new String[]{docId, name, size + ":" + mtime});
+                    }
+                }
+            }
+        } catch (Throwable t) {
+            return false;
+        }
+
+        for (String[] entry : audioEntries) {
+            String docId = entry[0];
+            String name = entry[1];
+            String sig = entry[2];
+            Uri docUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, docId);
+            String base = stripExt(name).trim().toLowerCase(Locale.ROOT);
+            String relPath = relPrefix.isEmpty() ? name : (relPrefix + "/" + name);
+            String relKey = folderName + "/" + relPath;
+            String lrc = lrcMap.containsKey(base) ? lrcMap.get(base) : "";
+            AudioTarget target = new AudioTarget(docUri, relKey, name, lrc, "", "", "", "");
+            out.add(target);
+            String prevSig = scannedFileSignatureCache.put(target.uriStr, sig);
+            if (prevSig == null || !prevSig.equals(sig)) {
+                changedOut.add(target);
             }
         }
 
-        try {
-            JSONObject payload = new JSONObject();
-            payload.put("cancelled", false);
-            payload.put("silent", silent);
-            payload.put("folderName", folderName);
-            payload.put("error", "");
-            payload.put("files", filesArr);
-            dispatchJsonToWeb("__fengPickedFolderFiles", payload);
-        } catch (Exception ignored) {
+        for (String[] sub : subDirEntries) {
+            String nextPrefix = relPrefix.isEmpty() ? sub[1] : (relPrefix + "/" + sub[1]);
+            walkDocumentTreeFast(treeUri, sub[0], folderName, nextPrefix, depth + 1, scanGen, out, changedOut, globalLrcMap);
         }
-
-        if (!targets.isEmpty()) {
-            coverExecutor.execute(() -> patchMetadataAndCovers(targets));
-        }
+        return true;
     }
 
     private void walkDocumentDir(DocumentFile dir, String folderName, String relPrefix, int depth, List<AudioTarget> out, Map<String, String> globalLrcMap) {
@@ -1361,11 +1530,16 @@ public class MainActivity extends BridgeActivity {
         });
     }
 
-    // MARK: - Async Metadata & Cover Patching (batches <= 6)
+    // MARK: - Async Metadata & Cover Patching (batches <= 6, background priority, generation-cancellable & cover-hash deduped)
     private void patchMetadataAndCovers(List<AudioTarget> targets) {
+        patchMetadataAndCovers(targets, folderScanGeneration.get());
+    }
+
+    private void patchMetadataAndCovers(List<AudioTarget> targets, int scanGen) {
+        try { Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND); } catch (Throwable ignored) {}
         JSONArray batch = new JSONArray();
         for (AudioTarget t : targets) {
-            if (destroyedFlag) return;
+            if (destroyedFlag || scanGen != folderScanGeneration.get()) return;
             MediaMetadataRetriever mmr = new MediaMetadataRetriever();
             try {
                 mmr.setDataSource(this, t.uri);
@@ -1379,7 +1553,17 @@ public class MainActivity extends BridgeActivity {
                 String coverDataUrl = "";
                 byte[] pic = mmr.getEmbeddedPicture();
                 if (pic != null && pic.length > 32) {
-                    coverDataUrl = encodeResizedCover(pic);
+                    String picKey = computeCoverHashKey(pic);
+                    String cachedCover = picKey != null ? coverHashCache.get(picKey) : null;
+                    if (cachedCover != null) {
+                        coverDataUrl = cachedCover;
+                    } else {
+                        coverDataUrl = encodeResizedCover(pic);
+                        if (picKey != null && !coverDataUrl.isEmpty()) {
+                            if (coverHashCache.size() > 160) coverHashCache.clear();
+                            coverHashCache.put(picKey, coverDataUrl);
+                        }
+                    }
                 }
                 String embeddedLrc = t.lrc.isEmpty() ? extractEmbeddedLyrics(t.uri) : "";
 
@@ -1408,8 +1592,20 @@ public class MainActivity extends BridgeActivity {
                 batch = new JSONArray();
             }
         }
-        if (batch.length() > 0 && !destroyedFlag) {
+        if (batch.length() > 0 && !destroyedFlag && scanGen == folderScanGeneration.get()) {
             flushCoverBatch(batch);
+        }
+    }
+
+    private static String computeCoverHashKey(byte[] bytes) {
+        if (bytes == null || bytes.length == 0) return null;
+        try {
+            MessageDigest md = MessageDigest.getInstance("SHA-256");
+            md.update(bytes, 0, Math.min(bytes.length, 65536));
+            byte[] dig = md.digest();
+            return bytes.length + ":" + Base64.encodeToString(dig, Base64.NO_WRAP);
+        } catch (Throwable ignored) {
+            return null;
         }
     }
 
@@ -1730,6 +1926,7 @@ public class MainActivity extends BridgeActivity {
             }
             BitmapFactory.Options decOpts = new BitmapFactory.Options();
             decOpts.inSampleSize = sample;
+            decOpts.inPreferredConfig = Bitmap.Config.RGB_565;
             Bitmap bmp = BitmapFactory.decodeByteArray(rawBytes, 0, rawBytes.length, decOpts);
             if (bmp == null) return "";
             int w = bmp.getWidth();

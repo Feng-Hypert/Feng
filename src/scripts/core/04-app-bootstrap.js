@@ -92,20 +92,22 @@
         initPlayerParticles();
 
         let savedState = null;
+        const isLandscapeStart = window.innerWidth > window.innerHeight;
         try {
-          // Targeted kv reads avoid loading multi-10MB motion_cover_* video blobs into memory on cold start!
-          const [rawStoredTracks, appStateRec, homeBgItem, homeBgLandItem, playerBgItem, playerBgLandItem] = await Promise.all([
+          // Only read active-orientation wallpapers on critical cold-start path; defer opposite orientation (A-2.11)
+          const [rawStoredTracks, appStateRec, activeHomeBgItem, activePlayerBgItem, fallbackHomeBgItem, fallbackPlayerBgItem] = await Promise.all([
             dbGetAll('tracks'),
-            dbGet('kv', 'appState'),
-            dbGet('kv', 'homeBgDataUrl'),
-            dbGet('kv', 'homeBgLandscapeDataUrl'),
-            dbGet('kv', 'playerBgDataUrl'),
-            dbGet('kv', 'playerBgLandscapeDataUrl')
+            typeof loadAppStateFromKv === 'function' ? loadAppStateFromKv() : dbGet('kv', 'appState'),
+            dbGet('kv', isLandscapeStart ? 'homeBgLandscapeDataUrl' : 'homeBgDataUrl'),
+            dbGet('kv', isLandscapeStart ? 'playerBgLandscapeDataUrl' : 'playerBgDataUrl'),
+            isLandscapeStart ? dbGet('kv', 'homeBgDataUrl') : Promise.resolve(null),
+            isLandscapeStart ? dbGet('kv', 'playerBgDataUrl') : Promise.resolve(null)
           ]);
+          const staleTrackIds = [];
           const storedTracks = [];
           for (const st of (rawStoredTracks || [])) {
             if (st && (st.isRemote || isCloudSourceTrack(st))) {
-              if (st.id) dbDelete('tracks', st.id).catch(() => {});
+              if (st.id) staleTrackIds.push(st.id);
               continue;
             }
             storedTracks.push(st);
@@ -172,23 +174,9 @@
               syncRateSliderUI(state.playbackRate);
             }
             if (savedState.audioFx && typeof savedState.audioFx === 'object') {
-              const nextFx = {
-                ...state.audioFx,
-                fadeEnabled: Boolean(savedState.audioFx.fadeEnabled),
-                fadeSecs: Number(savedState.audioFx.fadeSecs) > 0 ? Number(savedState.audioFx.fadeSecs) : state.audioFx.fadeSecs,
-                eqEnabled: Boolean(savedState.audioFx.eqEnabled),
-                eqPreset: savedState.audioFx.eqPreset || state.audioFx.eqPreset || 'flat',
-                reverbPreset: REVERB_PRESETS[savedState.audioFx.reverbPreset] ? savedState.audioFx.reverbPreset : 'off',
-                loudnessEnabled: savedState.audioFx.loudnessEnabled !== false,
-                gaplessEnabled: savedState.audioFx.gaplessEnabled !== false,
-                eqGains: Array.isArray(savedState.audioFx.eqGains) && savedState.audioFx.eqGains.length === 5
-                  ? savedState.audioFx.eqGains.map((v) => Math.max(-12, Math.min(12, Number(v) || 0)))
-                  : [0, 0, 0, 0, 0]
-              };
-              if (hasOnlineSources() && typeof OnlineBridge.restoreAudioFxExtra === 'function') {
-                OnlineBridge.restoreAudioFxExtra(nextFx, savedState.audioFx);
-              }
-              state.audioFx = nextFx;
+              state.audioFx = typeof normalizeAudioFxState === 'function'
+                ? normalizeAudioFxState(savedState.audioFx, state.audioFx, false)
+                : { ...state.audioFx, ...savedState.audioFx };
             }
             if (savedState.trackLoudness && typeof savedState.trackLoudness === 'object') {
               state.trackLoudness = savedState.trackLoudness;
@@ -208,10 +196,15 @@
             }
           }
 
-          if (homeBgItem?.value) state.diy.homeBgUrl = homeBgItem.value;
-          if (homeBgLandItem?.value) state.diy.homeBgLandscapeUrl = homeBgLandItem.value;
-          if (playerBgItem?.value) state.diy.playerBgUrl = playerBgItem.value;
-          if (playerBgLandItem?.value) state.diy.playerBgLandscapeUrl = playerBgLandItem.value;
+          if (isLandscapeStart) {
+            if (activeHomeBgItem?.value) state.diy.homeBgLandscapeUrl = activeHomeBgItem.value;
+            if (fallbackHomeBgItem?.value) state.diy.homeBgUrl = fallbackHomeBgItem.value;
+            if (activePlayerBgItem?.value) state.diy.playerBgLandscapeUrl = activePlayerBgItem.value;
+            if (fallbackPlayerBgItem?.value) state.diy.playerBgUrl = fallbackPlayerBgItem.value;
+          } else {
+            if (activeHomeBgItem?.value) state.diy.homeBgUrl = activeHomeBgItem.value;
+            if (activePlayerBgItem?.value) state.diy.playerBgUrl = activePlayerBgItem.value;
+          }
 
           if (storedTracks.length) {
             storedTracks.sort((a, b) => (b.addedAt || 0) - (a.addedAt || 0));
@@ -220,7 +213,7 @@
               const dedupeKey = trk.isNativeDoc ? (trk.nativeUri || trk.nativePath || trk.fileName) : null;
               if (dedupeKey) {
                 if (seenNativeKeys.has(dedupeKey)) {
-                  await dbDelete('tracks', trk.id);
+                  if (trk.id) staleTrackIds.push(trk.id);
                   continue;
                 }
                 seenNativeKeys.add(dedupeKey);
@@ -228,64 +221,8 @@
               state.tracks.push(trk);
             }
           }
-        } catch {}
-
-        if (!runningNative && /^https?:$/i.test(location.protocol)) {
-          try {
-            const resp = await fetch('./songs.json', { cache: 'no-cache' });
-            if (resp.ok) {
-              const remoteList = await resp.json();
-              if (Array.isArray(remoteList)) {
-                for (let i = 0; i < remoteList.length; i++) {
-                  const item = remoteList[i];
-                  if (!item || !item.src) continue;
-                  let lrcText = '';
-                  if (item.lrc) {
-                    try {
-                      const lr = await fetch(item.lrc);
-                      if (lr.ok) lrcText = await lr.text();
-                    } catch {}
-                  }
-                  state.tracks.push({
-                    id: `remote_${i}_${item.title || 'song'}`,
-                    title: item.title || '在线曲目',
-                    artist: item.artist || '未知歌手',
-                    album: item.album || '在线曲库',
-                    cover: item.cover || DEFAULT_APP_COVER,
-                    lrc: lrcText,
-                    src: item.src,
-                    isRemote: true,
-                    addedAt: 0
-                  });
-                }
-              }
-            }
-          } catch {}
-        }
-
-        try {
-          if (isCapacitorNative()) {
-            await scanNativeDocumentsFolder(false);
-          }
-
-          if (hasAndroidFolderBridge()) {
-            try {
-              const autoScanKey = 'feng_android_autoscan_v1';
-              if (!localStorage.getItem(autoScanKey)) {
-                localStorage.setItem(autoScanKey, '1');
-                if (state.tracks.length === 0) {
-                  triggerAndroidUnifiedScan();
-                } else {
-                  postFolderMessage({ action: 'rescanBookmarks', silent: true });
-                }
-              } else {
-                postFolderMessage({ action: 'rescanBookmarks', silent: true });
-              }
-            } catch {}
-          } else if (hasNativeFolderPicker()) {
-            try {
-              postFolderMessage({ action: 'rescanBookmarks', silent: true });
-            } catch {}
+          if (staleTrackIds.length) {
+            dbDeleteMany('tracks', staleTrackIds).catch(() => {});
           }
         } catch {}
 
@@ -362,6 +299,92 @@
         }
 
         await restorePlaybackOnStartup(savedState);
+
+        // Background non-blocking cold-start tail (A-2.11 / A-3.3):
+        // 1) Defer opposite-orientation wallpapers; 2) fetch songs.json without blocking paint; 3) run native folder scans asynchronously
+        setTimeout(() => {
+          if (!isLandscapeStart) {
+            Promise.all([dbGet('kv', 'homeBgLandscapeDataUrl'), dbGet('kv', 'playerBgLandscapeDataUrl')]).then(([hLand, pLand]) => {
+              let changed = false;
+              if (hLand?.value && !state.diy.homeBgLandscapeUrl) { state.diy.homeBgLandscapeUrl = hLand.value; changed = true; }
+              if (pLand?.value && !state.diy.playerBgLandscapeUrl) { state.diy.playerBgLandscapeUrl = pLand.value; changed = true; }
+              if (changed && window.innerWidth > window.innerHeight) applyDiySettings();
+            }).catch(() => {});
+          }
+
+          if (!runningNative && /^https?:$/i.test(location.protocol)) {
+            (async () => {
+              try {
+                const resp = await fetch('./songs.json', { cache: 'no-cache' });
+                if (!resp.ok) return;
+                const remoteList = await resp.json();
+                if (!Array.isArray(remoteList) || !remoteList.length) return;
+                const existingIds = new Set(state.tracks.map((t) => t.id));
+                let added = 0;
+                for (let i = 0; i < remoteList.length; i++) {
+                  const item = remoteList[i];
+                  if (!item || !item.src) continue;
+                  const rid = `remote_${i}_${item.title || 'song'}`;
+                  if (existingIds.has(rid)) continue;
+                  let lrcText = '';
+                  if (item.lrc) {
+                    try {
+                      const lr = await fetch(item.lrc);
+                      if (lr.ok) lrcText = await lr.text();
+                    } catch {}
+                  }
+                  state.tracks.push({
+                    id: rid,
+                    title: item.title || '在线曲目',
+                    artist: item.artist || '未知歌手',
+                    album: item.album || '在线曲库',
+                    cover: item.cover || DEFAULT_APP_COVER,
+                    lrc: lrcText,
+                    src: item.src,
+                    isRemote: true,
+                    addedAt: 0
+                  });
+                  existingIds.add(rid);
+                  added++;
+                }
+                if (added > 0) {
+                  refreshLibraryQueueIfAppropriate();
+                  if (state.activeView === 'library') renderLibrary();
+                  if (!state.currentTrackId && state.queue.length) {
+                    await loadTrack(state.queue[0], false, 0, false, true);
+                  }
+                }
+              } catch {}
+            })();
+          }
+
+          (async () => {
+            try {
+              if (isCapacitorNative()) {
+                await scanNativeDocumentsFolder(false);
+              }
+              if (hasAndroidFolderBridge()) {
+                try {
+                  const autoScanKey = 'feng_android_autoscan_v1';
+                  if (!localStorage.getItem(autoScanKey)) {
+                    localStorage.setItem(autoScanKey, '1');
+                    if (state.tracks.length === 0) {
+                      triggerAndroidUnifiedScan();
+                    } else {
+                      postFolderMessage({ action: 'rescanBookmarks', silent: true });
+                    }
+                  } else {
+                    postFolderMessage({ action: 'rescanBookmarks', silent: true });
+                  }
+                } catch {}
+              } else if (hasNativeFolderPicker()) {
+                try {
+                  postFolderMessage({ action: 'rescanBookmarks', silent: true });
+                } catch {}
+              }
+            } catch {}
+          })();
+        }, 0);
       }
 
 

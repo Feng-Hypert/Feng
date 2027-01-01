@@ -287,6 +287,28 @@
         let skippedDupCount = 0;
         const trackIdx = createTrackLookupIndex(state.tracks);
         const relinkCandidates = [];
+        const pendingBatch = [];
+        const IMPORT_BATCH_SIZE = 32;
+        let lastYieldAt = performance.now();
+
+        const flushImportBatch = async () => {
+          if (!pendingBatch.length) return;
+          const items = pendingBatch.splice(0, pendingBatch.length);
+          const records = items.map((it) => toStorableTrackRecord(it.record));
+          const ok = await dbPutBatch('tracks', records);
+          if (ok) {
+            for (const it of items) it.commit();
+            return;
+          }
+          // Fallback to per-item save if a single record rejects
+          for (let i = 0; i < items.length; i++) {
+            if (await dbPut('tracks', records[i])) {
+              items[i].commit();
+            } else {
+              failedImports++;
+            }
+          }
+        };
 
         for (const entry of audioEntries) {
           const file = entry.file;
@@ -318,18 +340,28 @@
                 }
                 if (entry.fileHandle) draft.fileHandle = entry.fileHandle;
                 draft.lastModified = lastModified;
-                if (!(await dbPut('tracks', toStorableTrackRecord(draft)))) {
-                  failedImports++;
-                  continue;
-                }
-                Object.assign(existing, draft);
+                const refExisting = existing;
+                pendingBatch.push({
+                  record: draft,
+                  commit: () => {
+                    Object.assign(refExisting, draft);
+                    sessionFileMap.set(refExisting.id, file);
+                    if (willQueueBg) scheduleBackgroundContentDigest(refExisting, file);
+                    relinkCandidates.push(refExisting);
+                    skippedDupCount++;
+                  }
+                });
+              } else {
+                sessionFileMap.set(existing.id, file);
+                if (willQueueBg) scheduleBackgroundContentDigest(existing, file);
+                relinkCandidates.push(existing);
+                skippedDupCount++;
               }
-              sessionFileMap.set(existing.id, file);
-              if (willQueueBg) {
-                scheduleBackgroundContentDigest(existing, file);
+              if (pendingBatch.length >= IMPORT_BATCH_SIZE) await flushImportBatch();
+              if (performance.now() - lastYieldAt >= 16) {
+                await new Promise((r) => setTimeout(r, 0));
+                lastYieldAt = performance.now();
               }
-              relinkCandidates.push(existing);
-              skippedDupCount++;
               continue;
             }
             const baseName = file.name.replace(/\.[^/.]+$/, '').trim().toLowerCase();
@@ -364,21 +396,25 @@
               addedAt: Date.now()
             };
 
-            if (!(await dbPut('tracks', toStorableTrackRecord(trackRecord)))) {
-              failedImports++;
-              continue;
-            }
-            sessionFileMap.set(id, file);
-            state.tracks.unshift(trackRecord);
             trackIdx.add(trackRecord);
-            relinkCandidates.push(trackRecord);
-            if (willHashBg) {
-              scheduleBackgroundContentDigest(trackRecord, file);
+            pendingBatch.push({
+              record: trackRecord,
+              commit: () => {
+                sessionFileMap.set(id, file);
+                state.tracks.unshift(trackRecord);
+                relinkCandidates.push(trackRecord);
+                if (willHashBg) scheduleBackgroundContentDigest(trackRecord, file);
+                importedCount++;
+              }
+            });
+            if (pendingBatch.length >= IMPORT_BATCH_SIZE) await flushImportBatch();
+            if (performance.now() - lastYieldAt >= 16) {
+              await new Promise((r) => setTimeout(r, 0));
+              lastYieldAt = performance.now();
             }
-            importedCount++;
-            await new Promise((r) => setTimeout(r, 15));
           } catch { failedImports++; }
         }
+        await flushImportBatch();
 
         const relinkedCount = await reconcilePendingBackupManifest(relinkCandidates);
         refreshLibraryQueueIfAppropriate();
@@ -428,7 +464,11 @@
           const candidates = (byName.get(nameKey) || []).filter(t => !t.fileSize || t.fileSize === file.size);
           if (!candidates.length) continue;
           let probe = '';
-          try { probe = (await readMetadataFromFile(file)).importProbe; } catch { continue; }
+          try {
+            probe = typeof computeFileImportProbe === 'function'
+              ? await computeFileImportProbe(file)
+              : (await readMetadataFromFile(file)).importProbe;
+          } catch { continue; }
           const sameNameSizeCount = selectedNameSizeCounts.get(`${nameKey}\0${file.size}`) || 1;
           const explicitTarget = (isSingleFilePick && pendingId)
             ? candidates.find(t => t.id === pendingId)
@@ -504,6 +544,29 @@
         showToast(`正在重新识别 ${targets.length} 首歌曲的内嵌封面与歌词...`);
         let updatedCount = 0;
         let writeFailures = 0;
+        const rescanBatch = [];
+        const RESCAN_BATCH_SIZE = 32;
+        let lastRescanYield = performance.now();
+        const flushRescanBatch = async () => {
+          if (!rescanBatch.length) return;
+          const items = rescanBatch.splice(0, rescanBatch.length);
+          const records = items.map((it) => toStorableTrackRecord(it.draft));
+          if (await dbPutBatch('tracks', records)) {
+            for (const it of items) {
+              Object.assign(it.trk, it.draft);
+              updatedCount++;
+            }
+          } else {
+            for (let i = 0; i < items.length; i++) {
+              if (await dbPut('tracks', records[i])) {
+                Object.assign(items[i].trk, items[i].draft);
+                updatedCount++;
+              } else {
+                writeFailures++;
+              }
+            }
+          }
+        };
 
         for (const trk of targets) {
           try {
@@ -537,16 +600,16 @@
             if (meta.album && (!draft.album || draft.album === '未知专辑')) draft.album = meta.album;
             if (meta.year) draft.year = meta.year;
 
-            if (!(await dbPut('tracks', toStorableTrackRecord(draft)))) {
-              writeFailures++;
-              continue;
+            rescanBatch.push({ trk, draft });
+            if (rescanBatch.length >= RESCAN_BATCH_SIZE) await flushRescanBatch();
+            if (performance.now() - lastRescanYield >= 16) {
+              await new Promise((r) => setTimeout(r, 0));
+              lastRescanYield = performance.now();
             }
-            Object.assign(trk, draft);
-            if (hasOnlineSources()) OnlineBridge.invalidateLibraryGroups();
-            updatedCount++;
-            await new Promise((r) => setTimeout(r, 10));
           } catch {}
         }
+        await flushRescanBatch();
+        if (updatedCount > 0 && hasOnlineSources()) OnlineBridge.invalidateLibraryGroups();
 
         renderLibrary();
         if (state.currentTrackId) {

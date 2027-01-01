@@ -32,9 +32,23 @@ constexpr int kEncPcmFloat = 4;
 constexpr int kEncPcm24Packed = 21;
 constexpr int kEncPcm32 = 22;
 
-constexpr uint32_t kDefaultRingBytes = 16u * 1024u * 1024u; // 16 MB power-of-two ring (supports 384kHz/32-bit/3s)
+constexpr uint32_t kMinRingBytes = 1u * 1024u * 1024u;       // 1 MB floor
+constexpr uint32_t kDefaultRingBytes = 16u * 1024u * 1024u;  // 16 MB cap (supports 384kHz/32-bit/3s+)
 constexpr int kOutUrbCount = 8;
 constexpr int kMaxPacketsPerUrb = 64;
+
+inline uint32_t computeDynamicRingBytes(int rate, int frameBytes) {
+    const uint64_t bytesPerSec = static_cast<uint64_t>(std::max(8000, rate)) *
+                                 static_cast<uint64_t>(std::max(1, frameBytes));
+    // Hold >= 4.0 seconds of audio so 3000ms background buffer + headroom always fits without starving
+    const uint64_t desired = bytesPerSec * 4ULL;
+    if (desired >= kDefaultRingBytes) return kDefaultRingBytes;
+    uint32_t pow2 = kMinRingBytes;
+    while (pow2 < kDefaultRingBytes && static_cast<uint64_t>(pow2) < desired) {
+        pow2 <<= 1;
+    }
+    return std::clamp(pow2, kMinRingBytes, kDefaultRingBytes);
+}
 
 struct XorShift64 {
     uint64_t s = 0x9e3779b97f4a7c15ULL;
@@ -64,7 +78,8 @@ struct SpscRingBuffer {
 
     bool allocate(uint32_t powerOfTwoSize) {
         if (powerOfTwoSize < 4096u || (powerOfTwoSize & (powerOfTwoSize - 1u)) != 0u) return false;
-        if (!data || cap != powerOfTwoSize) {
+        // Reuse existing buffer across consecutive tracks if capacity fits within [desired, 2*desired]
+        if (!data || cap < powerOfTwoSize || cap > (powerOfTwoSize << 1)) {
             std::unique_ptr<uint8_t[]> next(new (std::nothrow) uint8_t[powerOfTwoSize]);
             if (!next) {
                 release();
@@ -336,37 +351,110 @@ struct FengUsbEngine {
         }
     }
 
-    inline void packSample(double val, bool applyTpdf, uint8_t* dst) {
+    template <int SubslotBytes, bool LeftJustify24, bool ApplyTpdf>
+    inline void packSampleSpec(double val, uint8_t* dst) {
         const double clamped = std::clamp(val, -1.0, 1.0);
-        if (outSubslotBytes == 2) {
+        if constexpr (SubslotBytes == 2) {
             double scaled = clamped * 32767.0;
-            if (applyTpdf) scaled += rng.nextTpdf();
+            if constexpr (ApplyTpdf) scaled += rng.nextTpdf();
             const int32_t q = std::clamp<int32_t>(static_cast<int32_t>(std::llround(scaled)), -32768, 32767);
             dst[0] = static_cast<uint8_t>(q & 0xFF);
             dst[1] = static_cast<uint8_t>((q >> 8) & 0xFF);
-        } else if (outSubslotBytes == 3) {
+        } else if constexpr (SubslotBytes == 3) {
             const int32_t q = std::clamp<int32_t>(static_cast<int32_t>(std::llround(clamped * 8388607.0)), -8388608, 8388607);
             dst[0] = static_cast<uint8_t>(q & 0xFF);
             dst[1] = static_cast<uint8_t>((q >> 8) & 0xFF);
             dst[2] = static_cast<uint8_t>((q >> 16) & 0xFF);
+        } else if constexpr (LeftJustify24) {
+            const int32_t q = std::clamp<int32_t>(static_cast<int32_t>(std::llround(clamped * 8388607.0)), -8388608, 8388607);
+            const uint32_t shifted = static_cast<uint32_t>(q) << 8;
+            dst[0] = static_cast<uint8_t>(shifted & 0xFFu);
+            dst[1] = static_cast<uint8_t>((shifted >> 8) & 0xFFu);
+            dst[2] = static_cast<uint8_t>((shifted >> 16) & 0xFFu);
+            dst[3] = static_cast<uint8_t>((shifted >> 24) & 0xFFu);
         } else {
-            if (outBitDepth <= 24) {
-                // 24-bit left-justified in 32-bit slot (S24_32LE / standard UAC 4-byte 24-bit container)
-                const int32_t q = std::clamp<int32_t>(static_cast<int32_t>(std::llround(clamped * 8388607.0)), -8388608, 8388607);
-                const uint32_t shifted = static_cast<uint32_t>(q) << 8;
-                dst[0] = static_cast<uint8_t>(shifted & 0xFFu);
-                dst[1] = static_cast<uint8_t>((shifted >> 8) & 0xFFu);
-                dst[2] = static_cast<uint8_t>((shifted >> 16) & 0xFFu);
-                dst[3] = static_cast<uint8_t>((shifted >> 24) & 0xFFu);
-            } else {
-                const int64_t q = std::clamp<int64_t>(static_cast<int64_t>(std::llround(clamped * 2147483647.0)), -2147483648LL, 2147483647LL);
-                const uint32_t u = static_cast<uint32_t>(static_cast<int32_t>(q));
-                dst[0] = static_cast<uint8_t>(u & 0xFFu);
-                dst[1] = static_cast<uint8_t>((u >> 8) & 0xFFu);
-                dst[2] = static_cast<uint8_t>((u >> 16) & 0xFFu);
-                dst[3] = static_cast<uint8_t>((u >> 24) & 0xFFu);
+            const int64_t q = std::clamp<int64_t>(static_cast<int64_t>(std::llround(clamped * 2147483647.0)), -2147483648LL, 2147483647LL);
+            const uint32_t u = static_cast<uint32_t>(static_cast<int32_t>(q));
+            dst[0] = static_cast<uint8_t>(u & 0xFFu);
+            dst[1] = static_cast<uint8_t>((u >> 8) & 0xFFu);
+            dst[2] = static_cast<uint8_t>((u >> 16) & 0xFFu);
+            dst[3] = static_cast<uint8_t>((u >> 24) & 0xFFu);
+        }
+    }
+
+    template <int SubslotBytes, bool LeftJustify24, bool ApplyTpdf>
+    void packSameRateBlock(const float* inData, int numFrames, int dstCh, double balL, double balR, uint8_t* outData) {
+        const size_t dstFrameBytes = static_cast<size_t>(dstCh) * static_cast<size_t>(SubslotBytes);
+        if (dstCh == 2) {
+            for (int f = 0; f < numFrames; ++f) {
+                const float* inFrame = inData + static_cast<size_t>(f) * 2u;
+                uint8_t* outFrame = outData + static_cast<size_t>(f) * dstFrameBytes;
+                packSampleSpec<SubslotBytes, LeftJustify24, ApplyTpdf>(static_cast<double>(inFrame[0]) * balL, outFrame);
+                packSampleSpec<SubslotBytes, LeftJustify24, ApplyTpdf>(static_cast<double>(inFrame[1]) * balR, outFrame + SubslotBytes);
+            }
+            return;
+        }
+        for (int f = 0; f < numFrames; ++f) {
+            const float* inFrame = inData + static_cast<size_t>(f) * static_cast<size_t>(dstCh);
+            uint8_t* outFrame = outData + static_cast<size_t>(f) * dstFrameBytes;
+            for (int c = 0; c < dstCh; ++c) {
+                const double chBal = (dstCh >= 2 && c == 0) ? balL
+                                   : (dstCh >= 2 && c == 1) ? balR : 1.0;
+                packSampleSpec<SubslotBytes, LeftJustify24, ApplyTpdf>(
+                    static_cast<double>(inFrame[c]) * chBal,
+                    outFrame + static_cast<size_t>(c) * static_cast<size_t>(SubslotBytes));
             }
         }
+    }
+
+    template <int SubslotBytes, bool LeftJustify24, bool ApplyTpdf>
+    size_t resampleAndPackBlock(const float* inData, int chunkInFrames, int dstCh,
+                                double step, double balL, double balR) {
+        const size_t dstFrameBytes = static_cast<size_t>(dstCh) * static_cast<size_t>(SubslotBytes);
+        const size_t estOutFrames = static_cast<size_t>(std::ceil(static_cast<double>(chunkInFrames) / step)) + 16u;
+        const size_t minBufBytes = estOutFrames * dstFrameBytes;
+        if (scratchOut.size() < minBufBytes) {
+            scratchOut.resize(minBufBytes);
+        }
+
+        size_t outOff = 0;
+        size_t bufCap = scratchOut.size();
+        uint8_t* outBase = scratchOut.data();
+
+        for (int inIdx = 0; inIdx < chunkInFrames; ++inIdx) {
+            const float* nextFrame = inData + static_cast<size_t>(inIdx) * static_cast<size_t>(dstCh);
+            while (resamplePhase < 1.0) {
+                if (outOff + dstFrameBytes > bufCap) {
+                    bufCap = std::max(bufCap * 2u, outOff + dstFrameBytes * 16u);
+                    scratchOut.resize(bufCap);
+                    outBase = scratchOut.data();
+                }
+                uint8_t* outFrame = outBase + outOff;
+                const double t = resamplePhase;
+                const double invT = 1.0 - t;
+                if (dstCh == 2) {
+                    const double interpL = static_cast<double>(prevSample[0]) * invT + static_cast<double>(nextFrame[0]) * t;
+                    const double interpR = static_cast<double>(prevSample[1]) * invT + static_cast<double>(nextFrame[1]) * t;
+                    packSampleSpec<SubslotBytes, LeftJustify24, ApplyTpdf>(interpL * balL, outFrame);
+                    packSampleSpec<SubslotBytes, LeftJustify24, ApplyTpdf>(interpR * balR, outFrame + SubslotBytes);
+                } else {
+                    for (int c = 0; c < dstCh; ++c) {
+                        const double interp = static_cast<double>(prevSample[c]) * invT +
+                                              static_cast<double>(nextFrame[c]) * t;
+                        const double chBal = (dstCh >= 2 && c == 0) ? balL
+                                           : (dstCh >= 2 && c == 1) ? balR : 1.0;
+                        packSampleSpec<SubslotBytes, LeftJustify24, ApplyTpdf>(
+                            interp * chBal,
+                            outFrame + static_cast<size_t>(c) * static_cast<size_t>(SubslotBytes));
+                    }
+                }
+                outOff += dstFrameBytes;
+                resamplePhase += step;
+            }
+            resamplePhase -= 1.0;
+            for (int c = 0; c < dstCh; ++c) prevSample[c] = nextFrame[c];
+        }
+        return outOff;
     }
 
     int writePcm(const uint8_t* src, int byteLen, int srcRate, int srcChannels, int srcEncoding) {
@@ -418,7 +506,6 @@ struct FengUsbEngine {
         }
 
         const int dstFrameBytes = outFrameBytes();
-        const double rateRatio = static_cast<double>(outSampleRate) / static_cast<double>(srcRate);
         const uint32_t availWrite = ring.availableWrite();
         const uint32_t safetyPadBytes = 16u * static_cast<uint32_t>(dstFrameBytes);
         if (availWrite <= safetyPadBytes) {
@@ -428,6 +515,55 @@ struct FengUsbEngine {
         if (maxOutFrames == 0) {
             return 0;
         }
+
+        // Lossless integer bit-widening fast path (16->24P, 16->32C/32, 24P->32C/32):
+        // zero float decode, zero rounding, exact MSB alignment.
+        const bool canIntWiden =
+            (srcRate == outSampleRate) &&
+            (srcChannels == outChannels) &&
+            isBalanceCentered &&
+            ((srcEncoding == kEncPcm16 && (outSubslotBytes == 3 || outSubslotBytes == 4)) ||
+             (srcEncoding == kEncPcm24Packed && outSubslotBytes == 4));
+        if (canIntWiden) {
+            const int chunkFrames = std::min<int>(numInFrames, static_cast<int>(std::min<uint32_t>(maxOutFrames, 65536u)));
+            if (chunkFrames <= 0) return 0;
+            const size_t totalSamples = static_cast<size_t>(chunkFrames) * static_cast<size_t>(outChannels);
+            const size_t outBytes = static_cast<size_t>(chunkFrames) * static_cast<size_t>(dstFrameBytes);
+            if (scratchOut.size() < outBytes) scratchOut.resize(outBytes);
+            uint8_t* dst = scratchOut.data();
+            if (srcEncoding == kEncPcm16 && outSubslotBytes == 3) {
+                for (size_t i = 0; i < totalSamples; ++i) {
+                    const uint8_t* s = src + i * 2u;
+                    uint8_t* d = dst + i * 3u;
+                    d[0] = 0u;
+                    d[1] = s[0];
+                    d[2] = s[1];
+                }
+            } else if (srcEncoding == kEncPcm16 && outSubslotBytes == 4) {
+                for (size_t i = 0; i < totalSamples; ++i) {
+                    const uint8_t* s = src + i * 2u;
+                    uint8_t* d = dst + i * 4u;
+                    d[0] = 0u;
+                    d[1] = 0u;
+                    d[2] = s[0];
+                    d[3] = s[1];
+                }
+            } else {
+                // 24-bit packed LE -> 32-bit container (MSB left-justified)
+                for (size_t i = 0; i < totalSamples; ++i) {
+                    const uint8_t* s = src + i * 3u;
+                    uint8_t* d = dst + i * 4u;
+                    d[0] = 0u;
+                    d[1] = s[0];
+                    d[2] = s[1];
+                    d[3] = s[2];
+                }
+            }
+            ring.write(dst, static_cast<uint32_t>(outBytes));
+            return chunkFrames * srcFrameBytes;
+        }
+
+        const double rateRatio = static_cast<double>(outSampleRate) / static_cast<double>(srcRate);
         // Dynamically split oversized input chunks so upsampling never deadlocks against ring capacity
         const double maxInByOut = std::floor(static_cast<double>(maxOutFrames) / std::max(1e-6, rateRatio));
         const int chunkInFrames = std::min<int>(
@@ -441,29 +577,30 @@ struct FengUsbEngine {
         const int dstCh = outChannels;
         const bool wantTpdf = tpdfEnabled.load(std::memory_order_relaxed) && (outSubslotBytes == 2) &&
                               (srcEncoding != kEncPcm16 || !isBalanceCentered || srcRate != outSampleRate);
+        const bool leftJust24 = (outSubslotBytes == 4 && outBitDepth <= 24);
+        const double dBalL = static_cast<double>(balL);
+        const double dBalR = static_cast<double>(balR);
 
         if (srcRate == outSampleRate) {
-            scratchOut.resize(static_cast<size_t>(chunkInFrames) * static_cast<size_t>(dstFrameBytes));
-            for (int f = 0; f < chunkInFrames; ++f) {
-                const float* inFrame = scratchIn.data() + static_cast<size_t>(f) * static_cast<size_t>(dstCh);
-                uint8_t* outFrame = scratchOut.data() + static_cast<size_t>(f) * static_cast<size_t>(dstFrameBytes);
-                for (int c = 0; c < dstCh; ++c) {
-                    const double chBal = (dstCh >= 2 && c == 0) ? static_cast<double>(balL)
-                                       : (dstCh >= 2 && c == 1) ? static_cast<double>(balR) : 1.0;
-                    packSample(static_cast<double>(inFrame[c]) * chBal,
-                               wantTpdf, outFrame + c * outSubslotBytes);
-                }
+            const size_t outBytes = static_cast<size_t>(chunkInFrames) * static_cast<size_t>(dstFrameBytes);
+            if (scratchOut.size() < outBytes) scratchOut.resize(outBytes);
+            uint8_t* dst = scratchOut.data();
+            if (outSubslotBytes == 2) {
+                if (wantTpdf) packSameRateBlock<2, false, true>(scratchIn.data(), chunkInFrames, dstCh, dBalL, dBalR, dst);
+                else          packSameRateBlock<2, false, false>(scratchIn.data(), chunkInFrames, dstCh, dBalL, dBalR, dst);
+            } else if (outSubslotBytes == 3) {
+                packSameRateBlock<3, false, false>(scratchIn.data(), chunkInFrames, dstCh, dBalL, dBalR, dst);
+            } else if (leftJust24) {
+                packSameRateBlock<4, true, false>(scratchIn.data(), chunkInFrames, dstCh, dBalL, dBalR, dst);
+            } else {
+                packSameRateBlock<4, false, false>(scratchIn.data(), chunkInFrames, dstCh, dBalL, dBalR, dst);
             }
-            ring.write(scratchOut.data(), static_cast<uint32_t>(scratchOut.size()));
+            ring.write(dst, static_cast<uint32_t>(outBytes));
             return chunkInFrames * srcFrameBytes;
         }
 
-        // Fractional linear interpolation resampler across chunk boundaries
+        // Fractional linear interpolation resampler across chunk boundaries (pre-allocated scratchOut, hoisted format dispatch)
         const double step = static_cast<double>(srcRate) / static_cast<double>(outSampleRate);
-        const int estOutFrames = static_cast<int>(std::ceil(static_cast<double>(chunkInFrames) / step)) + 8;
-        scratchOut.clear();
-        scratchOut.reserve(static_cast<size_t>(estOutFrames) * static_cast<size_t>(dstFrameBytes));
-
         if (!havePrev) {
             prevSample.assign(static_cast<size_t>(dstCh), 0.0f);
             currSample.assign(static_cast<size_t>(dstCh), 0.0f);
@@ -472,30 +609,20 @@ struct FengUsbEngine {
             resamplePhase = 0.0;
         }
 
-        int inIdx = 0;
-        while (inIdx < chunkInFrames) {
-            const float* nextFrame = scratchIn.data() + static_cast<size_t>(inIdx) * static_cast<size_t>(dstCh);
-            while (resamplePhase < 1.0) {
-                const size_t base = scratchOut.size();
-                scratchOut.resize(base + static_cast<size_t>(dstFrameBytes));
-                uint8_t* outFrame = scratchOut.data() + base;
-                const double t = resamplePhase;
-                for (int c = 0; c < dstCh; ++c) {
-                    const double interp = static_cast<double>(prevSample[c]) * (1.0 - t) +
-                                          static_cast<double>(nextFrame[c]) * t;
-                    const double chBal = (dstCh >= 2 && c == 0) ? static_cast<double>(balL)
-                                       : (dstCh >= 2 && c == 1) ? static_cast<double>(balR) : 1.0;
-                    packSample(interp * chBal, wantTpdf, outFrame + c * outSubslotBytes);
-                }
-                resamplePhase += step;
-            }
-            resamplePhase -= 1.0;
-            for (int c = 0; c < dstCh; ++c) prevSample[c] = nextFrame[c];
-            inIdx++;
+        size_t writtenOutBytes = 0;
+        if (outSubslotBytes == 2) {
+            if (wantTpdf) writtenOutBytes = resampleAndPackBlock<2, false, true>(scratchIn.data(), chunkInFrames, dstCh, step, dBalL, dBalR);
+            else          writtenOutBytes = resampleAndPackBlock<2, false, false>(scratchIn.data(), chunkInFrames, dstCh, step, dBalL, dBalR);
+        } else if (outSubslotBytes == 3) {
+            writtenOutBytes = resampleAndPackBlock<3, false, false>(scratchIn.data(), chunkInFrames, dstCh, step, dBalL, dBalR);
+        } else if (leftJust24) {
+            writtenOutBytes = resampleAndPackBlock<4, true, false>(scratchIn.data(), chunkInFrames, dstCh, step, dBalL, dBalR);
+        } else {
+            writtenOutBytes = resampleAndPackBlock<4, false, false>(scratchIn.data(), chunkInFrames, dstCh, step, dBalL, dBalR);
         }
 
-        if (!scratchOut.empty()) {
-            ring.write(scratchOut.data(), static_cast<uint32_t>(scratchOut.size()));
+        if (writtenOutBytes > 0) {
+            ring.write(scratchOut.data(), static_cast<uint32_t>(writtenOutBytes));
         }
         return chunkInFrames * srcFrameBytes;
     }
@@ -900,7 +1027,7 @@ struct FengUsbEngine {
             orphanedUrbs.end());
     }
 
-    void stopLocked() {
+    void stopLocked(bool releaseBuffers = true) {
         running.store(false, std::memory_order_release);
         if (threadStarted) {
             pthread_join(isoThread, nullptr);
@@ -913,9 +1040,13 @@ struct FengUsbEngine {
         pruneRetiredOrphansLocked();
         {
             std::lock_guard<std::mutex> prodLock(producerMutex);
-            ring.release();
-            std::vector<float>().swap(scratchIn);
-            std::vector<uint8_t>().swap(scratchOut);
+            if (releaseBuffers) {
+                ring.release();
+                std::vector<float>().swap(scratchIn);
+                std::vector<uint8_t>().swap(scratchOut);
+            } else {
+                ring.clear();
+            }
             resetProducerState();
             primed.store(false, std::memory_order_release);
             flushing.store(false, std::memory_order_release);
@@ -927,7 +1058,8 @@ struct FengUsbEngine {
     bool start(int usbFd, int epAddr, int maxPkt, int rate, int channels, int bitDepth,
                int subslotBytes, int periodUs, int fbEpAddr, int fbMaxPkt, bool isHighSpeed) {
         std::lock_guard<std::mutex> lock(lifecycleMutex);
-        stopLocked();
+        // Keep ring & scratch allocations across consecutive tracks when restarting stream
+        stopLocked(false);
         if (usbFd < 0 || epAddr <= 0 || (epAddr & 0x80) != 0 || (epAddr & 0x0F) == 0) return false;
         if (channels < 1 || channels > 32) return false;
         if (subslotBytes < 2 || subslotBytes > 4) return false;
@@ -959,9 +1091,10 @@ struct FengUsbEngine {
         primed.store(false, std::memory_order_release);
         rampEnv = 0.0f;
         smoothedGain = targetGain.load(std::memory_order_acquire);
+        const uint32_t desiredRingBytes = computeDynamicRingBytes(rate, frameBytes);
         {
             std::lock_guard<std::mutex> prodLock(producerMutex);
-            if (!ring.allocate(kDefaultRingBytes)) {
+            if (!ring.allocate(desiredRingBytes)) {
                 close(ownedFd);
                 ownedFd = -1;
                 lastErrno.store(ENOMEM, std::memory_order_release);
@@ -1002,7 +1135,7 @@ struct FengUsbEngine {
 
     void stop() {
         std::lock_guard<std::mutex> lock(lifecycleMutex);
-        stopLocked();
+        stopLocked(true);
     }
 
     void flush() {
@@ -1147,6 +1280,22 @@ Java_com_feng_usbaudio_FengUsbNative_nativeWritePcm(
     const int written = eng->writePcm(
         reinterpret_cast<const uint8_t*>(ptr + offset), length, srcRate, srcChannels, srcEncoding);
     env->ReleaseByteArrayElements(pcmArray, ptr, JNI_ABORT);
+    return static_cast<jint>(written);
+}
+
+JNIEXPORT jint JNICALL
+Java_com_feng_usbaudio_FengUsbNative_nativeWritePcmDirect(
+    JNIEnv* env, jclass, jlong handle,
+    jobject directBuf, jint offset, jint length,
+    jint srcRate, jint srcChannels, jint srcEncoding) {
+    auto* eng = fromHandle(handle);
+    if (!eng || !directBuf || length <= 0 || offset < 0) return 0;
+    void* rawPtr = env->GetDirectBufferAddress(directBuf);
+    const jlong cap = env->GetDirectBufferCapacity(directBuf);
+    if (!rawPtr || cap <= 0) return -3;
+    if (static_cast<jlong>(offset) > cap || static_cast<jlong>(length) > cap - static_cast<jlong>(offset)) return -2;
+    const int written = eng->writePcm(
+        reinterpret_cast<const uint8_t*>(rawPtr) + offset, length, srcRate, srcChannels, srcEncoding);
     return static_cast<jint>(written);
 }
 

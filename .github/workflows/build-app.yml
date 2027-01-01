@@ -54,6 +54,7 @@ jobs:
           mkdir -p www
           cp radio.html www/index.html
           cp icon-512.png www/icon-512.png
+          if [ -d assets ]; then cp -R assets www/assets; fi
           node -e '
             const fs = require("fs");
             const cfg = {
@@ -660,6 +661,7 @@ jobs:
           mkdir -p www
           cp radio.html www/index.html
           cp icon-512.png www/icon-512.png
+          if [ -d assets ]; then cp -R assets www/assets; fi
           node -e '
             const fs = require("fs");
             const cfg = {

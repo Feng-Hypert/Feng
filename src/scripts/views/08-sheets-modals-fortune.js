@@ -116,7 +116,7 @@
         if (queueZipperHandle && typeof queueZipperHandle.cancelDrag === 'function') queueZipperHandle.cancelDrag();
         if (typeof stopFortuneMotionPreview === 'function') stopFortuneMotionPreview();
         if (hasOnlineSources() && typeof OnlineBridge.onCloseAllSheets === 'function') OnlineBridge.onCloseAllSheets();
-        if (state.activeView === 'library' && state.libViewMode === 'canvas' && typeof startSpineDotLoop === 'function') {
+        if (state.activeView === 'library' && state.libViewMode === 'canvas' && skipDockSync !== true && typeof startSpineDotLoop === 'function') {
           startSpineDotLoop();
         }
         if (skipDockSync !== true) {
@@ -213,6 +213,9 @@
         nowPlayingModal.classList.remove('translate-y-full');
         document.body.classList.add('is-np-open');
         setNowPlayingTab('cover');
+        if (state.diy?.coverStyle === 'motion' && typeof refreshCurrentMotionPoster === 'function') {
+          refreshCurrentMotionPoster();
+        }
         // A restored or paused native player may not emit another timeupdate until playback resumes.
         syncActiveLyric(true);
         if (typeof window.__fengSyncProgressVisualNow === 'function') window.__fengSyncProgressVisualNow();
@@ -582,6 +585,7 @@
       }
 
       function updateLandscapeStageLyric(forceText = null) {
+        if (forceText === null && !document.documentElement.classList.contains('np-stage-active')) return;
         const lineEl = $('np-stage-lyric-text');
         const titleEl = $('np-stage-title');
         const artistEl = $('np-stage-artist');
@@ -1767,6 +1771,7 @@
             kv.delete('motion_cover_track:' + id);
           }
           kv.put(buildAppStatePayload(next));
+          if (typeof writeAppStateToStore === 'function') writeAppStateToStore(kv, next);
         }, () => Object.assign(state, project()));
         if (!saved) {
           showToast('删除未完成，曲库未改变，请检查存储空间后重试');
@@ -2301,9 +2306,22 @@
           // 3. Auto lookup Apple Music motion cover (when enabled)
           if (state.diy?.autoAppleMotion !== false && typeof lookupAppleMotionCover === 'function') {
             const hit = await lookupAppleMotionCover(rawTrack, dispTrack).catch(() => null);
-            const url = hit?.tallUrl || hit?.squareUrl || '';
+            const url = hit?.tallMp4 || hit?.squareMp4 || hit?.tallM3u8 || hit?.squareM3u8 || hit?.tallUrl || hit?.squareUrl || '';
             if (url) applyUrl(url, false);
           }
         } catch {}
       }
+
+      document.addEventListener('visibilitychange', () => {
+        const vid = $('fortune-motion-video');
+        if (!vid || vid.classList.contains('hidden')) return;
+        if (document.hidden) {
+          try { vid.pause(); } catch {}
+        } else {
+          const modalEl = $('modal-fortune');
+          if (modalEl && !modalEl.classList.contains('hidden') && vid.getAttribute('src')) {
+            vid.play().catch(() => {});
+          }
+        }
+      });
 

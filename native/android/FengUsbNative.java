@@ -1,5 +1,7 @@
 package com.feng.usbaudio;
 
+import java.nio.ByteBuffer;
+
 /**
  * Package-stable JNI bridge to libfeng_usb_audio.so (Linux usbdevfs UAC1/UAC2 isochronous engine).
  * Fixed package name guarantees JNI symbol resolution across Lab, Public, Coexist, and custom bundle IDs.
@@ -56,6 +58,15 @@ public final class FengUsbNative {
     public static native int nativeWritePcm(
         long handle,
         byte[] pcmBytes,
+        int offset,
+        int length,
+        int srcRate,
+        int srcChannels,
+        int srcEncoding
+    );
+    public static native int nativeWritePcmDirect(
+        long handle,
+        ByteBuffer directBuf,
         int offset,
         int length,
         int srcRate,

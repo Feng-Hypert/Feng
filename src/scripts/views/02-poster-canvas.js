@@ -698,12 +698,15 @@
         ctx.restore();
       }
 
+      let spineDotLastDrawTs = 0;
       function drawSpineDotFrame(ts) {
         const canvasEl = $('lib-canvas');
         const spineEl = $('canvas-spine');
         const dotCanvas = $('canvas-spine-dots');
+        const sheetVisible = Boolean(typeof modalBackdrop !== 'undefined' && modalBackdrop && !modalBackdrop.classList.contains('pointer-events-none'));
         if (
           document.hidden ||
+          sheetVisible ||
           state.activeView !== 'library' ||
           state.libViewMode !== 'canvas' ||
           state.canvasSpineCollapsed ||
@@ -715,9 +718,15 @@
           stopSpineDotLoop();
           return;
         }
-        if (!spineDotLastTs) spineDotLastTs = ts;
-        const dt = Math.min(50, Math.max(1, ts - spineDotLastTs)) / 1000;
-        spineDotLastTs = ts;
+        const playingNow = Boolean(state.isPlaying);
+        if (playingNow && spineDotLastDrawTs && ts && ts - spineDotLastDrawTs < 33) {
+          spineDotRaf = requestAnimationFrame(drawSpineDotFrame);
+          return;
+        }
+        spineDotLastDrawTs = ts || performance.now();
+        if (!spineDotLastTs) spineDotLastTs = ts || performance.now();
+        const dt = playingNow ? Math.min(50, Math.max(1, (ts || performance.now()) - spineDotLastTs)) / 1000 : 0;
+        spineDotLastTs = ts || performance.now();
         spineDotPhase += dt;
 
         const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -825,6 +834,10 @@
 
           for (let i = 0; i < baseCells.length; i++) renderCell(baseCells[i]);
           for (let i = 0; i < liftedCells.length; i++) renderCell(liftedCells[i]);
+        }
+        if (!playingNow) {
+          stopSpineDotLoop();
+          return;
         }
         spineDotRaf = requestAnimationFrame(drawSpineDotFrame);
       }

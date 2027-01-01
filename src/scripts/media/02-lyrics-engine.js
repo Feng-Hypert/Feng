@@ -204,7 +204,23 @@
         return entries;
       }
 
+      const LRC_PARSE_CACHE_MAX = 32;
+      const lrcParseCache = new Map();
+
       function parseLrcText(lrcStr, transLrcStr = '', romaLrcStr = '', yrcStr = '') {
+        if (!lrcStr && !yrcStr) return [];
+        const hasCache = typeof lrcParseCache !== 'undefined' && lrcParseCache instanceof Map;
+        let cacheKey = '';
+        if (hasCache) {
+          const sig = (s) => (!s || typeof s !== 'string') ? '0' : `${s.length}:${s.slice(0, 32)}:${s.slice(-24)}`;
+          cacheKey = `${sig(lrcStr)}|${sig(transLrcStr)}|${sig(romaLrcStr)}|${sig(yrcStr)}`;
+          if (lrcParseCache.has(cacheKey)) {
+            const hit = lrcParseCache.get(cacheKey);
+            lrcParseCache.delete(cacheKey);
+            lrcParseCache.set(cacheKey, hit);
+            return hit;
+          }
+        }
         let primary = parseLrcSingle(lrcStr);
         const wordLines = yrcStr ? parseWordLyrics(yrcStr) : [];
         if (!primary.length && wordLines.length) {
@@ -214,24 +230,26 @@
           const directWords = parseWordLyrics(lrcStr);
           if (directWords.length) primary = directWords;
         } else if (primary.length && wordLines.length) {
-          // Attach real word-level timings onto matching primary lines (tight timestamp + text similarity match)
+          // Linear two-pointer windowed matching of word-level timings onto time-ordered primary lines
           const normKey = (s) => String(s || '').toLowerCase().replace(/[\s.,!?;:'"()（）【】—\-~…、。！？]+/g, '');
+          const wordNorms = wordLines.map((wl) => normKey(wl.text));
           const usedWordIdx = new Set();
+          let wStart = 0;
           for (const item of primary) {
             if (item.words && item.words.length) continue;
             const itemNorm = normKey(item.text);
             if (!itemNorm) continue;
+            while (wStart < wordLines.length && wordLines[wStart].time < item.time - 0.65) wStart++;
             let bestIdx = -1;
             let bestScore = Infinity;
-            for (let wi = 0; wi < wordLines.length; wi++) {
-              if (usedWordIdx.has(wi)) continue;
+            for (let wi = wStart; wi < wordLines.length; wi++) {
               const wl = wordLines[wi];
+              if (wl.time > item.time + 0.65) break;
+              if (usedWordIdx.has(wi)) continue;
+              if (itemNorm !== wordNorms[wi]) continue;
               const diff = Math.abs(wl.time - item.time);
-              if (diff > 0.65) continue;
-              if (itemNorm !== normKey(wl.text)) continue;
-              const score = diff;
-              if (score < bestScore) {
-                bestScore = score;
+              if (diff < bestScore) {
+                bestScore = diff;
                 bestIdx = wi;
               }
             }
@@ -246,13 +264,20 @@
         if (!primary.length) return [];
         const transList = transLrcStr ? parseLrcSingle(transLrcStr) : [];
         const romaList = romaLrcStr ? parseLrcSingle(romaLrcStr) : [];
+        // O(N + M) two-pointer merge for time-sorted sub-lyric tracks (A-2.15)
         const attachSub = (targetList, field) => {
           if (!targetList.length) return;
+          let cursor = 0;
+          const nTarget = targetList.length;
           for (const item of primary) {
+            const t = item.time;
+            while (cursor < nTarget && targetList[cursor].time < t - 0.45) cursor++;
             let best = null;
             let bestDiff = 0.45;
-            for (const cand of targetList) {
-              const diff = Math.abs(cand.time - item.time);
+            for (let j = cursor; j < nTarget; j++) {
+              const cand = targetList[j];
+              if (cand.time > t + 0.45) break;
+              const diff = Math.abs(cand.time - t);
               if (diff <= bestDiff) {
                 bestDiff = diff;
                 best = cand.text;
@@ -263,6 +288,14 @@
         };
         attachSub(transList, 'trans');
         attachSub(romaList, 'roma');
+        if (hasCache) {
+          const maxCap = (typeof LRC_PARSE_CACHE_MAX === 'number' && LRC_PARSE_CACHE_MAX > 0) ? LRC_PARSE_CACHE_MAX : 32;
+          lrcParseCache.set(cacheKey, primary);
+          while (lrcParseCache.size > maxCap) {
+            const oldest = lrcParseCache.keys().next().value;
+            lrcParseCache.delete(oldest);
+          }
+        }
         return primary;
       }
 
@@ -432,16 +465,20 @@
       let _npWordSweepEls = [];
       let _npWordSweepLineIdx = -1;
 
+      let _npWordSweepLastAt = 0;
       function paintActiveLyricWordSweep(effectiveTime) {
         if (!_npWordSweepEls.length) return;
+        const curStyle = state.diy.lyricStyle || 'focus';
+        const writeWpVar = curStyle === 'focus';
         for (let i = 0; i < _npWordSweepEls.length; i++) {
           const el = _npWordSweepEls[i];
           const ws = el._ws;
           const we = el._we;
-          const p = effectiveTime <= ws ? 0 : effectiveTime >= we ? 1 : (effectiveTime - ws) / Math.max(0.025, we - ws);
+          const rawP = effectiveTime <= ws ? 0 : effectiveTime >= we ? 1 : (effectiveTime - ws) / Math.max(0.025, we - ws);
+          const p = writeWpVar ? Math.round(rawP * 50) / 50 : (rawP >= 0.99 ? 1 : rawP > 0.08 ? 0.5 : 0);
           if (el._lastProgress === p) continue;
           el._lastProgress = p;
-          el.style.setProperty('--wp', p.toFixed(3));
+          if (writeWpVar) el.style.setProperty('--wp', p.toFixed(2));
           el.classList.toggle('is-lit', p > 0.08 && p < 0.99);
           el.classList.toggle('is-done', p >= 0.99);
         }
@@ -471,14 +508,17 @@
           return;
         }
         if (_npWordSweepRaf) return;
-        const tick = () => {
+        const tick = (ts) => {
           const openNow = Boolean(nowPlayingModal && !nowPlayingModal.classList.contains('translate-y-full'));
           if (document.hidden || document.documentElement.classList.contains('np-stage-active') || !openNow || currentNpTabName !== 'lyrics' || !state.isPlaying || !_npWordSweepEls.length) {
             _npWordSweepRaf = 0;
             return;
           }
-          const offset = state.lyricOffsets[state.currentTrackId] || 0;
-          paintActiveLyricWordSweep(getPrecisePlaybackTime() + offset);
+          if (!ts || ts - _npWordSweepLastAt >= 24) {
+            _npWordSweepLastAt = ts || performance.now();
+            const offset = state.lyricOffsets[state.currentTrackId] || 0;
+            paintActiveLyricWordSweep(getPrecisePlaybackTime() + offset);
+          }
           _npWordSweepRaf = requestAnimationFrame(tick);
         };
         _npWordSweepRaf = requestAnimationFrame(tick);
@@ -487,7 +527,7 @@
       let cachedLyricLineEls = [];
       let lastLyricPaintedRange = { min: 0, max: -1 };
 
-      function renderLyricsList() {
+      function renderLyricsList(skipNativePush = false) {
         const container = $('lyrics-scroll-container');
         // The old nodes and their animation frames belong to the previous rendering.
         if (lyricScrollAnimRaf) cancelAnimationFrame(lyricScrollAnimRaf);
@@ -518,7 +558,7 @@
             $('np-mini-lyric-1').textContent = plainLines[0] || '纯文本歌词';
             $('np-mini-lyric-2').textContent = plainLines[1] || '轻触查看完整歌词';
             state.activeLyricIdx = -1;
-            pushNativeLyricsToBridge();
+            if (!skipNativePush) pushNativeLyricsToBridge();
             if (typeof updateCoverFlowLiveLyric === 'function') updateCoverFlowLiveLyric(true);
             return;
           }
@@ -531,7 +571,7 @@
           $('np-mini-lyric-1').textContent = '暂无同步歌词';
           $('np-mini-lyric-2').textContent = '左滑或轻触查看滚动歌词';
           state.activeLyricIdx = -1;
-          pushNativeLyricsToBridge();
+          if (!skipNativePush) pushNativeLyricsToBridge();
           if (typeof updateCoverFlowLiveLyric === 'function') updateCoverFlowLiveLyric(true);
           return;
         }
@@ -601,7 +641,7 @@
         }
 
         state.activeLyricIdx = -1;
-        pushNativeLyricsToBridge();
+        if (!skipNativePush) pushNativeLyricsToBridge();
         syncActiveLyric(true);
       }
 
@@ -792,7 +832,16 @@
         syncActiveLyricWordSweepLoop();
 
         if (activeIdx >= 0 && lineEls[activeIdx] && (!state.lyricsUserScrolling || forceScroll)) {
-          smoothScrollLyricsToLine(container, lineEls[activeIdx], Boolean(forceScroll));
+          const targetLineEl = lineEls[activeIdx];
+          const imm = Boolean(forceScroll);
+          // Defer layout reads (scrollHeight / offsetTop) to rAF after style writes to prevent forced synchronous reflow (A-2.15)
+          if (lyricScrollAnimRaf) cancelAnimationFrame(lyricScrollAnimRaf);
+          lyricScrollAnimRaf = requestAnimationFrame(() => {
+            lyricScrollAnimRaf = 0;
+            if (!state.lyricsUserScrolling || imm) {
+              smoothScrollLyricsToLine(container, targetLineEl, imm);
+            }
+          });
         }
       }
 

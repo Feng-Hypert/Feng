@@ -554,26 +554,45 @@
         };
       }
 
-      async function readMetadataFromFile(file) {
+      async function computeFileHeaderSliceSize(file) {
         const probeSize = Math.min(file.size, 256 * 1024);
-        let headBuf = await file.slice(0, probeSize).arrayBuffer();
-        const probeBytes = new Uint8Array(headBuf);
-        let neededSize = probeSize;
+        const headerInspectLen = Math.min(file.size, 16);
+        if (headerInspectLen < 12) return probeSize;
+        const magicBuf = await file.slice(0, headerInspectLen).arrayBuffer();
+        const probeBytes = new Uint8Array(magicBuf);
         if (probeBytes.length >= 10 && probeBytes[0] === 0x49 && probeBytes[1] === 0x44 && probeBytes[2] === 0x33) {
           const tagSize =
             ((probeBytes[6] & 0x7f) << 21) |
             ((probeBytes[7] & 0x7f) << 14) |
             ((probeBytes[8] & 0x7f) << 7) |
             (probeBytes[9] & 0x7f);
-          neededSize = Math.min(file.size, Math.max(probeSize, 10 + tagSize + 1024), 3 * 1024 * 1024);
-        } else if (probeBytes.length >= 4 && probeBytes[0] === 0x66 && probeBytes[1] === 0x4c && probeBytes[2] === 0x61 && probeBytes[3] === 0x43) {
-          neededSize = Math.min(file.size, 2 * 1024 * 1024);
-        } else if (probeBytes.length >= 12 && probeBytes[4] === 0x66 && probeBytes[5] === 0x74 && probeBytes[6] === 0x79 && probeBytes[7] === 0x70) {
-          neededSize = Math.min(file.size, 2 * 1024 * 1024);
+          return Math.min(file.size, Math.max(probeSize, 10 + tagSize + 1024), 3 * 1024 * 1024);
         }
-        if (neededSize > probeSize) {
-          headBuf = await file.slice(0, neededSize).arrayBuffer();
+        if (probeBytes.length >= 4 && probeBytes[0] === 0x66 && probeBytes[1] === 0x4c && probeBytes[2] === 0x61 && probeBytes[3] === 0x43) {
+          return Math.min(file.size, 2 * 1024 * 1024);
         }
+        if (probeBytes.length >= 12 && probeBytes[4] === 0x66 && probeBytes[5] === 0x74 && probeBytes[6] === 0x79 && probeBytes[7] === 0x70) {
+          return Math.min(file.size, 2 * 1024 * 1024);
+        }
+        return probeSize;
+      }
+
+      // Fast probe-only hash for relinkLocalFiles (matches readMetadataFromFile importProbe byte-for-byte without tag/cover decoding; A-2.21)
+      async function computeFileImportProbe(file) {
+        if (!file || !globalThis.crypto?.subtle) return '';
+        try {
+          const neededSize = await computeFileHeaderSliceSize(file);
+          const headBuf = await file.slice(0, neededSize).arrayBuffer();
+          const digest = await crypto.subtle.digest('SHA-256', headBuf);
+          return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
+        } catch {
+          return '';
+        }
+      }
+
+      async function readMetadataFromFile(file) {
+        const neededSize = await computeFileHeaderSliceSize(file);
+        let headBuf = await file.slice(0, neededSize).arrayBuffer();
         const meta = await extractEmbeddedMetadata(headBuf, file.name);
         // For a cold import without a file handle, also require the previous size and mtime.
         if (globalThis.crypto?.subtle) {

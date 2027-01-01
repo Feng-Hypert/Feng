@@ -8,6 +8,7 @@ add_library(feng_usb_audio SHARED
 target_compile_features(feng_usb_audio PRIVATE cxx_std_17)
 target_compile_options(feng_usb_audio PRIVATE
     -O3
+    -fno-math-errno
     -Wall
     -Wextra
     -Wno-unused-parameter

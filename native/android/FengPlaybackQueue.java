@@ -36,6 +36,7 @@ final class FengPlaybackQueue {
     private final Map<String, JSONObject> sources = new HashMap<>();
     // Lists are replaced, never mutated after publication to the WebView bridge thread.
     private List<String> ids = Collections.emptyList();
+    private Set<String> idSet = Collections.emptySet();
     private List<String> order = Collections.emptyList();
     private String version = "";
     private String mode = "loop";
@@ -121,6 +122,7 @@ final class FengPlaybackQueue {
             windowed = msg.optBoolean("windowed", false);
             mode = nextMode;
             ids = nextIds;
+            idSet = Collections.unmodifiableSet(new LinkedHashSet<>(nextIds));
             order = nextOrder;
             if (changed) {
                 nextVersion = UUID.randomUUID().toString();
@@ -154,7 +156,7 @@ final class FengPlaybackQueue {
     // Merge additional source chunks for mega-queues (>1000 tracks) without resetting active state.
     synchronized void appendSources(JSONObject msg) {
         if (msg == null || ids.isEmpty()) return;
-        Set<String> members = new LinkedHashSet<>(ids);
+        Set<String> members = idSet.isEmpty() ? new LinkedHashSet<>(ids) : idSet;
         JSONArray items = msg.optJSONArray("items");
         if (items != null) {
             for (int i = 0; i < items.length(); i++) {
@@ -265,6 +267,7 @@ final class FengPlaybackQueue {
         synchronized (this) {
             sources.clear();
             ids = order = Collections.emptyList();
+        idSet = Collections.emptySet();
             version = trackId = "";
             stopAfterTrack = false;
             noWrap = false;

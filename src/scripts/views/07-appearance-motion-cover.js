@@ -2427,8 +2427,9 @@
         $('home-aurora-layer').classList.toggle('hidden', homeHasCustom);
         $('home-custom-bg-layer').classList.toggle('hidden', !homeHasCustom);
         if (homeHasCustom) {
-          $('home-custom-bg-img').src = effectiveHomeBg;
-          $('home-custom-bg-img').style.filter = `blur(${d.homeBlur}px)`;
+          const homeBgImg = $('home-custom-bg-img');
+          if (homeBgImg && homeBgImg.getAttribute('src') !== effectiveHomeBg) homeBgImg.src = effectiveHomeBg;
+          if (homeBgImg) homeBgImg.style.filter = `blur(${d.homeBlur}px)`;
           $('home-custom-bg-dim').style.backgroundColor = `rgba(0, 0, 0, ${d.homeDim / 100})`;
         }
         const homeLandStatus = $('diy-home-land-status');
@@ -2458,8 +2459,9 @@
         $('player-aurora-layer').classList.toggle('hidden', !showPlayerAurora);
         $('player-custom-bg-layer').classList.toggle('hidden', !showPlayerCustom);
         if (showPlayerCustom) {
-          $('player-custom-bg-img').src = effectivePlayerBg;
-          $('player-custom-bg-img').style.filter = `blur(${d.playerBlur}px)`;
+          const playerBgImg = $('player-custom-bg-img');
+          if (playerBgImg && playerBgImg.getAttribute('src') !== effectivePlayerBg) playerBgImg.src = effectivePlayerBg;
+          if (playerBgImg) playerBgImg.style.filter = `blur(${d.playerBlur}px)`;
           $('player-custom-bg-dim').style.backgroundColor = `rgba(0, 0, 0, ${d.playerDim / 100})`;
         }
         const playerLandStatus = $('diy-player-land-status');
@@ -2529,7 +2531,9 @@
           spCanvasInp.value = d.spotifyCanvasApiUrl || '';
         }
         if (isMotionStyle && typeof refreshCurrentMotionPoster === 'function') {
-          refreshCurrentMotionPoster();
+          if (typeof isNowPlayingOpen === 'function' && isNowPlayingOpen()) {
+            refreshCurrentMotionPoster();
+          }
         } else if (!isMotionStyle) {
           if (typeof markMotionVideoSurfaceDirty === 'function') markMotionVideoSurfaceDirty(true);
           else if (typeof pauseMotionPosterVideo === 'function') pauseMotionPosterVideo();

@@ -8,6 +8,8 @@ import WidgetKit
 import AVKit
 import CoreMedia
 import CoreVideo
+import CoreText
+import ImageIO
 import Security
 
 let fengURLScheme = Bundle.main.object(forInfoDictionaryKey: "FengURLScheme") as? String ?? "fengmusic"
@@ -18,6 +20,9 @@ final class FengPiPLyricsManager: NSObject, AVPictureInPictureControllerDelegate
     private let canvasW: Int = 720
     private let canvasH: Int = 88
     private let displayLayer = AVSampleBufferDisplayLayer()
+    private let renderQueue = DispatchQueue(label: "com.feng.music.pip.render", qos: .userInteractive)
+    private let rgbColorSpace = CGColorSpaceCreateDeviceRGB()
+    private var pixelBufferPool: CVPixelBufferPool?
     private var hostView: UIView?
     private var pipController: AVPictureInPictureController?
     private var renderTimer: DispatchSourceTimer?
@@ -32,6 +37,7 @@ final class FengPiPLyricsManager: NSObject, AVPictureInPictureControllerDelegate
     private var holdFrames: Int = 0
     private var measuredLyricWidth: CGFloat = 0
     private var needsScroll: Bool = false
+    private var lastRenderedKey: String = ""
 
     var onTogglePlay: ((Bool) -> Void)?
 
@@ -69,16 +75,24 @@ final class FengPiPLyricsManager: NSObject, AVPictureInPictureControllerDelegate
         if enabled {
             attach(to: window)
             pipController?.canStartPictureInPictureAutomaticallyFromInline = true
-            enqueueCurrentFrame()
-            if isPiPActive && isPlaying && needsScroll {
-                startRenderLoopIfNeeded()
-            } else {
-                stopRenderLoop()
+            let playingSnap = isPlaying
+            let pipSnap = isPiPActive
+            let scrollSnap = needsScroll
+            renderQueue.async { [weak self] in
+                guard let self = self else { return }
+                self.enqueueCurrentFrameOnRenderQueue(force: true)
+                if pipSnap && playingSnap && scrollSnap {
+                    self.startRenderLoopIfNeededOnRenderQueue()
+                } else {
+                    self.stopRenderLoopOnRenderQueue()
+                }
             }
             if startNow, let ctrl = pipController, !ctrl.isPictureInPictureActive {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.18) { [weak self] in
                     guard let self = self, self.isEnabled else { return }
-                    self.enqueueCurrentFrame()
+                    self.renderQueue.async { [weak self] in
+                        self?.enqueueCurrentFrameOnRenderQueue(force: true)
+                    }
                     if let c = self.pipController, c.isPictureInPicturePossible, !c.isPictureInPictureActive {
                         c.startPictureInPicture()
                     }
@@ -89,7 +103,9 @@ final class FengPiPLyricsManager: NSObject, AVPictureInPictureControllerDelegate
             if let ctrl = pipController, ctrl.isPictureInPictureActive {
                 ctrl.stopPictureInPicture()
             }
-            stopRenderLoop()
+            renderQueue.async { [weak self] in
+                self?.stopRenderLoopOnRenderQueue()
+            }
         }
     }
 
@@ -97,36 +113,37 @@ final class FengPiPLyricsManager: NSObject, AVPictureInPictureControllerDelegate
         let cleanTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
         let cleanLyric = lyric.trimmingCharacters(in: .whitespacesAndNewlines)
         let effectiveLyric = cleanLyric.isEmpty ? (cleanTitle.isEmpty ? "FENG MUSIC" : cleanTitle) : cleanLyric
-        let lyricChanged = (effectiveLyric != currentLyric)
+        let resolvedTitle = cleanTitle.isEmpty ? "FENG MUSIC" : cleanTitle
         let playChanged = (isPlaying != self.isPlaying)
-
-        currentTitle = cleanTitle.isEmpty ? "FENG MUSIC" : cleanTitle
         self.isPlaying = isPlaying
-
-        if lyricChanged {
-            currentLyric = effectiveLyric
-            scrollX = 0
-            holdFrames = 14
-            let attrs: [NSAttributedString.Key: Any] = [
-                .font: UIFont.systemFont(ofSize: 34, weight: .semibold)
-            ]
-            measuredLyricWidth = (effectiveLyric as NSString).size(withAttributes: attrs).width
-            needsScroll = measuredLyricWidth > CGFloat(canvasW - 56)
-        }
-
         if playChanged {
             pipController?.invalidatePlaybackState()
         }
-
-        if isEnabled || isPiPActive {
-            if lyricChanged || playChanged || isPiPActive {
-                enqueueCurrentFrame()
+        let enabledSnap = isEnabled
+        let pipSnap = isPiPActive
+        renderQueue.async { [weak self] in
+            guard let self = self else { return }
+            let lyricChanged = (effectiveLyric != self.currentLyric)
+            self.currentTitle = resolvedTitle
+            if lyricChanged {
+                self.currentLyric = effectiveLyric
+                self.scrollX = 0
+                self.holdFrames = 14
+                let attrs: [NSAttributedString.Key: Any] = [
+                    .font: UIFont.systemFont(ofSize: 34, weight: .semibold)
+                ]
+                self.measuredLyricWidth = (effectiveLyric as NSString).size(withAttributes: attrs).width
+                self.needsScroll = self.measuredLyricWidth > CGFloat(self.canvasW - 56)
             }
-            // Only run 24fps CPU marquee loop while PiP window is actually active!
-            if isPiPActive && isPlaying && needsScroll {
-                startRenderLoopIfNeeded()
-            } else {
-                stopRenderLoop()
+            if enabledSnap || pipSnap {
+                if lyricChanged || playChanged {
+                    self.enqueueCurrentFrameOnRenderQueue(force: lyricChanged)
+                }
+                if pipSnap && isPlaying && self.needsScroll {
+                    self.startRenderLoopIfNeededOnRenderQueue()
+                } else {
+                    self.stopRenderLoopOnRenderQueue()
+                }
             }
         }
     }
@@ -137,71 +154,106 @@ final class FengPiPLyricsManager: NSObject, AVPictureInPictureControllerDelegate
         if let ctrl = pipController, ctrl.isPictureInPictureActive {
             ctrl.stopPictureInPicture()
         }
-        stopRenderLoop()
+        renderQueue.async { [weak self] in
+            self?.stopRenderLoopOnRenderQueue()
+        }
     }
 
-    private func startRenderLoopIfNeeded() {
+    private func startRenderLoopIfNeededOnRenderQueue() {
         guard renderTimer == nil else { return }
-        let t = DispatchSource.makeTimerSource(queue: .main)
+        let t = DispatchSource.makeTimerSource(queue: renderQueue)
         t.schedule(deadline: .now() + 0.042, repeating: 0.042, leeway: .milliseconds(8))
         t.setEventHandler { [weak self] in
             guard let self = self else { return }
             guard self.isEnabled || self.isPiPActive else {
-                self.stopRenderLoop()
+                self.stopRenderLoopOnRenderQueue()
                 return
             }
             if self.isPlaying && self.needsScroll {
                 if self.holdFrames > 0 {
+                    // Stationary hold phase: skip pixel buffer allocation & redraw completely
                     self.holdFrames -= 1
-                } else {
-                    let loopSpan = self.measuredLyricWidth + 140.0
-                    self.scrollX += 2.6
-                    if self.scrollX >= loopSpan {
-                        self.scrollX = 0
-                        self.holdFrames = 10
-                    }
+                    return
                 }
-                self.enqueueCurrentFrame()
+                let loopSpan = self.measuredLyricWidth + 140.0
+                self.scrollX += 2.6
+                if self.scrollX >= loopSpan {
+                    self.scrollX = 0
+                    self.holdFrames = 10
+                }
+                self.enqueueCurrentFrameOnRenderQueue(force: false)
             }
         }
         t.resume()
         renderTimer = t
     }
 
-    private func stopRenderLoop() {
+    private func stopRenderLoopOnRenderQueue() {
         renderTimer?.cancel()
         renderTimer = nil
     }
 
-    private func enqueueCurrentFrame() {
-        guard let sample = makeSampleBuffer() else { return }
+    private func ensurePixelBufferPool() -> CVPixelBufferPool? {
+        if let pool = pixelBufferPool { return pool }
+        let poolAttrs: [CFString: Any] = [
+            kCVPixelBufferPoolMinimumBufferCountKey: 3
+        ]
+        let pbAttrs: [CFString: Any] = [
+            kCVPixelBufferPixelFormatTypeKey: kCVPixelFormatType_32BGRA,
+            kCVPixelBufferWidthKey: canvasW,
+            kCVPixelBufferHeightKey: canvasH,
+            kCVPixelBufferCGImageCompatibilityKey: true,
+            kCVPixelBufferCGBitmapContextCompatibilityKey: true,
+            kCVPixelBufferIOSurfacePropertiesKey: NSDictionary()
+        ]
+        var created: CVPixelBufferPool?
+        if CVPixelBufferPoolCreate(kCFAllocatorDefault, poolAttrs as CFDictionary, pbAttrs as CFDictionary, &created) == kCVReturnSuccess {
+            pixelBufferPool = created
+            return created
+        }
+        return nil
+    }
+
+    private func enqueueCurrentFrameOnRenderQueue(force: Bool = false) {
+        let displayLyric = currentLyric.isEmpty ? currentTitle : currentLyric
+        let scrollBucket = needsScroll ? Int((scrollX * 2.0).rounded()) : 0
+        let frameKey = "\(displayLyric)|\(scrollBucket)|\(needsScroll ? 1 : 0)"
+        if !force && frameKey == lastRenderedKey && displayLayer.status != .failed {
+            return
+        }
+        guard let sample = makeSampleBuffer(displayLyric: displayLyric) else { return }
+        lastRenderedKey = frameKey
         if displayLayer.status == .failed {
             displayLayer.flush()
         }
         displayLayer.enqueue(sample)
     }
 
-    private func makeSampleBuffer() -> CMSampleBuffer? {
+    private func makeSampleBuffer(displayLyric: String) -> CMSampleBuffer? {
         var pixelBuffer: CVPixelBuffer?
-        let attrs: [CFString: Any] = [
-            kCVPixelBufferCGImageCompatibilityKey: true,
-            kCVPixelBufferCGBitmapContextCompatibilityKey: true,
-            kCVPixelBufferIOSurfacePropertiesKey: NSDictionary()
-        ]
-        let status = CVPixelBufferCreate(
-            kCFAllocatorDefault,
-            canvasW,
-            canvasH,
-            kCVPixelFormatType_32BGRA,
-            attrs as CFDictionary,
-            &pixelBuffer
-        )
+        let status: CVReturn
+        if let pool = ensurePixelBufferPool() {
+            status = CVPixelBufferPoolCreatePixelBuffer(kCFAllocatorDefault, pool, &pixelBuffer)
+        } else {
+            let attrs: [CFString: Any] = [
+                kCVPixelBufferCGImageCompatibilityKey: true,
+                kCVPixelBufferCGBitmapContextCompatibilityKey: true,
+                kCVPixelBufferIOSurfacePropertiesKey: NSDictionary()
+            ]
+            status = CVPixelBufferCreate(
+                kCFAllocatorDefault,
+                canvasW,
+                canvasH,
+                kCVPixelFormatType_32BGRA,
+                attrs as CFDictionary,
+                &pixelBuffer
+            )
+        }
         guard status == kCVReturnSuccess, let pb = pixelBuffer else { return nil }
 
         CVPixelBufferLockBaseAddress(pb, [])
         if let baseAddr = CVPixelBufferGetBaseAddress(pb) {
             let bytesPerRow = CVPixelBufferGetBytesPerRow(pb)
-            let colorSpace = CGColorSpaceCreateDeviceRGB()
             let bitmapInfo = CGBitmapInfo.byteOrder32Little.rawValue | CGImageAlphaInfo.premultipliedFirst.rawValue
             if let ctx = CGContext(
                 data: baseAddr,
@@ -209,7 +261,7 @@ final class FengPiPLyricsManager: NSObject, AVPictureInPictureControllerDelegate
                 height: canvasH,
                 bitsPerComponent: 8,
                 bytesPerRow: bytesPerRow,
-                space: colorSpace,
+                space: rgbColorSpace,
                 bitmapInfo: bitmapInfo
             ) {
                 let w = CGFloat(canvasW)
@@ -224,7 +276,7 @@ final class FengPiPLyricsManager: NSObject, AVPictureInPictureControllerDelegate
                     UIColor(red: 0.035, green: 0.045, blue: 0.068, alpha: 0.0).cgColor
                 ] as CFArray
                 let gradLocs: [CGFloat] = [0.0, 1.0]
-                if let grad = CGGradient(colorsSpace: colorSpace, colors: gradColors, locations: gradLocs) {
+                if let grad = CGGradient(colorsSpace: rgbColorSpace, colors: gradColors, locations: gradLocs) {
                     ctx.drawRadialGradient(
                         grad,
                         startCenter: CGPoint(x: w * 0.5, y: h * 0.5),
@@ -235,37 +287,38 @@ final class FengPiPLyricsManager: NSObject, AVPictureInPictureControllerDelegate
                     )
                 }
 
-                ctx.saveGState()
-                ctx.translateBy(x: 0, y: h)
-                ctx.scaleBy(x: 1.0, y: -1.0)
-                UIGraphicsPushContext(ctx)
+                // Pure CoreText rendering on background renderQueue (thread-safe, zero UIKit context stack)
+                let ctFont = CTFontCreateUIFontForLanguage(.system, 34, nil) ?? CTFontCreateWithName("HelveticaNeue-Medium" as CFString, 34, nil)
+                let fgColor = UIColor.white.withAlphaComponent(0.88).cgColor
+                let attrStr = NSAttributedString(
+                    string: displayLyric,
+                    attributes: [
+                        NSAttributedString.Key(kCTFontAttributeName as String): ctFont,
+                        NSAttributedString.Key(kCTForegroundColorAttributeName as String): fgColor
+                    ]
+                )
+                let ctLine = CTLineCreateWithAttributedString(attrStr)
+                var ascent: CGFloat = 0
+                var descent: CGFloat = 0
+                let lineW = CGFloat(CTLineGetTypographicBounds(ctLine, &ascent, &descent, nil))
+                let baselineY = (h - (ascent + descent)) * 0.5 + descent
 
-                let shadow = NSShadow()
-                shadow.shadowColor = UIColor.black.withAlphaComponent(0.5)
-                shadow.shadowOffset = CGSize(width: 0, height: 1)
-                shadow.shadowBlurRadius = 4
-
-                let lyricAttrs: [NSAttributedString.Key: Any] = [
-                    .font: UIFont.systemFont(ofSize: 34, weight: .semibold),
-                    .foregroundColor: UIColor.white.withAlphaComponent(0.88),
-                    .shadow: shadow
-                ]
-
-                let displayLyric = currentLyric.isEmpty ? currentTitle : currentLyric
                 ctx.saveGState()
                 ctx.clip(to: CGRect(x: 24, y: 12, width: w - 48, height: 64))
+                ctx.setShadow(offset: CGSize(width: 0, height: -1), blur: 4, color: UIColor.black.withAlphaComponent(0.5).cgColor)
+                ctx.textMatrix = .identity
                 if !needsScroll {
-                    let drawX = max(28, (w - measuredLyricWidth) * 0.5)
-                    (displayLyric as NSString).draw(at: CGPoint(x: drawX, y: 22), withAttributes: lyricAttrs)
+                    let drawX = max(28, (w - lineW) * 0.5)
+                    ctx.textPosition = CGPoint(x: drawX, y: baselineY)
+                    CTLineDraw(ctLine, ctx)
                 } else {
-                    let loopSpan = measuredLyricWidth + 140.0
+                    let loopSpan = max(measuredLyricWidth, lineW) + 140.0
                     let baseX = 28.0 - scrollX
-                    (displayLyric as NSString).draw(at: CGPoint(x: baseX, y: 22), withAttributes: lyricAttrs)
-                    (displayLyric as NSString).draw(at: CGPoint(x: baseX + loopSpan, y: 22), withAttributes: lyricAttrs)
+                    ctx.textPosition = CGPoint(x: baseX, y: baselineY)
+                    CTLineDraw(ctLine, ctx)
+                    ctx.textPosition = CGPoint(x: baseX + loopSpan, y: baselineY)
+                    CTLineDraw(ctLine, ctx)
                 }
-                ctx.restoreGState()
-
-                UIGraphicsPopContext()
                 ctx.restoreGState()
             }
         }
@@ -308,9 +361,13 @@ final class FengPiPLyricsManager: NSObject, AVPictureInPictureControllerDelegate
         pendingPauseWork?.cancel()
         pendingPauseWork = nil
         isPiPActive = true
-        enqueueCurrentFrame()
-        if isPlaying && needsScroll {
-            startRenderLoopIfNeeded()
+        let playingSnap = isPlaying
+        renderQueue.async { [weak self] in
+            guard let self = self else { return }
+            self.enqueueCurrentFrameOnRenderQueue(force: true)
+            if playingSnap && self.needsScroll {
+                self.startRenderLoopIfNeededOnRenderQueue()
+            }
         }
     }
 
@@ -324,7 +381,9 @@ final class FengPiPLyricsManager: NSObject, AVPictureInPictureControllerDelegate
         pendingPauseWork?.cancel()
         pendingPauseWork = nil
         isPiPActive = false
-        stopRenderLoop()
+        renderQueue.async { [weak self] in
+            self?.stopRenderLoopOnRenderQueue()
+        }
     }
 
     // MARK: - AVPictureInPictureSampleBufferPlaybackDelegate
@@ -445,6 +504,8 @@ final class FengAudioEnginePlayer {
     private final class EnergyTapState {
         var lastEmitAt: TimeInterval = 0
         var bassLp: Float = 0
+        var lastRms: Float = -1
+        var lastBass: Float = -1
     }
 
     var currentAudioSpec: [String: Any] = [:]
@@ -479,7 +540,7 @@ final class FengAudioEnginePlayer {
         engine.mainMixerNode.installTap(onBus: 0, bufferSize: 1024, format: nil) { [weak self] buffer, _ in
             guard let self = self else { return }
             let now = ProcessInfo.processInfo.systemUptime
-            if now - tapState.lastEmitAt < 0.068 { return }
+            if now - tapState.lastEmitAt < 0.092 { return }
             guard let chData = buffer.floatChannelData else { return }
             let frames = Int(buffer.frameLength)
             guard frames > 0 else { return }
@@ -507,6 +568,13 @@ final class FengAudioEnginePlayer {
             guard rawRms.isFinite && rawBass.isFinite else { return }
             let normRms = min(1.0, max(0.0, (rawRms - 0.015) * 3.2))
             let normBass = min(1.0, max(0.0, (rawBass - 0.012) * 3.8))
+            if abs(normRms - tapState.lastRms) < 0.015 &&
+               abs(normBass - tapState.lastBass) < 0.015 &&
+               (now - tapState.lastEmitAt) < 0.35 {
+                return
+            }
+            tapState.lastRms = normRms
+            tapState.lastBass = normBass
             tapState.lastEmitAt = now
             DispatchQueue.main.async { [weak self] in
                 guard let self = self, self.isRunningPlay, self.energyMonitorDesired else { return }
@@ -1262,6 +1330,10 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
     private var widgetDarwinRegistered = false
     private var widgetReloadWorkItem: DispatchWorkItem?
     private let widgetCoverQueue = DispatchQueue(label: "com.feng.widget.cover", qos: .utility)
+    private let secretStoreQueue = DispatchQueue(label: "com.feng.music.keychain", qos: .userInitiated)
+    private let bookmarkQueue = DispatchQueue(label: "com.feng.music.bookmarks", qos: .utility)
+    private var lastDecodedCoverKey: String = ""
+    private var lastWrittenCoverByPrefix: [String: ObjectIdentifier] = [:]
     private lazy var selectionHapticGenerator = UISelectionFeedbackGenerator()
     private lazy var lightHapticGenerator = UIImpactFeedbackGenerator(style: .light)
     private lazy var mediumHapticGenerator = UIImpactFeedbackGenerator(style: .medium)
@@ -1924,74 +1996,72 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
         let action = (body["action"] as? String) ?? ""
         let key = (body["key"] as? String) ?? ""
         let reqId = (body["reqId"] as? String) ?? ""
+        let val = (body["value"] as? String) ?? ""
         let service = "com.feng.music.secrets"
         guard !key.isEmpty else {
             dispatchJSONToWeb("__fengSecretResult", payload: ["reqId": reqId, "ok": false, "value": ""])
             return
         }
-        let baseQuery: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: service,
-            kSecAttrAccount as String: key
-        ]
-        if action == "set" {
-            let val = (body["value"] as? String) ?? ""
-            guard let data = val.data(using: .utf8) else {
-                dispatchJSONToWeb("__fengSecretResult", payload: ["reqId": reqId, "ok": false, "value": ""])
-                return
-            }
-            // Atomic update-first avoids losing the existing secret if Keychain write fails
-            let updateAttrs: [String: Any] = [
-                kSecValueData as String: data,
-                kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        secretStoreQueue.async { [weak self] in
+            guard let self = self else { return }
+            let baseQuery: [String: Any] = [
+                kSecClass as String: kSecClassGenericPassword,
+                kSecAttrService as String: service,
+                kSecAttrAccount as String: key
             ]
-            var status = SecItemUpdate(baseQuery as CFDictionary, updateAttrs as CFDictionary)
-            if status == errSecItemNotFound {
-                var addQuery = baseQuery
-                addQuery[kSecValueData as String] = data
-                addQuery[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-                status = SecItemAdd(addQuery as CFDictionary, nil)
-            }
-            dispatchJSONToWeb("__fengSecretResult", payload: ["reqId": reqId, "ok": status == errSecSuccess, "value": ""])
-        } else if action == "get" {
-            var getQuery = baseQuery
-            getQuery[kSecReturnData as String] = true
-            getQuery[kSecMatchLimit as String] = kSecMatchLimitOne
-            var item: CFTypeRef?
-            let status = SecItemCopyMatching(getQuery as CFDictionary, &item)
-            if status == errSecSuccess, let data = item as? Data, let str = String(data: data, encoding: .utf8) {
-                dispatchJSONToWeb("__fengSecretResult", payload: ["reqId": reqId, "ok": true, "value": str])
+            if action == "set" {
+                guard let data = val.data(using: .utf8) else {
+                    self.dispatchJSONToWeb("__fengSecretResult", payload: ["reqId": reqId, "ok": false, "value": ""])
+                    return
+                }
+                // Atomic update-first avoids losing the existing secret if Keychain write fails
+                let updateAttrs: [String: Any] = [
+                    kSecValueData as String: data,
+                    kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+                ]
+                var status = SecItemUpdate(baseQuery as CFDictionary, updateAttrs as CFDictionary)
+                if status == errSecItemNotFound {
+                    var addQuery = baseQuery
+                    addQuery[kSecValueData as String] = data
+                    addQuery[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+                    status = SecItemAdd(addQuery as CFDictionary, nil)
+                }
+                self.dispatchJSONToWeb("__fengSecretResult", payload: ["reqId": reqId, "ok": status == errSecSuccess, "value": ""])
+            } else if action == "get" {
+                var getQuery = baseQuery
+                getQuery[kSecReturnData as String] = true
+                getQuery[kSecMatchLimit as String] = kSecMatchLimitOne
+                var item: CFTypeRef?
+                let status = SecItemCopyMatching(getQuery as CFDictionary, &item)
+                if status == errSecSuccess, let data = item as? Data, let str = String(data: data, encoding: .utf8) {
+                    self.dispatchJSONToWeb("__fengSecretResult", payload: ["reqId": reqId, "ok": true, "value": str])
+                } else {
+                    self.dispatchJSONToWeb("__fengSecretResult", payload: ["reqId": reqId, "ok": false, "value": ""])
+                }
+            } else if action == "delete" {
+                let status = SecItemDelete(baseQuery as CFDictionary)
+                let ok = (status == errSecSuccess || status == errSecItemNotFound)
+                self.dispatchJSONToWeb("__fengSecretResult", payload: ["reqId": reqId, "ok": ok, "value": ""])
             } else {
-                dispatchJSONToWeb("__fengSecretResult", payload: ["reqId": reqId, "ok": false, "value": ""])
+                self.dispatchJSONToWeb("__fengSecretResult", payload: ["reqId": reqId, "ok": false, "value": ""])
             }
-        } else if action == "delete" {
-            let status = SecItemDelete(baseQuery as CFDictionary)
-            let ok = (status == errSecSuccess || status == errSecItemNotFound)
-            dispatchJSONToWeb("__fengSecretResult", payload: ["reqId": reqId, "ok": ok, "value": ""])
-        } else {
-            dispatchJSONToWeb("__fengSecretResult", payload: ["reqId": reqId, "ok": false, "value": ""])
         }
     }
 
     private func cleanupPendingExportTempDir() {
         if let dir = pendingExportTempDir {
             pendingExportTempDir = nil
-            try? FileManager.default.removeItem(at: dir)
+            DispatchQueue.global(qos: .utility).async {
+                try? FileManager.default.removeItem(at: dir)
+            }
         }
     }
 
     private func exportDocument(filename: String, content: String) {
-        DispatchQueue.main.async {
-            if let existing = self.activeFolderPicker, existing.presentingViewController == nil {
-                self.activeFolderPicker = nil
-            }
-            guard self.activeFolderPicker == nil else {
-                self.dispatchJSONToWeb("__fengExportResult", payload: "error")
-                return
-            }
-            self.cleanupPendingExportTempDir()
-            let safeName = (filename as NSString).lastPathComponent
-            let fileName = safeName.isEmpty ? "FENG-MUSIC-backup.json" : safeName
+        let safeName = (filename as NSString).lastPathComponent
+        let fileName = safeName.isEmpty ? "FENG-MUSIC-backup.json" : safeName
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            guard let self = self else { return }
             let tmpDir = FileManager.default.temporaryDirectory.appendingPathComponent("feng-export-\(UUID().uuidString)", isDirectory: true)
             let tmpURL = tmpDir.appendingPathComponent(fileName)
             do {
@@ -2002,31 +2072,42 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
                 self.dispatchJSONToWeb("__fengExportResult", payload: "error")
                 return
             }
-            self.pendingExportTempDir = tmpDir
-            guard let presenter = self.topMostViewController() else {
-                self.cleanupPendingExportTempDir()
-                self.dispatchJSONToWeb("__fengExportResult", payload: "error")
-                return
-            }
-            if #available(iOS 14.0, *) {
-                let picker = UIDocumentPickerViewController(forExporting: [tmpURL], asCopy: true)
-                picker.delegate = self
-                self.isExportingDocument = true
-                self.isPickingAudioFiles = false
-                self.activeFolderPicker = picker
-                presenter.present(picker, animated: true, completion: nil)
-            } else {
-                let share = UIActivityViewController(activityItems: [tmpURL], applicationActivities: nil)
-                share.popoverPresentationController?.sourceView = presenter.view
-                share.completionWithItemsHandler = { [weak self] _, completed, _, error in
-                    self?.cleanupPendingExportTempDir()
-                    if error != nil {
-                        self?.dispatchJSONToWeb("__fengExportResult", payload: "error")
-                    } else {
-                        self?.reportExportResult(completed)
-                    }
+            DispatchQueue.main.async {
+                if let existing = self.activeFolderPicker, existing.presentingViewController == nil {
+                    self.activeFolderPicker = nil
                 }
-                presenter.present(share, animated: true, completion: nil)
+                guard self.activeFolderPicker == nil else {
+                    try? FileManager.default.removeItem(at: tmpDir)
+                    self.dispatchJSONToWeb("__fengExportResult", payload: "error")
+                    return
+                }
+                self.cleanupPendingExportTempDir()
+                self.pendingExportTempDir = tmpDir
+                guard let presenter = self.topMostViewController() else {
+                    self.cleanupPendingExportTempDir()
+                    self.dispatchJSONToWeb("__fengExportResult", payload: "error")
+                    return
+                }
+                if #available(iOS 14.0, *) {
+                    let picker = UIDocumentPickerViewController(forExporting: [tmpURL], asCopy: true)
+                    picker.delegate = self
+                    self.isExportingDocument = true
+                    self.isPickingAudioFiles = false
+                    self.activeFolderPicker = picker
+                    presenter.present(picker, animated: true, completion: nil)
+                } else {
+                    let share = UIActivityViewController(activityItems: [tmpURL], applicationActivities: nil)
+                    share.popoverPresentationController?.sourceView = presenter.view
+                    share.completionWithItemsHandler = { [weak self] _, completed, _, error in
+                        self?.cleanupPendingExportTempDir()
+                        if error != nil {
+                            self?.dispatchJSONToWeb("__fengExportResult", payload: "error")
+                        } else {
+                            self?.reportExportResult(completed)
+                        }
+                    }
+                    presenter.present(share, animated: true, completion: nil)
+                }
             }
         }
     }
@@ -2235,56 +2316,59 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
     }
 
     func restoreSecurityScopedBookmarks() {
-        guard let dict = UserDefaults.standard.dictionary(forKey: bookmarkDefaultsKey) as? [String: Data],
-              !dict.isEmpty else { return }
-        var updatedDict = dict
-        var didModifyDict = false
+        bookmarkQueue.async { [weak self] in
+            guard let self = self else { return }
+            guard let dict = UserDefaults.standard.dictionary(forKey: self.bookmarkDefaultsKey) as? [String: Data],
+                  !dict.isEmpty else { return }
+            var updatedDict = dict
+            var didModifyDict = false
 
-        for (key, bmData) in dict {
-            scopedURLsLock.lock()
-            let already = activeScopedURLs[key] != nil
-            scopedURLsLock.unlock()
-            if already { continue }
-            var isStale = false
-            if let resolvedURL = try? URL(
-                resolvingBookmarkData: bmData,
-                options: [],
-                relativeTo: nil,
-                bookmarkDataIsStale: &isStale
-            ) {
-                let canonicalPath = resolvedURL.standardizedFileURL.path
-                scopedURLsLock.lock()
-                let canonExists = activeScopedURLs[canonicalPath] != nil
-                scopedURLsLock.unlock()
-                if !canonExists {
-                    if resolvedURL.startAccessingSecurityScopedResource() {
-                        scopedURLsLock.lock()
-                        if activeScopedURLs[canonicalPath] == nil {
-                            activeScopedURLs[canonicalPath] = resolvedURL
-                        } else {
-                            resolvedURL.stopAccessingSecurityScopedResource()
+            for (key, bmData) in dict {
+                self.scopedURLsLock.lock()
+                let already = self.activeScopedURLs[key] != nil
+                self.scopedURLsLock.unlock()
+                if already { continue }
+                var isStale = false
+                if let resolvedURL = try? URL(
+                    resolvingBookmarkData: bmData,
+                    options: [],
+                    relativeTo: nil,
+                    bookmarkDataIsStale: &isStale
+                ) {
+                    let canonicalPath = resolvedURL.standardizedFileURL.path
+                    self.scopedURLsLock.lock()
+                    let canonExists = self.activeScopedURLs[canonicalPath] != nil
+                    self.scopedURLsLock.unlock()
+                    if !canonExists {
+                        if resolvedURL.startAccessingSecurityScopedResource() {
+                            self.scopedURLsLock.lock()
+                            if self.activeScopedURLs[canonicalPath] == nil {
+                                self.activeScopedURLs[canonicalPath] = resolvedURL
+                            } else {
+                                resolvedURL.stopAccessingSecurityScopedResource()
+                            }
+                            self.scopedURLsLock.unlock()
                         }
-                        scopedURLsLock.unlock()
                     }
-                }
-                if canonicalPath != key {
-                    // Folder was renamed in Files app: migrate key so removal and subsequent resumes stay aligned
-                    updatedDict.removeValue(forKey: key)
-                    if let freshData = try? resolvedURL.bookmarkData(options: .minimalBookmark, includingResourceValuesForKeys: nil, relativeTo: nil) {
-                        updatedDict[canonicalPath] = freshData
-                    } else {
-                        updatedDict[canonicalPath] = bmData
+                    if canonicalPath != key {
+                        // Folder was renamed in Files app: migrate key so removal and subsequent resumes stay aligned
+                        updatedDict.removeValue(forKey: key)
+                        if let freshData = try? resolvedURL.bookmarkData(options: .minimalBookmark, includingResourceValuesForKeys: nil, relativeTo: nil) {
+                            updatedDict[canonicalPath] = freshData
+                        } else {
+                            updatedDict[canonicalPath] = bmData
+                        }
+                        didModifyDict = true
+                    } else if isStale,
+                              let freshData = try? resolvedURL.bookmarkData(options: .minimalBookmark, includingResourceValuesForKeys: nil, relativeTo: nil) {
+                        updatedDict[key] = freshData
+                        didModifyDict = true
                     }
-                    didModifyDict = true
-                } else if isStale,
-                          let freshData = try? resolvedURL.bookmarkData(options: .minimalBookmark, includingResourceValuesForKeys: nil, relativeTo: nil) {
-                    updatedDict[key] = freshData
-                    didModifyDict = true
                 }
             }
-        }
-        if didModifyDict {
-            UserDefaults.standard.set(updatedDict, forKey: bookmarkDefaultsKey)
+            if didModifyDict {
+                UserDefaults.standard.set(updatedDict, forKey: self.bookmarkDefaultsKey)
+            }
         }
     }
 
@@ -2670,7 +2754,6 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
                 bridge.executeWidgetCommand(cmd)
                 defaults.set(id, forKey: "widget_ack_" + cmd)
                 defaults.removeObject(forKey: "widget_unansweredAt")
-                defaults.synchronize()
             }
         }
         let observerPtr = Unmanaged.passUnretained(self).toOpaque()
@@ -2798,9 +2881,16 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
             completion?()
             return
         }
-        widgetCoverQueue.async {
+        widgetCoverQueue.async { [weak self] in
             let prevFile = defaults.string(forKey: defaultsKey)
             if let img = img {
+                let imgId = ObjectIdentifier(img)
+                if let prevWritten = self?.lastWrittenCoverByPrefix[prefix], prevWritten == imgId, prevFile != nil {
+                    if let completion = completion {
+                        DispatchQueue.main.async(execute: completion)
+                    }
+                    return
+                }
                 let maxDim: CGFloat = 240
                 let maxSide = max(img.size.width, img.size.height)
                 let scale = maxSide > maxDim ? (maxDim / maxSide) : 1.0
@@ -2820,32 +2910,48 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
                     let newURL = containerURL.appendingPathComponent(newName)
                     if (try? data.write(to: newURL, options: .atomic)) != nil {
                         defaults.set(newName, forKey: defaultsKey)
+                        self?.lastWrittenCoverByPrefix[prefix] = imgId
                         if let old = prevFile, old != newName {
                             try? FileManager.default.removeItem(at: containerURL.appendingPathComponent(old))
                         }
-                        try? data.write(to: containerURL.appendingPathComponent(fallbackName), options: .atomic)
                     }
                 }
             } else {
+                self?.lastWrittenCoverByPrefix.removeValue(forKey: prefix)
                 defaults.removeObject(forKey: defaultsKey)
                 if let old = prevFile {
                     try? FileManager.default.removeItem(at: containerURL.appendingPathComponent(old))
                 }
                 try? FileManager.default.removeItem(at: containerURL.appendingPathComponent(fallbackName))
             }
-            defaults.synchronize()
             if let completion = completion {
                 DispatchQueue.main.async(execute: completion)
             }
         }
     }
 
-    private func decodeCoverUIImage(from coverStr: String) -> UIImage? {
+    private func decodeDownsampledImage(from coverStr: String, maxPixelSize: CGFloat) -> UIImage? {
         guard coverStr.hasPrefix("data:image"),
               let comma = coverStr.firstIndex(of: ",") else { return nil }
         let b64 = String(coverStr[coverStr.index(after: comma)...])
         guard let data = Data(base64Encoded: b64, options: .ignoreUnknownCharacters) else { return nil }
+        let srcOpts = [kCGImageSourceShouldCache: false] as CFDictionary
+        if let src = CGImageSourceCreateWithData(data as CFData, srcOpts) {
+            let thumbOpts: [CFString: Any] = [
+                kCGImageSourceCreateThumbnailFromImageAlways: true,
+                kCGImageSourceCreateThumbnailWithTransform: true,
+                kCGImageSourceShouldCacheImmediately: false,
+                kCGImageSourceThumbnailMaxPixelSize: maxPixelSize
+            ]
+            if let cgImg = CGImageSourceCreateThumbnailAtIndex(src, 0, thumbOpts as CFDictionary) {
+                return UIImage(cgImage: cgImg)
+            }
+        }
         return UIImage(data: data)
+    }
+
+    private func decodeCoverUIImage(from coverStr: String) -> UIImage? {
+        return decodeDownsampledImage(from: coverStr, maxPixelSize: 240)
     }
 
     private func syncWidgetNextUpToAppGroup(reloadTimelineIfPlaying: Bool = true) {
@@ -2878,8 +2984,6 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
                             self?.triggerTargetedWidgetReloadNow(isTrackChange: false)
                         }
                     }
-                } else {
-                    defaults.synchronize()
                 }
                 return
             }
@@ -2894,7 +2998,6 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
             defaults.removeObject(forKey: "widget_next_duration")
             writeWidgetCoverImage(nil, prefix: "widget_next_cover", defaultsKey: "widget_next_cover_file", fallbackName: "widget_next_cover.jpg", defaults: defaults, groupID: groupID)
             lastWidgetNextSig = ""
-            defaults.synchronize()
         }
     }
 
@@ -2960,11 +3063,8 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
                     self?.triggerTargetedWidgetReloadNow(isTrackChange: true)
                 }
             }
-        } else {
-            defaults.synchronize()
-            if shouldReload {
-                triggerTargetedWidgetReloadNow(isTrackChange: false)
-            }
+        } else if shouldReload {
+            triggerTargetedWidgetReloadNow(isTrackChange: false)
         }
     }
 
@@ -3068,15 +3168,18 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
     }
 
     private func decodeArtwork(from coverStr: String) -> MPMediaItemArtwork? {
-        if coverStr.hasPrefix("data:image"),
-           let comma = coverStr.firstIndex(of: ",") {
-            let b64 = String(coverStr[coverStr.index(after: comma)...])
-            if let data = Data(base64Encoded: b64, options: .ignoreUnknownCharacters),
-               let img = UIImage(data: data) {
+        if coverStr.hasPrefix("data:image") {
+            let sig = "\(coverStr.count):\(coverStr.prefix(64)):\(coverStr.suffix(24))"
+            if sig == lastDecodedCoverKey, let cachedArt = currentArtwork {
+                return cachedArt
+            }
+            if let img = decodeDownsampledImage(from: coverStr, maxPixelSize: 512) {
+                lastDecodedCoverKey = sig
                 self.currentCoverImage = img
                 return MPMediaItemArtwork(boundsSize: img.size) { _ in img }
             }
         }
+        lastDecodedCoverKey = ""
         if let img = UIImage(named: "AppIcon") ?? UIImage(contentsOfFile: Bundle.main.path(forResource: "icon-512", ofType: "png", inDirectory: "public") ?? "") {
             self.currentCoverImage = img
             return MPMediaItemArtwork(boundsSize: img.size) { _ in img }
@@ -3260,7 +3363,7 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
                     self.sendEvent("audiospec", extra: sp)
                 }
                 self.updateNowPlayingInfo(saveCoverToWidget: true, forceWidgetReload: true)
-                self.sendEvent("autoAdvanced", extra: ["trackId": nextTid, "duration": nextDur, "gapless": true])
+                self.sendEvent("autoAdvanced", extra: ["trackId": nextTid, "duration": nextDur, "gapless": true, "engineMode": "avAudioEngine"])
             }
         }
         if enginePlayer.load(url: url, resumeTime: pendingResumeTime, rate: currentRate, autoPlay: autoPlay) {
@@ -3291,13 +3394,13 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
             }
             if isAutoAdvance {
                 updateNowPlayingInfo(saveCoverToWidget: true)
-                sendEvent("autoAdvanced", extra: ["trackId": incomingTid, "duration": currentDuration, "isPlaying": actuallyPlaying])
+                sendEvent("autoAdvanced", extra: ["trackId": incomingTid, "duration": currentDuration, "isPlaying": actuallyPlaying, "engineMode": "avAudioEngine"])
             } else {
-                sendEvent("loadedmetadata", extra: ["duration": currentDuration])
+                sendEvent("loadedmetadata", extra: ["duration": currentDuration, "engineMode": "avAudioEngine"])
                 updateNowPlayingInfo(saveCoverToWidget: true)
                 if actuallyPlaying {
-                    sendEvent("play", extra: [:])
-                    sendEvent("playing", extra: [:])
+                    sendEvent("play", extra: ["engineMode": "avAudioEngine"])
+                    sendEvent("playing", extra: ["engineMode": "avAudioEngine"])
                 } else if autoPlay {
                     sendEvent("pause", extra: [:])
                 }
@@ -3370,11 +3473,11 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
                 } else {
                     self.updateNowPlayingMetadataOnly()
                 }
-                self.sendEvent("loadedmetadata", extra: ["duration": resolvedDur])
+                self.sendEvent("loadedmetadata", extra: ["duration": resolvedDur, "engineMode": "avPlayer"])
             } else if resolvedDur > 1.0 && (self.currentDuration <= 1.0 || abs(resolvedDur - self.currentDuration) >= 2.0) {
                 self.currentDuration = resolvedDur
                 self.updateNowPlayingInfo(saveCoverToWidget: false, forceWidgetReload: true)
-                self.sendEvent("loadedmetadata", extra: ["duration": resolvedDur])
+                self.sendEvent("loadedmetadata", extra: ["duration": resolvedDur, "engineMode": "avPlayer"])
             }
             let cur = CMTimeGetSeconds(cmTime)
             if cur.isFinite {
@@ -3391,14 +3494,14 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
             newPlayer.rate = currentRate
             updateNowPlayingInfo(saveCoverToWidget: true)
             if isAutoAdvance {
-                sendEvent("autoAdvanced", extra: ["trackId": incomingTid, "duration": currentDuration, "isPlaying": true])
+                sendEvent("autoAdvanced", extra: ["trackId": incomingTid, "duration": currentDuration, "isPlaying": true, "engineMode": "avPlayer"])
             } else {
-                sendEvent("play", extra: ["trackId": incomingTid])
+                sendEvent("play", extra: ["trackId": incomingTid, "engineMode": "avPlayer"])
             }
         } else {
             updateNowPlayingInfo(saveCoverToWidget: true)
             if isAutoAdvance {
-                sendEvent("autoAdvanced", extra: ["trackId": incomingTid, "duration": currentDuration, "isPlaying": false])
+                sendEvent("autoAdvanced", extra: ["trackId": incomingTid, "duration": currentDuration, "isPlaying": false, "engineMode": "avPlayer"])
             }
         }
     }
