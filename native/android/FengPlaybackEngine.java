@@ -646,6 +646,10 @@ final class FengPlaybackEngine extends android.content.ContextWrapper {
     }
 
     private void stopFadingOutPlayer() {
+        stopFadingOutPlayer(true);
+    }
+
+    private void stopFadingOutPlayer(boolean cancelled) {
         boolean wasCrossfading = crossfadeInProgress;
         if (crossfadeTimerTask != null) {
             audioTimerHandler.removeCallbacks(crossfadeTimerTask);
@@ -661,11 +665,14 @@ final class FengPlaybackEngine extends android.content.ContextWrapper {
         }
         if (wasCrossfading) {
             applyEffectiveVolume(Math.max(0f, Math.min(1.0f, fxLoudnessGain * fxFadeFactor)));
+            if (cancelled) {
+                emitNativeAudioEvent("transitionCancelled", new JSONObject());
+            }
         }
     }
 
     private void beginNativeCrossfade(double fadeDurSec) {
-        if (destroyedFlag || crossfadeInProgress || !nativeAudioAutoPlay || !focusHeld) return;
+        if (destroyedFlag || crossfadeInProgress || !nativeAudioAutoPlay || !focusHeld || usbConfigured()) return;
         final JSONObject next = nextUpSpec;
         if (next == null) return;
         MediaPlayer outgoing = null;
@@ -733,6 +740,11 @@ final class FengPlaybackEngine extends android.content.ContextWrapper {
             ev.put("trackId", nextTid);
             ev.put("duration", nativeCurrentDurationSec);
             ev.put("crossfade", true);
+            ev.put("transitionDuration", Math.max(0.35, fadeDurSec));
+            long trToken = next.optLong("transitionToken", 0L);
+            long qRev = next.optLong("queueRevision", 0L);
+            if (trToken > 0L) ev.put("transitionToken", trToken);
+            if (qRev > 0L) ev.put("queueRevision", qRev);
             emitNativeAudioEvent("autoAdvanced", ev);
         } catch (Exception ignored) {}
         final int totalSteps = Math.max(4, (int) Math.round(Math.max(0.35, fadeDurSec) / 0.025));
@@ -758,7 +770,7 @@ final class FengPlaybackEngine extends android.content.ContextWrapper {
                     audioTimerHandler.postDelayed(this, 25L);
                 } else {
                     currentAppliedVol = baseVol;
-                    stopFadingOutPlayer();
+                    stopFadingOutPlayer(false);
                 }
             }
         };
@@ -1230,6 +1242,11 @@ final class FengPlaybackEngine extends android.content.ContextWrapper {
                 JSONObject ev = new JSONObject();
                 ev.put("trackId", nextTid);
                 ev.put("duration", nativeCurrentDurationSec);
+                ev.put("gapless", true);
+                long trToken = next.optLong("transitionToken", 0L);
+                long qRev = next.optLong("queueRevision", 0L);
+                if (trToken > 0L) ev.put("transitionToken", trToken);
+                if (qRev > 0L) ev.put("queueRevision", qRev);
                 emitNativeAudioEvent("autoAdvanced", ev);
             } catch (Exception ignored) {}
             prepareDetachedNext();

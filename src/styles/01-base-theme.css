@@ -1617,6 +1617,32 @@
       pointer-events: none;
     }
 
+    /* Unified-Timeline Cover Crossfade Dissolve Overlay (single outgoing ghost layer, zero stacking / zero black flash) */
+    .np-cover-xfade-out {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      pointer-events: none;
+      opacity: 0;
+      z-index: 4;
+      will-change: opacity, transform;
+      transform: translateZ(0);
+    }
+    .np-cover-xfade-out.is-dissolving {
+      opacity: calc(1 - var(--np-xfade-p, 1));
+      transform: scale(calc(1 + var(--np-xfade-p, 0) * 0.025)) translateZ(0);
+    }
+    .np-cover-xfade-out.np-cover-xfade-motion {
+      z-index: 2;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .np-cover-xfade-out.is-dissolving {
+        transform: translateZ(0);
+      }
+    }
+
     @keyframes noteFloatUp {
       0% { transform: translate(-50%, -50%) scale(0.6) rotate(-8deg); opacity: 0.95; }
       100% { transform: translate(-50%, -145%) scale(1.25) rotate(12deg); opacity: 0; }

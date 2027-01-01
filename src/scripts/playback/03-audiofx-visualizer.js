@@ -7,6 +7,8 @@
       let timeDomainData = null;
       let eqNodes = [];
       let peqNodes = [];
+      let deckAGainNode = null;
+      let deckBGainNode = null;
       let masterGainNode = null;
       let reverbNode = null;
       let reverbSourceNode = null;
@@ -644,13 +646,59 @@
         });
       }
 
+      function getWebDeckGainNode(deckEl) {
+        if (!deckEl) return null;
+        if (typeof rawAudio !== 'undefined' && deckEl === rawAudio) return deckAGainNode;
+        if (typeof rawAudioB !== 'undefined' && deckEl === rawAudioB) return deckBGainNode;
+        return null;
+      }
+
+      function setWebDeckVolume(deckEl, gainVal, rampSec = 0) {
+        if (!deckEl) return;
+        const clamped = Math.max(0, Math.min(1, Number(gainVal) || 0));
+        const gn = getWebDeckGainNode(deckEl);
+        if (gn && audioCtx) {
+          try { deckEl.volume = 1; } catch {}
+          const now = audioCtx.currentTime;
+          try {
+            gn.gain.cancelScheduledValues(now);
+            gn.gain.setValueAtTime(gn.gain.value, now);
+            if (rampSec <= 0.012) {
+              gn.gain.setValueAtTime(clamped, now);
+            } else {
+              gn.gain.linearRampToValueAtTime(clamped, now + rampSec);
+            }
+          } catch {
+            gn.gain.value = clamped;
+          }
+          return;
+        }
+        try { deckEl.volume = clamped; } catch {}
+      }
+
+      function resetWebDeckVolumes(activeEl) {
+        if (typeof rawAudio !== 'undefined' && rawAudio) {
+          setWebDeckVolume(rawAudio, activeEl === rawAudio ? 1 : 0, 0);
+        }
+        if (typeof rawAudioB !== 'undefined' && rawAudioB) {
+          setWebDeckVolume(rawAudioB, activeEl === rawAudioB ? 1 : 0, 0);
+        }
+      }
+
       function applyMasterGain(rampSec = 0.05) {
         if (hasNativeAudioBridge()) {
           syncNativeAudioFxToIos(rampSec);
           return;
         }
-        if (!masterGainNode || !audioCtx) return;
-        rawAudio.volume = 1;
+        if (!masterGainNode || !audioCtx) {
+          if (typeof activeWebAudioEl !== 'undefined' && activeWebAudioEl && (typeof transitionState === 'undefined' || !transitionState.inProgress)) {
+            const fade = Math.min(audioFxRuntime.crossFadeFactor, audioFxRuntime.sleepFadeFactor);
+            try { activeWebAudioEl.volume = Math.max(0, Math.min(1, fade)); } catch {}
+          }
+          return;
+        }
+        if (typeof rawAudio !== 'undefined' && rawAudio) rawAudio.volume = 1;
+        if (typeof rawAudioB !== 'undefined' && rawAudioB) rawAudioB.volume = 1;
         const fade = Math.min(audioFxRuntime.crossFadeFactor, audioFxRuntime.sleepFadeFactor);
         const loud = state.audioFx?.loudnessEnabled ? (audioFxRuntime.loudnessGain || 1) : 1;
         const headroom = (state.audioFx?.eqEnabled && !eqAbBypassActive) ? (audioFxRuntime.eqHeadroomGain || 1) : 1;
@@ -1669,6 +1717,18 @@
           try {
             rawAudio.volume = 1;
             const srcNode = audioCtx.createMediaElementSource(rawAudio);
+            deckAGainNode = audioCtx.createGain();
+            deckAGainNode.gain.value = (typeof activeWebAudioEl === 'undefined' || activeWebAudioEl === rawAudio) ? 1 : 0;
+            srcNode.connect(deckAGainNode);
+
+            if (typeof rawAudioB !== 'undefined' && rawAudioB) {
+              rawAudioB.volume = 1;
+              const srcNodeB = audioCtx.createMediaElementSource(rawAudioB);
+              deckBGainNode = audioCtx.createGain();
+              deckBGainNode.gain.value = (typeof activeWebAudioEl !== 'undefined' && activeWebAudioEl === rawAudioB) ? 1 : 0;
+              srcNodeB.connect(deckBGainNode);
+            }
+
             eqNodes = EQ_BAND_CONFIG.map((cfg) => {
               const f = audioCtx.createBiquadFilter();
               f.type = cfg.type;
@@ -1692,10 +1752,12 @@
             masterGainNode = audioCtx.createGain();
             masterGainNode.gain.value = 1;
 
-            let prev = srcNode;
-            for (const f of eqNodes) {
-              prev.connect(f);
-              prev = f;
+            deckAGainNode.connect(eqNodes[0]);
+            if (deckBGainNode) deckBGainNode.connect(eqNodes[0]);
+            let prev = eqNodes[0];
+            for (let i = 1; i < eqNodes.length; i++) {
+              prev.connect(eqNodes[i]);
+              prev = eqNodes[i];
             }
             for (const pf of peqNodes) {
               prev.connect(pf);

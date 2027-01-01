@@ -511,7 +511,8 @@ final class FengAudioEnginePlayer {
     var currentAudioSpec: [String: Any] = [:]
     var onTimeUpdate: ((Double, Double) -> Void)?
     var onEnded: (() -> Void)?
-    var onGaplessTransition: ((String, Double) -> Void)?
+    var onGaplessTransition: ((String, Double, Bool, Double) -> Void)?
+    var onCrossfadeCancelled: (() -> Void)?
     var onAudioEnergy: ((Float, Float) -> Void)?
     var onEngineStartFailed: (() -> Void)?
 
@@ -727,7 +728,8 @@ final class FengAudioEnginePlayer {
         return spec
     }
 
-    private func cancelCrossfade() {
+    private func cancelCrossfade(notify: Bool = true) {
+        let wasCrossfading = isCrossfading
         crossfadeTimer?.invalidate()
         crossfadeTimer = nil
         isCrossfading = false
@@ -735,6 +737,9 @@ final class FengAudioEnginePlayer {
             inactivePlayer.stop()
             playerNode.volume = 1.0
             playerNodeB.volume = 1.0
+        }
+        if wasCrossfading && notify {
+            onCrossfadeCancelled?()
         }
     }
 
@@ -868,7 +873,7 @@ final class FengAudioEnginePlayer {
                 currentAudioSpec = buildAudioSpec(url: nu, file: nextF, fmt: nextFmt)
             }
             resetArmedNextMetadata()
-            onGaplessTransition?(transitionedId, duration)
+            onGaplessTransition?(transitionedId, duration, false, 0.0)
             return
         }
         isRunningPlay = false
@@ -969,11 +974,11 @@ final class FengAudioEnginePlayer {
         if let nu = nextURL {
             currentAudioSpec = buildAudioSpec(url: nu, file: nextFile, fmt: nextFmt)
         }
+        let safeFadeDur = fadeDuration.isFinite ? max(0.35, min(10.0, fadeDuration)) : 0.5
         inPlayer.play()
         isRunningPlay = true
-        onGaplessTransition?(nextTid, duration)
+        onGaplessTransition?(nextTid, duration, true, safeFadeDur)
 
-        let safeFadeDur = fadeDuration.isFinite ? max(0.35, min(10.0, fadeDuration)) : 0.5
         let steps = safeRoundedInt(safeFadeDur / 0.02, fallback: 25, min: 4, max: 500)
         var stepIdx = 0
         crossfadeTimer?.invalidate()
@@ -3381,7 +3386,11 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
             self.updateNowPlayingInfo(forceWidgetReload: true)
             self.sendEvent("pause", extra: [:])
         }
-        enginePlayer.onGaplessTransition = { [weak self] nextTid, nextDur in
+        enginePlayer.onCrossfadeCancelled = { [weak self] in
+            guard let self = self, self.useEnginePlayer else { return }
+            self.sendEvent("transitionCancelled", extra: [:])
+        }
+        enginePlayer.onGaplessTransition = { [weak self] nextTid, nextDur, isXfade, xfadeDur in
             guard let self = self, self.useEnginePlayer else { return }
             if let next = self.nextUpPayload, (next["trackId"] as? String) == nextTid {
                 self.interruptedTrackId = nil
@@ -3410,7 +3419,23 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
                     self.sendEvent("audiospec", extra: sp)
                 }
                 self.updateNowPlayingInfo(saveCoverToWidget: true, forceWidgetReload: true)
-                self.sendEvent("autoAdvanced", extra: ["trackId": nextTid, "duration": nextDur, "gapless": true, "engineMode": "avAudioEngine"])
+                var extra: [String: Any] = [
+                    "trackId": nextTid,
+                    "duration": nextDur,
+                    "gapless": !isXfade,
+                    "crossfade": isXfade,
+                    "engineMode": "avAudioEngine"
+                ]
+                if isXfade && xfadeDur > 0 {
+                    extra["transitionDuration"] = xfadeDur
+                }
+                if let tok = next["transitionToken"] as? NSNumber, tok.intValue > 0 {
+                    extra["transitionToken"] = tok.intValue
+                }
+                if let rev = next["queueRevision"] as? NSNumber, rev.intValue > 0 {
+                    extra["queueRevision"] = rev.intValue
+                }
+                self.sendEvent("autoAdvanced", extra: extra)
             }
         }
         if enginePlayer.load(url: url, resumeTime: pendingResumeTime, rate: currentRate, autoPlay: autoPlay) {

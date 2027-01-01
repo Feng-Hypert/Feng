@@ -161,6 +161,9 @@
 
       function markQueueMutated() {
         state.queueRevision = (Number(state.queueRevision) || 0) + 1;
+        if (typeof onQueueRevisionChanged === 'function') {
+          try { onQueueRevisionChanged(state.queueRevision); } catch {}
+        }
         return state.queueRevision;
       }
 

@@ -1727,15 +1727,41 @@
             state.audioFx.fadeEnabled &&
             state.audioFx.fadeSecs > 0 &&
             state.playMode !== 'one' &&
-            state.queue.length > 1 &&
-            !audioFxRuntime.fadeOutTriggered &&
-            dur > state.audioFx.fadeSecs * 2 + 2 &&
-            dur - cur <= state.audioFx.fadeSecs &&
-            dur - cur > 0.1
+            state.queue.length > 1
           ) {
-            audioFxRuntime.fadeOutTriggered = true;
-            audioFxRuntime.crossFadeFactor = 0;
-            applyMasterGain(Math.max(0.15, dur - cur));
+            const fadeSec = Number(state.audioFx.fadeSecs) || 0;
+            const rem = dur - cur;
+            // If user seeked back outside tail window, recover gain cleanly
+            if (audioFxRuntime.fadeOutTriggered && rem > fadeSec + 0.75 && !transitionState.inProgress) {
+              audioFxRuntime.fadeOutTriggered = false;
+              audioFxRuntime.crossFadeFactor = 1;
+              applyMasterGain(0.08);
+            } else if (
+              !audioFxRuntime.fadeOutTriggered &&
+              !transitionState.inProgress &&
+              !transitionState.arming &&
+              dur > fadeSec * 2 + 2 &&
+              rem <= fadeSec &&
+              rem > 0.15
+            ) {
+              const targetOverlap = Math.max(0.35, Math.min(fadeSec, rem));
+              if (typeof triggerWebLocalCrossfade === 'function') {
+                triggerWebLocalCrossfade(targetOverlap, { mode: 'fixed' }).then((started) => {
+                  if (!started && !transitionState.inProgress && !audioFxRuntime.fadeOutTriggered && state.isPlaying && !hasNativeAudioBridge()) {
+                    const curRem = (Number(audio.duration) || 0) - (Number(audio.currentTime) || 0);
+                    if (curRem > 0.1 && curRem <= fadeSec + 0.5) {
+                      audioFxRuntime.fadeOutTriggered = true;
+                      audioFxRuntime.crossFadeFactor = 0;
+                      applyMasterGain(Math.max(0.15, curRem));
+                    }
+                  }
+                }).catch(() => {});
+              } else {
+                audioFxRuntime.fadeOutTriggered = true;
+                audioFxRuntime.crossFadeFactor = 0;
+                applyMasterGain(Math.max(0.15, rem));
+              }
+            }
           }
 
           const now = Date.now();
@@ -1763,6 +1789,9 @@
         });
 
         audio.addEventListener('ended', async () => {
+          if (typeof transitionState !== 'undefined' && transitionState.inProgress && transitionState.toTrackId === state.currentTrackId && (performance.now() - transitionState.startPerf) < 600) {
+            return;
+          }
           if (state.sleepStopAfterTrack) {
             state.sleepStopAfterTrack = false;
             syncAndroidQueue();

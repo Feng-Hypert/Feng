@@ -33,6 +33,7 @@
             <canvas id="np-motion-edge-bottom-canvas" width="24" height="1"></canvas>
           </div>
           <img id="np-motion-img" src="" alt="" />
+          <img id="np-cover-xfade-motion" src="" alt="" aria-hidden="true" class="np-cover-xfade-out np-cover-xfade-motion" />
           <video id="np-motion-video" class="hidden" loop muted playsinline webkit-playsinline preload="none"></video>
         </div>
         <div id="np-motion-beat-glow"></div>
@@ -128,6 +129,7 @@
             <!-- Style A: Classic Rounded Square -->
             <div id="cover-style-rounded" class="w-[68vw] max-w-[300px] aspect-square relative">
               <img id="np-cover-img-rounded" src="" alt="" class="w-full h-full rounded-[32px] object-cover cover-art-frame cover-paused bg-white/10" />
+              <img id="np-cover-xfade-rounded" src="" alt="" aria-hidden="true" class="np-cover-xfade-out rounded-[32px]" />
             </div>
 
             <!-- Style B: Audiophile Liquid Glass Vinyl Turntable (Supports Finger Scratching) -->
@@ -142,6 +144,7 @@
                   <div class="np-vinyl-deadwax" aria-hidden="true"></div>
                   <div class="np-vinyl-label-ring">
                     <img id="np-cover-img-vinyl" src="" alt="" class="w-full h-full rounded-full object-cover pointer-events-none" />
+                    <img id="np-cover-xfade-vinyl" src="" alt="" aria-hidden="true" class="np-cover-xfade-out rounded-full" />
                     <div class="np-vinyl-label-vignette" aria-hidden="true"></div>
                   </div>
                   <div class="np-vinyl-spindle-boss" aria-hidden="true"></div>
@@ -209,6 +212,7 @@
             <!-- Style C: Classic Circular Spinning Disc (Supports Finger Scrubbing) -->
             <div id="cover-style-disc" class="hidden w-[68vw] max-w-[300px] aspect-square relative">
               <img id="np-cover-img-disc" src="" alt="" class="w-full h-full rounded-full object-cover border-[1.5px] border-white/25 shadow-[0_24px_60px_rgba(0,0,0,0.62)] spin-disc spin-paused pointer-events-none" />
+              <img id="np-cover-xfade-disc" src="" alt="" aria-hidden="true" class="np-cover-xfade-out rounded-full" />
             </div>
 
             <!-- Specular Light Reflection Layer -->
