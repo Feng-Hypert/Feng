@@ -1317,7 +1317,7 @@
 
         on('now-playing-modal', 'touchstart', (e) => {
           if (!e.touches || e.touches.length !== 1) { npSwipeBlocked = true; return; }
-          if (hasOpenSheetOrModal()) { npSwipeBlocked = true; return; }
+          if (hasOpenSheetOrModal() || isEqFullscreenOpen()) { npSwipeBlocked = true; return; }
           const target = e.target;
           if (target && target.closest && target.closest('#np-progress-wrap, input[type="range"]')) {
             npSwipeBlocked = true;
@@ -1964,6 +1964,7 @@
           const modal = $('eq-fullscreen-modal');
           if (modal) {
             modal.classList.remove('translate-y-full');
+            syncNativeDockState();
             applyAudioFxUI();
             startEqCurveLoop();
           }
@@ -2046,10 +2047,7 @@
           });
         }
         on('btn-eq-close', () => {
-          const modal = $('eq-fullscreen-modal');
-          if (modal) modal.classList.add('translate-y-full');
-          state.dockCollapsed = false;
-          syncNativeDockState();
+          closeEqStudioModal();
         });
         on('btn-eq-reset-all', async () => {
           state.audioFx.eqGains = [0, 0, 0, 0, 0];

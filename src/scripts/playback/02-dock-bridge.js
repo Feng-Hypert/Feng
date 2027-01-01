@@ -401,11 +401,27 @@
         return Boolean(modalBackdrop && !modalBackdrop.classList.contains('pointer-events-none'));
       }
 
+      function isEqFullscreenOpen() {
+        const eqModal = $('eq-fullscreen-modal');
+        return Boolean(eqModal && !eqModal.classList.contains('translate-y-full'));
+      }
+
+      function closeEqStudioModal() {
+        const eqModal = $('eq-fullscreen-modal');
+        if (!eqModal || eqModal.classList.contains('translate-y-full')) return false;
+        eqModal.classList.add('translate-y-full');
+        if (typeof stopEqCurveLoop === 'function') stopEqCurveLoop();
+        state.dockCollapsed = false;
+        syncNativeDockState();
+        return true;
+      }
+
       function isNowPlayingOpen() {
         return Boolean(nowPlayingModal && !nowPlayingModal.classList.contains('translate-y-full'));
       }
 
       function canNavigateBack() {
+        if (isEqFullscreenOpen()) return true;
         if (hasOpenSheetOrModal()) return true;
         const libFan = $('lib-tl-fan');
         if (libFan && libFan.classList.contains('is-open')) return true;
@@ -423,6 +439,10 @@
       }
 
       function performBackNavigation() {
+        if (isEqFullscreenOpen()) {
+          closeEqStudioModal();
+          return true;
+        }
         if (hasOpenSheetOrModal()) {
           closeAllBottomSheets();
           return true;
@@ -555,6 +575,7 @@
           if (t.clientX > EDGE_ZONE) { tracking = false; return; }
           const tag = (e.target && e.target.tagName || '').toLowerCase();
           if (tag === 'input' && e.target.type === 'range') { tracking = false; return; }
+          if (e.target && e.target.closest && e.target.closest('#eq-curve-canvas')) { tracking = false; return; }
           if (!canNavigateBack()) { tracking = false; return; }
           tracking = true;
           locked = false;
