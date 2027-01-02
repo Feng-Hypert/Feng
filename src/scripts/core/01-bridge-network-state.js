@@ -389,6 +389,7 @@
         playbackRate: 1,
         src: '',
         scheduledNextTrackId: '',
+        androidEqBackend: '',
         listeners: {}
       };
       // Smooth 60fps interpolated playback clock so 250ms native timeupdate ticks drive millisecond-accurate word lyrics & Cover Flow FX
@@ -416,6 +417,15 @@
       window.__fengNativeAudioEvent = (type, payload = {}) => {
         if (type === 'usbOutput') {
           window.__fengUsbOutput?.(payload);
+          return;
+        }
+        if (type === 'eqBackend') {
+          if (typeof payload.androidEqBackend === 'string') {
+            nativeAudioState.androidEqBackend = payload.androidEqBackend;
+            if (typeof applyAudioFxUI === 'function') {
+              try { applyAudioFxUI(); } catch {}
+            }
+          }
           return;
         }
         if (type === 'audiospec') {

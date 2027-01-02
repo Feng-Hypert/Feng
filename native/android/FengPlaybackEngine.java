@@ -12,6 +12,7 @@ import android.media.MediaExtractor;
 import android.media.MediaFormat;
 import android.media.MediaPlayer;
 import android.media.PlaybackParams;
+import android.media.audiofx.DynamicsProcessing;
 import android.media.audiofx.Equalizer;
 import android.media.audiofx.PresetReverb;
 import android.view.View;
@@ -71,6 +72,8 @@ final class FengPlaybackEngine extends android.content.ContextWrapper {
     private MediaPlayer nextGaplessPlayer = null;
     private MediaPlayer fadingOutPlayer = null;
     private Equalizer hwEqualizer = null;
+    private DynamicsProcessing hwDynamicsEq = null;
+    private volatile String activeAndroidEqBackend = "";
     private PresetReverb hwReverb = null;
     private AudioManager audioManager = null;
     private FengUsbAudio usbAudio;
@@ -94,6 +97,30 @@ final class FengPlaybackEngine extends android.content.ContextWrapper {
     private volatile float nativePlaybackRate = 1.0f;
     private volatile boolean fxEqEnabled = false;
     private final float[] fxEqGains = new float[]{0f, 0f, 0f, 0f, 0f};
+    private static final class PeqBandSpec {
+        final String type;
+        final double freq;
+        final double gain;
+        final double q;
+        PeqBandSpec(String type, double freq, double gain, double q) {
+            this.type = type;
+            this.freq = freq;
+            this.gain = gain;
+            this.q = q;
+        }
+    }
+    private volatile List<PeqBandSpec> fxPeqBands = Collections.emptyList();
+    private volatile float fxEqPreampGain = 1.0f;
+    private static final float[] ISO_31_CENTERS_HZ = new float[]{
+        20f, 25f, 31.5f, 40f, 50f, 63f, 80f, 100f, 125f, 160f,
+        200f, 250f, 315f, 400f, 500f, 630f, 800f, 1000f, 1250f, 1600f,
+        2000f, 2500f, 3150f, 4000f, 5000f, 6300f, 8000f, 10000f, 12500f, 16000f, 20000f
+    };
+    private static final float[] ISO_31_CUTOFFS_HZ = new float[]{
+        22.4f, 28.1f, 35.5f, 44.7f, 56.2f, 70.8f, 89.1f, 112f, 141f, 178f,
+        224f, 282f, 355f, 447f, 562f, 708f, 891f, 1122f, 1413f, 1778f,
+        2239f, 2818f, 3548f, 4467f, 5623f, 7079f, 8913f, 11220f, 14125f, 17783f, 20000f
+    };
     private volatile String fxReverbPreset = "off";
     private volatile String fxTransitionMode = "gapless";
     private volatile boolean fxFadeEnabled = false;
@@ -541,7 +568,111 @@ final class FengPlaybackEngine extends android.content.ContextWrapper {
         });
     }
 
+    private List<PeqBandSpec> parsePeqBandsArray(JSONArray arr) {
+        if (arr == null || arr.length() == 0) return Collections.emptyList();
+        int n = Math.min(15, arr.length());
+        List<PeqBandSpec> out = new ArrayList<>(n);
+        for (int i = 0; i < n; i++) {
+            JSONObject item = arr.optJSONObject(i);
+            if (item == null) continue;
+            String rawType = item.optString("type", "PK").toUpperCase(Locale.US);
+            String type = "LS".equals(rawType) ? "LS" : ("HS".equals(rawType) ? "HS" : "PK");
+            double freq = item.optDouble("freq", 1000.0);
+            double gain = item.optDouble("gain", 0.0);
+            double q = item.optDouble("q", 1.0);
+            if (!Double.isFinite(freq) || !Double.isFinite(gain)) continue;
+            out.add(new PeqBandSpec(
+                type,
+                Math.max(20.0, Math.min(20000.0, freq)),
+                Math.max(-24.0, Math.min(12.0, gain)),
+                Math.max(0.1, Math.min(20.0, Double.isFinite(q) && q > 0 ? q : 1.0))
+            ));
+        }
+        return out;
+    }
+
+    private static double evalSingleBiquadDb(String type, double fc, double gainDb, double q, double evalFreq, double sampleRate) {
+        if (Math.abs(gainDb) < 1e-4) return 0.0;
+        double safeFc = Math.max(20.0, Math.min(sampleRate * 0.45, fc));
+        double A = Math.pow(10.0, gainDb / 40.0);
+        double w0 = 2.0 * Math.PI * safeFc / sampleRate;
+        double cosW0 = Math.cos(w0);
+        double sinW0 = Math.sin(w0);
+        double safeQ = Math.max(0.1, Math.min(20.0, q));
+        double b0, b1, b2, a0, a1, a2;
+        if ("LS".equals(type)) {
+            double alpha = sinW0 / 2.0 * Math.sqrt((A + 1.0 / A) * (1.0 / Math.max(0.25, safeQ) - 1.0) + 2.0);
+            double twoSqrtAAlpha = 2.0 * Math.sqrt(A) * alpha;
+            b0 = A * ((A + 1.0) - (A - 1.0) * cosW0 + twoSqrtAAlpha);
+            b1 = 2.0 * A * ((A - 1.0) - (A + 1.0) * cosW0);
+            b2 = A * ((A + 1.0) - (A - 1.0) * cosW0 - twoSqrtAAlpha);
+            a0 = (A + 1.0) + (A - 1.0) * cosW0 + twoSqrtAAlpha;
+            a1 = -2.0 * ((A - 1.0) + (A + 1.0) * cosW0);
+            a2 = (A + 1.0) + (A - 1.0) * cosW0 - twoSqrtAAlpha;
+        } else if ("HS".equals(type)) {
+            double alpha = sinW0 / 2.0 * Math.sqrt((A + 1.0 / A) * (1.0 / Math.max(0.25, safeQ) - 1.0) + 2.0);
+            double twoSqrtAAlpha = 2.0 * Math.sqrt(A) * alpha;
+            b0 = A * ((A + 1.0) + (A - 1.0) * cosW0 + twoSqrtAAlpha);
+            b1 = -2.0 * A * ((A - 1.0) + (A + 1.0) * cosW0);
+            b2 = A * ((A + 1.0) + (A - 1.0) * cosW0 - twoSqrtAAlpha);
+            a0 = (A + 1.0) - (A - 1.0) * cosW0 + twoSqrtAAlpha;
+            a1 = 2.0 * ((A - 1.0) - (A + 1.0) * cosW0);
+            a2 = (A + 1.0) - (A - 1.0) * cosW0 - twoSqrtAAlpha;
+        } else {
+            double alpha = sinW0 / (2.0 * safeQ);
+            b0 = 1.0 + alpha * A;
+            b1 = -2.0 * cosW0;
+            b2 = 1.0 - alpha * A;
+            a0 = 1.0 + alpha / A;
+            a1 = -2.0 * cosW0;
+            a2 = 1.0 - alpha / A;
+        }
+        double w = 2.0 * Math.PI * Math.max(10.0, Math.min(sampleRate * 0.49, evalFreq)) / sampleRate;
+        double cw = Math.cos(w);
+        double sw = Math.sin(w);
+        double c2w = Math.cos(2.0 * w);
+        double s2w = Math.sin(2.0 * w);
+        double numR = b0 + b1 * cw + b2 * c2w;
+        double numI = -(b1 * sw + b2 * s2w);
+        double denR = a0 + a1 * cw + a2 * c2w;
+        double denI = -(a1 * sw + a2 * s2w);
+        double mag2 = (numR * numR + numI * numI) / Math.max(1e-18, denR * denR + denI * denI);
+        return 10.0 * Math.log10(Math.max(1e-12, mag2));
+    }
+
+    private double evalAndroidEqCascadeDbAtFreq(double evalFreq, double sampleRate) {
+        double total = 0.0;
+        String[] toneTypes = new String[]{"LS", "PK", "PK", "PK", "HS"};
+        double[] toneFreqs = new double[]{60.0, 230.0, 910.0, 3600.0, 14000.0};
+        for (int i = 0; i < 5; i++) {
+            total += evalSingleBiquadDb(toneTypes[i], toneFreqs[i], fxEqGains[i], 1.0, evalFreq, sampleRate);
+        }
+        List<PeqBandSpec> peqs = fxPeqBands;
+        if (peqs != null) {
+            for (int i = 0; i < peqs.size(); i++) {
+                PeqBandSpec b = peqs.get(i);
+                total += evalSingleBiquadDb(b.type, b.freq, b.gain, b.q, evalFreq, sampleRate);
+            }
+        }
+        return total;
+    }
+
+    private void emitAndroidEqBackend(String backend) {
+        if (backend == null) backend = "";
+        if (backend.equals(activeAndroidEqBackend)) return;
+        activeAndroidEqBackend = backend;
+        try {
+            JSONObject ev = new JSONObject();
+            ev.put("androidEqBackend", backend);
+            emitNativeAudioEvent("eqBackend", ev);
+        } catch (Exception ignored) {}
+    }
+
     private void releaseHwEqualizer() {
+        if (hwDynamicsEq != null) {
+            try { hwDynamicsEq.release(); } catch (Throwable ignored) {}
+            hwDynamicsEq = null;
+        }
         if (hwEqualizer != null) {
             try { hwEqualizer.release(); } catch (Exception ignored) {}
             hwEqualizer = null;
@@ -550,17 +681,70 @@ final class FengPlaybackEngine extends android.content.ContextWrapper {
 
     private void attachAndApplyHwEqualizer(MediaPlayer mp) {
         releaseHwEqualizer();
+        if (usbConfigured()) {
+            emitAndroidEqBackend("usbBypass");
+            return;
+        }
         if (mp == null || !fxEqEnabled) return;
         try {
             int sessionId = mp.getAudioSessionId();
             if (sessionId == 0) return;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                try {
+                    DynamicsProcessing.Config cfg = new DynamicsProcessing.Config.Builder(
+                        DynamicsProcessing.VARIANT_FAVOR_FREQUENCY_RESOLUTION,
+                        2,
+                        true, ISO_31_CUTOFFS_HZ.length,
+                        false, 0,
+                        false, 0,
+                        true
+                    ).build();
+                    DynamicsProcessing dp = new DynamicsProcessing(0, sessionId, cfg);
+                    hwDynamicsEq = dp;
+                    applyHwEqualizerGains();
+                    emitAndroidEqBackend("dynamicsProcessing31");
+                    return;
+                } catch (Throwable ignored) {
+                    if (hwDynamicsEq != null) {
+                        try { hwDynamicsEq.release(); } catch (Throwable ignored2) {}
+                        hwDynamicsEq = null;
+                    }
+                }
+            }
             Equalizer eq = new Equalizer(0, sessionId);
             hwEqualizer = eq;
             applyHwEqualizerGains();
+            emitAndroidEqBackend("legacyEqualizer5");
         } catch (Exception ignored) {}
     }
 
     private void applyHwEqualizerGains() {
+        if (usbConfigured()) {
+            releaseHwEqualizer();
+            emitAndroidEqBackend("usbBypass");
+            return;
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && hwDynamicsEq != null) {
+            try {
+                DynamicsProcessing dp = hwDynamicsEq;
+                dp.setEnabled(fxEqEnabled);
+                if (!fxEqEnabled) return;
+                DynamicsProcessing.Eq preEq = new DynamicsProcessing.Eq(true, true, ISO_31_CUTOFFS_HZ.length);
+                for (int i = 0; i < ISO_31_CUTOFFS_HZ.length; i++) {
+                    double db = evalAndroidEqCascadeDbAtFreq(ISO_31_CENTERS_HZ[i], 48000.0);
+                    float clampedDb = (float) Math.max(-24.0, Math.min(12.0, db));
+                    preEq.setBand(i, new DynamicsProcessing.EqBand(true, ISO_31_CUTOFFS_HZ[i], clampedDb));
+                }
+                dp.setPreEqAllChannelsTo(preEq);
+                float preampDb = fxEqPreampGain < 0.999f
+                    ? (float) Math.max(-24.0, Math.min(0.0, 20.0 * Math.log10(Math.max(0.06, (double) fxEqPreampGain))))
+                    : 0.0f;
+                dp.setInputGainAllChannelsTo(preampDb);
+                DynamicsProcessing.Limiter limiter = new DynamicsProcessing.Limiter(true, true, 0, 1.0f, 50.0f, 10.0f, -0.5f, 0.0f);
+                dp.setLimiterAllChannelsTo(limiter);
+                return;
+            } catch (Throwable ignored) {}
+        }
         Equalizer eq = hwEqualizer;
         if (eq == null) return;
         try {
@@ -1355,6 +1539,8 @@ final class FengPlaybackEngine extends android.content.ContextWrapper {
                 fxEqGains[i] = (float) Math.max(-12.0, Math.min(12.0, eqArr.optDouble(i, 0.0)));
             }
         }
+        if (body.has("peqBands")) fxPeqBands = parsePeqBandsArray(body.optJSONArray("peqBands"));
+        if (body.has("eqPreampGain")) fxEqPreampGain = (float) Math.max(0.06, Math.min(1.0, body.optDouble("eqPreampGain", 1.0)));
         if (body.has("loudnessGain")) fxLoudnessGain = (float) Math.max(0.25, Math.min(2.0, body.optDouble("loudnessGain", 1.0)));
         fxFadeFactor = body.has("fadeFactor")
             ? (float) Math.max(0.0, Math.min(1.0, body.optDouble("fadeFactor", 1.0)))
@@ -2275,6 +2461,8 @@ final class FengPlaybackEngine extends android.content.ContextWrapper {
                         fxEqGains[i] = (float) Math.max(-12.0, Math.min(12.0, arr.optDouble(i, 0.0)));
                     }
                 }
+                if (msg.has("peqBands")) fxPeqBands = parsePeqBandsArray(msg.optJSONArray("peqBands"));
+                if (msg.has("eqPreampGain")) fxEqPreampGain = (float) Math.max(0.06, Math.min(1.0, msg.optDouble("eqPreampGain", 1.0)));
                 if (msg.has("loudnessGain")) fxLoudnessGain = (float) Math.max(0.25, Math.min(2.0, msg.optDouble("loudnessGain", 1.0)));
                 if (msg.has("fadeFactor")) fxFadeFactor = (float) Math.max(0.0, Math.min(1.0, msg.optDouble("fadeFactor", 1.0)));
                 if (msg.has("reverbPreset")) fxReverbPreset = msg.optString("reverbPreset", "off");
@@ -2288,7 +2476,7 @@ final class FengPlaybackEngine extends android.content.ContextWrapper {
                 if (msg.has("gaplessEnabled")) gaplessEnabled = msg.optBoolean("gaplessEnabled", true);
                 double rampSec = msg.optDouble("rampSec", 0.08);
                 if (fxEqEnabled) {
-                    if (hwEqualizer == null && activePlayer != null && nativeAudioPrepared) {
+                    if (hwDynamicsEq == null && hwEqualizer == null && activePlayer != null && nativeAudioPrepared) {
                         attachAndApplyHwEqualizer(activePlayer);
                     } else {
                         applyHwEqualizerGains();

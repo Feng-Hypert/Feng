@@ -577,15 +577,26 @@
           return { applied: false, approximate: false, peqSupported: false, label: 'USB 独占 · 已旁路', detail: 'USB 独占直出中，数字 EQ/PEQ 自动旁路以保持原输出', peqNote: 'USB 独占模式下旁路，不作用于 DAC 输出' };
         }
         if (hasAndroidAudioBridge()) {
+          const androidBackend = String(nativeAudioState.androidEqBackend || '');
+          if (androidBackend === 'dynamicsProcessing31') {
+            return {
+              applied: true,
+              approximate: false,
+              peqSupported: true,
+              label: 'Android · 31 段 PEQ 已生效',
+              detail: '',
+              peqNote: 'Android 原生 DynamicsProcessing 31 段高精度拟合 + Preamp + 硬件防削顶限幅器实时生效（本地与流媒体通用）'
+            };
+          }
           return {
             applied: true,
             approximate: true,
             peqSupported: false,
-            label: 'Android · 频段近似',
+            label: androidBackend === 'legacyEqualizer5' ? 'Android · 5 段近似（回退）' : 'Android · 频段近似',
             detail: activePeqCount > 0
-              ? `Android 系统 Equalizer 仅近似映射五段；${activePeqCount} 段专业 PEQ 仅保存，暂未实时生效`
+              ? `当前设备使用 5 段系统 Equalizer；${activePeqCount} 段专业 PEQ 已保存（Android 9+ 播放后将自动启用 31 段 DynamicsProcessing）`
               : 'Android 系统 Equalizer 按设备硬件频段近似映射',
-            peqNote: 'Android 端系统 Equalizer 仅支持五段近似；此处 PEQ 频段会完整保存并同步至 Web / iOS 本地生效'
+            peqNote: 'Android 9+ 播放时自动挂载 31 段 DynamicsProcessing 实时生效；旧版系统回退至 5 段 Equalizer 近似'
           };
         }
         if (typeof hasIosAudioBridge === 'function' && hasIosAudioBridge()) {

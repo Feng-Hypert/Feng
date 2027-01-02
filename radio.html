@@ -15365,6 +15365,7 @@
         playbackRate: 1,
         src: '',
         scheduledNextTrackId: '',
+        androidEqBackend: '',
         listeners: {}
       };
       // Smooth 60fps interpolated playback clock so 250ms native timeupdate ticks drive millisecond-accurate word lyrics & Cover Flow FX
@@ -15392,6 +15393,15 @@
       window.__fengNativeAudioEvent = (type, payload = {}) => {
         if (type === 'usbOutput') {
           window.__fengUsbOutput?.(payload);
+          return;
+        }
+        if (type === 'eqBackend') {
+          if (typeof payload.androidEqBackend === 'string') {
+            nativeAudioState.androidEqBackend = payload.androidEqBackend;
+            if (typeof applyAudioFxUI === 'function') {
+              try { applyAudioFxUI(); } catch {}
+            }
+          }
           return;
         }
         if (type === 'audiospec') {
@@ -20640,6 +20650,17 @@
           rate: state.playbackRate || 1,
           eqEnabled: Boolean(state.audioFx?.eqEnabled) && !eqAbBypassActive,
           eqGains: (state.audioFx?.eqGains || [0, 0, 0, 0, 0]).map((g) => Math.max(-12, Math.min(12, Number(g) || 0))),
+          peqBands: (state.audioFx?.eqCorrectionEnabled !== false && Array.isArray(state.audioFx?.peqBands))
+            ? state.audioFx.peqBands.filter((b) => b && b.enabled !== false).slice(0, 15).map((b) => ({
+                type: String(b.type || 'PK'),
+                freq: Math.max(20, Math.min(20000, Number(b.freq) || 1000)),
+                gain: Math.max(-24, Math.min(12, Number(b.gain) || 0)),
+                q: Math.max(0.1, Math.min(20, Number(b.q) || 1))
+              }))
+            : [],
+          eqPreampGain: (Boolean(state.audioFx?.eqEnabled) && !eqAbBypassActive && Number.isFinite(audioFxRuntime?.eqHeadroomGain))
+            ? Math.max(0.06, Math.min(1.0, audioFxRuntime.eqHeadroomGain))
+            : 1,
           reverbPreset: String(state.audioFx?.reverbPreset || 'off'),
           transitionMode: effectiveTxMode,
           fadeEnabled: nativeFadeEnabled,
@@ -39449,15 +39470,26 @@
           return { applied: false, approximate: false, peqSupported: false, label: 'USB 独占 · 已旁路', detail: 'USB 独占直出中，数字 EQ/PEQ 自动旁路以保持原输出', peqNote: 'USB 独占模式下旁路，不作用于 DAC 输出' };
         }
         if (hasAndroidAudioBridge()) {
+          const androidBackend = String(nativeAudioState.androidEqBackend || '');
+          if (androidBackend === 'dynamicsProcessing31') {
+            return {
+              applied: true,
+              approximate: false,
+              peqSupported: true,
+              label: 'Android · 31 段 PEQ 已生效',
+              detail: '',
+              peqNote: 'Android 原生 DynamicsProcessing 31 段高精度拟合 + Preamp + 硬件防削顶限幅器实时生效（本地与流媒体通用）'
+            };
+          }
           return {
             applied: true,
             approximate: true,
             peqSupported: false,
-            label: 'Android · 频段近似',
+            label: androidBackend === 'legacyEqualizer5' ? 'Android · 5 段近似（回退）' : 'Android · 频段近似',
             detail: activePeqCount > 0
-              ? `Android 系统 Equalizer 仅近似映射五段；${activePeqCount} 段专业 PEQ 仅保存，暂未实时生效`
+              ? `当前设备使用 5 段系统 Equalizer；${activePeqCount} 段专业 PEQ 已保存（Android 9+ 播放后将自动启用 31 段 DynamicsProcessing）`
               : 'Android 系统 Equalizer 按设备硬件频段近似映射',
-            peqNote: 'Android 端系统 Equalizer 仅支持五段近似；此处 PEQ 频段会完整保存并同步至 Web / iOS 本地生效'
+            peqNote: 'Android 9+ 播放时自动挂载 31 段 DynamicsProcessing 实时生效；旧版系统回退至 5 段 Equalizer 近似'
           };
         }
         if (typeof hasIosAudioBridge === 'function' && hasIosAudioBridge()) {
