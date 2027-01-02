@@ -515,6 +515,9 @@
         }
         const headRmsDb = Number(toDb(Math.sqrt(headSq / Math.max(1, headN))).toFixed(1));
 
+        const beatTail = estimateTrackBeatGridFromSamples(tailSamples, sr);
+        const beatHead = estimateTrackBeatGridFromSamples(headSamples, sr);
+
         return {
           analyzed: true,
           duration: Number(totalDurationSec) || 0,
@@ -522,7 +525,163 @@
           headSilenceSec,
           tailRmsDb,
           headRmsDb,
-          tailSlopeDbPerSec
+          tailSlopeDbPerSec,
+          beatTail,
+          beatHead
+        };
+      }
+
+      function estimateTrackBeatGridFromSamples(samples, sampleRate) {
+        const sr = Math.max(8000, Number(sampleRate) || 44100);
+        if (!samples || samples.length < sr * 2.5) {
+          return { bpm: 0, confidence: 0, beatPeriodSec: 0, beatPhaseSec: 0 };
+        }
+        const hop = Math.max(64, Math.round(sr * 0.01)); // 10ms hop = 100 Hz onset envelope
+        const hopCount = Math.floor(samples.length / hop);
+        if (hopCount < 220) {
+          return { bpm: 0, confidence: 0, beatPeriodSec: 0, beatPhaseSec: 0 };
+        }
+        const env = new Float32Array(hopCount);
+        for (let h = 0; h < hopCount; h++) {
+          let sum = 0;
+          const base = h * hop;
+          const end = Math.min(samples.length, base + hop);
+          for (let i = base; i < end; i++) {
+            const v = samples[i];
+            sum += v * v;
+          }
+          env[h] = Math.sqrt(sum / Math.max(1, end - base));
+        }
+        const flux = new Float32Array(hopCount);
+        let fluxSum = 0;
+        let fluxMax = 0;
+        for (let h = 1; h < hopCount; h++) {
+          const d = env[h] - env[h - 1];
+          const pos = d > 0 ? d : 0;
+          flux[h] = pos;
+          fluxSum += pos;
+          if (pos > fluxMax) fluxMax = pos;
+        }
+        const meanFlux = fluxSum / hopCount;
+        if (fluxMax < 0.004 || meanFlux <= 1e-6) {
+          return { bpm: 0, confidence: 0, beatPeriodSec: 0, beatPhaseSec: 0 };
+        }
+        // Emphasize transient peaks above local average to suppress steady-state hum/noise
+        for (let h = 0; h < hopCount; h++) {
+          flux[h] = Math.max(0, flux[h] - meanFlux * 0.85);
+        }
+
+        const lagMin = 34; // ~176.5 BPM
+        const lagMax = Math.min(93, Math.floor(hopCount / 2) - 1); // ~64.5 BPM
+        if (lagMax <= lagMin) {
+          return { bpm: 0, confidence: 0, beatPeriodSec: 0, beatPhaseSec: 0 };
+        }
+        let bestLag = lagMin;
+        let bestWeighted = 0;
+        let bestRaw = 0;
+        let rawSum = 0;
+        let rawCount = 0;
+        for (let lag = lagMin; lag <= lagMax; lag++) {
+          let acc = 0;
+          const limit = hopCount - lag;
+          for (let i = 0; i < limit; i++) {
+            acc += flux[i] * flux[i + lag];
+          }
+          const raw = acc / Math.max(1, limit);
+          rawSum += raw;
+          rawCount++;
+          const candBpm = 6000 / lag;
+          // Mild musical tempo prior around 118 BPM to reduce half/double-time ambiguity
+          const prior = 0.88 + 0.12 * Math.exp(-Math.pow((candBpm - 118) / 42, 2));
+          const weighted = raw * prior;
+          if (weighted > bestWeighted) {
+            bestWeighted = weighted;
+            bestRaw = raw;
+            bestLag = lag;
+          }
+        }
+        const meanRaw = rawSum / Math.max(1, rawCount);
+        const ratio = meanRaw > 1e-12 ? (bestRaw / meanRaw) : 0;
+        const confidence = Number(Math.max(0, Math.min(1, (ratio - 1.35) / 2.2)).toFixed(3));
+        if (confidence < 0.15) {
+          return { bpm: 0, confidence, beatPeriodSec: 0, beatPhaseSec: 0 };
+        }
+        const bpm = Number((6000 / bestLag).toFixed(1));
+        const beatPeriodSec = Number((bestLag * 0.01).toFixed(4));
+
+        // Find strongest periodic beat phase offset in [0, bestLag)
+        let bestPhaseIdx = 0;
+        let bestPhaseScore = -1;
+        for (let ph = 0; ph < bestLag; ph++) {
+          let score = 0;
+          for (let k = ph; k < hopCount; k += bestLag) {
+            score += flux[k];
+          }
+          if (score > bestPhaseScore) {
+            bestPhaseScore = score;
+            bestPhaseIdx = ph;
+          }
+        }
+        const beatPhaseSec = Number((bestPhaseIdx * 0.01).toFixed(3));
+        return { bpm, confidence, beatPeriodSec, beatPhaseSec };
+      }
+
+      function computeBeatMatchedTransition(outProfile, inProfile, basePlan, opts = {}) {
+        const passthrough = (beatReason, extra = {}) => ({
+          ...(basePlan || { active: false, mode: 'degraded', overlapSec: 0, headTrimSec: 0, curve: 'equal-power', degraded: true }),
+          beatMatched: false,
+          outBpm: extra.outBpm || 0,
+          inBpm: extra.inBpm || 0,
+          startTempoRatio: 1,
+          phaseAdjustSec: 0,
+          beatReason
+        });
+        if (!basePlan || !basePlan.active || basePlan.degraded || basePlan.mode !== 'smart') {
+          return passthrough(basePlan?.reason || 'not-smart');
+        }
+        const beatEnabled = opts.beatMatchEnabled !== undefined
+          ? Boolean(opts.beatMatchEnabled)
+          : (state.audioFx?.smartBeatMatchEnabled !== false);
+        if (!beatEnabled) return passthrough('beatmatch-disabled');
+
+        const bOut = outProfile?.beatTail;
+        const bIn = inProfile?.beatHead;
+        if (!bOut || !bIn || !bOut.bpm || !bIn.bpm || bOut.confidence < 0.28 || bIn.confidence < 0.28) {
+          return passthrough('low-beat-confidence', { outBpm: bOut?.bpm || 0, inBpm: bIn?.bpm || 0 });
+        }
+
+        // Resolve musical half/double-time equivalence ONLY when it brings ratio closer to 1.0
+        const outBpm = Number(bOut.bpm);
+        let effInBpm = Number(bIn.bpm);
+        for (const cand of [effInBpm * 2, effInBpm * 0.5]) {
+          if (cand >= 60 && cand <= 185 && Math.abs(outBpm / cand - 1) < Math.abs(outBpm / effInBpm - 1)) {
+            effInBpm = cand;
+          }
+        }
+        const rawRatio = outBpm / Math.max(1, effInBpm);
+        // Hard +-8% pitch-preserving tempo-stretch comfort envelope
+        if (!Number.isFinite(rawRatio) || Math.abs(rawRatio - 1.0) > 0.08) {
+          return passthrough('bpm-delta-exceeds-8pct', { outBpm, inBpm: Number(effInBpm.toFixed(1)) });
+        }
+
+        const startTempoRatio = Number(Math.max(0.92, Math.min(1.08, rawRatio)).toFixed(4));
+        const inPeriod = 60 / effInBpm;
+        const baseTrim = Number(basePlan.headTrimSec) || 0;
+        // Align incoming beat phase onto the next beat transient within <= 0.45s
+        const inPhaseAfterTrim = ((Number(bIn.beatPhaseSec) || 0) - baseTrim) % inPeriod;
+        const normInPhase = inPhaseAfterTrim < 0 ? inPhaseAfterTrim + inPeriod : inPhaseAfterTrim;
+        const phaseAdjustSec = Number(Math.max(0, Math.min(0.45, normInPhase)).toFixed(3));
+        const combinedTrim = Number(Math.min(3.8, baseTrim + phaseAdjustSec).toFixed(3));
+
+        return {
+          ...basePlan,
+          headTrimSec: combinedTrim,
+          beatMatched: true,
+          outBpm: Number(outBpm.toFixed(1)),
+          inBpm: Number(effInBpm.toFixed(1)),
+          startTempoRatio,
+          phaseAdjustSec,
+          beatReason: 'beat-aligned-tempo-glide'
         };
       }
 
@@ -691,12 +850,15 @@
             analyzeLocalTrackAudioProfile(outTrack),
             analyzeLocalTrackAudioProfile(inTrack)
           ]);
-          const plan = computeSmartTransitionPlan(outProf, inProf, {
+          const basePlan = computeSmartTransitionPlan(outProf, inProf, {
             outTrack,
             inTrack,
             outDuration: Number(audio.duration) || Number(outTrack.duration) || 0,
             inDuration: Number(inTrack.duration) || 0,
             isBackgrounded: Boolean(typeof document !== 'undefined' && document.hidden)
+          });
+          const plan = computeBeatMatchedTransition(outProf, inProf, basePlan, {
+            beatMatchEnabled: state.audioFx?.smartBeatMatchEnabled !== false
           });
           smartTransitionCache.key = key;
           smartTransitionCache.plan = plan;
@@ -829,14 +991,15 @@
         transitionState.outgoingObjectUrl = null;
         transitionState.incomingDeck = null;
         if (outDeck && outDeck !== inDeck) {
-          try { outDeck.pause(); outDeck.removeAttribute('src'); outDeck.load(); } catch {}
+          try { outDeck.pause(); outDeck.playbackRate = state.playbackRate || 1; outDeck.removeAttribute('src'); outDeck.load(); } catch {}
           if (typeof setWebDeckVolume === 'function') setWebDeckVolume(outDeck, 0, 0);
         }
         if (outUrl && outUrl !== state.activeObjectUrl) {
           try { URL.revokeObjectURL(outUrl); } catch {}
         }
-        if (inDeck && typeof setWebDeckVolume === 'function') {
-          setWebDeckVolume(inDeck, 1, 0.03);
+        if (inDeck) {
+          try { inDeck.playbackRate = state.playbackRate || 1; } catch {}
+          if (typeof setWebDeckVolume === 'function') setWebDeckVolume(inDeck, 1, 0.03);
         }
         if (typeof audioFxRuntime !== 'undefined') {
           audioFxRuntime.fadeOutTriggered = false;
@@ -861,14 +1024,15 @@
         transitionState.outgoingObjectUrl = null;
         transitionState.incomingDeck = null;
         if (outDeck && outDeck !== activeDeck) {
-          try { outDeck.pause(); outDeck.removeAttribute('src'); outDeck.load(); } catch {}
+          try { outDeck.pause(); outDeck.playbackRate = state.playbackRate || 1; outDeck.removeAttribute('src'); outDeck.load(); } catch {}
           if (typeof setWebDeckVolume === 'function') setWebDeckVolume(outDeck, 0, 0);
         }
         if (outUrl && outUrl !== state.activeObjectUrl) {
           try { URL.revokeObjectURL(outUrl); } catch {}
         }
-        if (activeDeck && typeof setWebDeckVolume === 'function') {
-          setWebDeckVolume(activeDeck, 1, 0.03);
+        if (activeDeck) {
+          try { activeDeck.playbackRate = state.playbackRate || 1; } catch {}
+          if (typeof setWebDeckVolume === 'function') setWebDeckVolume(activeDeck, 1, 0.03);
         }
         if (typeof audioFxRuntime !== 'undefined') {
           const needRestoreGain = audioFxRuntime.fadeOutTriggered || audioFxRuntime.crossFadeFactor < 0.99;
@@ -973,10 +1137,28 @@
           return false;
         }
 
+        const baseRate = Number(state.playbackRate) || 1;
+        const rawTempoRatio = Number(opts.startTempoRatio);
+        const useTempoGlide = Boolean(
+          opts.beatMatched &&
+          Number.isFinite(rawTempoRatio) &&
+          rawTempoRatio >= 0.92 &&
+          rawTempoRatio <= 1.08 &&
+          Math.abs(rawTempoRatio - 1.0) > 0.002
+        );
+        const startTempoRatio = useTempoGlide ? rawTempoRatio : 1;
+
         try {
           inDeck.pause();
           inDeck.src = playableUrl;
-          inDeck.playbackRate = state.playbackRate || 1;
+          // Enforce pitch-preserving time-stretch on both decks during beat-matched glide
+          for (const d of [outDeck, inDeck]) {
+            if (!d) continue;
+            try { d.preservesPitch = true; } catch {}
+            try { d.webkitPreservesPitch = true; } catch {}
+            try { d.mozPreservesPitch = true; } catch {}
+          }
+          inDeck.playbackRate = Math.max(0.25, Math.min(2.0, baseRate * startTempoRatio));
           const headTrim = Math.max(0, Math.min(4.0, Number(opts.headTrimSec) || 0));
           if (headTrim > 0.05) {
             try { inDeck.currentTime = headTrim; } catch {}
@@ -1094,6 +1276,13 @@
           if (typeof setWebDeckVolume === 'function') {
             setWebDeckVolume(outDeck, outGain, 0.02);
             setWebDeckVolume(inDeck, inGain, 0.02);
+          }
+          if (useTempoGlide) {
+            const s = p * p * (3 - 2 * p);
+            const inR = startTempoRatio + (1 - startTempoRatio) * s;
+            const outR = 1 + ((1 / startTempoRatio) - 1) * (s * 0.35);
+            try { inDeck.playbackRate = Math.max(0.25, Math.min(2.0, baseRate * inR)); } catch {}
+            try { outDeck.playbackRate = Math.max(0.25, Math.min(2.0, baseRate * outR)); } catch {}
           }
           updateCoverDissolveProgress(p);
           if (p >= 1) {
@@ -1228,10 +1417,12 @@
             : 1,
           reverbPreset: String(state.audioFx?.reverbPreset || 'off'),
           transitionMode: effectiveTxMode,
+          smartBeatMatchEnabled: state.audioFx?.smartBeatMatchEnabled !== false,
           fadeEnabled: nativeFadeEnabled,
           fadeSecs: nativeFadeSecs,
           gaplessEnabled: nativeGaplessEnabled,
           smartHeadTrimSec: 0,
+          smartStartTempoRatio: 1,
           loudnessGain,
           lyrics: (parsedNextLyrics || []).map((item) => ({ t: Number(item.time) || 0, text: String(item.text || '') })),
           lyricOffset: Number(state.lyricOffsets[nextRaw.id] || 0),

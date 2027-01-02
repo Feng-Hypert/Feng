@@ -1463,6 +1463,16 @@
                 <button type="button" data-transition-mode="smart" class="fx-transition-mode-btn py-1.5 rounded-xl text-[11px] font-medium bg-white/[0.08] text-white/75 transition">智能过渡</button>
               </div>
               <p id="fx-transition-status" class="text-[10px] text-white/50 leading-relaxed">本地曲目提前预装下一首尾帧，专辑/Live 连播 0 间隔衔接</p>
+              <!-- S7-2 Smart Beat-Alignment & Pitch-Preserving Tempo Glide Toggle -->
+              <div id="fx-smart-beatmatch-row" class="pt-1.5 flex items-center justify-between gap-2 text-xs text-white/80">
+                <div class="min-w-0">
+                  <div class="text-[11px] font-medium text-white/85">节拍对齐与保音高变速</div>
+                  <div class="text-[10px] text-white/45 leading-snug">仅在智能过渡且双曲 BPM 差值 ≤ ±8% 时启用，大跨度/弱节拍自动回退柔和交叠</div>
+                </div>
+                <button id="btn-fx-beatmatch-toggle" type="button" class="w-10 h-5 rounded-full bg-sky-500 p-0.5 transition-colors flex items-center justify-end shrink-0" aria-label="开关节拍对齐与保音高变速">
+                  <span class="w-4 h-4 rounded-full bg-white shadow"></span>
+                </button>
+              </div>
             </div>
 
             <!-- Overlapping Crossfade (0-8s) -->

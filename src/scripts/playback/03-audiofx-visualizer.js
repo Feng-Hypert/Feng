@@ -238,6 +238,9 @@
           ...base,
           eqVersion: 2,
           transitionMode,
+          smartBeatMatchEnabled: Object.prototype.hasOwnProperty.call(inc, 'smartBeatMatchEnabled')
+            ? (inc.smartBeatMatchEnabled !== false)
+            : (base.smartBeatMatchEnabled !== false),
           fadeEnabled: incFadeEnabled,
           fadeSecs: incFadeSecs,
           eqEnabled: Object.prototype.hasOwnProperty.call(inc, 'eqEnabled') ? Boolean(inc.eqEnabled) : Boolean(base.eqEnabled),
@@ -666,6 +669,7 @@
           eqPreampGain: eqActive ? Math.max(0.06, Math.min(1.0, Number(audioFxRuntime.eqHeadroomGain) || 1)) : 1,
           reverbPreset: String(fx.reverbPreset || 'off'),
           transitionMode: effTxMode,
+          smartBeatMatchEnabled: fx.smartBeatMatchEnabled !== false,
           fadeEnabled: effTxMode === 'fixed' || effTxMode === 'smart',
           fadeSecs: effTxMode === 'smart' ? 3.2 : (effTxMode === 'fixed' ? Math.max(0, Math.min(8, Number(fx.fadeSecs) || 0)) : 0),
           gaplessEnabled: effTxMode === 'gapless' || effTxMode === 'smart',
@@ -986,6 +990,18 @@
         const fixedBlock = $('fx-fixed-fade-block');
         if (fixedBlock) {
           fixedBlock.classList.toggle('opacity-60', txMode !== 'fixed');
+        }
+        const beatRow = $('fx-smart-beatmatch-row');
+        if (beatRow) {
+          beatRow.classList.toggle('opacity-50', txMode !== 'smart');
+        }
+        const beatBtn = $('btn-fx-beatmatch-toggle');
+        if (beatBtn) {
+          const bmOn = fx.smartBeatMatchEnabled !== false;
+          beatBtn.classList.toggle('bg-sky-500', bmOn);
+          beatBtn.classList.toggle('justify-end', bmOn);
+          beatBtn.classList.toggle('bg-white/15', !bmOn);
+          beatBtn.classList.toggle('justify-start', !bmOn);
         }
 
         const fadeBtn = $('btn-fx-fade-toggle');

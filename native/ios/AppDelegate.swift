@@ -483,6 +483,7 @@ final class FengAudioEnginePlayer {
     private var armedNextFrames: AVAudioFramePosition = 0
     private var armedSmartOverlapSec: Double = 0.0
     private var armedSmartHeadTrimFrames: AVAudioFramePosition = 0
+    private var armedStartTempoRatio: Float = 1.0
     private var isGaplessChained = false
     private var currentFormat: AVAudioFormat?
     private var sampleRate: Double = 44100.0
@@ -495,6 +496,7 @@ final class FengAudioEnginePlayer {
     private var targetVolume: Float = 1.0
     private var reverbPresetName: String = "off"
     private var transitionMode: String = "gapless"
+    private var smartBeatMatchEnabled: Bool = true
     private var crossfadeEnabled = false
     private var crossfadeSecs: Double = 0.0
     private var isCrossfading = false
@@ -741,6 +743,10 @@ final class FengAudioEnginePlayer {
             inactivePlayer.stop()
             playerNode.volume = 1.0
             playerNodeB.volume = 1.0
+            timePitch.pitch = 0.0
+            timePitchB.pitch = 0.0
+            timePitch.rate = currentRate
+            timePitchB.rate = currentRate
         }
         if wasCrossfading && notify {
             onCrossfadeCancelled?()
@@ -840,10 +846,20 @@ final class FengAudioEnginePlayer {
         armedNextFrames = 0
         armedSmartOverlapSec = 0.0
         armedSmartHeadTrimFrames = 0
+        armedStartTempoRatio = 1.0
         isGaplessChained = false
     }
 
-    private func scanFileEdgeMetrics(url: URL, scanTail: Bool) -> (silenceSec: Double, rmsDb: Double, slopeDbPerSec: Double)? {
+    private struct FileEdgeMetrics {
+        let silenceSec: Double
+        let rmsDb: Double
+        let slopeDbPerSec: Double
+        let bpm: Double
+        let beatConfidence: Double
+        let beatPhaseSec: Double
+    }
+
+    private func scanFileEdgeMetrics(url: URL, scanTail: Bool) -> FileEdgeMetrics? {
         guard url.isFileURL else { return nil }
         guard let scanFile = try? AVAudioFile(forReading: url) else { return nil }
         let fmt = scanFile.processingFormat
@@ -858,12 +874,16 @@ final class FengAudioEnginePlayer {
         scanFile.framePosition = startFrame
 
         let frameLen = max(128, Int(round(sr * 0.05)))
+        let hopLen = max(64, Int(round(sr * 0.01)))
         let chunkCap: AVAudioFrameCount = 4096
         guard let buf = AVAudioPCMBuffer(pcmFormat: fmt, frameCapacity: chunkCap) else { return nil }
 
         var frameRms: [Double] = []
         var accSq: Double = 0.0
         var accCount: Int = 0
+        var hopEnv: [Double] = []
+        var hopSq: Double = 0.0
+        var hopCnt: Int = 0
         var remaining = targetFrames
 
         while remaining > 0 {
@@ -880,12 +900,20 @@ final class FengAudioEnginePlayer {
             guard let ch0 = buf.floatChannelData?[0] else { continue }
             for i in 0..<got {
                 let s = Double(ch0[i])
-                accSq += s * s
+                let s2 = s * s
+                accSq += s2
                 accCount += 1
                 if accCount >= frameLen {
                     frameRms.append(sqrt(accSq / Double(accCount)))
                     accSq = 0.0
                     accCount = 0
+                }
+                hopSq += s2
+                hopCnt += 1
+                if hopCnt >= hopLen {
+                    hopEnv.append(sqrt(hopSq / Double(hopCnt)))
+                    hopSq = 0.0
+                    hopCnt = 0
                 }
             }
         }
@@ -933,7 +961,75 @@ final class FengAudioEnginePlayer {
             let dt = max(0.25, Double(half) * 0.05)
             slope = (db2 - db1) / dt
         }
-        return (silenceSec, rmsDb, slope)
+
+        // S7-2 Onset-flux autocorrelation BPM & beat phase estimator (65..175 BPM)
+        var estBpm = 0.0
+        var estConf = 0.0
+        var estPhase = 0.0
+        let hN = hopEnv.count
+        if hN >= 220 {
+            var flux = [Double](repeating: 0.0, count: hN)
+            var fluxSum = 0.0
+            var fluxMax = 0.0
+            for idx in 1..<hN {
+                let d = hopEnv[idx] - hopEnv[idx - 1]
+                let pos = d > 0.0 ? d : 0.0
+                flux[idx] = pos
+                fluxSum += pos
+                if pos > fluxMax { fluxMax = pos }
+            }
+            let meanFlux = fluxSum / Double(hN)
+            if fluxMax >= 0.004 && meanFlux > 1e-6 {
+                for idx in 0..<hN { flux[idx] = max(0.0, flux[idx] - meanFlux * 0.85) }
+                let lagMin = 34
+                let lagMax = min(93, hN / 2 - 1)
+                if lagMax > lagMin {
+                    var bestLag = lagMin
+                    var bestWeighted = 0.0
+                    var bestRaw = 0.0
+                    var rawSum = 0.0
+                    var rawCnt = 0
+                    for lag in lagMin...lagMax {
+                        var acc = 0.0
+                        let limit = hN - lag
+                        for idx in 0..<limit { acc += flux[idx] * flux[idx + lag] }
+                        let raw = acc / Double(max(1, limit))
+                        rawSum += raw
+                        rawCnt += 1
+                        let candBpm = 6000.0 / Double(lag)
+                        let prior = 0.88 + 0.12 * exp(-pow((candBpm - 118.0) / 42.0, 2.0))
+                        let w = raw * prior
+                        if w > bestWeighted {
+                            bestWeighted = w
+                            bestRaw = raw
+                            bestLag = lag
+                        }
+                    }
+                    let meanRaw = rawSum / Double(max(1, rawCnt))
+                    let ratio = meanRaw > 1e-12 ? (bestRaw / meanRaw) : 0.0
+                    estConf = max(0.0, min(1.0, (ratio - 1.35) / 2.2))
+                    if estConf >= 0.15 {
+                        estBpm = 6000.0 / Double(bestLag)
+                        var bestPh = 0
+                        var bestPhScore = -1.0
+                        for ph in 0..<bestLag {
+                            var sc = 0.0
+                            var k = ph
+                            while k < hN {
+                                sc += flux[k]
+                                k += bestLag
+                            }
+                            if sc > bestPhScore {
+                                bestPhScore = sc
+                                bestPh = ph
+                            }
+                        }
+                        estPhase = Double(bestPh) * 0.01
+                    }
+                }
+            }
+        }
+        return FileEdgeMetrics(silenceSec: silenceSec, rmsDb: rmsDb, slopeDbPerSec: slope, bpm: estBpm, beatConfidence: estConf, beatPhaseSec: estPhase)
     }
 
     func clearArmedNext() {
@@ -1019,14 +1115,34 @@ final class FengAudioEnginePlayer {
                         if delta > 6.0 { overlap += min(1.1, (delta - 6.0) * 0.12) }
                         let durCap = min(outDur * 0.22, inDur * 0.22)
                         armedSmartOverlapSec = max(1.5, min(7.0, min(durCap, overlap)))
-                        let trimSec = headM.silenceSec > 0.35 ? min(3.5, headM.silenceSec - 0.15) : 0.0
+                        var trimSec = headM.silenceSec > 0.35 ? min(3.5, headM.silenceSec - 0.15) : 0.0
+                        armedStartTempoRatio = 1.0
+                        if smartBeatMatchEnabled && tailM.beatConfidence >= 0.28 && headM.beatConfidence >= 0.28 && tailM.bpm > 0 && headM.bpm > 0 {
+                            var effInBpm = headM.bpm
+                            for cand in [headM.bpm * 2.0, headM.bpm * 0.5] {
+                                if cand >= 60.0 && cand <= 185.0 && abs(tailM.bpm / cand - 1.0) < abs(tailM.bpm / effInBpm - 1.0) {
+                                    effInBpm = cand
+                                }
+                            }
+                            let rawRatio = tailM.bpm / max(1.0, effInBpm)
+                            if rawRatio.isFinite && abs(rawRatio - 1.0) <= 0.08 {
+                                armedStartTempoRatio = Float(max(0.92, min(1.08, rawRatio)))
+                                let inPeriod = 60.0 / effInBpm
+                                let remPhase = (headM.beatPhaseSec - trimSec).truncatingRemainder(dividingBy: inPeriod)
+                                let normPhase = remPhase < 0.0 ? remPhase + inPeriod : remPhase
+                                let phaseAdj = max(0.0, min(0.45, normPhase))
+                                trimSec = min(3.8, trimSec + phaseAdj)
+                            }
+                        }
                         armedSmartHeadTrimFrames = safeFramePosition(trimSec, sampleRate: nFmt.sampleRate, maxFrame: max(0, nextFile.length - 1))
                     } else if outDur >= 20.0 && inDur >= 15.0 {
                         armedSmartOverlapSec = 2.2
                         armedSmartHeadTrimFrames = 0
+                        armedStartTempoRatio = 1.0
                     } else {
                         armedSmartOverlapSec = 0.0
                         armedSmartHeadTrimFrames = 0
+                        armedStartTempoRatio = 1.0
                     }
                 }
                 return
@@ -1052,11 +1168,14 @@ final class FengAudioEnginePlayer {
         guard !isCrossfading, let nextFile = armedNextFile, !armedNextTrackId.isEmpty else { return }
         let outPlayer = activePlayer
         let inPlayer = inactivePlayer
+        let outPitch = activePitch
         let inPitch = inactivePitch
         let nextTid = armedNextTrackId
         let nextLen = armedNextFrames
         let nextURL = armedNextURL
         let headTrimFrames = max(0, min(max(0, nextLen - 1), armedSmartHeadTrimFrames))
+        let startTempoRatio = armedStartTempoRatio
+        let useTempoGlide = (transitionMode == "smart" && smartBeatMatchEnabled && abs(startTempoRatio - 1.0) > 0.002)
         let nextFmt = nextFile.processingFormat
         guard nextFmt.sampleRate > 0, nextLen > headTrimFrames else { return }
 
@@ -1068,7 +1187,9 @@ final class FengAudioEnginePlayer {
         engine.disconnectNodeOutput(inPitch)
         engine.connect(inPlayer, to: inPitch, format: nextFmt)
         engine.connect(inPitch, to: crossfadeMixer, format: nextFmt)
-        inPitch.rate = currentRate
+        outPitch.pitch = 0.0
+        inPitch.pitch = 0.0
+        inPitch.rate = useTempoGlide ? max(0.25, min(2.0, currentRate * startTempoRatio)) : currentRate
         inPlayer.volume = 0.0
 
         guard ensureEngineRunning() else {
@@ -1119,12 +1240,21 @@ final class FengAudioEnginePlayer {
             let frac = min(1.0, Double(stepIdx) / Double(steps))
             outPlayer.volume = Float(cos(frac * Double.pi * 0.5))
             inPlayer.volume = Float(sin(frac * Double.pi * 0.5))
+            if useTempoGlide {
+                let s = frac * frac * (3.0 - 2.0 * frac)
+                let inR = startTempoRatio + (1.0 - startTempoRatio) * Float(s)
+                let outR: Float = 1.0 + ((1.0 / startTempoRatio) - 1.0) * Float(s * 0.35)
+                inPitch.rate = max(0.25, min(2.0, self.currentRate * inR))
+                outPitch.rate = max(0.25, min(2.0, self.currentRate * outR))
+            }
             if stepIdx >= steps {
                 t.invalidate()
                 self.crossfadeTimer = nil
                 outPlayer.stop()
                 outPlayer.volume = 1.0
                 inPlayer.volume = 1.0
+                outPitch.rate = self.currentRate
+                inPitch.rate = self.currentRate
                 self.isCrossfading = false
             }
         }
@@ -1231,7 +1361,7 @@ final class FengAudioEnginePlayer {
         timePitchB.rate = currentRate
     }
 
-    func applyFx(eqEnabled: Bool, eqGains: [Float], loudnessGain: Float, fadeFactor: Float, rampSec: Double, reverbPreset: String = "off", fadeEnabled: Bool = false, fadeSecs: Double = 0.0, peqBands: [[String: Any]] = [], eqPreampGain: Float = 1.0, transitionMode: String = "gapless") {
+    func applyFx(eqEnabled: Bool, eqGains: [Float], loudnessGain: Float, fadeFactor: Float, rampSec: Double, reverbPreset: String = "off", fadeEnabled: Bool = false, fadeSecs: Double = 0.0, peqBands: [[String: Any]] = [], eqPreampGain: Float = 1.0, transitionMode: String = "gapless", smartBeatMatchEnabled: Bool = true) {
         setupEngineIfNeeded()
         eqNode.bypass = !eqEnabled
         for i in 0..<min(5, eqGains.count) {
@@ -1270,6 +1400,7 @@ final class FengAudioEnginePlayer {
         }
         applySpatialReverb(reverbPreset)
         self.transitionMode = transitionMode
+        self.smartBeatMatchEnabled = smartBeatMatchEnabled
         crossfadeEnabled = fadeEnabled
         crossfadeSecs = fadeSecs.isFinite ? max(0.0, min(8.0, fadeSecs)) : 0.0
         let safeLoud = loudnessGain.isFinite ? max(0.0, min(2.0, loudnessGain)) : 1.0
@@ -1377,6 +1508,7 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
     private var fxEqPreampGain: Float = 1.0
     private var fxReverbPreset: String = "off"
     private var fxTransitionMode: String = "gapless"
+    private var fxSmartBeatMatchEnabled: Bool = true
     private var fxFadeEnabled = false
     private var fxFadeSecs: Double = 0.0
     private var fxLoudnessGain: Float = 1.0
@@ -3478,6 +3610,7 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
         }
         if let rev = body["reverbPreset"] as? String { fxReverbPreset = rev }
         if let tm = body["transitionMode"] as? String { fxTransitionMode = tm }
+        if let bm = body["smartBeatMatchEnabled"] as? Bool { fxSmartBeatMatchEnabled = bm }
         if let fOn = body["fadeEnabled"] as? Bool { fxFadeEnabled = fOn }
         if body["fadeSecs"] != nil { fxFadeSecs = finiteDouble(body["fadeSecs"], fallback: fxFadeSecs, min: 0.0, max: 8.0) }
         if body["loudnessGain"] != nil { fxLoudnessGain = Float(finiteDouble(body["loudnessGain"], fallback: Double(fxLoudnessGain), min: 0.25, max: 2.0)) }
@@ -3592,7 +3725,8 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
                 fadeSecs: fxFadeSecs,
                 peqBands: fxPeqBands,
                 eqPreampGain: fxEqPreampGain,
-                transitionMode: fxTransitionMode
+                transitionMode: fxTransitionMode,
+                smartBeatMatchEnabled: fxSmartBeatMatchEnabled
             )
             if !enginePlayer.currentAudioSpec.isEmpty {
                 var specPayload = enginePlayer.currentAudioSpec
@@ -4305,7 +4439,9 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
             let prevFadeSecs = fxFadeSecs
             let prevGapless = gaplessEnabled
             let prevTxMode = fxTransitionMode
+            let prevBm = fxSmartBeatMatchEnabled
             if let tm = body["transitionMode"] as? String { fxTransitionMode = tm }
+            if let bm = body["smartBeatMatchEnabled"] as? Bool { fxSmartBeatMatchEnabled = bm }
             if let fOn = body["fadeEnabled"] as? Bool { fxFadeEnabled = fOn }
             if body["fadeSecs"] != nil { fxFadeSecs = finiteDouble(body["fadeSecs"], fallback: fxFadeSecs, min: 0.0, max: 8.0) }
             if body["loudnessGain"] != nil { fxLoudnessGain = Float(finiteDouble(body["loudnessGain"], fallback: Double(fxLoudnessGain), min: 0.25, max: 2.0)) }
@@ -4327,9 +4463,10 @@ final class FengRemoteMediaBridge: NSObject, WKScriptMessageHandler, UITabBarDel
                     fadeSecs: fxFadeSecs,
                     peqBands: fxPeqBands,
                     eqPreampGain: fxEqPreampGain,
-                    transitionMode: fxTransitionMode
+                    transitionMode: fxTransitionMode,
+                    smartBeatMatchEnabled: fxSmartBeatMatchEnabled
                 )
-                if (prevFadeOn != fxFadeEnabled || abs(prevFadeSecs - fxFadeSecs) > 0.05 || prevGapless != gaplessEnabled || prevTxMode != fxTransitionMode),
+                if (prevFadeOn != fxFadeEnabled || abs(prevFadeSecs - fxFadeSecs) > 0.05 || prevGapless != gaplessEnabled || prevTxMode != fxTransitionMode || prevBm != fxSmartBeatMatchEnabled),
                    let next = nextUpPayload,
                    let tid = next["trackId"] as? String, !tid.isEmpty,
                    let urlStr = next["url"] as? String, let rawNextURL = URL(string: urlStr) {

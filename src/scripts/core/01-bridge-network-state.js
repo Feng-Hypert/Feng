@@ -844,6 +844,7 @@
               : 1,
             reverbPreset: String(state.audioFx?.reverbPreset || 'off'),
             transitionMode: String(state.audioFx?.transitionMode || (state.audioFx?.fadeEnabled && Number(state.audioFx?.fadeSecs) > 0 ? 'fixed' : (state.audioFx?.gaplessEnabled !== false ? 'gapless' : 'off'))),
+            smartBeatMatchEnabled: state.audioFx?.smartBeatMatchEnabled !== false,
             fadeEnabled: Boolean(state.audioFx?.fadeEnabled),
             fadeSecs: Number(state.audioFx?.fadeSecs) || 0,
             gaplessEnabled: state.audioFx?.gaplessEnabled !== false,
@@ -939,6 +940,7 @@
         audioFx: {
           eqVersion: 2,
           transitionMode: 'gapless', // 'off' | 'gapless' | 'fixed' | 'smart'
+          smartBeatMatchEnabled: true,
           fadeEnabled: false,
           fadeSecs: 2,
           eqEnabled: false,

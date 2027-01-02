@@ -1743,6 +1743,8 @@
             let targetMode = activeTxMode;
             let fadeSec = activeTxMode === 'fixed' ? (Number(state.audioFx.fadeSecs) || 0) : 0;
             let headTrimSec = 0;
+            let beatMatched = false;
+            let startTempoRatio = 1;
             let allowOverlap = false;
 
             if (activeTxMode === 'smart') {
@@ -1763,6 +1765,8 @@
               if (plan && plan.active && plan.overlapSec >= 0.5) {
                 fadeSec = plan.overlapSec;
                 headTrimSec = Number(plan.headTrimSec) || 0;
+                beatMatched = Boolean(plan.beatMatched);
+                startTempoRatio = Number(plan.startTempoRatio) || 1;
                 allowOverlap = true;
               }
             } else if (fadeSec > 0) {
@@ -1787,7 +1791,7 @@
             ) {
               const targetOverlap = Math.max(0.35, Math.min(fadeSec, rem));
               if (typeof triggerWebLocalCrossfade === 'function') {
-                triggerWebLocalCrossfade(targetOverlap, { mode: targetMode, headTrimSec }).then((started) => {
+                triggerWebLocalCrossfade(targetOverlap, { mode: targetMode, headTrimSec, beatMatched, startTempoRatio }).then((started) => {
                   if (!started && targetMode === 'fixed' && !transitionState.inProgress && !audioFxRuntime.fadeOutTriggered && state.isPlaying && !hasNativeAudioBridge()) {
                     const curRem = (Number(audio.duration) || 0) - (Number(audio.currentTime) || 0);
                     if (curRem > 0.1 && curRem <= fadeSec + 0.5) {
@@ -1987,6 +1991,19 @@
             };
             showToast(toastMap[mode]);
           });
+        });
+        on('btn-fx-beatmatch-toggle', async () => {
+          const nextBm = state.audioFx.smartBeatMatchEnabled === false;
+          state.audioFx.smartBeatMatchEnabled = nextBm;
+          if (typeof smartTransitionCache !== 'undefined') {
+            smartTransitionCache.key = '';
+            smartTransitionCache.plan = null;
+          }
+          syncNativeAudioFxToIos(0.06);
+          syncNativeNextUp();
+          applyAudioFxUI();
+          await saveAppState();
+          showToast(nextBm ? '已开启节拍对齐与保音高变速（±8% 安全域）' : '已关闭节拍对齐（保留柔和响度自适应交叠）');
         });
         on('btn-fx-fade-toggle', async () => {
           const nextOn = !state.audioFx.fadeEnabled;

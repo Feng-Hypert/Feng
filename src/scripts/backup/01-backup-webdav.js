@@ -752,6 +752,9 @@
                 ...state.audioFx,
                 eqVersion: 2,
                 transitionMode: validMode,
+                smartBeatMatchEnabled: Object.prototype.hasOwnProperty.call(parsed.audioFx, 'smartBeatMatchEnabled')
+                  ? (parsed.audioFx.smartBeatMatchEnabled !== false)
+                  : (state.audioFx?.smartBeatMatchEnabled !== false),
                 fadeEnabled: Boolean(parsed.audioFx.fadeEnabled),
                 fadeSecs: Number(parsed.audioFx.fadeSecs) > 0 ? Number(parsed.audioFx.fadeSecs) : state.audioFx.fadeSecs,
                 eqEnabled: Boolean(parsed.audioFx.eqEnabled),
