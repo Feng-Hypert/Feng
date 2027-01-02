@@ -178,6 +178,19 @@
         rootStyle.setProperty('--fg-accent-ink', `rgb(${gInk.join(', ')})`);
         rootStyle.setProperty('--fg-accent-solid', `rgb(${gGlow.join(', ')})`);
         rootStyle.setProperty('--fg-accent-soft', `rgba(${gGlow.join(', ')}, ${isGlass ? '0.16' : '0.22'})`);
+
+        const lightStarInkRgb = hslToRgb(h1, isChromatic1 ? Math.min(0.68, Math.max(0.38, s1 * 0.92)) : 0.28, 0.36);
+        rootStyle.setProperty('--dock-star-light-stroke', `rgba(${lightStarInkRgb.join(', ')}, 0.88)`);
+        rootStyle.setProperty('--dock-star-light-min', `rgb(${lightStarInkRgb.join(', ')})`);
+        if (typeof DockStarScrub !== 'undefined' && typeof DockStarScrub.refreshPalette === 'function') {
+          DockStarScrub.refreshPalette();
+        }
+        if (typeof InteractiveRefractiveGlassLens !== 'undefined' && typeof InteractiveRefractiveGlassLens.refreshBackdrop === 'function') {
+          InteractiveRefractiveGlassLens.refreshBackdrop();
+        }
+        if (typeof queueZipperHandle !== 'undefined' && queueZipperHandle && typeof queueZipperHandle.syncFromScroll === 'function') {
+          queueZipperHandle.syncFromScroll();
+        }
       }
 
       function syncGlobalAccentTokensFromCache() {

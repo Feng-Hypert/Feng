@@ -498,9 +498,10 @@
           </div>
         </div>
 
-        <!-- Portrait Persistent Bottom Dock (Top-Layer Tapered Arch Rim + View / Playlists / Settings) -->
+        <!-- Portrait Persistent Bottom Dock (Top-Layer Tapered Arch Rim + D2 Open Aurora Wave + Scheme D 4-Point Star) -->
         <div id="cf-bottom-dock" aria-label="音乐流底部控制栏">
           <div id="cf-bottom-dock-inner" class="liquid-dock">
+            <svg id="cf-dock-aurora-wave-svg" class="dock-aurora-wave" aria-hidden="true"></svg>
             <svg id="cf-dock-progress-svg" class="absolute -inset-[1px] pointer-events-none z-30 overflow-visible" style="width: calc(100% + 2px); height: calc(100% + 2px);" aria-hidden="true">
               <defs>
                 <linearGradient id="cf-dock-glass-grad" x1="0%" y1="0%" x2="100%" y2="0%">
@@ -525,14 +526,26 @@
                     <feMergeNode in="SourceGraphic" />
                   </feMerge>
                 </filter>
+                <filter id="cf-dock-star-glow" x="-220%" y="-220%" width="540%" height="540%">
+                  <feGaussianBlur stdDeviation="1.05" result="blur" />
+                  <feMerge>
+                    <feMergeNode in="blur" />
+                    <feMergeNode in="SourceGraphic" />
+                  </feMerge>
+                </filter>
               </defs>
               <g mask="url(#cf-dock-progress-taper-mask)">
                 <path id="cf-dock-progress-track" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="3.4" stroke-linecap="round" />
                 <path id="cf-dock-progress-glow" fill="none" stroke="url(#cf-dock-glass-grad)" stroke-width="5.2" stroke-linecap="round" filter="url(#cf-dock-glass-glow)" style="opacity:0; transition: opacity 0.25s ease;" />
                 <path id="cf-dock-progress-fill" fill="none" stroke="url(#cf-dock-glass-grad)" stroke-width="3.6" stroke-linecap="round" style="opacity:0; transition: opacity 0.25s ease;" />
               </g>
-              <circle id="cf-dock-progress-tip" r="3" fill="#ffffff" filter="url(#cf-dock-glass-glow)" style="opacity:0; transition: opacity 0.25s ease;" />
+              <g id="cf-dock-progress-tip" class="dock-star-tip" style="opacity:0;" transform="translate(0,0)">
+                <path id="cf-dock-progress-star" class="dock-star-shape" d="M 0,-5.8 Q 1.04,-1.04 5.8,0 Q 1.04,1.04 0,5.8 Q -1.04,1.04 -5.8,0 Q -1.04,-1.04 0,-5.8 Z" filter="url(#cf-dock-star-glow)" />
+              </g>
+              <text id="cf-dock-progress-min" class="dock-star-time dock-star-time-min" text-anchor="end" aria-hidden="true"></text>
+              <text id="cf-dock-progress-sec" class="dock-star-time dock-star-time-sec" text-anchor="start" aria-hidden="true"></text>
             </svg>
+            <div id="cf-dock-star-scrub-hit" class="dock-star-scrub-hit" role="slider" aria-label="拖动四角星调节播放进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="-1"></div>
             <div id="cf-now-pill" title="打开正在播放" aria-label="打开正在播放">
               <img id="cf-np-cover" src="./icon-512.png" alt="" />
               <div class="min-w-0 flex-1">
@@ -1189,14 +1202,39 @@
 
         <!-- Screen Orientation -->
         <div class="liquid-panel rounded-3xl p-4 space-y-3">
-          <div>
-            <h2 class="text-sm font-semibold text-white">屏幕显示方向</h2>
-            <p class="text-xs text-white/50">手动锁定竖屏或横屏后，不受手机系统自动旋转影响</p>
+          <div class="flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <h2 class="text-sm font-semibold text-white truncate">屏幕显示方向</h2>
+              <p class="text-[11px] text-white/50 truncate mt-0.5">手动锁定竖屏或横屏后，不受手机系统自动旋转影响</p>
+            </div>
+            <span id="diy-orient-mode-pill" class="px-2.5 py-1 rounded-full text-[10.5px] font-semibold bg-white/10 text-sky-200 border border-white/15 shrink-0">自动识别</span>
           </div>
-          <div class="grid grid-cols-3 gap-2">
-            <button data-orient-mode="auto" class="diy-orient-btn py-2 px-2 rounded-xl text-xs font-medium bg-white/20 text-white border border-white/25 transition">自动识别</button>
-            <button data-orient-mode="portrait" class="diy-orient-btn py-2 px-2 rounded-xl text-xs font-medium bg-white/[0.08] text-white/70 border border-transparent transition">锁定竖屏</button>
-            <button data-orient-mode="landscape" class="diy-orient-btn py-2 px-2 rounded-xl text-xs font-medium bg-white/[0.08] text-white/70 border border-transparent transition">锁定横屏</button>
+          <div id="diy-orient-tabs" role="radiogroup" aria-label="屏幕显示方向选择" class="dock-compact-rail diy-theme-rail liquid-pill rounded-full p-1 text-xs font-medium w-full">
+            <div class="dock-base-layer w-full">
+              <button type="button" role="radio" aria-checked="true" data-orient-mode="auto" class="diy-orient-btn is-active-tab flex-1 py-2 px-2.5 rounded-full flex items-center justify-center gap-1.5 text-xs font-semibold">
+                <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+                  <path d="M3 3v5h5" />
+                  <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
+                  <path d="M16 16h5v5" />
+                </svg>
+                <span class="dock-label">自动识别</span>
+              </button>
+              <button type="button" role="radio" aria-checked="false" data-orient-mode="portrait" class="diy-orient-btn flex-1 py-2 px-2.5 rounded-full flex items-center justify-center gap-1.5 text-xs font-semibold">
+                <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="6.5" y="2.8" width="11" height="18.4" rx="2.6" />
+                  <path d="M10.2 17.8h3.6" />
+                </svg>
+                <span class="dock-label">锁定竖屏</span>
+              </button>
+              <button type="button" role="radio" aria-checked="false" data-orient-mode="landscape" class="diy-orient-btn flex-1 py-2 px-2.5 rounded-full flex items-center justify-center gap-1.5 text-xs font-semibold">
+                <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="2.8" y="6.5" width="18.4" height="11" rx="2.6" />
+                  <path d="M17.8 10.2v3.6" />
+                </svg>
+                <span class="dock-label">锁定横屏</span>
+              </button>
+            </div>
           </div>
         </div>
 
@@ -1209,10 +1247,29 @@
             </div>
             <span id="diy-dynamic-accent-pill" class="px-2.5 py-1 rounded-full text-[10.5px] font-semibold fg-accent-pill is-liquid-glass shrink-0">液态玻璃</span>
           </button>
-          <div class="grid grid-cols-3 gap-2">
-            <button type="button" data-accent-mode="glass" class="diy-accent-mode-btn py-2 px-2 rounded-xl text-xs font-medium bg-white/20 text-white border border-white/25 transition">液态玻璃</button>
-            <button type="button" data-accent-mode="cover" class="diy-accent-mode-btn py-2 px-2 rounded-xl text-xs font-medium bg-white/[0.08] text-white/70 border border-transparent transition">跟随封面</button>
-            <button type="button" data-accent-mode="ice" class="diy-accent-mode-btn py-2 px-2 rounded-xl text-xs font-medium bg-white/[0.08] text-white/70 border border-transparent transition">经典冰蓝</button>
+          <div id="diy-accent-tabs" role="radiogroup" aria-label="全局封面动态染色选择" class="dock-compact-rail diy-theme-rail liquid-pill rounded-full p-1 text-xs font-medium w-full">
+            <div class="dock-base-layer w-full">
+              <button type="button" role="radio" aria-checked="true" data-accent-mode="glass" class="diy-accent-mode-btn is-active-tab flex-1 py-2 px-2.5 rounded-full flex items-center justify-center gap-1.5 text-xs font-semibold">
+                <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 2.8C12 2.8 5.5 10.1 5.5 14.5a6.5 6.5 0 0 0 13 0C18.5 10.1 12 2.8 12 2.8z" />
+                  <path d="M9.4 14.8a2.8 2.8 0 0 0 2.6 2.6" />
+                </svg>
+                <span class="dock-label">液态玻璃</span>
+              </button>
+              <button type="button" role="radio" aria-checked="false" data-accent-mode="cover" class="diy-accent-mode-btn flex-1 py-2 px-2.5 rounded-full flex items-center justify-center gap-1.5 text-xs font-semibold">
+                <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="9.2" cy="12" r="5.6" />
+                  <circle cx="14.8" cy="12" r="5.6" />
+                </svg>
+                <span class="dock-label">跟随封面</span>
+              </button>
+              <button type="button" role="radio" aria-checked="false" data-accent-mode="ice" class="diy-accent-mode-btn flex-1 py-2 px-2.5 rounded-full flex items-center justify-center gap-1.5 text-xs font-semibold">
+                <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 2.8l2.4 6.8L21.2 12l-6.8 2.4L12 21.2l-2.4-6.8L2.8 12l6.8-2.4L12 2.8z" />
+                </svg>
+                <span class="dock-label">经典冰蓝</span>
+              </button>
+            </div>
           </div>
         </div>
 
@@ -1662,9 +1719,9 @@
         <div class="flex flex-col items-center justify-start pt-5 sm:pt-8 pb-8 gap-5">
           <!-- 1. FENG MUSIC LOGO -->
           <div class="flex flex-col items-center gap-3">
-            <div class="about-logo-frame">
+            <button type="button" id="about-tide-logo" class="about-logo-frame" aria-label="轻触音乐标志">
               <img src="./icon-512.png" alt="FENG MUSIC LOGO" class="w-full h-full object-cover" decoding="async" draggable="false" />
-            </div>
+            </button>
             <div class="text-2xl sm:text-[26px] font-extrabold tracking-wide text-white select-none" style="text-shadow: 0 4px 18px rgba(0, 0, 0, 0.36);">FENG MUSIC</div>
           </div>
 
@@ -2324,7 +2381,9 @@
     <div id="bottom-dock-scrim" aria-hidden="true"></div>
   <div id="mini-player-wrapper" class="fixed left-0 right-0 z-30 px-3.5 sm:px-6 pointer-events-none" style="bottom: calc(var(--safe-bottom) + var(--native-dock-height, 78px));">
       <div id="mini-player-bar" class="liquid-dock relative pointer-events-auto max-w-2xl mx-auto rounded-[26px] overflow-visible cursor-pointer transition-transform duration-200 active:scale-[0.985]">
-        <!-- Top-Layer Liquid Glass Tapered Arch Progress Bar (Overlays top rim above dock border) -->
+        <!-- Edge-to-Edge D2 Open-Top Cover-Aurora Rhythmic Wave Curtain (Visible While Dragging 4-Point Star) -->
+        <svg id="mini-aurora-wave-svg" class="dock-aurora-wave" aria-hidden="true"></svg>
+        <!-- Top-Layer Liquid Glass Tapered Arch Progress Bar + Scheme D 4-Point Star (Overlays top rim above dock border) -->
         <svg id="mini-progress-svg" class="absolute -inset-[1px] pointer-events-none z-30 overflow-visible" style="width: calc(100% + 2px); height: calc(100% + 2px);" aria-hidden="true">
           <defs>
             <linearGradient id="mini-glass-grad" x1="0%" y1="0%" x2="100%" y2="0%">
@@ -2349,14 +2408,26 @@
                 <feMergeNode in="SourceGraphic" />
               </feMerge>
             </filter>
+            <filter id="mini-star-glow" x="-220%" y="-220%" width="540%" height="540%">
+              <feGaussianBlur stdDeviation="1.05" result="blur" />
+              <feMerge>
+                <feMergeNode in="blur" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
+            </filter>
           </defs>
           <g mask="url(#mini-progress-taper-mask)">
             <path id="mini-progress-track" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="3.4" stroke-linecap="round" />
             <path id="mini-progress-glow" fill="none" stroke="url(#mini-glass-grad)" stroke-width="5.2" stroke-linecap="round" filter="url(#mini-glass-glow)" style="opacity:0; transition: opacity 0.25s ease;" />
             <path id="mini-progress-fill" fill="none" stroke="url(#mini-glass-grad)" stroke-width="3.6" stroke-linecap="round" style="opacity:0; transition: opacity 0.25s ease;" />
           </g>
-          <circle id="mini-progress-tip" r="3" fill="#ffffff" filter="url(#mini-glass-glow)" style="opacity:0; transition: opacity 0.25s ease;" />
+          <g id="mini-progress-tip" class="dock-star-tip" style="opacity:0;" transform="translate(0,0)">
+            <path id="mini-progress-star" class="dock-star-shape" d="M 0,-5.8 Q 1.04,-1.04 5.8,0 Q 1.04,1.04 0,5.8 Q -1.04,1.04 -5.8,0 Q -1.04,-1.04 0,-5.8 Z" filter="url(#mini-star-glow)" />
+          </g>
+          <text id="mini-progress-min" class="dock-star-time dock-star-time-min" text-anchor="end" aria-hidden="true"></text>
+          <text id="mini-progress-sec" class="dock-star-time dock-star-time-sec" text-anchor="start" aria-hidden="true"></text>
         </svg>
+        <div id="mini-star-scrub-hit" class="dock-star-scrub-hit" role="slider" aria-label="拖动四角星调节播放进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="-1"></div>
         <div class="relative z-10 px-3 py-2.5 flex items-center justify-between gap-3">
           <div class="flex items-center gap-3 min-w-0 flex-1">
             <img id="mini-cover" src="" alt="" class="w-11 h-11 rounded-2xl object-cover bg-white/10 shrink-0 shadow-md" />

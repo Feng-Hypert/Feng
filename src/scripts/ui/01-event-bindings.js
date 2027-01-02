@@ -322,7 +322,10 @@
         const yL = (r - arcR * Math.cos(rad)).toFixed(2);
         const xR = (w - Number(xL)).toFixed(2);
         const d = `M ${xL},${yL} A ${arcR},${arcR} 0 0 1 ${r},${inset} L ${w - r},${inset} A ${arcR},${arcR} 0 0 1 ${xR},${yL}`;
-        if (fill.getAttribute('d') === d && Number(fill.dataset.totalLen) > 0) return true;
+        if (fill.getAttribute('d') === d && Number(fill.dataset.totalLen) > 0) {
+          if (typeof DockStarScrub !== 'undefined') DockStarScrub.resize(prefix, w, h, r);
+          return true;
+        }
         if (svg) svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
         if (taperMask) {
           taperMask.setAttribute('x', '-12');
@@ -338,15 +341,943 @@
         fill.setAttribute('d', d);
         const len = fill.getTotalLength();
         fill.dataset.totalLen = String(len);
+        fill.dataset.barW = String(w);
+        fill.dataset.barH = String(h);
+        fill.dataset.barR = String(r);
         fill.style.strokeDasharray = `${len}`;
         if (glow) glow.style.strokeDasharray = `${len}`;
+        if (typeof DockStarScrub !== 'undefined') DockStarScrub.resize(prefix, w, h, r);
         return len > 0;
       }
+
+      let _clicklessSeekToken = 0;
+      let _clicklessSeekTimer = 0;
+      function performClicklessSeek(targetSec) {
+        if (!Number.isFinite(audio.duration) || audio.duration <= 0) return;
+        const clampedSec = Math.max(0, Math.min(Math.max(0, audio.duration - 0.1), Number(targetSec) || 0));
+        const token = ++_clicklessSeekToken;
+        if (_clicklessSeekTimer) {
+          clearTimeout(_clicklessSeekTimer);
+          _clicklessSeekTimer = 0;
+        }
+        const canMicroFade = Boolean(
+          state.isPlaying &&
+          !hasNativeAudioBridge() &&
+          typeof audioCtx !== 'undefined' && audioCtx && audioCtx.state === 'running' &&
+          typeof masterGainNode !== 'undefined' && masterGainNode && masterGainNode.gain
+        );
+        if (canMicroFade) {
+          try {
+            const now = audioCtx.currentTime;
+            masterGainNode.gain.cancelScheduledValues(now);
+            masterGainNode.gain.setValueAtTime(Math.max(0.0005, masterGainNode.gain.value), now);
+            masterGainNode.gain.linearRampToValueAtTime(0.0005, now + 0.015);
+          } catch {}
+          _clicklessSeekTimer = setTimeout(() => {
+            _clicklessSeekTimer = 0;
+            if (token !== _clicklessSeekToken) return;
+            try { audio.currentTime = clampedSec; } catch {}
+            if (typeof syncActiveLyric === 'function') syncActiveLyric(true);
+            setTimeout(() => {
+              if (token !== _clicklessSeekToken) return;
+              if (typeof applyMasterGain === 'function') applyMasterGain(0.042);
+            }, 22);
+          }, 18);
+          return;
+        }
+        try { audio.currentTime = clampedSec; } catch {}
+        if (typeof syncActiveLyric === 'function') syncActiveLyric(true);
+      }
+
+      const DockStarScrub = (() => {
+        const SVG_NS = 'http://www.w3.org/2000/svg';
+        const BAR_COUNT = 36;
+        const WAVE_H = 114;
+        const DOCK_OVERLAP = 26;
+        const BASE_Y = WAVE_H - DOCK_OVERLAP;
+        const configs = {
+          mini: { barId: 'mini-player-bar', prefix: 'mini' },
+          'cf-dock': { barId: 'cf-bottom-dock-inner', prefix: 'cf-dock' }
+        };
+        const pools = Object.create(null);
+        let activePrefix = null;
+        let activePointerId = null;
+        let activePct = 0;
+        let activeSec = 0;
+        let activeStarX = 0;
+        let activeTilt = 0;
+        let targetTilt = 0;
+        let dragVelocity = 0;
+        let lastMoveX = 0;
+        let lastMoveTs = 0;
+        let lastEdgeHit = 0;
+        let rafId = 0;
+        let lastFrameTs = 0;
+        let prevNativeBass = 0;
+        let prevFftBass = 0;
+        let onsetPulse = 0;
+        let groovePhase = 0;
+        let retractTimer = 0;
+        let suppressClickUntil = 0;
+        let keySeekTimer = 0;
+        const curLevels = new Float32Array(BAR_COUNT);
+        const targetLevels = new Float32Array(BAR_COUNT);
+        const peakEnergies = new Float32Array(BAR_COUNT);
+
+        const svgEl = (tag, attrs) => {
+          const n = document.createElementNS(SVG_NS, tag);
+          if (attrs) {
+            for (const k of Object.keys(attrs)) n.setAttribute(k, String(attrs[k]));
+          }
+          return n;
+        };
+
+        const isReducedMotion = () => (
+          typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+        );
+
+        const isLightTheme = () => document.documentElement.classList.contains('light-theme');
+
+        const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+
+        const dockTopYAt = (x, w, r) => {
+          if (x < r) {
+            const dx = r - x;
+            return r - Math.sqrt(Math.max(0, r * r - dx * dx));
+          }
+          if (x > w - r) {
+            const dx = x - (w - r);
+            return r - Math.sqrt(Math.max(0, r * r - dx * dx));
+          }
+          return 0;
+        };
+
+        const parseAnyRgb = (str) => {
+          const s = String(str || '').trim();
+          if (!s) return null;
+          if (s.startsWith('#')) {
+            const hex = s.length === 4
+              ? `${s[1]}${s[1]}${s[2]}${s[2]}${s[3]}${s[3]}`
+              : s.slice(1, 7);
+            if (/^[0-9a-fA-F]{6}$/.test(hex)) {
+              return [parseInt(hex.slice(0, 2), 16), parseInt(hex.slice(2, 4), 16), parseInt(hex.slice(4, 6), 16)];
+            }
+          }
+          if (typeof parseRgbTriplet === 'function') {
+            const hit = parseRgbTriplet(s, null);
+            if (Array.isArray(hit) && hit.length === 3) return hit;
+          }
+          const m = s.match(/(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/);
+          return m ? [parseInt(m[1], 10), parseInt(m[2], 10), parseInt(m[3], 10)] : null;
+        };
+
+        const getAuroraPaletteStops = () => {
+          const light = isLightTheme();
+          let c1 = '#38bdf8';
+          let c2 = '#818cf8';
+          let c3 = '#2dd4bf';
+          if (typeof cachedAuroraColors !== 'undefined' && cachedAuroraColors) {
+            c1 = cachedAuroraColors.c1 || c1;
+            c2 = cachedAuroraColors.c2 || c2;
+            c3 = cachedAuroraColors.c3 || c3;
+          } else {
+            const rs = document.documentElement.style;
+            c1 = rs.getPropertyValue('--aurora-1').trim() || c1;
+            c2 = rs.getPropertyValue('--aurora-2').trim() || c2;
+            c3 = rs.getPropertyValue('--aurora-3').trim() || c3;
+          }
+          const parsed1 = parseAnyRgb(c1);
+          const parsed2 = parseAnyRgb(c2);
+          const parsed3 = parseAnyRgb(c3);
+          const mixRgb = (a, b, t) => [
+            Math.round(a[0] + (b[0] - a[0]) * t),
+            Math.round(a[1] + (b[1] - a[1]) * t),
+            Math.round(a[2] + (b[2] - a[2]) * t)
+          ];
+          const tone = (rgb, isL) => {
+            if (!rgb) return null;
+            if (typeof rgbToHsl === 'function' && typeof hslToRgb === 'function') {
+              const [h, s, l] = rgbToHsl(rgb[0], rgb[1], rgb[2]);
+              const isChrom = s > 0.06;
+              if (isL) {
+                return hslToRgb(h, isChrom ? Math.min(0.92, Math.max(0.56, s * 1.24)) : 0.24, clamp(l, 0.48, 0.62));
+              }
+              return hslToRgb(h, isChrom ? Math.min(0.96, Math.max(0.48, s * 1.22)) : 0.16, clamp(l, 0.58, 0.76));
+            }
+            return rgb;
+          };
+          const r1 = tone(parsed1, light) || (light ? [42, 152, 226] : [56, 189, 248]);
+          const r2 = tone(parsed2, light) || (light ? [116, 128, 236] : [129, 140, 248]);
+          const r3 = tone(parsed3, light) || (light ? [42, 184, 174] : [45, 212, 191]);
+          const m12 = mixRgb(r1, r2, 0.5);
+          const m23 = mixRgb(r2, r3, 0.5);
+          const hiTip = (rgb) => mixRgb(rgb, [255, 255, 255], light ? 0.36 : 0.66);
+          const coreLine1 = mixRgb(r1, [255, 255, 255], light ? 0.18 : 0.58);
+          const coreLine2 = mixRgb(m12, [255, 255, 255], light ? 0.14 : 0.46);
+          const coreLine3 = mixRgb(r3, [255, 255, 255], light ? 0.20 : 0.54);
+          const beamPalette = [r1, m12, r2, m23, r3].map((rgb) => ({
+            tip: `rgb(${hiTip(rgb).join(',')})`,
+            mid: `rgb(${rgb.join(',')})`,
+            low: `rgba(${rgb.join(',')}, ${light ? '0.26' : '0.36'})`
+          }));
+          return {
+            stops: [
+              ['0%', `rgb(${coreLine1.join(',')})`],
+              ['26%', `rgb(${r1.join(',')})`],
+              ['54%', `rgb(${coreLine2.join(',')})`],
+              ['80%', `rgb(${r3.join(',')})`],
+              ['100%', `rgb(${coreLine3.join(',')})`]
+            ],
+            bloomStops: [
+              ['0%', `rgba(${r1.join(',')}, ${light ? '0.62' : '0.92'})`],
+              ['50%', `rgba(${r2.join(',')}, ${light ? '0.58' : '0.88'})`],
+              ['100%', `rgba(${r3.join(',')}, ${light ? '0.62' : '0.92'})`]
+            ],
+            beamPalette,
+            veilTop: `rgba(${r1.join(',')}, ${light ? '0.34' : '0.44'})`,
+            veilMid: `rgba(${r2.join(',')}, ${light ? '0.16' : '0.20'})`,
+            veilLow: `rgba(${r3.join(',')}, ${light ? '0.05' : '0.06'})`,
+            veilZero: `rgba(${r3.join(',')}, 0)`,
+            unplayedTip: light ? 'rgba(42, 76, 112, 0.42)' : 'rgba(226, 240, 255, 0.54)',
+            unplayedMid: light ? 'rgba(42, 76, 112, 0.18)' : 'rgba(210, 228, 248, 0.20)',
+            unplayedLine: light ? 'rgba(42, 76, 112, 0.28)' : 'rgba(226, 240, 255, 0.30)',
+            anchorTip: `rgb(${hiTip(r1).join(',')})`,
+            anchorMid: `rgba(${r1.join(',')}, ${light ? '0.56' : '0.78'})`,
+            light
+          };
+        };
+
+        const applyPoolPalette = (pool) => {
+          if (!pool) return;
+          const pal = getAuroraPaletteStops();
+          for (let i = 0; i < pool.gradStops.length; i++) {
+            const pair = pal.stops[i] || pal.stops[pal.stops.length - 1];
+            pool.gradStops[i].setAttribute('offset', pair[0]);
+            pool.gradStops[i].setAttribute('stop-color', pair[1]);
+          }
+          for (let i = 0; i < pool.bloomStops.length; i++) {
+            const pair = pal.bloomStops[i] || pal.bloomStops[pal.bloomStops.length - 1];
+            pool.bloomStops[i].setAttribute('offset', pair[0]);
+            pool.bloomStops[i].setAttribute('stop-color', pair[1]);
+          }
+          for (let b = 0; b < pool.beamGrads.length; b++) {
+            const bp = pal.beamPalette[b] || pal.beamPalette[0];
+            const st = pool.beamGrads[b];
+            st[0].setAttribute('stop-color', bp.tip);
+            st[1].setAttribute('stop-color', bp.mid);
+            st[2].setAttribute('stop-color', bp.low);
+            st[3].setAttribute('stop-color', bp.low);
+          }
+          pool.unplayedBeamStops[0].setAttribute('stop-color', pal.unplayedTip);
+          pool.unplayedBeamStops[1].setAttribute('stop-color', pal.unplayedMid);
+          pool.unplayedBeamStops[2].setAttribute('stop-color', pal.unplayedMid);
+          pool.veilStops[0].setAttribute('stop-color', pal.veilTop);
+          pool.veilStops[1].setAttribute('stop-color', pal.veilMid);
+          pool.veilStops[2].setAttribute('stop-color', pal.veilLow);
+          pool.veilStops[3].setAttribute('stop-color', pal.veilZero);
+          pool.anchorStops[0].setAttribute('stop-color', pal.anchorTip);
+          pool.anchorStops[1].setAttribute('stop-color', pal.anchorMid);
+          pool.anchorStops[2].setAttribute('stop-color', pal.veilZero);
+          pool.lineUnplayed.setAttribute('stroke', pal.unplayedLine);
+          pool.lineBloom.setAttribute('opacity', pal.light ? '0.42' : '0.62');
+          pool.veilPlayed.setAttribute('opacity', pal.light ? '0.84' : '0.96');
+          pool.isLight = pal.light;
+        };
+
+        const ensurePool = (prefix, w, r) => {
+          const svg = $(`${prefix}-aurora-wave-svg`);
+          if (!svg || w < 60) return null;
+          let pool = pools[prefix];
+          if (!pool) {
+            svg.textContent = '';
+            const defs = svgEl('defs');
+
+            const gradH = svgEl('linearGradient', { id: `${prefix}-aw-horiz`, x1: '0%', y1: '0%', x2: '100%', y2: '0%' });
+            const gradStops = [];
+            for (let i = 0; i < 5; i++) {
+              const st = svgEl('stop', { offset: `${i * 25}%`, 'stop-color': '#ffffff' });
+              gradH.appendChild(st);
+              gradStops.push(st);
+            }
+            defs.appendChild(gradH);
+
+            const gradBloom = svgEl('linearGradient', { id: `${prefix}-aw-bloom`, x1: '0%', y1: '0%', x2: '100%', y2: '0%' });
+            const bloomStops = [
+              svgEl('stop', { offset: '0%', 'stop-color': 'rgba(56,189,248,0.85)' }),
+              svgEl('stop', { offset: '50%', 'stop-color': 'rgba(129,140,248,0.82)' }),
+              svgEl('stop', { offset: '100%', 'stop-color': 'rgba(45,212,191,0.85)' })
+            ];
+            bloomStops.forEach((s) => gradBloom.appendChild(s));
+            defs.appendChild(gradBloom);
+
+            // 5 per-beam vertical objectBoundingBox gradients: radiant tip -> vivid cover aurora -> silky vanish
+            const beamGrads = [];
+            for (let b = 0; b < 5; b++) {
+              const bg = svgEl('linearGradient', { id: `${prefix}-aw-b${b}`, x1: '0%', y1: '0%', x2: '0%', y2: '100%' });
+              const s0 = svgEl('stop', { offset: '0%', 'stop-color': '#ffffff', 'stop-opacity': '0.96' });
+              const s1 = svgEl('stop', { offset: '26%', 'stop-color': '#38bdf8', 'stop-opacity': '0.72' });
+              const s2 = svgEl('stop', { offset: '66%', 'stop-color': '#38bdf8', 'stop-opacity': '0.24' });
+              const s3 = svgEl('stop', { offset: '100%', 'stop-color': '#38bdf8', 'stop-opacity': '0' });
+              bg.append(s0, s1, s2, s3);
+              defs.appendChild(bg);
+              beamGrads.push([s0, s1, s2, s3]);
+            }
+
+            const ubg = svgEl('linearGradient', { id: `${prefix}-aw-bu`, x1: '0%', y1: '0%', x2: '0%', y2: '100%' });
+            const unplayedBeamStops = [
+              svgEl('stop', { offset: '0%', 'stop-color': 'rgba(226,240,255,0.54)', 'stop-opacity': '0.75' }),
+              svgEl('stop', { offset: '42%', 'stop-color': 'rgba(210,228,248,0.20)', 'stop-opacity': '0.45' }),
+              svgEl('stop', { offset: '100%', 'stop-color': 'rgba(210,228,248,0.20)', 'stop-opacity': '0' })
+            ];
+            unplayedBeamStops.forEach((s) => ubg.appendChild(s));
+            defs.appendChild(ubg);
+
+            const anchorG = svgEl('linearGradient', { id: `${prefix}-aw-anchor`, x1: '0%', y1: '100%', x2: '0%', y2: '0%' });
+            const anchorStops = [
+              svgEl('stop', { offset: '0%', 'stop-color': '#ffffff', 'stop-opacity': '0.92' }),
+              svgEl('stop', { offset: '45%', 'stop-color': '#38bdf8', 'stop-opacity': '0.68' }),
+              svgEl('stop', { offset: '100%', 'stop-color': '#38bdf8', 'stop-opacity': '0' })
+            ];
+            anchorStops.forEach((s) => anchorG.appendChild(s));
+            defs.appendChild(anchorG);
+
+            // Soft horizontal edge feather so left/right edges dissolve organically into Dock shoulders
+            const gradEdgeH = svgEl('linearGradient', { id: `${prefix}-aw-hedge`, x1: '0%', y1: '0%', x2: '100%', y2: '0%' });
+            [
+              ['0%', '#ffffff', '0.18'],
+              ['6%', '#ffffff', '0.92'],
+              ['13%', '#ffffff', '1'],
+              ['87%', '#ffffff', '1'],
+              ['94%', '#ffffff', '0.92'],
+              ['100%', '#ffffff', '0.18']
+            ].forEach(([o, c, op]) => gradEdgeH.appendChild(svgEl('stop', { offset: o, 'stop-color': c, 'stop-opacity': op })));
+            defs.appendChild(gradEdgeH);
+
+            const maskH = svgEl('mask', { id: `${prefix}-aw-hmask`, maskUnits: 'userSpaceOnUse', x: '0', y: '0', width: String(w), height: String(WAVE_H) });
+            const maskHRect = svgEl('rect', { x: '0', y: '0', width: String(w), height: String(WAVE_H), fill: `url(#${prefix}-aw-hedge)` });
+            maskH.appendChild(maskHRect);
+            defs.appendChild(maskH);
+
+            const gradVeil = svgEl('linearGradient', { id: `${prefix}-aw-veil`, x1: '0%', y1: '0%', x2: '0%', y2: '100%' });
+            const veilStops = [
+              svgEl('stop', { offset: '0%', 'stop-color': 'rgba(56,189,248,0.40)' }),
+              svgEl('stop', { offset: '42%', 'stop-color': 'rgba(129,140,248,0.18)' }),
+              svgEl('stop', { offset: '78%', 'stop-color': 'rgba(45,212,191,0.05)' }),
+              svgEl('stop', { offset: '100%', 'stop-color': 'rgba(45,212,191,0)' })
+            ];
+            veilStops.forEach((s) => gradVeil.appendChild(s));
+            defs.appendChild(gradVeil);
+
+            const glowF = svgEl('filter', { id: `${prefix}-aw-glow`, x: '-12%', y: '-80%', width: '124%', height: '260%' });
+            glowF.appendChild(svgEl('feGaussianBlur', { stdDeviation: '3.8' }));
+            defs.appendChild(glowF);
+
+            const clipP = svgEl('clipPath', { id: `${prefix}-aw-cp` });
+            const clipPRect = svgEl('rect', { x: '0', y: '0', width: '0', height: String(WAVE_H) });
+            clipP.appendChild(clipPRect);
+            const clipU = svgEl('clipPath', { id: `${prefix}-aw-cu` });
+            const clipURect = svgEl('rect', { x: '0', y: '0', width: String(w), height: String(WAVE_H) });
+            clipU.appendChild(clipURect);
+            defs.appendChild(clipP);
+            defs.appendChild(clipU);
+            svg.appendChild(defs);
+
+            const stage = svgEl('g', { mask: `url(#${prefix}-aw-hmask)` });
+
+            const veilPlayed = svgEl('path', { fill: `url(#${prefix}-aw-veil)`, opacity: '0.96', 'clip-path': `url(#${prefix}-aw-cp)` });
+            const veilUnplayed = svgEl('path', { fill: `url(#${prefix}-aw-veil)`, opacity: '0.24', 'clip-path': `url(#${prefix}-aw-cu)` });
+            stage.appendChild(veilPlayed);
+            stage.appendChild(veilUnplayed);
+
+            const barGroup = svgEl('g');
+            const bars = [];
+            const pearls = [];
+            for (let i = 0; i < BAR_COUNT; i++) {
+              const rect = svgEl('rect', { x: '0', y: String(BASE_Y), width: '2.2', height: '4', rx: '1.1' });
+              const dot = svgEl('circle', { cx: '0', cy: String(BASE_Y), r: '1.35', opacity: '0' });
+              barGroup.appendChild(rect);
+              barGroup.appendChild(dot);
+              bars.push(rect);
+              pearls.push(dot);
+            }
+            stage.appendChild(barGroup);
+
+            const anchorBeam = svgEl('rect', {
+              x: '0', y: String(BASE_Y), width: '2.2', height: '0', rx: '1.1',
+              fill: `url(#${prefix}-aw-anchor)`, opacity: '0.88'
+            });
+            stage.appendChild(anchorBeam);
+
+            const lineUnplayed = svgEl('path', {
+              fill: 'none',
+              stroke: 'rgba(226,240,255,0.30)',
+              'stroke-width': '1.35',
+              'stroke-linecap': 'round',
+              'clip-path': `url(#${prefix}-aw-cu)`
+            });
+            const lineBloom = svgEl('path', {
+              fill: 'none',
+              stroke: `url(#${prefix}-aw-bloom)`,
+              'stroke-width': '5.8',
+              'stroke-linecap': 'round',
+              opacity: '0.62',
+              filter: `url(#${prefix}-aw-glow)`,
+              'clip-path': `url(#${prefix}-aw-cp)`
+            });
+            const linePlayed = svgEl('path', {
+              fill: 'none',
+              stroke: `url(#${prefix}-aw-horiz)`,
+              'stroke-width': '2.0',
+              'stroke-linecap': 'round',
+              'clip-path': `url(#${prefix}-aw-cp)`
+            });
+            stage.appendChild(lineUnplayed);
+            stage.appendChild(lineBloom);
+            stage.appendChild(linePlayed);
+            svg.appendChild(stage);
+
+            pool = {
+              prefix,
+              svg,
+              w,
+              r: r || 26,
+              maskH,
+              maskHRect,
+              clipPRect,
+              clipURect,
+              gradStops,
+              bloomStops,
+              beamGrads,
+              unplayedBeamStops,
+              veilStops,
+              anchorStops,
+              veilPlayed,
+              veilUnplayed,
+              bars,
+              pearls,
+              anchorBeam,
+              lineBloom,
+              linePlayed,
+              lineUnplayed,
+              isLight: false
+            };
+            pools[prefix] = pool;
+            applyPoolPalette(pool);
+          }
+          if (Math.abs(pool.w - w) > 0.5 || Math.abs(pool.r - (r || 26)) > 0.5) {
+            pool.w = w;
+            pool.r = r || 26;
+            pool.svg.setAttribute('viewBox', `0 0 ${w} ${WAVE_H}`);
+            pool.maskH.setAttribute('width', String(w));
+            pool.maskHRect.setAttribute('width', String(w));
+          } else if (!pool.svg.getAttribute('viewBox')) {
+            pool.svg.setAttribute('viewBox', `0 0 ${w} ${WAVE_H}`);
+          }
+          return pool;
+        };
+
+        const getTrackGrooveSpec = () => {
+          const curTrack = state.currentTrackId ? state.tracks.find((t) => t.id === state.currentTrackId) : null;
+          let bpm = 0;
+          if (curTrack && typeof trackEdgeProfileCache !== 'undefined' && trackEdgeProfileCache) {
+            const prof = trackEdgeProfileCache.get(curTrack.id) || null;
+            if (prof) {
+              const b = (prof.tailBeat && prof.tailBeat.bpm) || (prof.headBeat && prof.headBeat.bpm) || 0;
+              if (b >= 60 && b <= 185) bpm = b;
+            }
+          }
+          const seedStr = curTrack ? `${curTrack.id || ''}:${curTrack.title || ''}:${Math.round(audio.duration || 0)}` : 'feng';
+          let hash = 2166136261;
+          for (let i = 0; i < seedStr.length; i++) {
+            hash ^= seedStr.charCodeAt(i);
+            hash = Math.imul(hash, 16777619);
+          }
+          const u1 = ((hash >>> 0) % 1000) / 1000;
+          const u2 = (((hash >>> 10) ^ (hash >>> 2)) % 1000) / 1000;
+          if (!bpm) bpm = 86 + u1 * 48;
+          return { bpm, seedPhase: u1 * Math.PI * 2, harmonicSpread: 0.78 + u2 * 0.52 };
+        };
+
+        const sampleMusicTargets = (dt, nowPerf, pctFrac) => {
+          const playing = Boolean(state.isPlaying);
+          const reduced = isReducedMotion();
+          const maxH = BASE_Y - 8;
+          let usedLiveFft = false;
+
+          // Tier 1: Real Web Audio 128-bin FFT 4-band aurora choreography across full 0%-100% Dock span
+          if (playing && !reduced && !hasNativeAudioBridge() && typeof analyserNode !== 'undefined' && analyserNode && typeof analyserData !== 'undefined' && analyserData) {
+            try {
+              analyserNode.getByteFrequencyData(analyserData);
+              let energySum = 0;
+              for (let k = 1; k < 44; k++) energySum += analyserData[k] || 0;
+              if (energySum > 20) {
+                usedLiveFft = true;
+                const avgBand = (a, b) => {
+                  let s = 0;
+                  const hi = Math.min(analyserData.length - 1, b);
+                  for (let k = a; k <= hi; k++) s += (analyserData[k] || 0) / 255;
+                  return s / Math.max(1, hi - a + 1);
+                };
+                const subBass = avgBand(1, 3);
+                const lowMid = avgBand(4, 10);
+                const vocalMid = avgBand(11, 22);
+                const airHigh = avgBand(23, 38);
+                const bassJump = Math.max(0, subBass - prevFftBass);
+                prevFftBass = subBass;
+                onsetPulse = Math.min(1, onsetPulse * 0.80 + bassJump * 3.4);
+                groovePhase += dt * (2.4 + subBass * 3.2 + vocalMid * 1.4);
+
+                for (let i = 0; i < BAR_COUNT; i++) {
+                  const t = i / (BAR_COUNT - 1);
+                  const shoulderEnv = 0.22 + 0.78 * Math.pow(Math.sin(t * Math.PI), 0.48);
+                  const binIdx = clamp(Math.floor(1 + Math.abs(Math.sin(t * Math.PI * 2.5 + 0.2)) * 31), 1, Math.min(36, analyserData.length - 2));
+                  const localBin = ((analyserData[binIdx - 1] || 0) * 0.24 + (analyserData[binIdx] || 0) * 0.52 + (analyserData[binIdx + 1] || 0) * 0.24) / 255;
+                  const crest1 = (0.5 + 0.5 * Math.sin(t * Math.PI * 3.4 - groovePhase * 0.58)) * (subBass * 0.46 + lowMid * 0.22);
+                  const crest2 = (0.5 + 0.5 * Math.cos(t * Math.PI * 5.8 + groovePhase * 0.86)) * (vocalMid * 0.42 + lowMid * 0.16);
+                  const crest3 = (0.5 + 0.5 * Math.sin(t * Math.PI * 9.2 - groovePhase * 1.28)) * (airHigh * 0.30 + vocalMid * 0.12);
+                  const dist = Math.abs(t - pctFrac);
+                  const ripple = Math.exp(-Math.pow((dist - onsetPulse * 0.26) / 0.11, 2)) * onsetPulse * 0.22;
+                  const fingerSwell = Math.exp(-Math.pow(dist / 0.13, 2)) * (0.09 + Math.min(0.11, Math.abs(dragVelocity) * 0.005));
+                  const energy = clamp(Math.pow(localBin, 0.85) * 0.42 + crest1 + crest2 + crest3 + ripple, 0, 1);
+                  peakEnergies[i] = energy;
+                  const norm = clamp((0.24 + energy * 0.74 + fingerSwell) * shoulderEnv, 0.16, 1);
+                  targetLevels[i] = norm * maxH;
+                }
+              }
+            } catch {}
+          }
+
+          if (!usedLiveFft) {
+            prevFftBass = 0;
+            const spec = getTrackGrooveSpec();
+            const rate = Number.isFinite(audio.playbackRate) && audio.playbackRate > 0 ? audio.playbackRate : 1;
+            const songSec = Number.isFinite(audio.currentTime) ? audio.currentTime : activeSec;
+            const beatHz = (spec.bpm / 60) * rate;
+            if (playing && !reduced) {
+              groovePhase += dt * beatHz * Math.PI * 2;
+            }
+            // Tier 2: Real iOS AVAudioEngine PCM tap (rms + bass + onset detection)
+            const hasNativeLive = Boolean(
+              playing &&
+              !reduced &&
+              typeof cfEnergyState !== 'undefined' &&
+              cfEnergyState &&
+              cfEnergyState.lastNativeTs &&
+              (nowPerf - cfEnergyState.lastNativeTs) < 650
+            );
+            let liveRms = 0;
+            let liveBass = 0;
+            if (hasNativeLive) {
+              liveRms = clamp(cfEnergyState.nativeRms || 0, 0, 1);
+              liveBass = clamp(cfEnergyState.nativeBass || 0, 0, 1);
+              const delta = Math.max(0, liveBass - prevNativeBass);
+              prevNativeBass = liveBass;
+              onsetPulse = Math.min(1, onsetPulse * 0.80 + delta * 3.2);
+            } else {
+              prevNativeBass = 0;
+              onsetPulse *= 0.84;
+            }
+
+            // Tier 3: Track-clock + BPM-locked multi-crest musical aurora, or serene breathing skyline when paused
+            const beatCycle = playing && !reduced ? (0.5 + 0.5 * Math.sin(groovePhase)) : 0;
+            const kick = playing && !reduced ? Math.pow(Math.max(0, Math.sin(groovePhase * 0.5)), 3.0) : 0;
+            const subHarm = playing && !reduced ? (0.5 + 0.5 * Math.sin(groovePhase * 0.5 + spec.seedPhase)) : 0;
+            const scrollSeed = (activeSec || songSec) * 0.12 + spec.seedPhase;
+
+            for (let i = 0; i < BAR_COUNT; i++) {
+              const t = i / (BAR_COUNT - 1);
+              const shoulderEnv = 0.22 + 0.78 * Math.pow(Math.sin(t * Math.PI), 0.48);
+              const dist = Math.abs(t - pctFrac);
+              const fingerSwell = Math.exp(-Math.pow(dist / 0.13, 2)) * (0.09 + Math.min(0.11, Math.abs(dragVelocity) * 0.005));
+
+              let musicAmp = 0;
+              if (hasNativeLive) {
+                const bassWave = (0.5 + 0.5 * Math.sin(t * Math.PI * 3.4 - groovePhase * 0.52 + spec.seedPhase)) * liveBass * 0.54;
+                const midWave = (0.5 + 0.5 * Math.cos(t * Math.PI * 6.2 * spec.harmonicSpread + groovePhase * 0.88)) * liveRms * 0.44;
+                const ripple = Math.exp(-Math.pow((dist - onsetPulse * 0.24) / 0.12, 2)) * onsetPulse * 0.26;
+                musicAmp = 0.16 + bassWave + midWave + ripple;
+              } else if (playing && !reduced) {
+                const bassSwell = (0.45 + 0.55 * Math.sin(t * Math.PI * 3.2 - groovePhase * 0.46 + scrollSeed)) * (0.18 + kick * 0.34);
+                const midDance = (0.5 + 0.5 * Math.cos(t * Math.PI * 5.8 * spec.harmonicSpread + groovePhase * 0.74 + scrollSeed * 0.7)) * (0.14 + beatCycle * 0.22);
+                const shimmer = (0.5 + 0.5 * Math.sin(t * Math.PI * 9.6 - groovePhase * 1.18)) * (0.07 + subHarm * 0.12);
+                musicAmp = 0.18 + bassSwell + midDance + shimmer;
+              } else {
+                musicAmp = 0.30 + 0.14 * Math.sin(t * Math.PI * 3.2 + scrollSeed) + 0.09 * Math.cos(t * Math.PI * 5.6 - scrollSeed * 0.5);
+              }
+
+              peakEnergies[i] = clamp(musicAmp, 0, 1);
+              const norm = clamp((musicAmp + fingerSwell) * shoulderEnv, 0.12, 1);
+              targetLevels[i] = norm * maxH;
+            }
+          }
+
+          for (let i = 0; i < BAR_COUNT; i++) {
+            const prev = targetLevels[Math.max(0, i - 1)];
+            const mid = targetLevels[i];
+            const next = targetLevels[Math.min(BAR_COUNT - 1, i + 1)];
+            const smoothedTarget = prev * 0.24 + mid * 0.52 + next * 0.24;
+            const cur = curLevels[i] || smoothedTarget;
+            const alpha = reduced ? 0.55 : (smoothedTarget > cur ? 0.38 : 0.16);
+            curLevels[i] = cur + (smoothedTarget - cur) * alpha;
+          }
+        };
+
+        const buildSmoothPath = (pts) => {
+          if (pts.length < 2) return '';
+          let d = `M ${pts[0].x.toFixed(1)},${pts[0].y.toFixed(1)}`;
+          for (let i = 0; i < pts.length - 1; i++) {
+            const p0 = pts[Math.max(0, i - 1)];
+            const p1 = pts[i];
+            const p2 = pts[i + 1];
+            const p3 = pts[Math.min(pts.length - 1, i + 2)];
+            const cp1x = p1.x + (p2.x - p0.x) / 6;
+            const cp1y = p1.y + (p2.y - p0.y) / 6;
+            const cp2x = p2.x - (p3.x - p1.x) / 6;
+            const cp2y = p2.y - (p3.y - p1.y) / 6;
+            d += ` C ${cp1x.toFixed(1)},${cp1y.toFixed(1)} ${cp2x.toFixed(1)},${cp2y.toFixed(1)} ${p2.x.toFixed(1)},${p2.y.toFixed(1)}`;
+          }
+          return d;
+        };
+
+        const paintWaveFrame = (pool, pctFrac) => {
+          if (!pool || pool.w < 60) return;
+          const W = pool.w;
+          const r = pool.r || 26;
+          // Strictly edge-to-edge matching Dock left & right boundaries
+          const xStart = 1.5;
+          const xEnd = W - 1.5;
+          const spanW = xEnd - xStart;
+          const splitX = clamp(activeStarX > 0 ? activeStarX : (xStart + pctFrac * spanW), 0, W);
+
+          pool.clipPRect.setAttribute('width', splitX.toFixed(1));
+          pool.clipURect.setAttribute('x', splitX.toFixed(1));
+          pool.clipURect.setAttribute('width', Math.max(0, W - splitX).toFixed(1));
+
+          const baseBw = W > 440 ? 2.4 : 2.1;
+          const curvePts = [];
+          const unplayedUrl = `url(#${pool.prefix}-aw-bu)`;
+          let splitCrestY = BASE_Y - 24;
+          let nearestSplitDist = Infinity;
+
+          for (let i = 0; i < BAR_COUNT; i++) {
+            const t = i / (BAR_COUNT - 1);
+            const x = xStart + t * spanW;
+            const h = curLevels[i] || 14;
+            const topY = BASE_Y - h;
+            const rimY = BASE_Y + dockTopYAt(x, W, r);
+            const cornerInset = (x < r || x > W - r) ? 1.5 : 6;
+            const botY = Math.min(WAVE_H - 2, rimY + cornerInset);
+            const rect = pool.bars[i];
+            const dot = pool.pearls[i];
+            const played = x <= splitX + 0.5;
+            const energy = peakEnergies[i] || 0.3;
+            const dist = Math.abs(t - pctFrac);
+
+            if (Math.abs(x - splitX) < nearestSplitDist) {
+              nearestSplitDist = Math.abs(x - splitX);
+              splitCrestY = topY;
+            }
+
+            const bw = played ? (baseBw + energy * 0.55) : (baseBw * 0.85);
+            const halfBw = bw / 2;
+            const gradBucket = Math.min(4, Math.floor(t * 4.999));
+
+            rect.setAttribute('x', (x - halfBw).toFixed(1));
+            rect.setAttribute('y', topY.toFixed(1));
+            rect.setAttribute('width', bw.toFixed(1));
+            rect.setAttribute('height', Math.max(6, botY - topY).toFixed(1));
+            rect.setAttribute('rx', halfBw.toFixed(1));
+            rect.setAttribute('fill', played ? `url(#${pool.prefix}-aw-b${gradBucket})` : unplayedUrl);
+            rect.setAttribute('opacity', played
+              ? (0.68 + energy * 0.24 + 0.10 * Math.exp(-Math.pow(dist / 0.18, 2))).toFixed(2)
+              : (pool.isLight ? '0.42' : '0.36'));
+
+            if (played && i > 0 && i < BAR_COUNT - 1) {
+              dot.setAttribute('cx', x.toFixed(1));
+              dot.setAttribute('cy', (topY + 0.8).toFixed(1));
+              dot.setAttribute('r', (1.05 + energy * 0.85).toFixed(2));
+              dot.setAttribute('fill', pool.isLight ? '#ffffff' : 'rgba(255,255,255,0.92)');
+              dot.setAttribute('opacity', (0.36 + energy * 0.54).toFixed(2));
+            } else {
+              dot.setAttribute('opacity', '0');
+            }
+
+            if (i === 0 || i === BAR_COUNT - 1 || i % 2 === 0) {
+              curvePts.push({ x, y: topY });
+            }
+          }
+
+          const anchorRimY = BASE_Y + dockTopYAt(splitX, W, r);
+          const anchorH = Math.max(6, anchorRimY - splitCrestY);
+          pool.anchorBeam.setAttribute('x', (splitX - 1.1).toFixed(1));
+          pool.anchorBeam.setAttribute('y', splitCrestY.toFixed(1));
+          pool.anchorBeam.setAttribute('height', anchorH.toFixed(1));
+
+          const curveD = buildSmoothPath(curvePts);
+          const areaD = `${curveD} L ${xEnd.toFixed(1)},${(BASE_Y + r).toFixed(1)} L ${xStart.toFixed(1)},${(BASE_Y + r).toFixed(1)} Z`;
+          pool.veilPlayed.setAttribute('d', areaD);
+          pool.veilUnplayed.setAttribute('d', areaD);
+          pool.lineBloom.setAttribute('d', curveD);
+          pool.linePlayed.setAttribute('d', curveD);
+          pool.lineUnplayed.setAttribute('d', curveD);
+        };
+
+        const syncStarVisual = (prefix, pct, sec, tiltDeg, scrubbing) => {
+          const fill = $(`${prefix}-progress-fill`);
+          if (!fill) return;
+          const barW = parseFloat(fill.dataset.barW || '0') || 320;
+          const star = $(`${prefix}-progress-star`);
+          const minEl = $(`${prefix}-progress-min`);
+          const secEl = $(`${prefix}-progress-sec`);
+          paintDockRim(prefix, pct);
+          const tip = $(`${prefix}-progress-tip`);
+          let ptX = (pct / 100) * barW;
+          let ptY = 1;
+          if (tip && tip.dataset.ptX !== undefined) {
+            ptX = parseFloat(tip.dataset.ptX) || ptX;
+            ptY = parseFloat(tip.dataset.ptY) || ptY;
+          }
+          activeStarX = ptX;
+          if (star) {
+            star.style.transform = scrubbing ? `scale(1.46) rotate(${tiltDeg.toFixed(1)}deg)` : '';
+          }
+          if (minEl && secEl) {
+            if (scrubbing) {
+              const totalSec = Math.max(0, Math.floor(Number.isFinite(sec) ? sec : 0));
+              const mm = String(Math.floor(totalSec / 60)).padStart(2, '0');
+              const ss = String(totalSec % 60).padStart(2, '0');
+              const anchorX = clamp(ptX, 32, Math.max(32, barW - 32));
+              const gap = 17.5;
+              const ty = Math.min(ptY - 10, -8);
+              minEl.setAttribute('x', (anchorX - gap).toFixed(1));
+              minEl.setAttribute('y', ty.toFixed(1));
+              if (minEl.textContent !== mm) minEl.textContent = mm;
+              secEl.setAttribute('x', (anchorX + gap).toFixed(1));
+              secEl.setAttribute('y', ty.toFixed(1));
+              if (secEl.textContent !== ss) secEl.textContent = ss;
+            }
+          }
+        };
+
+        const tickLoop = (ts) => {
+          rafId = 0;
+          if (!activePrefix || document.hidden) return;
+          const nowPerf = ts || performance.now();
+          const dt = lastFrameTs ? Math.min(0.05, Math.max(0.008, (nowPerf - lastFrameTs) / 1000)) : 0.016;
+          lastFrameTs = nowPerf;
+
+          dragVelocity *= 0.80;
+          targetTilt = clamp(dragVelocity * 0.45, -12, 12);
+          activeTilt += (targetTilt - activeTilt) * 0.28;
+
+          const star = $(`${activePrefix}-progress-star`);
+          if (star) star.style.transform = `scale(1.46) rotate(${activeTilt.toFixed(1)}deg)`;
+
+          const pool = pools[activePrefix];
+          if (pool) {
+            sampleMusicTargets(dt, nowPerf, activePct / 100);
+            paintWaveFrame(pool, activePct / 100);
+          }
+          rafId = requestAnimationFrame(tickLoop);
+        };
+
+        const updateFromClientX = (prefix, bar, clientX) => {
+          const rect = bar.getBoundingClientRect();
+          if (!rect || rect.width < 40) return;
+          const frac = clamp((clientX - rect.left) / rect.width, 0, 1);
+          const pct = frac * 100;
+          const dur = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : 0;
+          const targetSec = dur * frac;
+
+          const now = performance.now();
+          if (lastMoveTs > 0) {
+            const dtMs = Math.max(8, now - lastMoveTs);
+            dragVelocity = ((clientX - lastMoveX) / dtMs) * 16;
+          }
+          lastMoveX = clientX;
+          lastMoveTs = now;
+
+          const edge = pct <= 0.6 ? -1 : (pct >= 99.4 ? 1 : 0);
+          if (edge !== 0 && edge !== lastEdgeHit) {
+            lastEdgeHit = edge;
+            triggerHaptic('selection');
+          } else if (edge === 0) {
+            lastEdgeHit = 0;
+          }
+
+          activePct = pct;
+          activeSec = targetSec;
+          activeTilt = clamp(activeTilt * 0.6 + clamp(dragVelocity * 0.45, -12, 12) * 0.4, -12, 12);
+
+          // Visual-only scrub preview during drag: NEVER slam audio.currentTime mid-drag (eliminates seek crackle/static!)
+          syncStarVisual(prefix, pct, targetSec, activeTilt, true);
+
+          const formatted = formatTime(targetSec);
+          const npCur = $('np-time-current');
+          if (npCur) npCur.textContent = formatted;
+          const stCur = $('stage-time-current');
+          if (stCur) stCur.textContent = formatted;
+          const npSl = $('np-progress-slider');
+          if (npSl) npSl.value = Math.round(pct * 10);
+          const stSl = $('stage-progress-slider');
+          if (stSl) stSl.value = Math.round(pct * 10);
+          if (prefix === 'cf-dock' && typeof updateCoverFlowAudioArcUI === 'function') {
+            updateCoverFlowAudioArcUI(pct);
+          }
+        };
+
+        const endScrub = (commitFinal) => {
+          if (!activePrefix) return;
+          const prefix = activePrefix;
+          const cfg = configs[prefix];
+          const bar = cfg ? $(cfg.barId) : null;
+          const finalSec = activeSec;
+          const finalPct = activePct;
+
+          if (commitFinal && Number.isFinite(audio.duration) && audio.duration > 0) {
+            performClicklessSeek(finalSec);
+            triggerHaptic('selection');
+          }
+
+          activePrefix = null;
+          activePointerId = null;
+          dragVelocity = 0;
+          activeTilt = 0;
+          targetTilt = 0;
+          lastMoveTs = 0;
+          lastEdgeHit = 0;
+          state.isSeeking = false;
+          window.__fengDockStarScrubbing = false;
+          suppressClickUntil = performance.now() + 320;
+          if (typeof syncNativeEnergyMonitor === 'function') syncNativeEnergyMonitor();
+
+          if (bar) bar.classList.remove('is-star-scrubbing');
+          syncStarVisual(prefix, finalPct, finalSec, 0, false);
+
+          if (rafId) {
+            cancelAnimationFrame(rafId);
+            rafId = 0;
+          }
+          clearTimeout(retractTimer);
+          retractTimer = setTimeout(() => {
+            curLevels.fill(0);
+          }, 220);
+        };
+
+        const bindDock = (prefix) => {
+          const cfg = configs[prefix];
+          if (!cfg) return;
+          const bar = $(cfg.barId);
+          const hit = $(`${prefix}-star-scrub-hit`);
+          if (!bar || !hit || hit.dataset.starScrubBound === '1') return;
+          hit.dataset.starScrubBound = '1';
+
+          hit.addEventListener('pointerdown', (e) => {
+            if (e.button !== undefined && e.button !== 0) return;
+            if (!state.currentTrackId || !Number.isFinite(audio.duration) || audio.duration <= 0) return;
+            e.stopPropagation();
+            if (e.cancelable) e.preventDefault();
+            clearTimeout(retractTimer);
+
+            const w = bar.offsetWidth || bar.clientWidth;
+            const h = bar.offsetHeight || bar.clientHeight;
+            const r = Math.min(26, h / 2);
+            const pool = ensurePool(prefix, w, r);
+            if (pool) applyPoolPalette(pool);
+
+            activePrefix = prefix;
+            activePointerId = e.pointerId;
+            state.isSeeking = true;
+            window.__fengDockStarScrubbing = true;
+            suppressClickUntil = performance.now() + 500;
+            lastMoveX = e.clientX;
+            lastMoveTs = performance.now();
+            lastFrameTs = 0;
+            dragVelocity = 0;
+            activeTilt = 0;
+            curLevels.fill(14);
+
+            bar.classList.add('is-star-scrubbing');
+            triggerHaptic('light');
+            if (typeof syncNativeEnergyMonitor === 'function') syncNativeEnergyMonitor();
+            try { hit.setPointerCapture(e.pointerId); } catch {}
+
+            updateFromClientX(prefix, bar, e.clientX);
+            if (pool) {
+              sampleMusicTargets(0.016, performance.now(), activePct / 100);
+              paintWaveFrame(pool, activePct / 100);
+            }
+            if (!rafId) rafId = requestAnimationFrame(tickLoop);
+          });
+
+          hit.addEventListener('pointermove', (e) => {
+            if (activePrefix !== prefix) return;
+            if (activePointerId !== null && e.pointerId !== activePointerId) return;
+            e.stopPropagation();
+            if (e.cancelable) e.preventDefault();
+            updateFromClientX(prefix, bar, e.clientX);
+          });
+
+          const onPointerEnd = (e) => {
+            if (activePrefix !== prefix) return;
+            if (activePointerId !== null && e.pointerId !== activePointerId) return;
+            e.stopPropagation();
+            try { hit.releasePointerCapture(e.pointerId); } catch {}
+            endScrub(e.type === 'pointerup');
+          };
+          hit.addEventListener('pointerup', onPointerEnd);
+          hit.addEventListener('pointercancel', onPointerEnd);
+          hit.addEventListener('lostpointercapture', () => {
+            if (activePrefix === prefix) endScrub(true);
+          });
+          hit.addEventListener('click', (e) => {
+            e.stopPropagation();
+            e.preventDefault();
+          });
+          hit.addEventListener('keydown', (e) => {
+            if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+            if (!state.currentTrackId || !Number.isFinite(audio.duration) || audio.duration <= 0) return;
+            e.preventDefault();
+            const delta = e.key === 'ArrowRight' ? 5 : -5;
+            const nextSec = clamp((audio.currentTime || 0) + delta, 0, Math.max(0, audio.duration - 0.1));
+            paintDockRim(prefix, (nextSec / audio.duration) * 100);
+            clearTimeout(keySeekTimer);
+            keySeekTimer = setTimeout(() => performClicklessSeek(nextSec), 50);
+          });
+        };
+
+        return {
+          isScrubbing: (prefix) => (prefix ? activePrefix === prefix : Boolean(activePrefix)),
+          shouldSuppressClick: () => performance.now() < suppressClickUntil,
+          resize: (prefix, w, h, r) => {
+            const pool = ensurePool(prefix, w, r);
+            if (pool && activePrefix === prefix) paintWaveFrame(pool, activePct / 100);
+          },
+          refreshPalette: () => {
+            Object.keys(pools).forEach((k) => applyPoolPalette(pools[k]));
+          },
+          bindAll: () => {
+            bindDock('mini');
+            bindDock('cf-dock');
+            if (!window.__fengDockStarGlobalBound) {
+              window.__fengDockStarGlobalBound = true;
+              document.addEventListener('visibilitychange', () => {
+                if (document.hidden && activePrefix) endScrub(false);
+              });
+              window.addEventListener('blur', () => {
+                if (activePrefix) endScrub(false);
+              });
+            }
+          },
+          endScrub
+        };
+      })();
 
       function paintDockRim(prefix, pct) {
         const fill = $(`${prefix}-progress-fill`);
         const glow = $(`${prefix}-progress-glow`);
         const tip = $(`${prefix}-progress-tip`);
+        const hit = $(`${prefix}-star-scrub-hit`);
         if (!fill) return;
         const clamped = Math.max(0, Math.min(100, Number(pct) || 0));
         fill.dataset.pct = String(clamped);
@@ -354,23 +1285,41 @@
         if (len <= 0) return;
         const drawn = len * (clamped / 100);
         const offset = len - drawn;
-        const visible = clamped > 0.2;
+        const isScrubbing = typeof DockStarScrub !== 'undefined' && DockStarScrub.isScrubbing(prefix);
+        const hasLoadedTrack = Boolean(state.currentTrackId && Number.isFinite(audio.duration) && audio.duration > 0);
+        const visible = clamped > 0.2 || isScrubbing;
+        const starVisible = visible || hasLoadedTrack;
         fill.style.strokeDasharray = `${len}`;
         fill.style.strokeDashoffset = `${offset}`;
         fill.style.opacity = visible ? '1' : '0';
         if (glow) {
           glow.style.strokeDasharray = `${len}`;
           glow.style.strokeDashoffset = `${offset}`;
-          glow.style.opacity = visible ? '0.62' : '0';
+          glow.style.opacity = visible ? '0.42' : '0';
         }
         if (tip && typeof fill.getPointAtLength === 'function') {
-          if (visible) {
+          if (starVisible) {
             const pt = fill.getPointAtLength(Math.min(len, Math.max(0, drawn)));
-            tip.setAttribute('cx', pt.x.toFixed(1));
-            tip.setAttribute('cy', pt.y.toFixed(1));
+            const px = pt.x.toFixed(1);
+            const py = pt.y.toFixed(1);
+            if (tip.tagName && tip.tagName.toLowerCase() === 'circle') {
+              tip.setAttribute('cx', px);
+              tip.setAttribute('cy', py);
+            } else {
+              tip.setAttribute('transform', `translate(${px}, ${py})`);
+            }
+            tip.dataset.ptX = px;
+            tip.dataset.ptY = py;
             tip.style.opacity = '1';
+            if (hit) {
+              hit.style.left = `${px}px`;
+              hit.style.top = `${py}px`;
+              hit.classList.toggle('is-ready', hasLoadedTrack);
+              hit.setAttribute('aria-valuenow', String(Math.round(clamped)));
+            }
           } else {
             tip.style.opacity = '0';
+            if (hit) hit.classList.remove('is-ready');
           }
         }
       }
@@ -395,10 +1344,24 @@
             mode: 'compact',
             activeAttr: 'themeMode'
           });
+          InteractiveRefractiveGlassLens.bindRail({
+            rail: $('diy-orient-tabs'),
+            selector: '.diy-orient-btn',
+            mode: 'compact',
+            activeAttr: 'orientMode'
+          });
+          InteractiveRefractiveGlassLens.bindRail({
+            rail: $('diy-accent-tabs'),
+            selector: '.diy-accent-mode-btn',
+            mode: 'compact',
+            activeAttr: 'accentMode'
+          });
         } else {
           bindGlassSelector('.lib-tab-btn');
           bindGlassSelector('.stats-tab-btn');
           bindGlassSelector('.diy-theme-tab-btn');
+          bindGlassSelector('.diy-orient-btn');
+          bindGlassSelector('.diy-accent-mode-btn');
         }
         // Native iOS owns portrait visibility. Keep the hidden web rail ready for rotation.
         if (typeof InteractiveRefractiveGlassLens === 'undefined' ||
@@ -1178,7 +2141,8 @@
 
         // Mini-Player Dock Controls
         on('mini-player-bar', (e) => {
-          if (e.target.closest('button')) return;
+          if (e.target.closest('button') || e.target.closest('.dock-star-scrub-hit')) return;
+          if (typeof DockStarScrub !== 'undefined' && DockStarScrub.shouldSuppressClick()) return;
           openNowPlaying();
         });
         on('btn-mini-play', (e) => {
@@ -1526,6 +2490,7 @@
           if (typeof syncCoverFlowDockRimBars === 'function') syncCoverFlowDockRimBars();
         };
         syncAllDockRims();
+        if (typeof DockStarScrub !== 'undefined') DockStarScrub.bindAll();
         window.addEventListener('resize', syncAllDockRims);
         window.addEventListener('orientationchange', () => {
           setTimeout(syncAllDockRims, 140);
@@ -1606,6 +2571,7 @@
           }
         };
         window.__fengSyncProgressVisualNow = () => {
+          if (typeof DockStarScrub !== 'undefined' && DockStarScrub.isScrubbing()) return;
           const cur = audio.currentTime || 0;
           const dur = audio.duration || 0;
           const pct = dur > 0 ? (cur / dur) * 100 : 0;
@@ -1624,14 +2590,27 @@
         };
         const stageProgressWrap = $('stage-progress-wrap');
         const stageProgressSlider = $('stage-progress-slider');
+        let pendingSliderSeekSec = null;
+        let sliderPointerActive = false;
+        let sliderKeyCommitTimer = 0;
         const beginSeek = () => {
           if (!state.isSeeking) triggerHaptic('light');
           state.isSeeking = true;
+          sliderPointerActive = true;
           if (progressWrap) progressWrap.classList.add('is-seeking');
           if (stageProgressWrap) stageProgressWrap.classList.add('is-seeking');
           if (typeof resetStageIdleTimer === 'function') resetStageIdleTimer();
         };
-        const endSeek = () => {
+        const endSeek = (ev) => {
+          const isCancel = Boolean(ev && ev.type === 'pointercancel');
+          if (!isCancel && pendingSliderSeekSec !== null) {
+            const secToCommit = pendingSliderSeekSec;
+            pendingSliderSeekSec = null;
+            performClicklessSeek(secToCommit);
+          } else {
+            pendingSliderSeekSec = null;
+          }
+          sliderPointerActive = false;
           if (state.isSeeking) triggerHaptic('selection');
           state.isSeeking = false;
           if (progressWrap) progressWrap.classList.remove('is-seeking');
@@ -1662,8 +2641,17 @@
           const stCur = $('stage-time-current');
           if (stCur) stCur.textContent = formatted;
           setProgressVisual(pct * 100, formatted);
-          audio.currentTime = targetSec;
-          syncActiveLyric(true);
+          pendingSliderSeekSec = targetSec;
+          if (!sliderPointerActive) {
+            clearTimeout(sliderKeyCommitTimer);
+            sliderKeyCommitTimer = setTimeout(() => {
+              if (pendingSliderSeekSec !== null && !sliderPointerActive) {
+                const sec = pendingSliderSeekSec;
+                pendingSliderSeekSec = null;
+                performClicklessSeek(sec);
+              }
+            }, 70);
+          }
         };
 
         [progressSlider, stageProgressSlider].forEach((sl) => {
@@ -2770,18 +3758,35 @@
         document.addEventListener('visibilitychange', syncDocVisibilityAndTheme);
         window.addEventListener('pageshow', syncDocVisibilityAndTheme);
 
-        // Screen Orientation Lock Controls (Auto / Portrait / Landscape)
+        // Screen Orientation Lock Controls (Auto / Portrait / Landscape Liquid Glass Dock)
+        const applyOrientationModeChoice = async (nextMode) => {
+          const mode = (nextMode === 'portrait' || nextMode === 'landscape') ? nextMode : 'auto';
+          state.diy.orientationMode = mode;
+          applyNativeOrientationMode(mode, true);
+          applyDiySettings();
+          await saveAppState();
+          const label = mode === 'portrait' ? '已锁定竖屏模式' : mode === 'landscape' ? '已锁定横屏模式' : '已切换为自动识别方向';
+          showToast(label);
+        };
         document.querySelectorAll('.diy-orient-btn').forEach((btn) => {
           on(btn, 'click', async () => {
-            const mode = btn.dataset.orientMode || 'auto';
-            state.diy.orientationMode = mode;
-            applyNativeOrientationMode(mode, true);
-            applyDiySettings();
-            await saveAppState();
-            const label = mode === 'portrait' ? '已锁定竖屏模式' : mode === 'landscape' ? '已锁定横屏模式' : '已切换为自动识别方向';
-            showToast(label);
+            await applyOrientationModeChoice(btn.dataset.orientMode || 'auto');
           });
         });
+        const orientRailEl = $('diy-orient-tabs');
+        if (orientRailEl) {
+          on(orientRailEl, 'keydown', async (e) => {
+            if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+            e.preventDefault();
+            const order = ['auto', 'portrait', 'landscape'];
+            const cur = state.diy.orientationMode || 'auto';
+            const idx = Math.max(0, order.indexOf(cur));
+            const next = order[(idx + (e.key === 'ArrowRight' ? 1 : order.length - 1)) % order.length];
+            await applyOrientationModeChoice(next);
+            const targetBtn = orientRailEl.querySelector(`.diy-orient-btn[data-orient-mode="${next}"]`);
+            if (targetBtn && typeof targetBtn.focus === 'function') targetBtn.focus();
+          });
+        }
 
         // Settings Hub -> Dedicated Secondary Full-Screen Subpages
         on('btn-settings-open-appearance', () => switchView('settings-appearance'));
@@ -2870,6 +3875,20 @@
             await applyGlobalAccentModeChoice(btn.dataset.accentMode || 'glass');
           });
         });
+        const accentRailEl = $('diy-accent-tabs');
+        if (accentRailEl) {
+          on(accentRailEl, 'keydown', async (e) => {
+            if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+            e.preventDefault();
+            const order = ['glass', 'cover', 'ice'];
+            const cur = typeof getGlobalAccentMode === 'function' ? getGlobalAccentMode(state.diy) : 'glass';
+            const idx = Math.max(0, order.indexOf(cur));
+            const next = order[(idx + (e.key === 'ArrowRight' ? 1 : order.length - 1)) % order.length];
+            await applyGlobalAccentModeChoice(next);
+            const targetBtn = accentRailEl.querySelector(`.diy-accent-mode-btn[data-accent-mode="${next}"]`);
+            if (targetBtn && typeof targetBtn.focus === 'function') targetBtn.focus();
+          });
+        }
         on('btn-diy-home-upload', () => $('bg-home-input').click());
         on('bg-home-input', 'change', (e) => {
           const file = e.target.files?.[0];

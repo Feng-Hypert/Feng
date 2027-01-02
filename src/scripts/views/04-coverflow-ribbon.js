@@ -2036,6 +2036,7 @@
         // Portrait Persistent Bottom Dock: Now-Playing pill + View/Sort / Playlists / Settings Popups
         on('cf-now-pill', (e) => {
           e.stopPropagation();
+          if (typeof DockStarScrub !== 'undefined' && DockStarScrub.shouldSuppressClick()) return;
           if (state.currentTrackId) openNowPlaying();
           else showToast('当前暂无正在播放的歌曲');
         });

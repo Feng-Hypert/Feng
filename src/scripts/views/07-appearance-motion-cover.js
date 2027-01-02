@@ -2381,6 +2381,9 @@
             InteractiveRefractiveGlassLens.syncRail(rail, mode);
           }
         }
+        if (typeof queueZipperHandle !== 'undefined' && queueZipperHandle && typeof queueZipperHandle.syncFromScroll === 'function') {
+          queueZipperHandle.syncFromScroll();
+        }
         syncNativeAppearanceTheme(Boolean(opts.forceNative));
       }
 
@@ -2389,15 +2392,19 @@
         syncHapticsButton();
         const d = state.diy;
         const orientMode = d.orientationMode || 'auto';
+        const orientPill = $('diy-orient-mode-pill');
+        if (orientPill) {
+          orientPill.textContent = orientMode === 'portrait' ? '锁定竖屏' : orientMode === 'landscape' ? '锁定横屏' : '自动识别';
+        }
         document.querySelectorAll('.diy-orient-btn').forEach((btn) => {
           const active = btn.dataset.orientMode === orientMode;
-          btn.classList.toggle('bg-white/20', active);
-          btn.classList.toggle('text-white', active);
-          btn.classList.toggle('border-white/25', active);
-          btn.classList.toggle('bg-white/[0.08]', !active);
-          btn.classList.toggle('text-white/70', !active);
-          btn.classList.toggle('border-transparent', !active);
+          btn.classList.toggle('is-active-tab', active);
+          btn.setAttribute('aria-checked', String(active));
         });
+        const orientRail = $('diy-orient-tabs');
+        if (orientRail && typeof InteractiveRefractiveGlassLens !== 'undefined' && typeof InteractiveRefractiveGlassLens.syncRail === 'function') {
+          InteractiveRefractiveGlassLens.syncRail(orientRail, orientMode);
+        }
         applyNativeOrientationMode(orientMode, false);
 
         const accentMode = typeof getGlobalAccentMode === 'function' ? getGlobalAccentMode(d) : 'glass';
@@ -2409,13 +2416,13 @@
         }
         document.querySelectorAll('.diy-accent-mode-btn').forEach((btn) => {
           const active = btn.dataset.accentMode === accentMode;
-          btn.classList.toggle('bg-white/20', active);
-          btn.classList.toggle('text-white', active);
-          btn.classList.toggle('border-white/25', active);
-          btn.classList.toggle('bg-white/[0.08]', !active);
-          btn.classList.toggle('text-white/70', !active);
-          btn.classList.toggle('border-transparent', !active);
+          btn.classList.toggle('is-active-tab', active);
+          btn.setAttribute('aria-checked', String(active));
         });
+        const accentRail = $('diy-accent-tabs');
+        if (accentRail && typeof InteractiveRefractiveGlassLens !== 'undefined' && typeof InteractiveRefractiveGlassLens.syncRail === 'function') {
+          InteractiveRefractiveGlassLens.syncRail(accentRail, accentMode);
+        }
         if (typeof syncGlobalAccentTokensFromCache === 'function') syncGlobalAccentTokensFromCache();
 
         const isLandNow = window.innerWidth > window.innerHeight;
@@ -2428,9 +2435,19 @@
         $('home-custom-bg-layer').classList.toggle('hidden', !homeHasCustom);
         if (homeHasCustom) {
           const homeBgImg = $('home-custom-bg-img');
-          if (homeBgImg && homeBgImg.getAttribute('src') !== effectiveHomeBg) homeBgImg.src = effectiveHomeBg;
+          if (homeBgImg && homeBgImg.getAttribute('src') !== effectiveHomeBg) {
+            homeBgImg.onload = () => {
+              if (typeof InteractiveRefractiveGlassLens !== 'undefined' && typeof InteractiveRefractiveGlassLens.refreshBackdrop === 'function') {
+                InteractiveRefractiveGlassLens.refreshBackdrop();
+              }
+            };
+            homeBgImg.src = effectiveHomeBg;
+          }
           if (homeBgImg) homeBgImg.style.filter = `blur(${d.homeBlur}px)`;
           $('home-custom-bg-dim').style.backgroundColor = `rgba(0, 0, 0, ${d.homeDim / 100})`;
+        }
+        if (typeof InteractiveRefractiveGlassLens !== 'undefined' && typeof InteractiveRefractiveGlassLens.refreshBackdrop === 'function') {
+          InteractiveRefractiveGlassLens.refreshBackdrop();
         }
         const homeLandStatus = $('diy-home-land-status');
         if (homeLandStatus) {

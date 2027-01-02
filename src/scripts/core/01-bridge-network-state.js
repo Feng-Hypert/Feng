@@ -539,7 +539,8 @@
         const cfEl = $('lib-coverflow');
         const cfVisible = Boolean(cfEl && !cfEl.classList.contains('hidden') && state.activeView === 'library' && state.libViewMode === 'coverflow' && !isNpOpen);
         const npMotionVisible = Boolean(isNpOpen && state.diy.coverStyle === 'motion' && (typeof currentNpTabName === 'undefined' || currentNpTabName !== 'lyrics'));
-        const want = Boolean(hasIosAudioBridge() && nativeAudioState.active && state.isPlaying && !document.hidden && (cfVisible || npMotionVisible));
+        const starScrubActive = Boolean(window.__fengDockStarScrubbing);
+        const want = Boolean(hasIosAudioBridge() && nativeAudioState.active && state.isPlaying && !document.hidden && (cfVisible || npMotionVisible || starScrubActive));
         if (want !== cfEnergyState.nativeRequested) {
           cfEnergyState.nativeRequested = want;
           postNativeAudioMessage({ action: 'setEnergyMonitor', enabled: want });

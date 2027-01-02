@@ -1,0 +1,60 @@
+    /* The subpage already hides the tab bar. Leave playback and the other mini players alone. */
+    html.about-tide-open #mini-player-wrapper,
+    html.about-tide-open #bottom-dock-scrim,
+    .about-tide [hidden] { display: none !important; }
+    #about-tide-logo { padding: 0; background: transparent; }
+    #about-tide-logo:active { transform: scale(.97); }
+    #settings-about-scroll { padding-bottom: var(--safe-bottom, 0px); }
+    #view-settings-about { --island-height: min(66.6667vw, 46%); }
+    #view-settings-about.tide-landed #settings-about-scroll {
+      margin-bottom: var(--island-height);
+    }
+    .about-tide, .about-tide canvas, .about-tide-island, .about-tide-beach {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+    .about-tide { z-index: 15; }
+    .about-tide-island { top: auto; height: var(--island-height); }
+    .about-tide-beach {
+      pointer-events: auto;
+      touch-action: none;
+      cursor: crosshair;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+    .about-tide.busy .about-tide-beach { pointer-events: none; }
+    .about-tide-hint {
+      position: absolute;
+      left: 50%;
+      transform: translateX(-50%);
+      bottom: max(8%, var(--safe-bottom, 0px));
+      white-space: nowrap;
+      letter-spacing: .1em;
+      color: #674021;
+      font-size: clamp(11px, 1.6vh, 15px);
+      text-shadow: 0 1px 5px #fff8da;
+      opacity: 0;
+      transition: opacity .5s;
+    }
+    .about-tide-hint.visible { opacity: 1; }
+    .about-tide.winter .about-tide-hint { color: #214465; }
+    @media (prefers-reduced-motion: reduce) {
+      .about-tide-hint { transition: none; }
+    }
+    @media (orientation: landscape) {
+      #view-settings-about.tide-landed #settings-about-scroll { margin-bottom: 0; }
+      #view-settings-about #settings-about-scroll { width: 47%; }
+      .about-tide-island {
+        width: 53%;
+        left: auto;
+        height: min(35.3333vw, 84%);
+        -webkit-mask-image: linear-gradient(90deg, transparent, black 9%);
+        mask-image: linear-gradient(90deg, transparent, black 9%);
+      }
+      #settings-about-scroll > div { padding-top: 0; gap: 10px; }
+      #settings-about-scroll #link-about-github { margin-top: 0; }
+    }

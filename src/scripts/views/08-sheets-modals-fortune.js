@@ -696,13 +696,18 @@
         }
       }
 
-      // Shared 1:1 DPR Canvas Elastic Zipper Rail (rAF-coalesced, WebKit GPU-safe, haptic detent feedback)
+      // Shared 1:1 DPR Canvas Scheme C Edge-Mounted Star-Chain (34px rounded-corner rim, C2 tapered border-emergence drag, WebKit GPU-safe)
       function attachElasticZipperRail(opts) {
-        const { rail, canvas, knob, list, rowSelector, getScrollFrac, scrubToFrac, onScrubEnd } = opts || {};
+        const { rail, canvas, knob, hitEdge, hitKnob, list, rowSelector, getScrollFrac, getIndexLabel, scrubToFrac, onScrubEnd } = opts || {};
         if (!rail || !canvas || !knob || !list) return null;
 
-        const padY = 12;
+        const BLEED = 14;
+        const CORNER_R = 34;
+        const ARC_DEG = 64;
         let curFrac = 0;
+        let displayFrac = 0;
+        let targetDisplayFrac = 0;
+        let displayFracVel = 0;
         let curBulge = 0;
         let bulgeVel = 0;
         let targetBulge = 0;
@@ -716,37 +721,192 @@
         let lastClientY = 0;
         let lastMoveTs = 0;
         let lastFocusedRow = null;
+        let lastStepIndex = -1;
+        let lastStarClientY = null;
         let lastHapticBucket = -1;
         let lastEdgeHit = 0;
-        let cachedW = 0;
-        let cachedH = 0;
+        let cachedRailW = 0;
+        let cachedRailH = 0;
+        let cachedCanvasW = 0;
         let cachedCtx = null;
+
+        const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+        const smoother5 = (t) => {
+          const x = clamp(t, 0, 1);
+          return x * x * x * (x * (x * 6 - 15) + 10);
+        };
 
         const readScrollFrac = () => {
           if (typeof getScrollFrac === 'function') {
             const custom = Number(getScrollFrac());
-            if (Number.isFinite(custom)) return Math.max(0, Math.min(1, custom));
+            if (Number.isFinite(custom)) return clamp(custom, 0, 1);
           }
           const maxScroll = Math.max(1, list.scrollHeight - list.clientHeight);
           const raw = list.scrollTop / maxScroll;
-          return Number.isFinite(raw) ? Math.max(0, Math.min(1, raw)) : 0;
+          return Number.isFinite(raw) ? clamp(raw, 0, 1) : 0;
+        };
+
+        // Parametric right-edge rounded-corner rim: top-right 34px corner arc (-64deg -> 0) -> straight right border -> bottom-right 34px corner arc (0 -> +64deg)
+        const buildRimSampler = (canvasW, sheetH) => {
+          const inset = 0.8;
+          const R = Math.min(CORNER_R, Math.max(12, sheetH * 0.28));
+          const arcR = Math.max(4, R - inset);
+          const arcRad = (ARC_DEG * Math.PI) / 180;
+          const topArcLen = arcR * arcRad;
+          const straightLen = Math.max(1, sheetH - 2 * R);
+          const botArcLen = arcR * arcRad;
+          const totalLen = topArcLen + straightLen + botArcLen;
+
+          const rightEdgeX = canvasW - BLEED - inset;
+          const topEdgeY = BLEED + inset;
+          const botEdgeY = BLEED + sheetH - inset;
+          const topCx = rightEdgeX - arcR;
+          const topCy = topEdgeY + arcR;
+          const botCx = rightEdgeX - arcR;
+          const botCy = botEdgeY - arcR;
+
+          const sample = (s) => {
+            const cs = clamp(s, 0, totalLen);
+            if (cs <= topArcLen) {
+              const a = -arcRad + (cs / topArcLen) * arcRad;
+              return {
+                baseX: topCx + arcR * Math.cos(a),
+                baseY: topCy + arcR * Math.sin(a),
+                nx: -Math.cos(a),
+                ny: -Math.sin(a),
+                s: cs,
+                u: cs / totalLen
+              };
+            }
+            if (cs <= topArcLen + straightLen) {
+              return {
+                baseX: rightEdgeX,
+                baseY: topCy + (cs - topArcLen),
+                nx: -1,
+                ny: 0,
+                s: cs,
+                u: cs / totalLen
+              };
+            }
+            const rem = cs - topArcLen - straightLen;
+            const a = (rem / botArcLen) * arcRad;
+            return {
+              baseX: botCx + arcR * Math.cos(a),
+              baseY: botCy + arcR * Math.sin(a),
+              nx: -Math.cos(a),
+              ny: -Math.sin(a),
+              s: cs,
+              u: cs / totalLen
+            };
+          };
+
+          // Exact geometric inverse of sample(s).baseY -> guarantees 0.00px vertical lock on both straight edge and 34px corner arcs
+          const yToFrac = (railY) => {
+            const cy = railY + BLEED;
+            if (cy <= topCy) {
+              const sinA = clamp((cy - topCy) / arcR, -Math.sin(arcRad), 0);
+              const a = Math.asin(sinA);
+              return clamp(((a + arcRad) * arcR) / totalLen, 0, 1);
+            }
+            if (cy >= botCy) {
+              const sinA = clamp((cy - botCy) / arcR, 0, Math.sin(arcRad));
+              const a = Math.asin(sinA);
+              return clamp((topArcLen + straightLen + a * arcR) / totalLen, 0, 1);
+            }
+            return clamp((topArcLen + (cy - topCy)) / totalLen, 0, 1);
+          };
+
+          return { totalLen, topArcLen, straightLen, botArcLen, sample, yToFrac, rightEdgeX, topEdgeY, botEdgeY };
+        };
+
+        const resolveSchemeColors = (isLight) => {
+          let rgb = [132, 212, 252];
+          if (typeof cachedAuroraColors !== 'undefined' && cachedAuroraColors) {
+            const mode = typeof getGlobalAccentMode === 'function' ? getGlobalAccentMode() : 'glass';
+            if (mode === 'cover' && typeof parseRgbTriplet === 'function') {
+              rgb = parseRgbTriplet(cachedAuroraColors.c1, cachedAuroraColors.accentGlowRgb || rgb);
+            } else if (Array.isArray(cachedAuroraColors.accentGlowRgb) && cachedAuroraColors.accentGlowRgb.length === 3) {
+              rgb = cachedAuroraColors.accentGlowRgb;
+            }
+          }
+          if (typeof rgbToHsl === 'function' && typeof hslToRgb === 'function') {
+            const [h, s, l] = rgbToHsl(rgb[0], rgb[1], rgb[2]);
+            const isChrom = s > 0.06;
+            if (isLight) {
+              rgb = isChrom
+                ? hslToRgb(h, Math.min(0.88, Math.max(0.54, s * 1.15)), clamp(l, 0.40, 0.52))
+                : [14, 120, 190];
+            } else {
+              rgb = isChrom
+                ? hslToRgb(h, Math.min(0.94, Math.max(0.46, s * 1.18)), clamp(l, 0.62, 0.80))
+                : [216, 232, 248];
+            }
+          }
+          return rgb;
+        };
+
+        // Variable-width tapered polygon ribbon so pulled ends & corner tips melt seamlessly into the 1px glass border
+        const fillTaperedRibbon = (ctx, pts, fromIdx, toIdx, halfWidthFn, fillStyle, glowBlur = 0, glowColor = null) => {
+          if (toIdx <= fromIdx) return;
+          const count = toIdx - fromIdx + 1;
+          const leftX = new Float32Array(count);
+          const leftY = new Float32Array(count);
+          const rightX = new Float32Array(count);
+          const rightY = new Float32Array(count);
+
+          for (let k = 0; k < count; k++) {
+            const idx = fromIdx + k;
+            const prev = pts[Math.max(0, idx - 1)];
+            const next = pts[Math.min(pts.length - 1, idx + 1)];
+            let tx = next.x - prev.x;
+            let ty = next.y - prev.y;
+            const tl = Math.hypot(tx, ty) || 1;
+            tx /= tl;
+            ty /= tl;
+            const pnx = -ty;
+            const pny = tx;
+            const hw = Math.max(0.12, halfWidthFn(idx, pts[idx]));
+            leftX[k] = pts[idx].x + pnx * hw;
+            leftY[k] = pts[idx].y + pny * hw;
+            rightX[k] = pts[idx].x - pnx * hw;
+            rightY[k] = pts[idx].y - pny * hw;
+          }
+
+          ctx.save();
+          if (glowBlur > 0 && glowColor) {
+            ctx.shadowColor = glowColor;
+            ctx.shadowBlur = glowBlur;
+          }
+          ctx.beginPath();
+          ctx.moveTo(leftX[0], leftY[0]);
+          for (let k = 1; k < count; k++) ctx.lineTo(leftX[k], leftY[k]);
+          for (let k = count - 1; k >= 0; k--) ctx.lineTo(rightX[k], rightY[k]);
+          ctx.closePath();
+          ctx.fillStyle = fillStyle;
+          ctx.fill();
+          ctx.restore();
         };
 
         const paintZipper = (frac, bulgePx) => {
           if (!rail.isConnected) return;
-          const liveW = Math.max(32, Math.round(rail.clientWidth || 36));
-          const liveH = Math.round(rail.clientHeight || 0);
-          if (liveH < 24) return;
-          // Avoid reallocating the GPU canvas backing store mid-drag while header height animates (prevents iOS WKWebView Jetsam).
-          const W = zipperActive && cachedW >= 32 ? cachedW : liveW;
-          const H = zipperActive && cachedH >= 24 ? cachedH : liveH;
-          if (!zipperActive || cachedW < 32 || cachedH < 24) {
-            cachedW = W;
-            cachedH = H;
+          const liveRailW = Math.max(64, Math.round(rail.clientWidth || 96));
+          const liveRailH = Math.round(rail.clientHeight || 0);
+          if (liveRailH < 64) return;
+          const liveCanvasW = Math.max(liveRailW + BLEED, Math.round(canvas.clientWidth || (liveRailW + 22)));
+          // Avoid reallocating GPU canvas backing store mid-drag while header height animates (prevents iOS WKWebView Jetsam)
+          const railW = zipperActive && cachedRailW >= 64 ? cachedRailW : liveRailW;
+          const railH = zipperActive && cachedRailH >= 64 ? cachedRailH : liveRailH;
+          const canvasW = zipperActive && cachedCanvasW >= 78 ? cachedCanvasW : liveCanvasW;
+          const canvasH = railH + BLEED * 2;
+          if (!zipperActive || cachedRailH < 64) {
+            cachedRailW = railW;
+            cachedRailH = railH;
+            cachedCanvasW = canvasW;
           }
+
           const dpr = Math.min(window.devicePixelRatio || 1, 2);
-          const cw = Math.round(W * dpr);
-          const ch = Math.round(H * dpr);
+          const cw = Math.round(canvasW * dpr);
+          const ch = Math.round(canvasH * dpr);
           if (canvas.width !== cw || canvas.height !== ch) {
             canvas.width = cw;
             canvas.height = ch;
@@ -756,91 +916,242 @@
           if (!ctx) return;
 
           ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-          ctx.clearRect(0, 0, W, H);
+          ctx.clearRect(0, 0, canvasW, canvasH);
 
-          const spanH = Math.max(1, H - padY * 2);
-          const safeFrac = Number.isFinite(frac) ? Math.max(0, Math.min(1, frac)) : 0;
-          const activeY = padY + safeFrac * spanH;
-          const baseX = W - 8.5;
-          const sigma = Math.max(42, Math.min(68, spanH * 0.175));
-          const maxPull = Math.max(12, W - 14.5);
+          const isLight = Boolean(document.documentElement && document.documentElement.classList.contains('light-theme'));
+          const rim = buildRimSampler(canvasW, railH);
+          const safeFrac = Number.isFinite(frac) ? clamp(frac, 0, 1) : 0;
+          const activeS = safeFrac * rim.totalLen;
+          const maxPull = 25;
           const safeBulge = Number.isFinite(bulgePx) ? bulgePx : 0;
-          const clampedBulge = Math.max(-6, Math.min(maxPull + 3, safeBulge));
+          const clampedBulge = clamp(safeBulge, -4, maxPull + 4);
+          const absBulge = Math.abs(clampedBulge);
+          const pullStrength = clamp(absBulge / 18, 0, 1);
 
-          const xAt = (y) => {
-            const dy = (y - activeY) / sigma;
-            return baseX - clampedBulge * Math.exp(-0.5 * dy * dy);
+          // Wide C2 quintic bell: ZERO first & second derivative at separation shoulders so string emerges organically from border
+          const halfSpan = clamp(rim.totalLen * 0.29, 92, 168);
+          const endPin = (u) => smoother5(Math.min(u, 1 - u) / 0.11);
+
+          const dispAt = (s) => {
+            const p = rim.sample(s);
+            if (absBulge < 0.04) {
+              return { ...p, x: p.baseX, y: p.baseY, pull: 0, pullNorm: 0 };
+            }
+            const t = clamp(Math.abs(s - activeS) / halfSpan, 0, 1);
+            const omt = 1 - t;
+            const bell = omt * omt * omt * (1 + 3 * t + 6 * t * t);
+            const pin = endPin(p.u);
+            const pull = clampedBulge * bell * pin;
+            return {
+              ...p,
+              x: p.baseX + p.nx * pull,
+              y: p.baseY + p.ny * pull,
+              pull,
+              pullNorm: clamp(Math.abs(pull) / Math.max(1, absBulge), 0, 1)
+            };
           };
 
-          const accRgb = (typeof cachedAuroraColors !== 'undefined' && cachedAuroraColors.accentGlowRgb)
-            ? cachedAuroraColors.accentGlowRgb
-            : [147, 217, 252];
-          const accStr = `${accRgb[0]}, ${accRgb[1]}, ${accRgb[2]}`;
+          const cRgb = resolveSchemeColors(isLight);
+          const cStr = `${cRgb[0]}, ${cRgb[1]}, ${cRgb[2]}`;
 
-          // 1. Uniform real-pixel zipper teeth ticks along the curve (zero SVG stretch distortion)
-          const toothStep = 6.5;
-          ctx.lineCap = 'round';
-          ctx.lineWidth = 1.75;
-          for (let y = padY + 2; y <= H - padY - 2; y += toothStep) {
-            const x = xAt(y);
-            const prox = Math.exp(-0.5 * Math.pow((y - activeY) / (sigma * 0.85), 2));
-            const alpha = 0.22 + prox * (Math.abs(clampedBulge) > 0.6 ? 0.34 : 0.14);
-            const halfTick = 2.0 + prox * (Math.abs(clampedBulge) > 0.6 ? 1.15 : 0.35);
-            ctx.strokeStyle = `rgba(${accStr}, ${alpha.toFixed(3)})`;
-            ctx.beginPath();
-            ctx.moveTo(x - halfTick, y);
-            ctx.lineTo(x + halfTick, y);
-            ctx.stroke();
+          const N = 152;
+          const pts = new Array(N + 1);
+          for (let i = 0; i <= N; i++) {
+            pts[i] = dispAt((i / N) * rim.totalLen);
           }
+          const splitIdx = clamp(Math.round(safeFrac * N), 0, N);
+          const cornerFade = (s) => smoother5(Math.min(s, rim.totalLen - s) / 28);
 
-          // 2. Soft luminous aura halo under the active elastic curve
-          const steps = Math.max(48, Math.min(96, Math.round(spanH / 4)));
-          if (Math.abs(clampedBulge) > 0.35) {
-            const glowAlpha = Math.min(0.32, (Math.abs(clampedBulge) / maxPull) * 0.30);
+          // 1. Border-Emergence Glass Meniscus Fillets (during drag):
+          // Subtle translucent glass-rim bridges right at the two C2 separation roots so the string visibly stretches out of the frame
+          if (absBulge > 0.6) {
             ctx.save();
-            ctx.strokeStyle = `rgba(${accStr}, ${glowAlpha.toFixed(3)})`;
-            ctx.lineWidth = 6.2;
-            ctx.lineCap = 'round';
-            ctx.lineJoin = 'round';
             ctx.beginPath();
-            for (let i = 0; i <= steps; i++) {
-              const y = padY + (i / steps) * spanH;
-              const x = xAt(y);
-              if (i === 0) ctx.moveTo(x, y);
-              else ctx.lineTo(x, y);
+            let started = false;
+            for (let i = 0; i <= N; i++) {
+              const p = pts[i];
+              if (p.pullNorm > 0.008) {
+                if (!started) { ctx.moveTo(p.baseX, p.baseY); started = true; }
+                else ctx.lineTo(p.baseX, p.baseY);
+              }
             }
-            ctx.stroke();
+            if (started) {
+              for (let i = N; i >= 0; i--) {
+                const p = pts[i];
+                if (p.pullNorm > 0.008) ctx.lineTo(p.x, p.y);
+              }
+              ctx.closePath();
+              const filletGrad = ctx.createLinearGradient(rim.rightEdgeX - absBulge, 0, rim.rightEdgeX, 0);
+              if (isLight) {
+                filletGrad.addColorStop(0, `rgba(${cStr}, 0)`);
+                filletGrad.addColorStop(0.68, `rgba(${cStr}, ${(0.07 * pullStrength).toFixed(3)})`);
+                filletGrad.addColorStop(1, `rgba(255, 255, 255, ${(0.42 * pullStrength).toFixed(3)})`);
+              } else {
+                filletGrad.addColorStop(0, `rgba(${cStr}, 0)`);
+                filletGrad.addColorStop(0.62, `rgba(${cStr}, ${(0.08 * pullStrength).toFixed(3)})`);
+                filletGrad.addColorStop(1, `rgba(255, 255, 255, ${(0.18 * pullStrength).toFixed(3)})`);
+              }
+              ctx.fillStyle = filletGrad;
+              ctx.fill();
+            }
             ctx.restore();
+
+            // Soft aurora glow modulated strictly by pullNorm^1.3 (zero harsh glow cutoff at border roots!)
+            const haloGrad = ctx.createLinearGradient(0, rim.topEdgeY, 0, rim.botEdgeY);
+            haloGrad.addColorStop(0, `rgba(${cStr}, 0)`);
+            haloGrad.addColorStop(clamp(safeFrac - 0.16, 0.02, 0.96), `rgba(${cStr}, 0.06)`);
+            haloGrad.addColorStop(clamp(safeFrac, 0.03, 0.97), `rgba(${cStr}, ${(isLight ? 0.24 : 0.36) * pullStrength})`);
+            haloGrad.addColorStop(clamp(safeFrac + 0.16, 0.04, 0.98), `rgba(${cStr}, 0.05)`);
+            haloGrad.addColorStop(1, `rgba(${cStr}, 0)`);
+            fillTaperedRibbon(
+              ctx, pts, 0, N,
+              (_idx, p) => (0.2 + Math.pow(p.pullNorm, 1.25) * 3.8) * cornerFade(p.s),
+              haloGrad,
+              8 * pullStrength,
+              `rgba(${cStr}, 0.52)`
+            );
           }
 
-          // 3. Continuous razor-sharp cover-adaptive spine
-          const spineGrad = ctx.createLinearGradient(0, padY, 0, H - padY);
-          const peakStop = Math.max(0.05, Math.min(0.95, safeFrac));
-          spineGrad.addColorStop(0, `rgba(${accStr}, 0.44)`);
-          spineGrad.addColorStop(peakStop, 'rgba(255, 255, 255, 0.96)');
-          spineGrad.addColorStop(1, `rgba(${accStr}, 0.44)`);
-          ctx.strokeStyle = spineGrad;
-          ctx.lineWidth = 2.15;
-          ctx.lineCap = 'round';
-          ctx.lineJoin = 'round';
-          ctx.beginPath();
-          for (let i = 0; i <= steps; i++) {
-            const y = padY + (i / steps) * spanH;
-            const x = xAt(y);
-            if (i === 0) ctx.moveTo(x, y);
-            else ctx.lineTo(x, y);
-          }
-          ctx.stroke();
+          // 2. Scheme C Remaining Segment (Below Star: activeS -> bottom-right 34px corner arc)
+          // Tapered translucent glass hairline + delicate stardust dots fading gracefully into the bottom-right corner
+          if (splitIdx < N) {
+            const remStartY = pts[splitIdx].y;
+            const remGrad = ctx.createLinearGradient(0, remStartY, 0, rim.botEdgeY);
+            if (isLight) {
+              remGrad.addColorStop(0, 'rgba(28, 56, 86, 0.34)');
+              remGrad.addColorStop(0.76, 'rgba(28, 56, 86, 0.18)');
+              remGrad.addColorStop(1, 'rgba(28, 56, 86, 0.02)');
+            } else {
+              remGrad.addColorStop(0, 'rgba(255, 255, 255, 0.34)');
+              remGrad.addColorStop(0.76, 'rgba(255, 255, 255, 0.17)');
+              remGrad.addColorStop(1, 'rgba(255, 255, 255, 0.02)');
+            }
+            fillTaperedRibbon(
+              ctx, pts, splitIdx, N,
+              (_idx, p) => {
+                const ef = cornerFade(p.s);
+                // Taper ultra-fine at border emergence roots when dragging, fuller near star
+                const dragTaper = absBulge > 0.6 ? (0.48 + 0.52 * Math.pow(p.pullNorm, 0.65)) : 1;
+                return (0.18 + 0.56 * ef) * dragTaper;
+              },
+              remGrad
+            );
 
-          // 4. Pixel-locked 4-point star knob (scale & rotation synced directly to spring bulge)
-          const knobX = baseX - clampedBulge;
-          const pullNorm = Math.max(-0.25, Math.min(1.15, clampedBulge / maxPull));
-          const starScale = 1 + Math.max(-0.08, pullNorm * 0.34);
-          const starDeg = pullNorm * 45;
-          knob.style.left = `${knobX.toFixed(2)}px`;
-          knob.style.top = `${activeY.toFixed(2)}px`;
+            for (let s = activeS + 9; s <= rim.totalLen - 6; s += 8.6) {
+              const p = dispAt(s);
+              const ef = cornerFade(s);
+              const rootAtten = absBulge > 0.6 ? (0.35 + 0.65 * Math.pow(p.pullNorm, 0.55)) : 1;
+              const dotA = (isLight ? 0.30 : 0.34) * ef * rootAtten;
+              if (dotA < 0.02) continue;
+              const dotR = (0.72 + 0.38 * ef) * (0.85 + 0.25 * p.pullNorm);
+              ctx.fillStyle = isLight ? `rgba(26, 54, 84, ${dotA.toFixed(3)})` : `rgba(236, 246, 255, ${dotA.toFixed(3)})`;
+              ctx.beginPath();
+              ctx.arc(p.x + p.nx * 1.4, p.y + p.ny * 1.4, dotR, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+
+          // 3. Scheme C Passed Segment (Above Star: top-right 34px corner arc -> activeS)
+          // Tapered cover-aurora luminous ribbon + fine inward micro-ticks melting into the top-right border
+          if (splitIdx > 0) {
+            const pastEndY = pts[splitIdx].y;
+            const pastGrad = ctx.createLinearGradient(0, rim.topEdgeY, 0, Math.max(rim.topEdgeY + 8, pastEndY));
+            pastGrad.addColorStop(0, `rgba(${cStr}, 0.08)`);
+            pastGrad.addColorStop(0.14, `rgba(${cStr}, ${isLight ? 0.78 : 0.84})`);
+            pastGrad.addColorStop(0.84, `rgba(${cStr}, ${isLight ? 0.96 : 0.95})`);
+            pastGrad.addColorStop(1, isLight ? `rgba(${cStr}, 1)` : 'rgba(255, 255, 255, 0.98)');
+
+            // Soft aurora bloom ribbon
+            fillTaperedRibbon(
+              ctx, pts, 0, splitIdx,
+              (_idx, p) => {
+                const ef = cornerFade(p.s);
+                const dragBoost = absBulge > 0.6 ? (0.42 + 0.92 * Math.pow(p.pullNorm, 0.72)) : 1;
+                return (0.30 + 1.55 * ef) * dragBoost;
+              },
+              `rgba(${cStr}, ${isLight ? 0.24 : 0.36})`,
+              isLight ? 4 : 6,
+              `rgba(${cStr}, 0.58)`
+            );
+
+            // Crisp luminous tapered core ribbon (razor-fine at border roots -> bright toward star)
+            fillTaperedRibbon(
+              ctx, pts, 0, splitIdx,
+              (_idx, p) => {
+                const ef = cornerFade(p.s);
+                const nearStar = Math.exp(-Math.pow((activeS - p.s) / 42, 2));
+                const dragTaper = absBulge > 0.6 ? (0.46 + 0.72 * Math.pow(p.pullNorm, 0.62)) : 1;
+                return (0.20 + 0.95 * ef + 0.28 * nearStar) * dragTaper;
+              },
+              pastGrad
+            );
+
+            // Fine inward luminous micro-ticks (taper cleanly into top-right corner & separation root)
+            ctx.lineCap = 'round';
+            for (let s = 10; s < activeS - 6; s += 7.2) {
+              const p = dispAt(s);
+              const ef = cornerFade(s);
+              const dragGain = absBulge > 0.6 ? (0.38 + 0.95 * Math.pow(p.pullNorm, 0.65)) : 0.85;
+              const tickLen = (2.4 + (absBulge > 0.6 ? 1.8 * p.pullNorm : 0)) * ef * dragGain;
+              const tickA = (isLight ? 0.44 : 0.48) * ef * dragGain;
+              if (tickA < 0.03 || tickLen < 0.5) continue;
+              ctx.strokeStyle = `rgba(${cStr}, ${tickA.toFixed(3)})`;
+              ctx.lineWidth = 1.25;
+              ctx.beginPath();
+              ctx.moveTo(p.x, p.y);
+              ctx.lineTo(p.x + p.nx * tickLen, p.y + p.ny * tickLen);
+              ctx.stroke();
+            }
+          }
+
+          // 4. Pixel-locked 4-point star knob + floating star hit target (aligned strictly to parametric rim point)
+          const kp = dispAt(activeS);
+          const knobLeft = kp.x - (canvasW - railW - BLEED);
+          const knobTop = kp.y - BLEED;
+          const pullScaleNorm = clamp(clampedBulge / Math.max(1, maxPull), -0.15, 1.15);
+          const starScale = 1 + Math.max(-0.08, pullScaleNorm * 0.34);
+          const starDeg = pullScaleNorm * 40;
+          knob.style.left = `${knobLeft.toFixed(2)}px`;
+          knob.style.top = `${knobTop.toFixed(2)}px`;
           knob.style.transform = `translate(-50%, -50%) scale(${starScale.toFixed(3)}) rotate(${starDeg.toFixed(1)}deg)`;
-          knob.classList.toggle('is-active', Math.abs(clampedBulge) > 1.2 || zipperActive);
+          knob.classList.toggle('is-active', absBulge > 1.2 || zipperActive);
+
+          if (hitKnob) {
+            hitKnob.style.left = `${knobLeft.toFixed(2)}px`;
+            hitKnob.style.top = `${knobTop.toFixed(2)}px`;
+            hitKnob.setAttribute('aria-valuenow', String(Math.round(safeFrac * 100)));
+          }
+
+          // 5. Floating Liquid-Glass Track Index Micro-Pill ("13 / 28") during active drag
+          const pillAlpha = clamp((absBulge - 2.2) / 10, 0, 1);
+          if (pillAlpha > 0.02 && typeof getIndexLabel === 'function') {
+            const labelText = String(getIndexLabel(safeFrac, lastStepIndex) || '').trim();
+            if (labelText) {
+              const pillW = Math.max(50, labelText.length * 6.8 + 14);
+              const pillH = 22;
+              const px = clamp(kp.x - 16 - pillW * 0.5, pillW * 0.5 + 4, canvasW - pillW * 0.5 - 4);
+              const py = clamp(kp.y, BLEED + 24, canvasH - BLEED - 24);
+              ctx.save();
+              ctx.globalAlpha = pillAlpha;
+              ctx.fillStyle = isLight ? 'rgba(248, 252, 255, 0.92)' : 'rgba(16, 22, 34, 0.88)';
+              ctx.strokeStyle = isLight ? `rgba(${cStr}, 0.44)` : `rgba(${cStr}, 0.48)`;
+              ctx.lineWidth = 1;
+              if (typeof ctx.roundRect === 'function') {
+                ctx.beginPath();
+                ctx.roundRect(px - pillW * 0.5, py - pillH * 0.5, pillW, pillH, pillH * 0.5);
+                ctx.fill();
+                ctx.stroke();
+              } else {
+                ctx.fillRect(px - pillW * 0.5, py - pillH * 0.5, pillW, pillH);
+              }
+              ctx.fillStyle = isLight ? '#0c4a6e' : '#eef8ff';
+              ctx.font = '700 10.5px "SF Pro Display","PingFang SC",-apple-system,sans-serif';
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'middle';
+              ctx.fillText(labelText, px, py + 0.5);
+              ctx.restore();
+            }
+          }
         };
 
         const runSpringLoop = () => {
@@ -855,26 +1166,67 @@
             lastSpringTs = ts;
             if (!zipperActive) {
               curFrac = readScrollFrac();
+              targetDisplayFrac = curFrac;
             }
             if (!Number.isFinite(curBulge)) curBulge = 0;
             if (!Number.isFinite(bulgeVel)) bulgeVel = 0;
+            if (!Number.isFinite(displayFrac)) displayFrac = curFrac;
+            if (!Number.isFinite(displayFracVel)) displayFracVel = 0;
+            // Keep focused song row & magnetic peak locked dead-center even while sheet header transitions 86px -> 42px
+            if (zipperActive && Number.isFinite(lastStarClientY) && typeof scrubToFrac === 'function') {
+              const syncRes = scrubToFrac(curFrac, lastStarClientY);
+              if (syncRes && typeof syncRes === 'object') {
+                if (Number.isFinite(syncRes.stepIndex)) lastStepIndex = syncRes.stepIndex;
+                const syncRow = syncRes.row || null;
+                if (syncRow !== lastFocusedRow) {
+                  clearFocusedRow();
+                  if (syncRow) {
+                    syncRow.classList.add('queue-row-zipper-focus');
+                    lastFocusedRow = syncRow;
+                  }
+                }
+                if (Number.isFinite(syncRes.rowCenterClientY)) {
+                  const rRect = rail.getBoundingClientRect();
+                  if (rRect && rRect.height > 40) {
+                    const rH = Math.max(64, rail.clientHeight || rRect.height);
+                    const cW = Math.max(78, Math.round(canvas.clientWidth || 118));
+                    const rowRailY = (syncRes.rowCenterClientY - rRect.top) * (rH / rRect.height);
+                    const rimNow = buildRimSampler(cW, rH);
+                    targetDisplayFrac = rimNow.yToFrac(rowRailY);
+                  }
+                } else {
+                  targetDisplayFrac = curFrac;
+                }
+              }
+            }
             const k = zipperActive ? 340 : 240;
             const c = zipperActive ? 25.5 : 13.8;
+            const kPos = 1280;
+            const cPos = 72;
             const subDt = rawDt * 0.5;
             for (let s = 0; s < 2; s++) {
               const force = -k * (curBulge - targetBulge) - c * bulgeVel;
               bulgeVel += force * subDt;
               curBulge += bulgeVel * subDt;
+              const fPos = -kPos * (displayFrac - targetDisplayFrac) - cPos * displayFracVel;
+              displayFracVel += fPos * subDt;
+              displayFrac += displayFracVel * subDt;
             }
-            curBulge = Math.max(-24, Math.min(48, curBulge));
-            bulgeVel = Math.max(-420, Math.min(420, bulgeVel));
-            const settled = Math.abs(curBulge - targetBulge) < 0.08 && Math.abs(bulgeVel) < 0.45;
-            if (settled) {
+            curBulge = clamp(curBulge, -12, 36);
+            bulgeVel = clamp(bulgeVel, -420, 420);
+            displayFrac = clamp(displayFrac, 0, 1);
+            const bulgeSettled = Math.abs(curBulge - targetBulge) < 0.08 && Math.abs(bulgeVel) < 0.45;
+            const posSettled = Math.abs(displayFrac - targetDisplayFrac) < 0.0008 && Math.abs(displayFracVel) < 0.008;
+            if (bulgeSettled) {
               curBulge = targetBulge;
               bulgeVel = 0;
             }
-            paintZipper(curFrac, curBulge);
-            if (settled) {
+            if (posSettled) {
+              displayFrac = targetDisplayFrac;
+              displayFracVel = 0;
+            }
+            paintZipper(displayFrac, curBulge);
+            if (bulgeSettled && posSettled) {
               springRaf = 0;
               return;
             }
@@ -885,7 +1237,10 @@
 
         const syncFromScroll = () => {
           curFrac = readScrollFrac();
-          paintZipper(curFrac, curBulge);
+          displayFrac = curFrac;
+          targetDisplayFrac = curFrac;
+          displayFracVel = 0;
+          paintZipper(displayFrac, curBulge);
         };
 
         const clearFocusedRow = () => {
@@ -898,22 +1253,23 @@
         const scrubAtClientY = (clientY) => {
           if (!Number.isFinite(clientY) || !rail.isConnected) return;
           const rect = rail.getBoundingClientRect();
-          if (!rect.height || rect.height < 20) return;
-          const railH = Math.max(24, rail.clientHeight || rect.height);
-          const W = Math.max(32, Math.round(rect.width || 36));
-          const basePull = Math.max(14, Math.min(22, W - 14.5));
+          if (!rect.height || rect.height < 40) return;
+          const railH = Math.max(64, rail.clientHeight || rect.height);
+          const canvasW = Math.max(78, Math.round(canvas.clientWidth || 118));
           const now = performance.now();
           const dtMs = Math.max(8, now - (lastMoveTs || now));
           const speedPx = lastMoveTs ? Math.abs(clientY - lastClientY) / dtMs : 0;
           lastClientY = clientY;
           lastMoveTs = now;
 
-          // Invert the same padded track used by paintZipper, including sheet scaling.
-          const y = (clientY - rect.top) * railH / rect.height;
-          const frac = Math.max(0, Math.min(1, (y - padY) / Math.max(1, railH - padY * 2)));
+          const railY = (clientY - rect.top) * (railH / rect.height);
+          const rim = buildRimSampler(canvasW, railH);
+          const frac = rim.yToFrac(railY);
+          const rimPt = rim.sample(frac * rim.totalLen);
+          const starClientY = rect.top + ((rimPt.baseY - BLEED) / railH) * rect.height;
+          lastStarClientY = starClientY;
           curFrac = frac;
-          targetBulge = Math.min(basePull + 2.5, basePull + Math.min(2.5, speedPx * 1.4));
-          runSpringLoop();
+          targetBulge = Math.min(24.5, 19.5 + Math.min(5.0, speedPx * 2.1));
 
           // Tactile haptic feedback on boundary hits and discrete row/notch steps
           const edgeNow = frac <= 0.002 ? -1 : frac >= 0.998 ? 1 : 0;
@@ -926,11 +1282,13 @@
 
           let targetRow = null;
           let stepBucket = Math.round(frac * 28);
+          let rowCenterClientY = null;
           if (typeof scrubToFrac === 'function') {
-            const res = scrubToFrac(frac);
+            const res = scrubToFrac(frac, starClientY);
             if (res && typeof res === 'object' && 'row' in res) {
               targetRow = res.row || null;
               if (Number.isFinite(res.stepIndex)) stepBucket = res.stepIndex;
+              if (Number.isFinite(res.rowCenterClientY)) rowCenterClientY = res.rowCenterClientY;
             } else {
               targetRow = res || null;
             }
@@ -944,6 +1302,13 @@
               targetRow = rows[targetIdx] || null;
             }
           }
+          if (Number.isFinite(rowCenterClientY)) {
+            const rowRailY = (rowCenterClientY - rect.top) * (railH / rect.height);
+            targetDisplayFrac = rim.yToFrac(rowRailY);
+          } else {
+            targetDisplayFrac = frac;
+          }
+          lastStepIndex = stepBucket;
           if (stepBucket !== lastHapticBucket) {
             if (lastHapticBucket >= 0 && typeof triggerHaptic === 'function') {
               triggerHaptic('selection');
@@ -957,6 +1322,7 @@
               lastFocusedRow = targetRow;
             }
           }
+          runSpringLoop();
         };
 
         const flushMove = () => {
@@ -970,6 +1336,7 @@
         const onWindowMove = (e) => {
           if (!zipperActive) return;
           if (activePointerId !== null && e.pointerId != null && e.pointerId !== activePointerId) return;
+          if (e.cancelable) e.preventDefault();
           pendingClientY = e.clientY;
           if (!moveRaf) moveRaf = requestAnimationFrame(flushMove);
         };
@@ -987,6 +1354,8 @@
           if (finalY !== null) scrubAtClientY(finalY);
           zipperActive = false;
           list._zipperScrubbing = false;
+          rail.classList.remove('is-scrubbing');
+          if (rail.parentElement) rail.parentElement.classList.remove('is-zipper-scrubbing');
           activePointerId = null;
           lastHapticBucket = -1;
           lastEdgeHit = 0;
@@ -994,18 +1363,24 @@
           window.removeEventListener('blur', endZipper);
           window.removeEventListener('pointerup', endZipper);
           window.removeEventListener('pointercancel', endZipper);
-          try {
-            if (pid !== null && typeof rail.hasPointerCapture === 'function' && rail.hasPointerCapture(pid)) {
-              rail.releasePointerCapture(pid);
-            }
-          } catch {}
+          [hitEdge, hitKnob, rail].forEach((el) => {
+            try {
+              if (el && pid !== null && typeof el.hasPointerCapture === 'function' && el.hasPointerCapture(pid)) {
+                el.releasePointerCapture(pid);
+              }
+            } catch {}
+          });
           if (typeof onScrubEnd === 'function') {
-            try { onScrubEnd(curFrac); } catch {}
+            try { onScrubEnd(curFrac, lastStarClientY); } catch {}
           }
           clearFocusedRow();
-          cachedW = 0;
-          cachedH = 0;
+          lastStepIndex = -1;
+          lastStarClientY = null;
+          cachedRailW = 0;
+          cachedRailH = 0;
+          cachedCanvasW = 0;
           curFrac = readScrollFrac();
+          targetDisplayFrac = curFrac;
           targetBulge = 0;
           bulgeVel = Math.min(bulgeVel, -32);
           if (e && e.type === 'pointerup' && typeof triggerHaptic === 'function') {
@@ -1014,38 +1389,62 @@
           runSpringLoop();
         };
 
-        on(rail, 'pointerdown', (e) => {
+        const startZipperDrag = (e, onStarKnob) => {
           if (e.isPrimary === false || (e.button != null && e.button !== 0)) return;
+          e.stopPropagation();
+          if (e.cancelable) e.preventDefault();
           if (zipperActive) endZipper(null);
           zipperActive = true;
           list._zipperScrubbing = true;
+          rail.classList.add('is-scrubbing');
+          if (rail.parentElement) rail.parentElement.classList.add('is-zipper-scrubbing');
           activePointerId = e.pointerId != null ? e.pointerId : null;
           lastClientY = e.clientY;
           lastMoveTs = performance.now();
           lastHapticBucket = -1;
           lastEdgeHit = 0;
-          cachedW = Math.max(32, Math.round(rail.clientWidth || 36));
-          cachedH = Math.round(rail.clientHeight || 0);
+          cachedRailW = Math.max(64, Math.round(rail.clientWidth || 96));
+          cachedRailH = Math.round(rail.clientHeight || 0);
+          cachedCanvasW = Math.max(cachedRailW + BLEED, Math.round(canvas.clientWidth || (cachedRailW + 22)));
           if (typeof triggerHaptic === 'function') triggerHaptic('light');
-          try { if (activePointerId !== null) rail.setPointerCapture(activePointerId); } catch {}
-          // One listener handles both captured moves and WebViews without capture.
+          const captureEl = e.currentTarget || rail;
+          try { if (activePointerId !== null && typeof captureEl.setPointerCapture === 'function') captureEl.setPointerCapture(activePointerId); } catch {}
           window.addEventListener('pointermove', onWindowMove, true);
           window.addEventListener('blur', endZipper);
           window.addEventListener('pointerup', endZipper);
           window.addEventListener('pointercancel', endZipper);
-          const thumb = knob.getBoundingClientRect();
-          const onThumb = e.clientX >= thumb.left && e.clientX <= thumb.right &&
-            e.clientY >= thumb.top && e.clientY <= thumb.bottom;
-          if (onThumb) {
-            targetBulge = 18;
+          if (onStarKnob) {
+            const rect = rail.getBoundingClientRect();
+            const rim = buildRimSampler(cachedCanvasW, Math.max(64, cachedRailH));
+            const rimPt = rim.sample(curFrac * rim.totalLen);
+            lastStarClientY = rect.top + ((rimPt.baseY - BLEED) / Math.max(64, cachedRailH)) * rect.height;
+            targetBulge = 20;
             runSpringLoop();
           } else {
             scrubAtClientY(e.clientY);
           }
+        };
+
+        const targets = [hitEdge, hitKnob].filter(Boolean);
+        if (!targets.length) targets.push(rail);
+        targets.forEach((t) => {
+          on(t, 'pointerdown', (e) => startZipperDrag(e, t === hitKnob));
+          on(t, 'pointerup', endZipper);
+          on(t, 'pointercancel', endZipper);
+          on(t, 'lostpointercapture', endZipper);
         });
-        on(rail, 'pointerup', endZipper);
-        on(rail, 'pointercancel', endZipper);
-        on(rail, 'lostpointercapture', endZipper);
+        if (hitKnob) {
+          on(hitKnob, 'keydown', (e) => {
+            if (!['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(e.key)) return;
+            e.preventDefault();
+            const nextFrac = e.key === 'Home' ? 0 : e.key === 'End' ? 1
+              : clamp(curFrac + (e.key === 'ArrowDown' ? 0.08 : -0.08), 0, 1);
+            curFrac = nextFrac;
+            if (typeof scrubToFrac === 'function') scrubToFrac(nextFrac);
+            if (typeof onScrubEnd === 'function') onScrubEnd(nextFrac);
+            paintZipper(curFrac, 0);
+          });
+        }
         on(list, 'scroll', () => {
           if (!zipperActive) syncFromScroll();
         }, { passive: true });
@@ -1060,8 +1459,9 @@
             resizeRaf = requestAnimationFrame(() => {
               resizeRaf = 0;
               if (!zipperActive && rail.isConnected && rail.clientHeight > 0) {
-                cachedW = 0;
-                cachedH = 0;
+                cachedRailW = 0;
+                cachedRailH = 0;
+                cachedCanvasW = 0;
                 syncFromScroll();
               }
             });
@@ -1079,13 +1479,18 @@
         const canvas = $('queue-zipper-canvas');
         const list = $('queue-list-container');
         const knob = $('queue-zipper-knob');
+        const hitEdge = $('queue-zipper-hit-edge');
+        const hitKnob = $('queue-zipper-hit-knob');
         if (!rail || !canvas || !list || !knob) return;
         if (!queueZipperHandle) {
           let lastRewindowAt = 0;
-          const applyQueueScrubAtFrac = (frac, forceExact = false) => {
+          const applyQueueScrubAtFrac = (frac, forceExact = false, starClientY = null) => {
             const total = _queueRenderItems.length;
             if (!total) return null;
-            const targetIdx = Math.min(total - 1, Math.max(0, Math.round(frac * (total - 1))));
+            const exactPos = Math.max(0, Math.min(total - 1, frac * (total - 1)));
+            const loIdx = Math.floor(exactPos);
+            const hiIdx = Math.min(total - 1, loIdx + 1);
+            const targetIdx = Math.min(total - 1, Math.max(0, Math.round(exactPos)));
             const needRewindow =
               targetIdx < _queueWinStart ||
               targetIdx >= _queueWinEnd ||
@@ -1096,38 +1501,97 @@
               lastRewindowAt = now;
               renderQueueWindow(list, targetIdx, 35);
             }
-            const clampedLocal = Math.max(0, Math.min(Math.max(0, list.children.length - 1), targetIdx - _queueWinStart));
-            const targetWrap = list.children[clampedLocal] || null;
+
+            const sheetEl = $('sheet-queue');
+            const maxScrollPre = Math.max(0, list.scrollHeight - list.clientHeight);
+            if (sheetEl) {
+              const canCollapse = _queueWinStart > 0 || _queueWinEnd < _queueRenderItems.length || maxScrollPre > 88;
+              if (canCollapse && frac > 0.02) sheetEl.classList.add('is-queue-scrolled');
+              else if (frac <= 0.005 && _queueWinStart === 0) sheetEl.classList.remove('is-queue-scrolled');
+            }
+
+            const listRect = list.getBoundingClientRect();
+            const maxChild = Math.max(0, list.children.length - 1);
+            const loLocal = Math.max(0, Math.min(maxChild, loIdx - _queueWinStart));
+            const hiLocal = Math.max(0, Math.min(maxChild, hiIdx - _queueWinStart));
+            const clampedLocal = Math.max(0, Math.min(maxChild, targetIdx - _queueWinStart));
+            const loWrap = list.children[loLocal] || null;
+            const hiWrap = list.children[hiLocal] || loWrap;
+            const targetWrap = list.children[clampedLocal] || loWrap;
             const maxScroll = Math.max(0, list.scrollHeight - list.clientHeight);
+            const padTop = sheetEl && sheetEl.classList.contains('is-queue-scrolled') ? 22 : 6;
+            const rowH = (targetWrap && targetWrap.offsetHeight) || 52;
+            const rawStarYInList = Number.isFinite(starClientY) && listRect && listRect.height > 20
+              ? (starClientY - listRect.top)
+              : (padTop + rowH * 0.5 + frac * Math.max(1, list.clientHeight - padTop - rowH - 8));
+            const anchorMin = padTop + rowH * 0.5;
+            const anchorMax = Math.max(anchorMin, list.clientHeight - rowH * 0.5 - 8);
+            const anchorYInList = Math.max(anchorMin, Math.min(anchorMax, rawStarYInList));
+
             if (frac <= 0.001 || frac >= 0.999) {
               list.scrollTop = frac <= 0.001 ? 0 : maxScroll;
-            } else if (targetWrap) {
-              const padTop = 6;
-              const usableH = Math.max(1, list.clientHeight - padTop - (targetWrap.offsetHeight || 52));
-              const desired = targetWrap.offsetTop - padTop - frac * usableH;
+            } else if (loWrap && hiWrap) {
+              // Continuous pixel-exact vertical lock: align interpolated track center directly to the Star-Chain peak Y!
+              const loCenter = loWrap.offsetTop + (loWrap.offsetHeight || rowH) * 0.5;
+              const hiCenter = hiWrap.offsetTop + (hiWrap.offsetHeight || rowH) * 0.5;
+              const interpCenter = loCenter + (hiCenter - loCenter) * (exactPos - loIdx);
+              const desired = interpCenter - anchorYInList;
               list.scrollTop = Math.max(0, Math.min(maxScroll, desired));
             } else {
               list.scrollTop = frac * maxScroll;
             }
-            const sheetEl = $('sheet-queue');
-            if (sheetEl) {
-              const canCollapse = _queueWinStart > 0 || _queueWinEnd < _queueRenderItems.length || maxScroll > 88;
-              if (canCollapse && frac > 0.02) sheetEl.classList.add('is-queue-scrolled');
-              else if (frac <= 0.005 && _queueWinStart === 0) sheetEl.classList.remove('is-queue-scrolled');
-            }
+
             if (typeof list._queueLastScrollTop === 'number') {
               list._queueLastScrollTop = list.scrollTop;
               list._queueScrollAccum = 0;
             }
-            const row = targetWrap ? (targetWrap.querySelector('.queue-row') || targetWrap) : null;
-            return { row, stepIndex: targetIdx };
+
+            // Pick the exact visible row whose center is pixel-closest to the Star-Chain peak so highlight & pill never drift
+            let bestLocal = clampedLocal;
+            if (list.children.length > 0) {
+              const targetY = Math.max(0, Math.min(list.clientHeight, rawStarYInList));
+              let bestDist = Infinity;
+              for (let i = 0; i < list.children.length; i++) {
+                const ch = list.children[i];
+                const chCenter = ch.offsetTop + (ch.offsetHeight || rowH) * 0.5 - list.scrollTop;
+                const d = Math.abs(chCenter - targetY);
+                if (d < bestDist) {
+                  bestDist = d;
+                  bestLocal = i;
+                }
+              }
+            }
+            const focusedWrap = list.children[bestLocal] || targetWrap;
+            const focusedIdx = Math.min(total - 1, Math.max(0, _queueWinStart + bestLocal));
+            const row = focusedWrap ? (focusedWrap.querySelector('.queue-row') || focusedWrap) : null;
+            let rowCenterClientY = null;
+            if (focusedWrap && listRect && listRect.height > 20) {
+              const visCenterY = listRect.top + (focusedWrap.offsetTop + (focusedWrap.offsetHeight || rowH) * 0.5 - list.scrollTop);
+              // Magnetically lock the Star-Chain peak dead-center onto the highlighted row while inside the list viewport;
+              // smoothly release toward the 34px corner arcs only at the extreme top/bottom edges
+              if (rawStarYInList >= -6 && rawStarYInList <= list.clientHeight + 6) {
+                rowCenterClientY = visCenterY;
+              }
+            }
+            return { row, stepIndex: focusedIdx, rowCenterClientY };
           };
           queueZipperHandle = attachElasticZipperRail({
             rail,
             canvas,
             knob,
+            hitEdge,
+            hitKnob,
             list,
             rowSelector: '.queue-row',
+            getIndexLabel: (frac, activeStepIdx) => {
+              const total = _queueRenderItems.length;
+              if (!total) return '';
+              const idx = Number.isFinite(activeStepIdx) && activeStepIdx >= 0
+                ? Math.min(total, Math.max(1, activeStepIdx + 1))
+                : Math.min(total, Math.max(1, Math.round(frac * (total - 1)) + 1));
+              const pad = total >= 10 ? 2 : 1;
+              return `${String(idx).padStart(pad, '0')} / ${total}`;
+            },
             getScrollFrac: () => {
               const total = _queueRenderItems.length;
               if (total <= 1) return 0;
@@ -1142,8 +1606,8 @@
               const globalPos = _queueWinStart + winFrac * Math.max(0, winCount - visRows);
               return Math.max(0, Math.min(1, globalPos / Math.max(1, total - visRows)));
             },
-            scrubToFrac: (frac) => applyQueueScrubAtFrac(frac, false),
-            onScrubEnd: (frac) => applyQueueScrubAtFrac(frac, true)
+            scrubToFrac: (frac, starClientY) => applyQueueScrubAtFrac(frac, false, starClientY),
+            onScrubEnd: (frac, starClientY) => applyQueueScrubAtFrac(frac, true, starClientY)
           });
         } else {
           queueZipperHandle.syncFromScroll();

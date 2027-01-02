@@ -1067,7 +1067,7 @@
     }
     #cf-now-pill {
       position: relative;
-      z-index: 2;
+      z-index: 10;
       display: flex;
       align-items: center;
       gap: clamp(8px, 3vw, 12px);
@@ -1086,7 +1086,7 @@
     }
     .cf-dock-btn {
       position: relative;
-      z-index: 2;
+      z-index: 10;
       width: 40px;
       height: 40px;
       border-radius: 9999px;
@@ -2416,27 +2416,37 @@
       opacity: 1;
       pointer-events: auto;
     }
-    /* Crisp non-distorted 4-point star thumb for queue zipper rail (spring-driven in JS) */
+    /* Crisp non-distorted 4-point star thumb for edge-mounted queue Star-Chain (spring-driven in JS) */
     .zipper-star-knob {
       position: absolute;
-      left: 28px;
+      left: 95px;
       top: 50%;
       width: 15px;
       height: 15px;
       transform: translate(-50%, -50%) scale(1);
       pointer-events: none;
-      opacity: 0.92;
-      filter: drop-shadow(0 0 5px rgba(var(--fg-accent-glow-rgb, 147, 217, 252), 0.88)) drop-shadow(0 0 2px rgba(255, 255, 255, 0.95));
+      z-index: 39;
+      opacity: 0.96;
+      filter: drop-shadow(0 0 6px rgba(var(--fg-accent-glow-rgb, 147, 217, 252), 0.92)) drop-shadow(0 0 2px rgba(255, 255, 255, 0.96));
       transition: opacity 0.16s ease, filter 0.35s ease;
       will-change: left, top, transform;
     }
     .zipper-star-knob svg path {
-      fill: var(--fg-accent-ink, #e0f2fe) !important;
-      transition: fill 0.4s ease;
+      fill: #f6fbff !important;
+      transition: fill 0.35s ease, stroke 0.35s ease;
+    }
+    html.light-theme .zipper-star-knob {
+      filter: drop-shadow(0 0 4px rgba(var(--fg-accent-pri-rgb, 14, 124, 194), 0.45)) drop-shadow(0 1px 2px rgba(15, 32, 56, 0.20));
+    }
+    html.light-theme .zipper-star-knob svg path {
+      fill: #ffffff !important;
+      stroke: var(--dock-star-light-stroke, rgba(14, 118, 186, 0.90));
+      stroke-width: 1.5;
+      stroke-linejoin: round;
     }
     .zipper-star-knob.is-active {
       opacity: 1;
-      filter: drop-shadow(0 0 10px rgba(var(--fg-accent-glow-rgb, 147, 217, 252), 1)) drop-shadow(0 0 3px #ffffff);
+      filter: drop-shadow(0 0 11px rgba(var(--fg-accent-glow-rgb, 147, 217, 252), 1)) drop-shadow(0 0 3px #ffffff);
     }
     .canvas-eq-badge {
       position: absolute;

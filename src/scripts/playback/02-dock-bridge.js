@@ -311,6 +311,9 @@
         state.dockCollapsed = false;
 
         enforceSingleVisibleView(viewName);
+        if (prevView !== viewName && (prevView === 'settings-about' || viewName === 'settings-about')) {
+          syncAboutTide(viewName === 'settings-about');
+        }
 
         const targetViewEl = $('view-' + viewName);
         if (targetViewEl && prevView && prevView !== viewName) {
@@ -354,7 +357,13 @@
           if (typeof applyAudioFxUI === 'function') applyAudioFxUI();
           if (viewName === 'settings-appearance' && typeof InteractiveRefractiveGlassLens !== 'undefined' && typeof InteractiveRefractiveGlassLens.syncRail === 'function') {
             const curThemeMode = typeof getAppThemeMode === 'function' ? getAppThemeMode() : 'system';
-            requestAnimationFrame(() => InteractiveRefractiveGlassLens.syncRail($('diy-theme-tabs'), curThemeMode));
+            const curOrientMode = state.diy?.orientationMode || 'auto';
+            const curAccentMode = typeof getGlobalAccentMode === 'function' ? getGlobalAccentMode(state.diy) : 'glass';
+            requestAnimationFrame(() => {
+              InteractiveRefractiveGlassLens.syncRail($('diy-theme-tabs'), curThemeMode);
+              InteractiveRefractiveGlassLens.syncRail($('diy-orient-tabs'), curOrientMode);
+              InteractiveRefractiveGlassLens.syncRail($('diy-accent-tabs'), curAccentMode);
+            });
           }
         } else if (viewName === 'usb-exclusive') {
           if (typeof UsbExclusiveUI !== 'undefined' && typeof UsbExclusiveUI.onViewOpened === 'function') UsbExclusiveUI.onViewOpened();
@@ -575,7 +584,7 @@
           if (t.clientX > EDGE_ZONE) { tracking = false; return; }
           const tag = (e.target && e.target.tagName || '').toLowerCase();
           if (tag === 'input' && e.target.type === 'range') { tracking = false; return; }
-          if (e.target && e.target.closest && e.target.closest('#eq-curve-canvas')) { tracking = false; return; }
+          if (e.target && e.target.closest && e.target.closest('#eq-curve-canvas, .about-tide-beach')) { tracking = false; return; }
           if (!canNavigateBack()) { tracking = false; return; }
           tracking = true;
           locked = false;
