@@ -856,12 +856,12 @@ final class FengPlaybackEngine extends android.content.ContextWrapper {
             }
         }
         if (wasCrossfading) {
+            applyEffectiveVolume(Math.max(0f, Math.min(1.0f, fxLoudnessGain * fxFadeFactor)));
             synchronized (audioLock) {
                 if (activePlayer != null && nativeAudioPrepared && nativeAudioPlaying) {
                     applyPlaybackSpeed(activePlayer, nativePlaybackRate);
                 }
             }
-            applyEffectiveVolume(Math.max(0f, Math.min(1.0f, fxLoudnessGain * fxFadeFactor)));
             if (cancelled) {
                 emitNativeAudioEvent("transitionCancelled", new JSONObject());
             }
