@@ -975,10 +975,11 @@
           if (usbBypass) {
             txStatus.textContent = 'USB 独占 / DSD 原样直通中 · 所有过渡混音自动旁路';
           } else if (txMode === 'smart') {
-            const isOnlineBuild = typeof hasOnlineSources === 'function' && hasOnlineSources();
-            txStatus.textContent = isOnlineBuild
-              ? '按曲尾/下曲开头静音与响度自适应柔和交叠 + 封面云边溶解（在线流暂未满足真双路续流条件，仅对本地曲库生效）'
-              : '按曲尾/下曲开头静音与响度自适应柔和交叠 + 统一时间轴封面云边溶解（本地曲库生效，单曲循环/短曲自动降级）';
+            if (typeof hasOnlineSources === 'function' && hasOnlineSources() && typeof OnlineBridge !== 'undefined' && typeof OnlineBridge.getTransitionStatusHint === 'function') {
+              txStatus.textContent = OnlineBridge.getTransitionStatusHint();
+            } else {
+              txStatus.textContent = '按曲尾/下曲开头静音、响度与节拍（±8% 安全域）自适应交叠 + 统一时间轴封面云边溶解（本地曲库生效）';
+            }
           } else if (txMode === 'fixed') {
             txStatus.textContent = `固定 ${Number(fx.fadeSecs) || 2} 秒双轨等功率交叠与封面溶解（独立于智能过渡）`;
           } else if (txMode === 'gapless') {

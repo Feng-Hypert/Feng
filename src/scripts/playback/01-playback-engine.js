@@ -432,12 +432,14 @@
         const outCloud = Boolean(outTrack && ((typeof isCloudSourceTrack === 'function' && isCloudSourceTrack(outTrack)) || (outTrack.isRemote && /^https?:\/\//i.test(String(outTrack.src || '')))));
         const inCloud = Boolean(inTrack && ((typeof isCloudSourceTrack === 'function' && isCloudSourceTrack(inTrack)) || (inTrack.isRemote && /^https?:\/\//i.test(String(inTrack.src || '')))));
         if (!outCloud && !inCloud) return true;
-        // S6-4: Online transition strictly gated on S5 SmartHeadCache verified continuation + dual-path Web Audio MSE (never faked on native URL passthrough or CORS streamAudio)
+        // S7-3: Online transition strictly requires verified S5 head cache + continuation + Web dual-deck MSE (never native URL passthrough or CORS streamAudio)
         if (!hasOnlineSources() || hasNativeAudioBridge()) return false;
-        if (typeof OnlineBridge === 'undefined' || typeof OnlineBridge.isOnlineTransitionReady !== 'function') return false;
+        if (typeof OnlineBridge === 'undefined' || typeof OnlineBridge.isOnlineTransitionReady !== 'function' || typeof OnlineBridge.resolveOnlineTransitionDeck !== 'function') return false;
         if (!OnlineBridge.isOnlineTransitionReady()) return false;
+        if (typeof activeWebAudioEl !== 'undefined' && typeof isLocalWebDeckEl === 'function' && !isLocalWebDeckEl(activeWebAudioEl)) return false;
         if (typeof activeWebAudioEl !== 'undefined' && typeof streamAudio !== 'undefined' && activeWebAudioEl === streamAudio) return false;
-        return false; // v1 dual-path online MSE crossfade remains gated OFF until verified end-to-end across dual MediaSource decks
+        if (inCloud && !(typeof isCloudSourceTrack === 'function' && isCloudSourceTrack(inTrack))) return false;
+        return true;
       }
 
       function analyzeTrackEdgeMetricsFromSamples(tailSamples, headSamples, sampleRate, totalDurationSec = 0) {
@@ -687,11 +689,20 @@
 
       async function analyzeLocalTrackAudioProfile(rawTrack) {
         if (!rawTrack || !rawTrack.id) return null;
-        if (typeof isCloudSourceTrack === 'function' && isCloudSourceTrack(rawTrack)) return null;
-        if (rawTrack.isRemote && /^https?:\/\//i.test(String(rawTrack.src || ''))) return null;
         if (isDsdTrack(rawTrack)) return null;
+        const isCloud = Boolean(typeof isCloudSourceTrack === 'function' && isCloudSourceTrack(rawTrack));
+        const canUseCachedHead = Boolean(
+          isCloud &&
+          hasOnlineSources() &&
+          !hasNativeAudioBridge() &&
+          typeof OnlineBridge !== 'undefined' &&
+          typeof OnlineBridge.getCachedHeadBytes === 'function'
+        );
+        if ((isCloud && !canUseCachedHead) || (!isCloud && rawTrack.isRemote && /^https?:\/\//i.test(String(rawTrack.src || '')))) {
+          return null;
+        }
 
-        const cacheKey = `${rawTrack.id}|${Number(rawTrack.size) || 0}|${Math.round(Number(rawTrack.duration) || 0)}`;
+        const cacheKey = `${rawTrack.id}|${Number(rawTrack.size) || 0}|${Math.round(Number(rawTrack.duration) || 0)}|${canUseCachedHead ? 'head' : 'local'}`;
         if (trackEdgeProfileCache.has(cacheKey)) {
           const hit = trackEdgeProfileCache.get(cacheKey);
           trackEdgeProfileCache.delete(cacheKey);
@@ -705,11 +716,17 @@
           if (!Ctx) return null;
           let arrayBuf = null;
           try {
-            const file = await resolveTrackFile(rawTrack, false);
-            if (!file || typeof file.arrayBuffer !== 'function') return null;
-            // Guard mobile WebView RAM: skip decoding huge uncompressed files (> 64 MiB)
-            if (Number(file.size) > 64 * 1024 * 1024) return null;
-            arrayBuf = await file.arrayBuffer();
+            if (canUseCachedHead) {
+              const headBytes = await OnlineBridge.getCachedHeadBytes(rawTrack);
+              if (!headBytes || !headBytes.byteLength) return null;
+              arrayBuf = headBytes.buffer.slice(headBytes.byteOffset, headBytes.byteOffset + headBytes.byteLength);
+            } else {
+              const file = await resolveTrackFile(rawTrack, false);
+              if (!file || typeof file.arrayBuffer !== 'function') return null;
+              // Guard mobile WebView RAM: skip decoding huge uncompressed files (> 64 MiB)
+              if (Number(file.size) > 64 * 1024 * 1024) return null;
+              arrayBuf = await file.arrayBuffer();
+            }
           } catch {
             return null;
           }
@@ -886,7 +903,9 @@
         startPerf: 0,
         outgoingDeck: null,
         outgoingObjectUrl: null,
+        outgoingCleanup: null,
         incomingDeck: null,
+        isOnlineDualPath: false,
         timerId: 0,
         coverRafId: 0,
         lastProgress: 0
@@ -983,19 +1002,29 @@
         }
         const outDeck = transitionState.outgoingDeck;
         const outUrl = transitionState.outgoingObjectUrl;
+        const outCleanup = transitionState.outgoingCleanup;
+        const wasOnlineDual = Boolean(transitionState.isOnlineDualPath);
         const inDeck = transitionState.incomingDeck || (typeof activeWebAudioEl !== 'undefined' ? activeWebAudioEl : null);
         transitionState.inProgress = false;
         transitionState.arming = false;
         transitionState.activeToken = 0;
         transitionState.outgoingDeck = null;
         transitionState.outgoingObjectUrl = null;
+        transitionState.outgoingCleanup = null;
         transitionState.incomingDeck = null;
+        transitionState.isOnlineDualPath = false;
         if (outDeck && outDeck !== inDeck) {
           try { outDeck.pause(); outDeck.playbackRate = state.playbackRate || 1; outDeck.removeAttribute('src'); outDeck.load(); } catch {}
           if (typeof setWebDeckVolume === 'function') setWebDeckVolume(outDeck, 0, 0);
         }
+        if (typeof outCleanup === 'function') {
+          try { outCleanup(); } catch {}
+        }
         if (outUrl && outUrl !== state.activeObjectUrl) {
           try { URL.revokeObjectURL(outUrl); } catch {}
+        }
+        if (wasOnlineDual && hasOnlineSources() && typeof OnlineBridge !== 'undefined' && typeof OnlineBridge.onOnlineTransitionCommitted === 'function') {
+          try { OnlineBridge.onOnlineTransitionCommitted(); } catch {}
         }
         if (inDeck) {
           try { inDeck.playbackRate = state.playbackRate || 1; } catch {}
@@ -1017,15 +1046,21 @@
         }
         const outDeck = transitionState.outgoingDeck;
         const outUrl = transitionState.outgoingObjectUrl;
+        const outCleanup = transitionState.outgoingCleanup;
         const activeDeck = typeof activeWebAudioEl !== 'undefined' ? activeWebAudioEl : null;
         transitionState.inProgress = false;
         transitionState.activeToken = 0;
         transitionState.outgoingDeck = null;
         transitionState.outgoingObjectUrl = null;
+        transitionState.outgoingCleanup = null;
         transitionState.incomingDeck = null;
+        transitionState.isOnlineDualPath = false;
         if (outDeck && outDeck !== activeDeck) {
           try { outDeck.pause(); outDeck.playbackRate = state.playbackRate || 1; outDeck.removeAttribute('src'); outDeck.load(); } catch {}
           if (typeof setWebDeckVolume === 'function') setWebDeckVolume(outDeck, 0, 0);
+        }
+        if (typeof outCleanup === 'function') {
+          try { outCleanup(); } catch {}
         }
         if (outUrl && outUrl !== state.activeObjectUrl) {
           try { URL.revokeObjectURL(outUrl); } catch {}
@@ -1085,16 +1120,20 @@
         if (!nextId || nextId === state.currentTrackId) return false;
         const nextRaw = state.tracks.find((t) => t.id === nextId);
         if (!nextRaw) return false;
-        // S5-3 strictly handles local tracks offline; cloud tracks are gated separately
-        if (typeof isCloudSourceTrack === 'function' && isCloudSourceTrack(nextRaw)) return false;
-        if (nextRaw.isRemote && /^https?:\/\//i.test(String(nextRaw.src || ''))) return false;
-
-        const safeOverlap = Math.max(0.35, Math.min(8.0, Number(overlapSec) || 0));
         const fromTrackId = state.currentTrackId;
         const fromRaw = state.tracks.find((t) => t.id === fromTrackId);
+        const isIncomingCloud = Boolean(typeof isCloudSourceTrack === 'function' && isCloudSourceTrack(nextRaw));
+        if (isIncomingCloud) {
+          if (!isOnlineSmartTransitionEligible(fromRaw, nextRaw)) return false;
+        } else if (nextRaw.isRemote && /^https?:\/\//i.test(String(nextRaw.src || ''))) {
+          return false;
+        }
+
+        const safeOverlap = Math.max(0.35, Math.min(8.0, Number(overlapSec) || 0));
         const prevCover = fromRaw ? getTrackDisplay(fromRaw).cover : '';
         const outDeck = activeWebAudioEl;
         const outObjUrl = state.activeObjectUrl;
+        const outCleanup = state.activeMseCleanup || null;
         const qRev = Number(state.queueRevision) || 1;
         const myLoadSeq = loadSeq;
         const myEpoch = playbackQueueEpoch;
@@ -1103,9 +1142,17 @@
         transitionState.queueRevision = qRev;
 
         let inObjUrl = null;
+        let inMseCleanup = null;
         let playableUrl = '';
         try {
-          if (nextRaw.src && !/^https?:\/\//i.test(nextRaw.src)) {
+          if (isIncomingCloud) {
+            const slotName = (typeof rawAudio !== 'undefined' && inDeck === rawAudio) ? 'deck-a' : 'deck-b';
+            const onlineDeck = await OnlineBridge.resolveOnlineTransitionDeck(nextRaw, { slot: slotName });
+            if (onlineDeck && onlineDeck.ok && onlineDeck.url) {
+              playableUrl = onlineDeck.url;
+              inMseCleanup = typeof onlineDeck.cleanup === 'function' ? onlineDeck.cleanup : null;
+            }
+          } else if (nextRaw.src && !/^https?:\/\//i.test(nextRaw.src)) {
             playableUrl = nextRaw.src;
           } else if (nextRaw.isNativeDoc && (nextRaw.nativeUri || nextRaw.nativePath)) {
             const rawUri = await resolveNativeRawFileUri(nextRaw.nativePath, nextRaw.nativeUri || '');
@@ -1133,6 +1180,7 @@
 
         if (!playableUrl || !isStillValid()) {
           transitionState.arming = false;
+          if (typeof inMseCleanup === 'function') { try { inMseCleanup(); } catch {} }
           if (inObjUrl) { try { URL.revokeObjectURL(inObjUrl); } catch {} }
           return false;
         }
@@ -1172,6 +1220,7 @@
         } catch {
           transitionState.arming = false;
           try { inDeck.pause(); inDeck.removeAttribute('src'); } catch {}
+          if (typeof inMseCleanup === 'function') { try { inMseCleanup(); } catch {} }
           if (inObjUrl) { try { URL.revokeObjectURL(inObjUrl); } catch {} }
           return false;
         }
@@ -1179,6 +1228,7 @@
         if (!isStillValid()) {
           transitionState.arming = false;
           try { inDeck.pause(); inDeck.removeAttribute('src'); } catch {}
+          if (typeof inMseCleanup === 'function') { try { inMseCleanup(); } catch {} }
           if (inObjUrl) { try { URL.revokeObjectURL(inObjUrl); } catch {} }
           return false;
         }
@@ -1204,11 +1254,14 @@
         transitionState.startPerf = performance.now();
         transitionState.outgoingDeck = outDeck;
         transitionState.outgoingObjectUrl = outObjUrl;
+        transitionState.outgoingCleanup = outCleanup;
         transitionState.incomingDeck = inDeck;
+        transitionState.isOnlineDualPath = isIncomingCloud;
 
         audio.promoteCrossfadeDeck(inDeck);
         state.currentTrackId = nextId;
         state.activeObjectUrl = inObjUrl;
+        state.activeMseCleanup = inMseCleanup;
         state.isPlaying = true;
         state.consecutivePlayFailures = 0;
 
@@ -1911,6 +1964,10 @@
           state.currentTrackId = trackId;
           if (state.activeObjectUrl) {
             try { URL.revokeObjectURL(state.activeObjectUrl); } catch {}
+          }
+          if (typeof state.activeMseCleanup === 'function' && (!objectUrl && !(playableUrl && playableUrl.startsWith('blob:')))) {
+            try { state.activeMseCleanup(); } catch {}
+            state.activeMseCleanup = null;
           }
           state.activeObjectUrl = objectUrl;
           return showTrackMetadata(rawTrack, { skipNativeLyricPush });
